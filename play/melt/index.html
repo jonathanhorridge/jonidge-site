@@ -52,6 +52,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .meter .par{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.8}
 .mval{min-width:34px;text-align:right;opacity:.85}
 .mlabel{opacity:.8}
+#basinMeter{flex:1.2}
+#basinMeter .bar{height:12px;border-radius:10px;background:rgba(12,36,64,.62);box-shadow:inset 0 1px 3px rgba(0,0,0,.4);border:1px solid rgba(143,224,255,.4)}
+#basinMeter .mlabel{font-size:18px;opacity:1;filter:drop-shadow(0 0 5px rgba(100,200,255,.7));line-height:1}
+#basinMeter .mval{min-width:44px;font-size:13px;font-weight:800;opacity:1;letter-spacing:.02em}
+#basinMeter.full .fill.water{background:linear-gradient(90deg,#d4f7ff,#5ad0ff)}
+#basinMeter.full .mval{color:#c8f4ff;text-shadow:0 0 8px rgba(120,210,255,.85)}
 .flake-ico{font-size:22px;color:#cfefff;text-shadow:0 0 10px #8fd3ff;transition:all .3s}
 .flake-ico.lost{opacity:.25;filter:grayscale(1);text-shadow:none;transform:scale(.8)}
 .flake-ico.got{color:#fff;text-shadow:0 0 14px #fff,0 0 24px #8fd3ff;transform:scale(1.15)}
@@ -251,7 +257,7 @@ body[data-screen=map] .toast{top:calc(124px + env(safe-area-inset-top))}
     </div>
     <div class="hud-meters">
       <div class="meter" id="thermo" title="Lamp time"><span class="mlabel">&#127777;</span><div class="bar"><div class="fill" id="thermoFill"></div><div class="par" id="thermoPar"></div></div><span class="mval" id="thermoVal">0.0s</span></div>
-      <div class="meter hidden" id="basinMeter"><span class="mlabel">&#9634;</span><div class="bar"><div class="fill water" id="basinFill"></div></div><span class="mval" id="basinVal">0%</span></div>
+      <div class="meter hidden" id="basinMeter" title="Pond fill"><span class="mlabel drop" aria-hidden="true">&#128167;</span><div class="bar"><div class="fill water" id="basinFill"></div></div><span class="mval" id="basinVal">0%</span></div>
       <div class="flake-ico" id="flakeIco" title="Snowflake">&#10052;</div>
     </div>
     <div class="hud-bottom">
@@ -320,7 +326,7 @@ body[data-screen=map] .toast{top:calc(124px + env(safe-area-inset-top))}
  * App build: flip to true; monetise.js talks to the store through cordova-plugin-purchase.
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.3.1',
+  version: '0.3.2',
   name: 'Meltpup',
   monetisation: false,          // <- the single switch (ads + IAP + analytics)
   contactEmail: 'jonidge@yahoo.com',
@@ -751,7 +757,53 @@ var MELT_CONFIG = {
     for (var dx = 0; dx < 3; dx++) if (this.isSolid(x + dx, y + 3)) return true;
     return false;
   };
+  P._basinBounds = function () {
+    if (!this.basin) return null;
+    var W = this.W, minX = W, maxX = -1, minY = this.H, maxY = -1, n = 0;
+    for (var i = 0; i < this.basin.length; i++) if (this.basin[i]) {
+      var x = i % W, y = (i / W) | 0;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y; n++;
+    }
+    return n ? { minX: minX, maxX: maxX, minY: minY, maxY: maxY } : null;
+  };
+  P._faceBasin = function (pk) {
+    var b = this._basinBounds(); if (!b || !pk) return;
+    pk.dir = (pk.x + 1.5) <= (b.minX + b.maxX) / 2 ? 1 : -1;
+  };
+  P._atBasinEdge = function (pk) {
+    if (!this.basin || !pk) return false;
+    var W = this.W, H = this.H, x0 = pk.x - 1, x1 = pk.x + 4, y0 = pk.y + 2, y1 = pk.y + 6;
+    for (var y = Math.max(0, y0); y < Math.min(H, y1); y++)
+      for (var x = Math.max(0, x0); x < Math.min(W, x1); x++)
+        if (this.basin[y * W + x]) return true;
+    return false;
+  };
+  /* Presentation helper: a supported standing cell on the far bank, same floor as Puck.
+   * Returns null when Puck is a high-ledge spectator (other basin levels). */
+  P.farBank = function () {
+    var pk = this.puck, b = this._basinBounds(); if (!pk || !b) return null;
+    var yStand = b.minY - 3; if (yStand < 0 || Math.abs(pk.y - yStand) > 3) return null;
+    var goRight = (pk.x + 1.5) <= (b.minX + b.maxX) / 2, W = this.W;
+    if (goRight) {
+      for (var x = b.maxX + 1; x + 3 <= W; x++)
+        if (this._footFree(x, yStand) && this._supported(x, yStand)) return { x: x, y: yStand, dir: 1 };
+    } else {
+      for (var x = b.minX - 3; x >= 0; x--)
+        if (this._footFree(x, yStand) && this._supported(x, yStand)) return { x: x, y: yStand, dir: -1 };
+    }
+    return null;
+  };
+  P.freezeBasin = function () {
+    if (!this.basin) return;
+    for (var i = 0; i < this.basin.length; i++) {
+      if (this.basin[i] && (this.type[i] === WATER || this.type[i] === NEWICE)) {
+        this.type[i] = NEWICE; this.heat[i] = 0;
+      }
+    }
+  };
   P._stepPuck = function (ev) {
+
     var pk = this.puck, W = this.W, H = this.H;
     if (pk.mode === 'home' || pk.mode === 'dead') return;
     // encased?
@@ -772,7 +824,13 @@ var MELT_CONFIG = {
     pk.fall = 0;
     if (pk.mode !== 'home' && this._beltCarry(pk)) { if (!this._supported(pk.x, pk.y)) return; }
     if (pk.wait > 0) { pk.wait--; pk.mode = 'wait'; return; }
-    if (!this.den) { pk.mode = 'watch'; return; } // spectator levels: Puck stays put and cheers
+    if (!this.den) {
+      // No den (usually a basin): Puck stays put, but faces the pond and shows '?'
+      // when he is standing at its brim, so it is obvious he wants to cross.
+      this._faceBasin(pk);
+      pk.mode = (this.goals.indexOf('basin') >= 0 && this._atBasinEdge(pk)) ? 'edge' : 'watch';
+      return;
+    }
     // on ice?
     var ice = 0;
     for (var dx2 = 0; dx2 < 3; dx2++) { var bt = this.at(pk.x + dx2, pk.y + 3); if (bt === ICE || bt === NEWICE || bt === THICK || bt === FROST) ice++; }
@@ -952,9 +1010,10 @@ tap: 8.5, 15.5
 region: alps
 solve: 0.5-1.5 @ 2.0,11.0
 goal: basin
-basin: 54
+basin: 72
 par: 2.4
-hint: Meltwater runs downhill. Fill the basin to the brim while Puck cheers you on.
+hint: Melt the ice. The water flows down and fills Puck's pond.
+tap: 2.0, 11.0
 ---
 ...............
 ...............
@@ -971,10 +1030,10 @@ hint: Meltwater runs downhill. Fill the basin to the brim while Puck cheers you 
 .III.f.........
 ###\\...........
 ####\\..........
-#####\\.......P.
-######\\......##
-#######\\===####
-########===####
+#####\\.........
+######P.......#
+#######====####
+#######====####
 ###############`,
 `name: Cold Snap
 region: alps
@@ -2968,7 +3027,12 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
         if (edge) { g.fillStyle = 'rgba(160,220,255,0.22)'; g.fillRect(x * cs, y * cs, cs, cs); }
       }
       if (s.basin[i]) {
-        g.fillStyle = 'rgba(255,220,140,0.07)'; g.fillRect(x * cs, y * cs, cs + 0.5, cs + 0.5);
+        // recessed pond bed so the empty target is visible before any water arrives
+        var top = (y === 0 || !s.basin[i - s.W]);
+        g.fillStyle = top ? 'rgba(16, 44, 72, 0.62)' : 'rgba(10, 32, 56, 0.72)';
+        g.fillRect(x * cs, y * cs, cs + 0.5, cs + 0.5);
+        if (x === 0 || !s.basin[i - 1]) { g.fillStyle = 'rgba(0, 0, 0, 0.28)'; g.fillRect(x * cs, y * cs, Math.max(1, cs * 0.28), cs + 0.5); }
+        if (x === s.W - 1 || !s.basin[i + 1]) { g.fillStyle = 'rgba(0, 0, 0, 0.22)'; g.fillRect(x * cs + cs * 0.72, y * cs, cs * 0.28, cs + 0.5); }
       }
     }
     // rock
@@ -2994,13 +3058,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (t === T.DRAIN && this.themeId === 'alaska') { if (above !== T.DRAIN) { g.fillStyle = 'rgba(220,240,255,0.9)'; g.fillRect(x2 * cs - cs * 0.2, y2 * cs - cs * 0.2, cs * 1.4, cs * 0.35); } else if (hv2 > 0.9) { g.fillStyle = 'rgba(120,180,230,0.5)'; g.fillRect(x2 * cs + cs * 0.2, y2 * cs + cs * 0.3, cs * 0.6, cs * 0.25); } }
       else if (t === T.DRAIN && x2 % 2 === 0) { g.fillStyle = '#4a5a70'; g.fillRect(x2 * cs, y2 * cs, cs * 0.5, cs); }
     }
-    // basin outline + ticks
-    g.strokeStyle = 'rgba(255,214,120,0.75)'; g.lineWidth = Math.max(1.5, cs * 0.25); g.setLineDash([cs * 0.8, cs * 0.6]);
-    for (var y3 = 0; y3 < s.H; y3++) for (var x3 = 0; x3 < s.W; x3++) {
-      var j = y3 * s.W + x3; if (!s.basin[j]) continue;
-      if (y3 > 0 && !s.basin[j - s.W]) { g.beginPath(); g.moveTo(x3 * cs, y3 * cs); g.lineTo(x3 * cs + cs, y3 * cs); g.stroke(); }
-    }
-    g.setLineDash([]);
+    // brim, sides and flag are drawn each frame in drawBasin so they stay bright over the water
     this.staticLayer = oc;
   };
 
@@ -3396,12 +3454,69 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     }
     g.restore();
   };
+  P.drawBasin = function (g, sim) {
+    if (!sim.basin) return;
+    var W = sim.W, H = sim.H, cs = this.board.cs, t = this.time, b = sim._basinBounds && sim._basinBounds();
+    if (!b) return;
+    g.save();
+    // bright fill line along every top edge of the pond
+    g.lineWidth = Math.max(2.2, cs * 0.5);
+    g.strokeStyle = 'rgba(255, 248, 186, 0.98)';
+    g.shadowColor = 'rgba(255, 220, 120, 0.95)';
+    g.shadowBlur = cs * 1.4;
+    g.beginPath();
+    for (var y = b.minY; y <= b.maxY; y++) for (var x = b.minX; x <= b.maxX; x++) {
+      var j = y * W + x; if (!sim.basin[j]) continue;
+      if (y === 0 || !sim.basin[j - W]) { g.moveTo(x * cs, y * cs); g.lineTo((x + 1) * cs, y * cs); }
+    }
+    g.stroke();
+    g.shadowBlur = 0;
+    // side and bottom rim
+    g.lineWidth = Math.max(1.2, cs * 0.22);
+    g.strokeStyle = 'rgba(255, 214, 120, 0.78)';
+    for (var y2 = b.minY; y2 <= b.maxY; y2++) for (var x2 = b.minX; x2 <= b.maxX; x2++) {
+      var j2 = y2 * W + x2; if (!sim.basin[j2]) continue;
+      var px = x2 * cs, py = y2 * cs;
+      if (x2 === 0 || !sim.basin[j2 - 1]) { g.beginPath(); g.moveTo(px, py); g.lineTo(px, py + cs); g.stroke(); }
+      if (x2 === W - 1 || !sim.basin[j2 + 1]) { g.beginPath(); g.moveTo(px + cs, py); g.lineTo(px + cs, py + cs); g.stroke(); }
+      if (y2 === H - 1 || !sim.basin[j2 + W]) { g.beginPath(); g.moveTo(px, py + cs); g.lineTo(px + cs, py + cs); g.stroke(); }
+    }
+    // mid-brim marker
+    var mx = ((b.minX + b.maxX + 1) / 2) * cs, fy = b.minY * cs;
+    g.fillStyle = '#fff4b0';
+    g.beginPath(); g.moveTo(mx, fy); g.lineTo(mx - cs * 0.55, fy - cs * 1.25); g.lineTo(mx + cs * 0.55, fy - cs * 1.25); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255, 200, 80, 0.9)'; g.lineWidth = 1; g.stroke();
+    // flag at the far end of the brim (right by default, left if Puck is on the right bank)
+    var goRight = !(sim.puck && (sim.puck.x + 1.5) > (b.minX + b.maxX) / 2);
+    // Sit the pole on the far brim, inset so Puck can stand on the bank without wearing the flag.
+    var fx = goRight ? (b.maxX + 0.35) * cs : (b.minX + 0.65) * cs, bob = Math.sin(t * 3.1) * cs * 0.18, pole = cs * 4.4;
+    g.strokeStyle = '#f7f1e4'; g.lineWidth = Math.max(1.5, cs * 0.3); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(fx, fy + cs * 0.1); g.lineTo(fx, fy - pole); g.stroke();
+    var side = goRight ? 1 : -1, flutter = Math.sin(t * 4.2) * cs * 0.22;
+    g.fillStyle = '#ff5348';
+    g.beginPath();
+    g.moveTo(fx, fy - pole + bob * 0.15);
+    g.lineTo(fx + side * (cs * 2.5 + flutter), fy - pole + cs * 0.95 + bob);
+    g.lineTo(fx, fy - pole + cs * 1.9);
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.beginPath();
+    g.moveTo(fx, fy - pole + cs * 0.15);
+    g.lineTo(fx + side * (cs * 1.1 + flutter * 0.4), fy - pole + cs * 0.95);
+    g.lineTo(fx, fy - pole + cs * 1.05);
+    g.closePath(); g.fill();
+    g.fillStyle = '#fff8d8'; g.beginPath(); g.arc(fx, fy - pole, cs * 0.28, 0, 6.283); g.fill();
+    g.restore();
+  };
+
   P.drawPuck = function (g, sim, lerp) {
+
     var pk = sim.puck; if (!pk) { this.stats.puckMissing++; return; }
     var cs = this.board.cs, t = this.time;
     var px = (lerp ? lerp.x : pk.x) * cs, py = (lerp ? lerp.y : pk.y) * cs, w = cs * 3;
-    var mode = pk.mode, dir = pk.dir;
-    this.drawPuckBody(g, px + w / 2, py + w, w, { mode: mode === 'watch' ? 'wait' : mode, dir: dir, onIce: pk.onIce });
+    var mode = (lerp && lerp.mode) || pk.mode, dir = (lerp && lerp.dir != null) ? lerp.dir : pk.dir;
+    var onIce = (lerp && lerp.onIce != null) ? lerp.onIce : pk.onIce;
+    this.drawPuckBody(g, px + w / 2, py + w, w, { mode: mode === 'watch' ? 'wait' : mode, dir: dir, onIce: onIce });
     this.stats.puckDrawn++; this.lastPuck = { x: this.board.x + px + w / 2, y: this.board.y + py + w / 2, w: w };
     var bub = null;
     if (mode === 'edge') bub = '?'; else if (mode === 'blocked') bub = '…'; else if (mode === 'home') bub = '♥';
@@ -3589,6 +3704,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     this.drawDen(g, sim);
     this.drawFamily(g, sim);
     this.drawCells(g, sim);
+    this.drawBasin(g, sim);
     this.drawGeysers(g, sim, dt);
     this.drawFlake(g, sim);
     this.drawPenguins(g, sim);
@@ -4415,6 +4531,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     S.text = text; S.sim = new Sim(text);
     var why = S.sim.ensurePuck(); if (why) { S.guardHits++; console.warn('[melt] Puck guard at load: ' + why + ' (' + S.sim.meta.name + ')'); }
     S.snaps = []; S.acc = 0; S.ended = false; S.rewinding = false; $('btnRewind').classList.remove('on');
+    S.basinSkate = null; clearTimeout(S.winT); S.winShow = null;
     S.input = { on: false, x: 0, y: 0 }; S.pointer = null; S.lamp = null; S.prevPuck = null; S.flakeState = ''; S.stuck = 0; S.stuckShown = false; S.touched = false; S.hints = null;
     var tm = text.match(/\ntap: *([\d.]+), *([\d.]+)/); S.tutorial = tm ? { x: parseFloat(tm[1]) * 3 + 1.5, y: parseFloat(tm[2]) * 3 + 1.5 } : null;
     R.cos = save.equip; R.family = !!S.family; R.setLevel(S.sim);
@@ -4422,6 +4539,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var m = S.sim.meta;
     $('hudName').textContent = m.name;
     $('basinMeter').classList.toggle('hidden', S.sim.goals.indexOf('basin') < 0);
+    $('basinMeter').classList.remove('full'); $('basinFill').style.width = '0%'; $('basinVal').textContent = '0%';
     $('flakeIco').className = 'flake-ico' + (S.sim.flake ? '' : ' hidden');
     var par = parseFloat(m.par || '3'); S.thermoMax = Math.max(par * 2, par + 2);
     $('thermoPar').style.left = (par / S.thermoMax * 100) + '%';
@@ -4638,6 +4756,15 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (S.mode === 'daily') res = META.recordDaily(save, S.today, stars); else res = META.recordLevel(save, S.level, stars, kept);
     var achs = META.checkAch(save, LEVELS.length, MeltMap.SECRETS.length); persist();
     A.win();
+    S.basinSkate = null;
+    if (sim.goals.indexOf('basin') >= 0) {
+      sim.freezeBasin();
+      var dest = sim.farBank && sim.farBank();
+      if (dest && sim.puck) {
+        var dx = dest.x - sim.puck.x, dy = dest.y - sim.puck.y, dist = Math.sqrt(dx * dx + dy * dy);
+        S.basinSkate = { t0: performance.now(), dur: Math.max(700, 400 + dist * 55), x0: sim.puck.x, y0: sim.puck.y, x1: dest.x, y1: dest.y, dir: dest.dir || (dx >= 0 ? 1 : -1), done: false };
+      }
+    }
     var pc = R.toPx(sim.puck ? sim.puck.x + 1.5 : sim.W / 2, sim.puck ? sim.puck.y : sim.H / 2);
     R.burst(pc.x, pc.y, '#ffd36e', 30); R.burst(pc.x, pc.y, '#bfe8ff', 30);
     var rr = regionOf(S.level), R0 = REGIONS[rr], lastOfRegion = S.mode === 'level' && S.level === R0.first + R0.count - 1;
@@ -4645,6 +4772,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var nextRegion = lastOfRegion && REGIONS[rr + 1] && META.regionUnlocked(save, rr + 1) ? rr + 1 : -1;
     S.winShow = function () {
       S.winShow = null; clearTimeout(S.winT);
+      if (S.basinSkate) S.basinSkate.done = true;
       if (tok !== S.token) return;
       modal(S.mode === 'daily' ? 'Daily cleared!' : WIN_TITLES[lvl % WIN_TITLES.length], stars,
         '<div class="row"><span>★ Cleared</span><span>✓</span></div>' +
@@ -4659,7 +4787,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (S.family) $('mBody').insertAdjacentHTML('afterbegin', "<div class=\"reward\">Puck is home with his family!</div>");
       if (gain) A.coin(2);
     };
-    S.winT = setTimeout(function () { if (S.winShow) S.winShow(); }, 450);
+    var winDelay = S.basinSkate ? S.basinSkate.dur + 420 : 450;
+    S.winT = setTimeout(function () { if (S.winShow) S.winShow(); }, winDelay);
   }
   function onFail() {
     S.ended = true; A.hum(false); A.sizzle(0); A.fail(); R.shake = 6; releaseInput();
@@ -4762,7 +4891,12 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var lamp = sim.lampTicks / CFG.tickHz, par = parseFloat(sim.meta.par || '3');
     var f = $('thermoFill'); f.style.width = Math.min(100, lamp / S.thermoMax * 100) + '%'; f.classList.toggle('over', lamp > par);
     $('thermoVal').textContent = lamp.toFixed(1) + 's';
-    if (sim.goals.indexOf('basin') >= 0) { var pct = Math.min(100, Math.round(sim.basinCount() / sim.basinTarget * 100)); $('basinFill').style.width = pct + '%'; $('basinVal').textContent = pct + '%'; }
+    if (sim.goals.indexOf('basin') >= 0) {
+      var pct = Math.min(100, Math.round(sim.basinCount() / sim.basinTarget * 100));
+      $('basinFill').style.width = pct + '%';
+      $('basinVal').textContent = pct >= 100 ? 'Full' : pct + '%';
+      $('basinMeter').classList.toggle('full', pct >= 100);
+    }
     if (sim.flake) { var st = !sim.flake.alive ? 'lost' : (sim.flake.taken ? 'got' : ''); if (st !== S.flakeState) { S.flakeState = st; $('flakeIco').className = 'flake-ico ' + st; } }
   }
 
@@ -4822,6 +4956,12 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       }
       var lerp = null;
       if (sim.puck) { var a = S.acc / STEP, pp = S.prevPuck || sim.puck; lerp = { x: pp.x + (sim.puck.x - pp.x) * a, y: pp.y + (sim.puck.y - pp.y) * a }; }
+      if (S.basinSkate) {
+        var sk = S.basinSkate, u = sk.done ? 1 : Math.min(1, (now - sk.t0) / sk.dur);
+        u = u * u * (3 - 2 * u);
+        lerp = { x: sk.x0 + (sk.x1 - sk.x0) * u, y: sk.y0 + (sk.y1 - sk.y0) * u - Math.sin(u * Math.PI) * 0.35, mode: u >= 1 ? 'cheer' : 'walk', onIce: true, dir: sk.dir };
+        if (u >= 1) sk.done = true;
+      }
       R.frame(sim, { lamp: S.lamp, puck: lerp, rewinding: S.rewinding, hints: S.hints, idleFly: true, tutorial: (S.tutorial && !S.touched && !S.hints) ? S.tutorial : null }, dt);
       if (S.lamp && !S.lamp.on) { S.lamp.fade = (S.lamp.fade || 1) - dt * 2; if (S.lamp.fade <= 0) S.lamp = null; }
       hud();

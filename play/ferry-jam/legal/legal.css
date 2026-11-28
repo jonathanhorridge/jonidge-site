@@ -1,0 +1,12 @@
+body{margin:0;background:#FFF6E6;color:#1F2B3D;font:16px/1.55 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+@font-face{font-family:"Bricolage Grotesque";src:url(../assets/fonts/BricolageGrotesque-latin.woff2) format("woff2");font-weight:400 800;font-display:swap}
+main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:30px;line-height:1.15;margin:0 0 4px}
+h2{font-size:20px;margin:28px 0 6px;border-top:2px dashed #1F2B3D30;padding-top:18px}
+.meta{color:#5E6A7A;font-size:14px;margin:0 0 18px}
+a{color:#B9442C;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1.5px solid #1F2B3D;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#1F2B3D;color:#FFF6E6}
+nav{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-bottom:16px}
+.box{background:#fff;border:2px solid #1F2B3D;border-radius:8px 18px 8px 18px;padding:12px 14px;margin:12px 0}

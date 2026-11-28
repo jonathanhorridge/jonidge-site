@@ -1,4 +1,4 @@
-/* Ferry Jam economy + IAP catalog. Placeholder prices only — no real charges. */
+/* Economy + IAP catalog. Placeholder prices only — no real charges. */
 (function (root) {
   'use strict';
   var E = {
@@ -14,14 +14,14 @@
     questReward: 15,
     skipCost: 40,
     hintCost: 20,
-    extraBayCost: 25,
+    loopLaneCost: 25,
     undoCost: 10,
     freeUndosPerLevel: 3,
     streakFreezeCost: 30,
     adReward: {
       tickets: 25,
       hint: 1,
-      extraBay: 1,
+      loopLane: 1,
       undo: 3,
       doubleCoins: true,
       streakSave: true,

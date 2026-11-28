@@ -1,4 +1,4 @@
-/* Ferry Jam rules engine + BFS solver + seeded generator. Browser + Node. */
+/* Harbor rules engine (display name lives in js/brand.js) + BFS solver + seeded generator. Browser + Node. */
 (function (root, factory) {
   var Engine = factory();
   if (typeof module === 'object' && module.exports) module.exports = Engine;
@@ -118,19 +118,19 @@
     var berths = level.berths || 1;
     return {
       levelId: level.id, rows: level.rows, cols: level.cols, berths: berths,
-      holdSlots: level.holdSlots || 0, extraSlots: 0,
+      loopSlots: level.loopSlots || 0, extraLanes: 0,
       cars: clone(level.cars),
       docked: ferries.slice(0, berths),
       queue: ferries.slice(berths),
-      hold: [], sailed: [],
+      loop: [], sailed: [],
       keysCollected: [], openGates: [],
       status: 'playing', moves: 0,
-      usedHint: false, usedExtraSlot: false, usedUndo: false,
+      usedHint: false, usedLane: false, usedUndo: false,
       ferriesFilled: 0, combo: 0, maxCombo: 0, last: null
     };
   }
 
-  function holdCap(state) { return state.holdSlots + (state.extraSlots || 0); }
+  function loopCap(state) { return state.loopSlots + (state.extraLanes || 0); }
 
   function ferryAccepts(f, car) {
     if (f.color !== car.color) return false;
@@ -172,23 +172,19 @@
     }
   }
 
-  function drainHold(state) {
-    var changed = true;
-    while (changed && state.status === 'playing') {
-      changed = false;
-      for (var i = 0; i < state.hold.length; i++) {
-        var idx = findFerry(state, state.hold[i]);
-        if (idx === -1) continue;
-        var car = state.hold.splice(i, 1)[0];
-        var f = state.docked[idx];
-        f.cargo = f.cargo || [];
-        f.cargo.push({ id: car.id, color: car.color, len: car.len });
-        f.loaded += 1;
-        state.last = { type: 'hold-board', car: car, ferryId: f.id };
-        if (f.loaded >= f.capacity) sail(state, idx);
-        changed = true;
-        break;
-      }
+  /* The harbor loop is one lane: cars circle it in the order they joined, and only the
+     lead car can peel off down to the pier. Nobody overtakes on the loop. */
+  function drainLoop(state) {
+    while (state.status === 'playing' && state.loop.length) {
+      var idx = findFerry(state, state.loop[0]);
+      if (idx === -1) return;
+      var car = state.loop.shift();
+      var f = state.docked[idx];
+      f.cargo = f.cargo || [];
+      f.cargo.push({ id: car.id, color: car.color, len: car.len });
+      f.loaded += 1;
+      state.last = { type: 'loop-board', car: car, ferryId: f.id };
+      if (f.loaded >= f.capacity) sail(state, idx);
     }
   }
 
@@ -214,13 +210,13 @@
       var sailed = f.loaded >= f.capacity;
       var fid = f.id;
       if (sailed) sail(state, idx);
-      drainHold(state);
+      drainLoop(state);
       return { ok: true, how: 'ferry', sailed: sailed, ferryColor: car.color, ferryId: fid, combo: state.combo };
     }
     state.combo = 0;
-    if (state.hold.length < holdCap(state)) {
-      state.hold.push({ id: car.id, color: car.color, len: car.len, locked: car.locked, opens: car.opens, isKey: car.isKey, unlocks: car.unlocks });
-      return { ok: true, how: 'hold' };
+    if (state.loop.length < loopCap(state)) {
+      state.loop.push({ id: car.id, color: car.color, len: car.len, locked: car.locked, opens: car.opens, isKey: car.isKey, unlocks: car.unlocks });
+      return { ok: true, how: 'loop' };
     }
     state.status = 'lost';
     return { ok: false, how: 'jammed' };
@@ -240,14 +236,11 @@
 
   function checkEnd(state, level) {
     if (state.status !== 'playing') return;
-    if (state.cars.length === 0 && state.hold.length === 0) { state.status = 'won'; return; }
-    if (state.cars.length === 0 && state.hold.length > 0) {
-      drainHold(state);
-      if (state.hold.length === 0) { state.status = 'won'; return; }
-      var canLater = state.hold.some(function (h) {
-        return willAcceptLater(state, h) || findFerry(state, h) !== -1;
-      });
-      if (!canLater) state.status = 'lost';
+    if (state.cars.length === 0 && state.loop.length === 0) { state.status = 'won'; return; }
+    if (state.cars.length === 0 && state.loop.length > 0) {
+      drainLoop(state);
+      /* nothing left in the lot to move, so a stuck loop can never clear */
+      state.status = state.loop.length === 0 ? 'won' : 'lost';
       return;
     }
     var grid = occupancy(level, state);
@@ -277,15 +270,15 @@
     result.car = { id: car.id, color: car.color, len: car.len, r: car.r, c: car.c, dir: car.dir, isKey: !!car.isKey, unlocks: car.unlocks, opens: car.opens, locked: car.locked };
     result.edge = exitEdge(car);
     tickTimers(next);
-    drainHold(next);
+    drainLoop(next);
     if (next.status === 'playing') checkEnd(next, level);
     return { state: next, result: result };
   }
 
-  function addExtraSlot(state) {
+  function addLane(state) {
     var next = clone(state);
-    next.extraSlots = (next.extraSlots || 0) + 1;
-    next.usedExtraSlot = true;
+    next.extraLanes = (next.extraLanes || 0) + 1;
+    next.usedLane = true;
     return next;
   }
 
@@ -293,37 +286,107 @@
     var cars = state.cars.map(function (c) { return c.id; }).sort().join(',');
     var dock = state.docked.map(function (f) { return f.id + ':' + f.loaded + ':' + (f.timeLeft == null ? '' : f.timeLeft); }).join(',');
     var q = state.queue.map(function (f) { return f.id; }).join(',');
-    var h = state.hold.map(function (c) { return c.id; }).join(',');
+    var h = state.loop.map(function (c) { return c.id; }).join('>');
     var k = (state.keysCollected || []).slice().sort().join(',');
     var g = (state.openGates || []).slice().sort().join(',');
-    return cars + '|' + dock + '|' + q + '|' + h + '|' + k + '|' + g + '|' + state.status + '|' + (state.extraSlots || 0);
+    return cars + '|' + dock + '|' + q + '|' + h + '|' + k + '|' + g + '|' + state.status + '|' + (state.extraLanes || 0);
   }
 
-  function solve(level, start) {
+  /* Depth-first search with a memo of dead states. Every move removes one car, so every solution has the
+     same length (the number of cars); DFS finds one far faster than BFS and still proves "unsolvable"
+     exhaustively unless the node cap is hit (reason 'cap'). Boarding moves are tried first. */
+  function solve(level, start, opts) {
     var origin = start ? clone(start) : init(level);
     if (origin.status === 'won') return { ok: true, moves: [], length: 0 };
     if (origin.status === 'lost') return { ok: false, reason: 'already-lost' };
-    var q = [{ state: origin, path: [] }];
-    var seen = {};
-    seen[hash(origin)] = true;
-    var guard = 0, cap = 40000;
-    while (q.length && guard++ < cap) {
-      var cur = q.shift();
-      var ids = legalMoves(level, cur.state);
+    var dead = {}, nodes = 0, cap = (opts && opts.cap) || 250000, capped = false;
+    function rec(st, path) {
+      if (++nodes > cap) { capped = true; return null; }
+      var ids = legalMoves(level, st), kids = [];
       for (var i = 0; i < ids.length; i++) {
-        var step = apply(level, cur.state, ids[i]);
-        if (!step.result.ok && step.state.status !== 'lost' && step.state.status !== 'won') continue;
+        var step = apply(level, st, ids[i]);
         var ns = step.state;
-        var path = cur.path.concat([ids[i]]);
-        if (ns.status === 'won') return { ok: true, moves: path, length: path.length };
+        if (ns.status === 'won') return path.concat([ids[i]]);
         if (ns.status === 'lost') continue;
-        var h = hash(ns);
-        if (seen[h]) continue;
-        seen[h] = true;
-        q.push({ state: ns, path: path });
+        kids.push({ id: ids[i], st: ns, pri: step.result.how === 'ferry' ? 0 : 1 });
       }
+      kids.sort(function (x, y) { return x.pri - y.pri; });
+      for (var k = 0; k < kids.length; k++) {
+        var h = hash(kids[k].st);
+        if (dead[h]) continue;
+        var r = rec(kids[k].st, path.concat([kids[k].id]));
+        if (r) return r;
+        if (capped) return null;
+        dead[h] = true;
+      }
+      return null;
     }
-    return { ok: false, reason: guard >= cap ? 'cap' : 'unsolvable', visited: Object.keys(seen).length };
+    var res = rec(origin, []);
+    if (res) return { ok: true, moves: res, length: res.length, nodes: nodes };
+    return { ok: false, reason: capped ? 'cap' : 'unsolvable', nodes: nodes };
+  }
+
+  /* Bake-time analysis: exhaustive win/lose memo over the reachable states.
+     decisions = states on the found solution path where some legal move is a dead end;
+     greedyFails = the "board whenever you can" habit loses (an aha level). */
+  function analyze(level, opts) {
+    var memo = {}, nodes = 0, cap = (opts && opts.cap) || 400000, capped = false;
+    function win(st) {
+      var h = hash(st);
+      if (memo[h] !== undefined) return memo[h];
+      if (++nodes > cap) { capped = true; return false; }
+      var ids = legalMoves(level, st), ok = false;
+      for (var i = 0; i < ids.length && !capped; i++) {
+        var ns = apply(level, st, ids[i]).state;
+        if (ns.status === 'won' || (ns.status === 'playing' && win(ns))) { ok = true; if (!opts || !opts.full) break; }
+      }
+      memo[h] = ok;
+      return ok;
+    }
+    var st = init(level);
+    if (!win(st) || capped) return { ok: false, capped: capped, nodes: nodes };
+    var decisions = 0, traps = 0, moves = [], peak = 0;
+    while (st.status === 'playing') {
+      var ids = legalMoves(level, st), good = null, bad = 0;
+      for (var i = 0; i < ids.length; i++) {
+        var ns = apply(level, st, ids[i]).state;
+        var w = ns.status === 'won' || (ns.status === 'playing' && win(ns));
+        if (w && !good) good = { id: ids[i], st: ns };
+        if (!w) bad++;
+      }
+      if (capped || !good) return { ok: false, capped: capped, nodes: nodes };
+      if (bad && ids.length > 1) { decisions++; traps += bad; }
+      moves.push(good.id); st = good.st;
+      if (st.loop.length > peak) peak = st.loop.length;
+    }
+    /* greedy player: always boards when a car can board right now, else sends the first free car to the loop */
+    function greedy(seedN) {
+      var g = init(level), r = mulberry32(seedN);
+      while (g.status === 'playing') {
+        var ids2 = legalMoves(level, g), board = [], other = [];
+        ids2.forEach(function (id) {
+          var car = g.cars.filter(function (c) { return c.id === id; })[0];
+          (findFerry(g, car) !== -1 ? board : other).push(id);
+        });
+        var pool = board.length ? board : other;
+        g = apply(level, g, pool[Math.floor(r() * pool.length)]).state;
+      }
+      return g.status === 'won';
+    }
+    var greedyWins = 0;
+    for (var t = 0; t < 12; t++) if (greedy(1000 + t)) greedyWins++;
+    return { ok: true, moves: moves, length: moves.length, decisions: decisions, traps: traps, peak: peak,
+      greedyFails: greedyWins === 0, greedyWins: greedyWins, nodes: nodes };
+  }
+
+  /* most cars circling the loop at once along a solution */
+  function loopPeak(level, moves) {
+    var st = init(level), peak = 0;
+    for (var i = 0; i < moves.length; i++) {
+      st = apply(level, st, moves[i]).state;
+      if (st.loop.length > peak) peak = st.loop.length;
+    }
+    return peak;
   }
 
   function hint(level, state) {
@@ -353,7 +416,7 @@
     var rows = opts.rows || (difficulty < 2 ? 5 : difficulty < 4 ? 6 : 7);
     var cols = opts.cols || (difficulty < 2 ? 5 : 6);
     var nColors = Math.min(COLOR_LIST.length, opts.colors || (2 + Math.min(3, difficulty)));
-    var holdSlots = opts.holdSlots != null ? opts.holdSlots : 1;
+    var loopSlots = opts.loopSlots != null ? opts.loopSlots : 1;
     var berths = opts.berths != null ? opts.berths : (difficulty >= 3 ? 2 : 1);
     var wantKey = !!opts.withKey || (difficulty >= 3 && rng() > 0.55);
     var wantSmall = !!opts.withSmall || (difficulty >= 3 && rng() > 0.6);
@@ -372,13 +435,15 @@
       function free(r, c) { return inBounds({ rows: rows, cols: cols }, r, c) && !grid[r + ',' + c]; }
       function occupy(car) { cellsOf(car).forEach(function (p) { grid[p.r + ',' + p.c] = car.id; }); }
 
-      var nCars = opts.nCars || (3 + Math.min(5, difficulty + Math.floor(rng() * 2)));
+      var nCars = Array.isArray(opts.nCars) ? opts.nCars[0] + Math.floor(rng() * (opts.nCars[1] - opts.nCars[0] + 1))
+        : (opts.nCars || (3 + Math.min(5, difficulty + Math.floor(rng() * 2))));
+      var vanRate = opts.vanRate != null ? opts.vanRate : 0.28;
       var pal = COLOR_LIST.slice(0, nColors);
       var dirs = ['E', 'S', 'W', 'N'];
       var idn = 0, placed = 0, guard = 0;
-      while (placed < nCars && guard++ < 200) {
+      while (placed < nCars && guard++ < 900) {
         var dir = pick(dirs);
-        var len = (rng() > 0.72 && difficulty > 0) ? 2 : 1;
+        var len = (rng() < vanRate && difficulty > 0) ? 2 : 1;
         var r = Math.floor(rng() * rows), c = Math.floor(rng() * cols);
         var car = { id: 'c' + (idn++), color: pick(pal), len: len, r: r, c: c, dir: dir };
         var ok = true;
@@ -386,19 +451,22 @@
         if (!ok) continue;
         occupy(car); cars.push(car); placed++;
       }
-      if (cars.length < 3) continue;
+      if (cars.length < Math.min(3, nCars) || (opts.nCars && cars.length < nCars)) continue;
 
-      if (wantKey && cars.length >= 3 && cars[0].id !== cars[cars.length - 1].id) {
-        cars[0].isKey = true; cars[0].unlocks = 'L1';
-        cars[cars.length - 1].locked = 'L1';
+      var nKeys = wantKey ? (opts.keys || 1) : 0, nGates = wantGate ? (opts.gates || 1) : 0;
+      for (var kk = 0; kk < nKeys && cars.length >= 3 + kk * 2; kk++) {
+        var kc = cars[kk * 2], lc = cars[cars.length - 1 - kk * 2];
+        if (kc === lc || kc.locked || lc.isKey) continue;
+        kc.isKey = true; kc.unlocks = 'L' + (kk + 1);
+        lc.locked = 'L' + (kk + 1);
       }
-      if (wantGate && cars.length >= 2) {
-        var victim = cars[cars.length - 1], d = DIR[victim.dir];
-        var br = victim.r + d.dr, bc = victim.c + d.dc;
-        if (free(br, bc)) {
-          barriers.push({ id: 'G1', r: br, c: bc });
-          grid[br + ',' + bc] = 'gate:G1';
-          cars[0].opens = 'G1';
+      for (var gg = 0; gg < nGates && cars.length >= 2 + gg * 2; gg++) {
+        var victim = cars[cars.length - 2 - gg * 2] || cars[cars.length - 1], d = DIR[victim.dir];
+        var br = victim.r + d.dr, bc = victim.c + d.dc, opener = cars[1 + gg * 2];
+        if (opener && opener !== victim && !opener.opens && free(br, bc)) {
+          barriers.push({ id: 'G' + (gg + 1), r: br, c: bc });
+          grid[br + ',' + bc] = 'gate:G' + (gg + 1);
+          opener.opens = 'G' + (gg + 1);
         }
       }
       if (rng() > 0.4 && free(0, 0)) { obstacles.push({ r: 0, c: 0 }); grid['0,0'] = '#'; }
@@ -410,7 +478,8 @@
       pal.forEach(function (col) {
         var left = counts[col] || 0;
         while (left > 0) {
-          var cap = left === 1 ? 1 : (rng() > 0.5 && left >= 2 ? 2 : 1);
+          var maxCap = Math.min(left, opts.maxCap || 2), cap = 1 + Math.floor(rng() * maxCap);
+          if (opts.minCap && left >= opts.minCap && cap < opts.minCap) cap = opts.minCap;
           if (cap > left) cap = left;
           ferries.push({ color: col, capacity: cap });
           left -= cap;
@@ -426,12 +495,14 @@
         }
       }
       if (wantTimed && ferries.length > 1) {
-        ferries[Math.min(1, ferries.length - 1)].timeLimit = 4 + Math.floor(rng() * 3);
+        for (var tt = 0; tt < (opts.timed || 1) && 1 + tt * 3 < ferries.length; tt++) {
+          ferries[1 + tt * 3].timeLimit = (opts.timeBase || 4) + Math.floor(rng() * 3);
+        }
       }
 
       var level = {
         id: opts.id || 0, name: opts.name || 'Harbor',
-        rows: rows, cols: cols, berths: berths, holdSlots: holdSlots,
+        rows: rows, cols: cols, berths: berths, loopSlots: loopSlots,
         cars: cars, obstacles: obstacles, barriers: barriers, ferries: ferries,
         blurb: opts.blurb || '', chapter: opts.chapter || 1, parMoves: 0,
         generated: true, seed: String(seed)
@@ -439,26 +510,44 @@
       if (validateLevel(level).length) continue;
       var solved = solve(level);
       if (!solved.ok) continue;
+      if (solved.length < (opts.minMoves || 3) && difficulty > 0) continue;
+      if (solved.length > (opts.maxMoves || 16)) continue;
+      if (opts.needLoop || opts.needConvoy) {
+        var peak = loopPeak(level, solved.moves);
+        if (opts.needLoop && peak < 1) continue;
+        if (opts.needConvoy && peak < 2) continue;
+        var z = solve(Object.assign({}, level, { loopSlots: 0 }));
+        if (opts.needLoop && (z.ok || z.reason === 'cap')) continue;
+        /* the loop must matter at its real size too: one lane fewer must not be enough (when cap >= 2) */
+        if (opts.needFullLoop && loopSlots >= 2) {
+          var z1 = solve(Object.assign({}, level, { loopSlots: loopSlots - 1 }));
+          if (z1.ok || z1.reason === 'cap') continue;
+        }
+      }
+      if (opts.accept && !opts.accept(level, solved)) continue;
       level.parMoves = solved.length;
-      if (solved.length < 3 && difficulty > 0) continue;
-      if (solved.length > 16) continue;
       return level;
     }
     return null;
   }
 
-  function dailySeed(dateStr) { return 'ferryjam-daily-' + dateStr; }
+  function dailySeed(dateStr) { return 'harbor-daily-' + dateStr; }
 
+  /* Daily: tuned to the middle of the campaign curve (about levels 17-20): 10-12 moves, 4 colours,
+     two berths, a 2-car loop that is really needed (unsolvable with loop 0 and with loop 1). */
   function generateDaily(dateStr, difficulty) {
     var seed = dailySeed(dateStr);
-    var d = difficulty != null ? difficulty : 2;
-    var level = generateLevel(seed, {
-      id: 'daily', name: 'Daily Harbor', difficulty: d, withKey: d >= 3, tries: 120,
+    var base = {
+      id: 'daily', name: 'Daily Harbor', difficulty: 3, rows: 7, cols: 6, colors: 4, nCars: [10, 12], minMoves: 10, maxMoves: 14,
+      berths: 2, maxCap: 3, loopSlots: 2, needLoop: true, needConvoy: true, needFullLoop: true, tries: 90,
       blurb: "Today's puzzle. Same for everyone.", chapter: 0
-    });
+    };
+    if (difficulty != null && difficulty < 2) { base.nCars = [7, 9]; base.minMoves = 7; base.colors = 3; }
+    var level = generateLevel(seed, base);
+    if (!level) level = generateLevel(seed + '-b', Object.assign({}, base, { needFullLoop: false, tries: 120 }));
     if (!level) {
       level = generateLevel(seed + '-easy', {
-        id: 'daily', name: 'Daily Harbor', difficulty: 1, tries: 160, chapter: 0,
+        id: 'daily', name: 'Daily Harbor', difficulty: 1, tries: 200, chapter: 0, loopSlots: 2, needLoop: true,
         blurb: "Today's puzzle. Same for everyone."
       });
     }
@@ -468,9 +557,9 @@
   return {
     DIR: DIR, COLOR_LIST: COLOR_LIST,
     cellsOf: cellsOf, occupancy: occupancy, canExit: canExit, exitEdge: exitEdge,
-    isLocked: isLocked, activeBarriers: activeBarriers, validateLevel: validateLevel, init: init, holdCap: holdCap,
+    isLocked: isLocked, activeBarriers: activeBarriers, validateLevel: validateLevel, init: init, loopCap: loopCap,
     findFerry: findFerry, ferryAccepts: ferryAccepts, legalMoves: legalMoves,
-    apply: apply, addExtraSlot: addExtraSlot, solve: solve, hint: hint,
+    apply: apply, addLane: addLane, solve: solve, analyze: analyze, loopPeak: loopPeak, hint: hint,
     hash: hash, clone: clone, mulberry32: mulberry32, hashSeed: hashSeed,
     generateLevel: generateLevel, generateDaily: generateDaily, dailySeed: dailySeed
   };

@@ -1,7 +1,17 @@
-/* Ferry Jam UI v4 — studio-style harbor, road routing, daily loop, shop stubs, juice. */
+/* Game UI v6: harbor loop, top-down roads, no-teleport driving, daily loop, shop. Display name: js/brand.js */
 (function () {
   'use strict';
-  var KEY = 'ferryjam:v1';
+  var KEY = BRAND.storageKey;
+  /* migrate saves written under an older name (BRAND.legacyStorageKeys) once, then drop the old key */
+  try {
+    if (!localStorage.getItem(KEY)) {
+      (BRAND.legacyStorageKeys || []).some(function (k) {
+        var old = localStorage.getItem(k);
+        if (old) { localStorage.setItem(KEY, old); localStorage.removeItem(k); return true; }
+        return false;
+      });
+    }
+  } catch (e) {}
   var ECO = Economy.ECONOMY || Economy;
   var view = document.getElementById('view');
   var modalRoot = document.getElementById('modal-root');
@@ -21,7 +31,7 @@
   function defaultSave() {
     return {
       tickets: ECO.welcomeGift, welcomed: true, stars: {}, unlocked: 1, cleared: {},
-      noAds: false, starterBought: false, dockTokens: 0, hintTokens: 3, bayTokens: 2,
+      noAds: false, starterBought: false, dockTokens: 0, hintTokens: 3, laneTokens: 2,
       adsToday: { date: utcToday(), count: 0 },
       levelsSinceInterstitial: 0, seenHelp: false, seenTutorial: false,
       mutedSfx: false, mutedBgm: false,
@@ -46,6 +56,7 @@
       s.login = Object.assign({ last: null, day: 0, claimed: false }, s.login || {});
       s.quests = Object.assign({ date: null, items: [] }, s.quests || {});
       s.stats = Object.assign({ ferries: 0, combos: 0 }, s.stats || {});
+      if (s.bayTokens != null) { s.laneTokens = (s.laneTokens || 0) + s.bayTokens; delete s.bayTokens; } /* v5 saves */
       return s;
     } catch (e) { return defaultSave(); }
   }
@@ -167,7 +178,7 @@
     for (var i = 0; i < 3; i++) boxes += i < stars ? '⭐' : '☆';
     save.daily = {
       date: d, done: true, stars: stars, moves: moves,
-      result: 'Ferry Jam Daily ' + d + '\n' + boxes + '  ' + moves + ' moves\n🔥 Streak: ' + st.count + '\nhttps://jonidge.com/play/ferry-jam/'
+      result: BRAND.name + ' Daily ' + d + '\n' + boxes + '  ' + moves + ' moves\n🔥 Streak: ' + st.count
     };
     persist();
   }
@@ -181,6 +192,7 @@
   /* ---------------- screens ---------------- */
   function render() {
     ensureDailyMeta();
+    if (screen !== 'play') { var fll = document.getElementById('fly-layer'); if (fll) fll.innerHTML = ''; }
     if (screen === 'home') renderHome();
     else if (screen === 'levels') renderLevels();
     else if (screen === 'help') renderHelp();
@@ -191,8 +203,7 @@
     showBanner(play && play.mode === 'daily' && screen === 'play' ? 'daily' : screen);
   }
   function sceneBits() {
-    return '<div class="sky-bits"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>' +
-      '<div class="island i1"></div><div class="island i2"></div></div>';
+    return '<div class="sky-bits"><div class="sparkles"></div><div class="waves"></div></div>';
   }
   function topbar(title, back) {
     return '<div class="topbar">' + backBtn(back || 'home') + '<h2>' + title + '</h2>' + coinChip(true) + '</div>';
@@ -204,11 +215,12 @@
     var dailyDone = save.daily.done && save.daily.date === utcToday();
     view.innerHTML =
       '<div class="home">' + sceneBits() +
+        '<div class="home-palm l">' + Art.palmSVG() + '</div><div class="home-palm r">' + Art.palmSVG(true) + '</div>' +
         '<div class="home-hud">' + coinChip(true) + '<span class="grow"></span>' + streakBadge() + gearBtn() + '</div>' +
         '<div class="home-hero">' +
           '<div class="logo-wrap">' + Art.logoSVG() + '</div>' +
-          '<h1 class="wordmark">Ferry <span>Jam</span></h1>' +
-          '<p class="tagline">Match colors · Fill the ferry · Clear the lot</p>' +
+          '<h1 class="wordmark' + (BRAND.name.length > 11 ? ' long' : '') + '">' + BRAND.split[0] + (BRAND.split[1] ? ' <span>' + BRAND.split[1] + '</span>' : '') + '</h1>' +
+          '<p class="tagline">' + BRAND.tagline + '</p>' +
         '</div>' +
         '<div class="home-actions">' +
           '<button type="button" class="btn mega block" data-act="play-next"><span class="mega-sub">Level ' + next + '</span>' + Art.icon('play', '#fff') + ' Play</button>' +
@@ -228,23 +240,22 @@
           '</div>' +
           '<button type="button" class="link-btn" data-go="help">' + Art.icon('help') + ' How to play</button>' +
         '</div>' +
-        '<div class="home-sea"><div class="sparkles"></div><div class="home-boat">' +
-          Art.ferrySVG({ color: 'blue', capacity: 2 }) + '</div>' +
-          '<div class="home-palm l">' + Art.palmSVG() + '</div><div class="home-palm r">' + Art.palmSVG(true) + '</div>' +
+        '<div class="home-sea"><div class="home-boat">' + Art.loadedFerrySVG({ color: 'blue', capacity: 2 }, ['blue', 'blue']) + '</div>' +
+          '<div class="home-boat b2">' + Art.loadedFerrySVG({ color: 'yellow', capacity: 1 }, ['yellow']) + '</div>' +
         '</div>' +
       '</div>';
   }
 
   function renderLevels() {
     var chapters = (typeof CHAPTERS !== 'undefined' && CHAPTERS) || [{ id: 1, name: 'Harbor', start: 1, end: LEVELS.length }];
-    var html = '';
+    var html = '', nextId = nextPlayable();
     chapters.forEach(function (ch) {
       var got = 0, max = 0;
       LEVELS.forEach(function (lv) { if (lv.id >= ch.start && lv.id <= ch.end) { max += 3; got += save.stars[lv.id] || 0; } });
       html += '<div class="chapter-head"><span class="ch-no">Chapter ' + ch.id + '</span><b>' + ch.name + '</b><span class="ch-stars">' + Art.icon('star') + got + '/' + max + '</span></div>';
       LEVELS.filter(function (lv) { return lv.id >= ch.start && lv.id <= ch.end; }).forEach(function (lv) {
         var open = isUnlocked(lv.id);
-        var isNext = open && !save.cleared[lv.id];
+        var isNext = open && lv.id === nextId;
         html += '<button type="button" class="lvl' + (open ? '' : ' locked') + (isNext ? ' next' : '') + '" ' +
           (open ? 'data-level="' + lv.id + '"' : 'disabled') + '>' +
           (open ? '<div class="num">' + lv.id + '</div>' : '<div class="lock-ico">' + Art.icon('lock') + '</div>') +
@@ -261,15 +272,15 @@
         '<div class="help-list">' +
         '<div class="help-card">' + mini('red') + '<div><h3>1. Tap a clear car</h3><p>A car can leave only if the road ahead is empty, all the way to the edge of the lot.</p></div></div>' +
         '<div class="help-card">' + mini('blue', 'E') + '<div><h3>2. Drive the road</h3><p>Cars never fall off the map. They drive the ring road down to the pier, then take the ramp.</p></div></div>' +
-        '<div class="help-card"><span class="help-art wide">' + Art.ferrySVG({ color: 'yellow', capacity: 2 }) + '</span><div><h3>3. Match the boarding ferry</h3><p>Only a docked ferry loads, and only its own color. Full ferries sail and the NEXT ferry docks.</p></div></div>' +
-        '<div class="help-card">' + mini('green', 'E') + '<div><h3>4. Waiting bays</h3><p>Wrong color? The car parks in a numbered bay until its ferry docks. All bays full means a jam.</p></div></div>' +
+        '<div class="help-card"><span class="help-art wide">' + Art.loadedFerrySVG({ color: 'yellow', capacity: 2 }, ['yellow']) + '</span><div><h3>3. Match the boarding ferry</h3><p>Only a docked ferry loads, and only its own color. Full ferries sail and the NEXT ferry docks.</p></div></div>' +
+        '<div class="help-card">' + mini('green', 'E') + '<div><h3>4. The loop road</h3><p>No ferry for that colour yet? The car circles the loop road. It is one lane with no overtaking, so only the lead car can turn off to the pier. A full loop means a road jam.</p></div></div>' +
         '<div class="help-card"><span class="help-art">' + Art.gateSVG() + '</span><div><h3>5. Specials</h3><p>Keys unlock cars, gates block lanes, some ferries take small cars only, some leave on a timer.</p></div></div>' +
         '</div>' +
         '<button type="button" class="btn mega block" data-act="start-play">Got it</button>' +
       '</div>';
   }
 
-  function priceOf(p) { return Economy.formatPrice(p.priceUSD, currency); }
+  function priceOf(p) { var sp = window.IAP && IAP.priceOf && IAP.priceOf(p.id); return sp || Economy.formatPrice(p.priceUSD, currency); }
   function renderShop() {
     var P = function (id) { return Economy.product(id); };
     var packs = ['tickets_100', 'tickets_550', 'tickets_1200', 'tickets_2500'].map(function (id, i) {
@@ -306,7 +317,7 @@
             '<div class="pack skin"><div class="pack-art">' + Art.ferrySVG({ color: 'green', capacity: 2 }, { stripe: true }) + '</div><div class="pack-amt">Stripe livery</div>' +
               '<button type="button" class="btn green sm block" data-buy="skin_ferry_stripe">' + priceOf(stripe) + '</button></div>' +
           '</div>' +
-          '<p class="fine">Placeholder prices only. Nothing is billed. Contact jonidge@yahoo.com.</p>' +
+          '<p class="fine">Placeholder prices only. Nothing is billed. Contact ' + BRAND.email + '.</p>' +
         '</div>' +
       '</div>';
   }
@@ -400,14 +411,22 @@
   }
 
   /* ---------------- play ---------------- */
+  /* v5: one top-down camera. The road network is drawn from measured geometry into one SVG,
+     and cars drive the very same curves (turtle paths) from parking spot to ferry deck. */
+  var ROADW = 30;
+  var PI = Math.PI;
+
   function startLevel(id, mode) {
     var lv = mode === 'daily' ? todaysDaily() : levelById(id);
     if (!lv) { toast('Could not load that harbor'); return; }
     if (mode !== 'daily' && !isUnlocked(id)) return;
+    cancelFlights();
+    var st = Engine.init(lv);
     play = {
-      level: lv, state: Engine.init(lv), history: [], mode: mode || 'campaign',
+      level: lv, state: st, view: Engine.clone(st), history: [], mode: mode || 'campaign',
       freeUndos: ECO.freeUndosPerLevel || 3, doubled: false, tutorialStep: 0,
-      shownDocked: {}, intro: true
+      shownDocked: {}, intro: true, berthCount: Math.max(1, st.docked.length),
+      berthOf: {}, cruise: {}, hidden: {}, flights: [], epoch: 0, ended: false
     };
     moveQueue = [];
     busy = false;
@@ -421,6 +440,18 @@
     }
     return Math.min(save.unlocked || 1, LEVELS[LEVELS.length - 1].id);
   }
+  function resetVisual() {
+    if (!play) return;
+    cancelFlights();
+    play.hidden = {}; play.berthOf = {}; play.cruise = {}; play.ended = false;
+    play.view = Engine.clone(play.state);
+  }
+  function syncView() {
+    if (!play) return;
+    play.view = Engine.clone(play.state);
+  }
+  function idsOf(list) { return (list || []).map(function (x) { return x.id; }).join(','); }
+  function hasId(list, id) { return (list || []).some(function (x) { return x.id === id; }); }
 
   function carPos(car) {
     var cells = Engine.cellsOf(car);
@@ -432,18 +463,51 @@
     var badges = '';
     if (car.locked) badges += '<span class="badge">' + Art.lockBadge() + '</span>';
     if (car.isKey) badges += '<span class="badge">' + Art.keyBadge() + '</span>';
-    var locked = play && Engine.isLocked(car, play.state);
+    var locked = play && Engine.isLocked(car, play.view);
     return '<button type="button" class="car' + (locked ? ' locked' : '') + '" data-car="' + car.id + '" style="grid-row:' + (p.r0 + 1) + ' / ' + (p.r1 + 2) +
       ';grid-column:' + (p.c0 + 1) + ' / ' + (p.c1 + 2) + '" aria-label="' + car.color + ' car">' +
       Art.carSVG(car, { dir: car.dir }) + badges + '</button>';
   }
-  function deckCarHtml(car, dir) { return Art.carSVG(car, { dir: dir || 'E' }); }
+  function deckCarHtml(car, dir) { return Art.carSVG(car, { dir: dir || 'S' }); }
+
+  function assignBerths(V) {
+    var n = play.berthCount, used = {}, map = {}, out = [], b;
+    for (b = 0; b < n; b++) out.push(null);
+    V.docked.forEach(function (f) {
+      var k = play.berthOf[f.id];
+      if (k != null && k < n && !used[k]) { map[f.id] = k; used[k] = true; }
+    });
+    V.docked.forEach(function (f) {
+      if (map[f.id] != null) return;
+      for (var k = 0; k < n; k++) if (!used[k]) { map[f.id] = k; used[k] = true; break; }
+    });
+    V.docked.forEach(function (f) { if (map[f.id] != null) out[map[f.id]] = f; });
+    play.berthOf = map;
+    return out;
+  }
+  /* loop sign: capacity pips in convoy order, lead car first */
+  function loopSignInner() {
+    var V = play.view, cap = Engine.loopCap(play.state), pips = '';
+    var n = Math.max(cap, V.loop.length);
+    for (var k = 0; k < n; k++) {
+      var c = V.loop[k];
+      if (c) pips += '<i class="lpip on' + (play.hidden[c.id] ? ' incoming' : '') + (k === 0 ? ' lead' : '') + '" style="--pc:' + pal(c.color).fill + '"></i>';
+      else pips += '<i class="lpip"></i>';
+    }
+    return '<span class="loop-ico">' + Art.icon('loop', '#fff') + '</span><span class="loop-txt"><b>LOOP</b><small>' + V.loop.length + '/' + cap + '</small></span><span class="lpips">' + pips + '</span>';
+  }
+  function updateLoopSign() {
+    var el = document.getElementById('loop-sign');
+    if (el && play) el.innerHTML = loopSignInner();
+  }
+  function visibleLoaded(f) { return (f.cargo || []).filter(function (c) { return !play.hidden[c.id]; }).length; }
 
   function ferryHtml(f, cls) {
     var slots = Art.ferrySlots(f.capacity);
     var slotHtml = (f.cargo || []).map(function (c, i) {
       var s = slots[i];
-      return '<div class="fslot" style="left:' + s.x + '%;top:' + s.y + '%;width:' + s.w + '%;height:' + s.h + '%">' + deckCarHtml(c, 'E') + '</div>';
+      if (!s) return '';
+      return '<div class="fslot' + (play.hidden[c.id] ? ' pending' : '') + '" data-cid="' + c.id + '" style="left:' + s.x + '%;top:' + s.y + '%;width:' + s.w + '%;height:' + s.h + '%">' + deckCarHtml(c, 'S') + '</div>';
     }).join('');
     var badges = '';
     if (f.maxLen) badges += '<span class="ferry-badge small-only">Cars only</span>';
@@ -452,16 +516,23 @@
       '<div class="ferry-art">' + Art.ferrySVG(f, { stripe: save.skins.ferry === 'stripe' }) + '</div>' +
       '<div class="ferry-slots">' + slotHtml + '</div></div>';
   }
+  function signInner(f) {
+    var pips = '', n = visibleLoaded(f);
+    for (var k = 0; k < f.capacity; k++) pips += '<i class="pip' + (k < n ? ' on' : '') + '"></i>';
+    return '<span class="dotc"></span>BOARDING <b>' + n + '/' + f.capacity + '</b><span class="cap-pips">' + pips + '</span>';
+  }
   function powerBtn(act, cls, ico, label, count) {
     return '<button type="button" class="power ' + cls + '" data-act="' + act + '"><span class="orb">' + ico + '</span>' +
       '<span class="cnt' + (count > 0 ? '' : ' plus') + '">' + (count > 0 ? count : '+') + '</span><b>' + label + '</b></button>';
   }
 
   function renderPlay() {
-    var lv = play.level, st = play.state;
+    if (screen !== 'play' || !play) return;
+    if (!busy) syncView();
+    var lv = play.level, V = play.view;
     var rows = lv.rows, cols = lv.cols;
     var cells = '';
-    var gates = Engine.activeBarriers ? Engine.activeBarriers(lv, st) : (lv.barriers || []);
+    var gates = Engine.activeBarriers ? Engine.activeBarriers(lv, V) : (lv.barriers || []);
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
         var obs = (lv.obstacles || []).some(function (o) { return o.r === r && o.c === c; });
@@ -471,34 +542,34 @@
           (gate ? '<div class="gate">' + Art.gateSVG() + '</div>' : '') + '</div>';
       }
     }
-    var cars = st.cars.map(carHtml).join('');
-    var cap = Engine.holdCap(st);
-    var bays = '';
-    for (var i = 0; i < cap; i++) {
-      var held = st.hold[i];
-      bays += '<div class="bay' + (held ? ' full' : '') + '" data-bay="' + i + '"><span class="wp" data-wp="bay-' + i + '"></span>' +
-        (held ? deckCarHtml(held, 'E') : '<span class="bay-empty"><i>' + (i + 1) + '</i>' + Art.icon('dock', '#ffffffb0') + '</span>') + '</div>';
-    }
-    var ramps = st.docked.map(function (f, i) {
-      return '<div class="ramp-col"><div class="ramp" data-ramp="' + i + '"><span class="wp" data-wp="ramp-' + i + '"></span></div></div>';
-    }).join('');
+    var cars = V.cars.map(carHtml).join('');
+    var berthList = assignBerths(V);
     var shown = play.shownDocked || {};
-    var berths = st.docked.map(function (f, i) {
+    var berths = berthList.map(function (f, i) {
+      if (!f) return '<div class="berth empty" data-berth="' + i + '"><div class="berth-sign">' + (V.queue.length ? 'Next ferry coming' : 'All ferries sailed') + '</div></div>';
       var p = pal(f.color);
-      var pips = '';
-      for (var k = 0; k < f.capacity; k++) pips += '<i class="pip' + (k < f.loaded ? ' on' : '') + '"></i>';
       return '<div class="berth boarding" data-berth="' + i + '" style="--fc:' + p.fill + '">' +
-        '<div class="berth-sign"><span class="dotc"></span>BOARDING <b>' + f.loaded + '/' + f.capacity + '</b><span class="cap-pips">' + pips + '</span></div>' +
-        ferryHtml(f, shown[f.id] ? '' : 'arrive') + '<span class="wp" data-wp="ferry-' + i + '"></span></div>';
-    }).join('') || '<div class="berth empty"><div class="berth-sign">All ferries sailed</div></div>';
+        ferryHtml(f, shown[f.id] ? '' : 'arrive') +
+        '<div class="berth-sign" data-sign="' + f.id + '">' + signInner(f) + '</div></div>';
+    }).join('');
     play.shownDocked = {};
-    st.docked.forEach(function (f) { play.shownDocked[f.id] = true; });
-    var q = st.queue.map(function (f, i) {
+    V.docked.forEach(function (f) { play.shownDocked[f.id] = true; });
+    var ramps = berthList.map(function (f, i) { return f ? '<div class="ramp" data-ramp="' + i + '"></div>' : ''; }).join('');
+    /* the queue always fits: NEXT + as many THEN chips as the width allows, then a "+N" chip with colour dots */
+    var qAvail = Math.min(window.innerWidth || 390, 430) - 24;
+    var qFit = Math.max(2, 1 + Math.floor((qAvail - 80 - 10 - 58) / 78));
+    var qShow = V.queue.length > qFit ? qFit - 1 : V.queue.length;
+    var qMore = V.queue.slice(qShow);
+    var q = V.queue.slice(0, qShow).map(function (f, i) {
       var p = pal(f.color);
       return '<div class="qferry" data-qid="' + f.id + '" title="' + p.name + '" style="--d:' + (i * 0.4) + 's">' +
         '<span class="next-tag" style="--fc:' + p.fill + '">' + (i === 0 ? 'NEXT' : 'THEN') + '</span>' +
         Art.ferrySVG(f, { stripe: save.skins.ferry === 'stripe' }) + '<span class="qcap">' + f.capacity + '</span></div>';
     }).join('');
+    if (qMore.length) {
+      q += '<div class="qmore" title="' + qMore.length + ' more ferries">+' + qMore.length + '<span class="qdots">' +
+        qMore.slice(0, 6).map(function (f) { return '<i style="background:' + pal(f.color).fill + '"></i>'; }).join('') + '</span></div>';
+    }
     var title = play.mode === 'daily' ? 'DAILY' : ('LEVEL ' + lv.id);
     view.innerHTML =
       '<div class="play">' +
@@ -507,32 +578,26 @@
           coinChip(true) + '<span class="grow"></span>' + gearBtn() + streakBadge() +
         '</div>' +
         '<div class="stage" id="stage">' +
+          '<svg class="roads" id="roads" aria-hidden="true"></svg>' +
           '<div class="yard" id="yard">' +
             '<div class="deco palm-l">' + Art.palmSVG() + '</div>' +
             '<div class="deco palm-r">' + Art.palmSVG(true) + '</div>' +
-            '<div class="ring" id="ring">' +
-              '<div class="road road-n"><span class="wp" data-wp="N"></span></div>' +
-              '<div class="yard-mid">' +
-                '<div class="road road-w"><span class="wp" data-wp="W"></span></div>' +
-                '<div class="lot" id="lot" style="grid-template-rows:repeat(' + rows + ',1fr);grid-template-columns:repeat(' + cols + ',1fr)">' + cells + cars + '</div>' +
-                '<div class="road road-e"><span class="wp" data-wp="E"></span></div>' +
-              '</div>' +
-              '<div class="road road-s"><span class="wp" data-wp="S"></span></div>' +
-              '<div class="deco cone">' + Art.coneSVG() + '</div>' +
-            '</div>' +
-            '<div class="deco bed-l">' + Art.flowerBedSVG() + '</div>' +
             '<div class="deco rock-r">' + Art.rockSVG() + '</div>' +
+            '<div class="ring" id="ring">' +
+              '<div class="road road-n"></div>' +
+              '<div class="yard-mid">' +
+                '<div class="road road-w"></div>' +
+                '<div class="lot" id="lot" style="grid-template-rows:repeat(' + rows + ',1fr);grid-template-columns:repeat(' + cols + ',1fr)">' + cells + cars + '</div>' +
+                '<div class="road road-e"></div>' +
+              '</div>' +
+              '<div class="road road-s"></div>' +
+            '</div>' +
           '</div>' +
-          '<div class="dock-row" id="dock-row">' +
-            '<div class="bay-block" id="bay-block"><div class="bay-label"><span>Waiting</span><span>bays</span></div><div class="waiting-bays">' + bays + '</div></div>' +
-            '<div class="neck" id="neck"><span class="wp" data-wp="NECK"></span><i class="curb l"></i><i class="curb r"></i></div>' +
-          '</div>' +
-          '<div class="pier">' +
-            '<span class="wp pier-wp" data-wp="PIER"></span>' +
-            '<div class="posts"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
-          '</div>' +
-          '<div class="ramps">' + ramps + '</div>' +
-          '<div class="berths">' + berths + '</div>' +
+          '<div class="dock-row" id="dock-row"><div class="deco bed-l">' + Art.flowerBedSVG() + '</div><div class="deco cone">' + Art.coneSVG() + '</div></div>' +
+          '<div class="pier" id="pier"><div class="posts">' + new Array(11).join('<i>' + Art.bollardSVG() + '</i>') + '</div></div>' +
+          '<div class="berths" id="berths">' + berths + '</div>' +
+          '<div class="ramps" id="ramps">' + ramps + '</div>' +
+          '<div class="loop-sign" id="loop-sign">' + loopSignInner() + '</div>' +
           '<div class="water"><div class="sparkles"></div><div class="waves"></div>' +
             '<div class="queue-row">' + (q || '<span class="q-empty">No more ferries in the queue</span>') + '</div>' +
           '</div>' +
@@ -540,10 +605,12 @@
         '<div class="powerbar">' +
           powerBtn('undo', 'undo', Art.icon('undo', '#fff'), 'Undo', play.freeUndos) +
           powerBtn('hint', 'hint', Art.icon('hint'), 'Hint', save.hintTokens || 0) +
-          powerBtn('extra-bay', 'xbay', Art.icon('dock', '#fff'), 'Extra bay', save.bayTokens || 0) +
+          powerBtn('loop-lane', 'lane', Art.icon('loopPlus', '#fff'), 'Loop +1', save.laneTokens || 0) +
         '</div>' +
       '</div>';
     fitBoard();
+    layoutHarbor();
+    syncCruisers();
     if (play.intro) { play.intro = false; if (lv.blurb) introTip(lv.blurb); }
     maybeTutorial();
   }
@@ -551,137 +618,382 @@
   function fitBoard() {
     var yard = document.getElementById('yard'), ring = document.getElementById('ring'), lot = document.getElementById('lot');
     if (!yard || !ring || !lot || !play) return;
-    var lv = play.level;
-    var W = yard.clientWidth - 20, H = yard.clientHeight - 22;
-    var cell = Math.floor(Math.min((W - 2 * ROAD) / lv.cols, (H - 2 * ROAD) / lv.rows, 64));
-    cell = Math.max(28, cell);
+    var lv = play.level, R = ROADW;
+    var W = yard.clientWidth - 14, H = yard.clientHeight - 8;
+    /* short screens with tall lots: thin the ring road before the cells get too small */
+    if ((H - 2 * R) / lv.rows < 22) R = Math.max(16, Math.min(ROADW, Math.floor((H - 22 * lv.rows) / 2)));
+    play.roadW = R;
+    var cell = Math.floor(Math.min((W - 2 * R) / lv.cols, (H - 2 * R) / lv.rows, 66));
+    cell = Math.max(18, cell); /* short phones + 7-row levels: shrink cells instead of sliding the lot under the HUD */
     lot.style.width = (cell * lv.cols) + 'px';
     lot.style.height = (cell * lv.rows) + 'px';
-    ring.style.width = (cell * lv.cols + 2 * ROAD) + 'px';
+    ring.style.width = (cell * lv.cols + 2 * R) + 'px';
+    ring.style.setProperty('--road', R + 'px');
+    lot.style.borderRadius = Math.max(2, Math.round(R * 0.8) - R / 2) + 'px';
     play.cell = cell;
-    var stage = document.getElementById('stage'), neck = document.getElementById('neck'), bb = document.getElementById('bay-block');
-    if (stage && neck) {
-      var sr = stage.getBoundingClientRect(), rr = ring.getBoundingClientRect();
-      var nx = rr.right - sr.left - ROAD / 2;
-      var nw = 30;
-      neck.style.left = (nx - nw / 2) + 'px';
-      neck.style.width = nw + 'px';
-      if (bb) bb.style.right = (sr.width - (nx - nw / 2) + 6) + 'px';
+  }
+  window.addEventListener('resize', function () {
+    if (screen === 'play' && play && !busy && !(play.flights && play.flights.length)) renderPlay();
+  });
+
+  /* ---------------- harbor geometry + road network ---------------- */
+  function hermite(p0, h0, p3, h3) {
+    var d = Math.hypot(p3.x - p0.x, p3.y - p0.y), L = d * 0.45;
+    return {
+      c1: { x: p0.x + Math.cos(h0) * L, y: p0.y + Math.sin(h0) * L },
+      c2: { x: p3.x - Math.cos(h3) * L, y: p3.y - Math.sin(h3) * L }
+    };
+  }
+  function f1(n) { return Math.round(n * 10) / 10; }
+  function P(x, y) { return f1(x) + ',' + f1(y); }
+
+  function layoutHarbor() {
+    var stage = document.getElementById('stage');
+    if (!stage || !play) return;
+    var sr = stage.getBoundingClientRect();
+    function rel(el) {
+      var r = el.getBoundingClientRect();
+      return { l: r.left - sr.left, t: r.top - sr.top, r: r.right - sr.left, b: r.bottom - sr.top, w: r.width, h: r.height };
     }
-  }
-  window.addEventListener('resize', function () { if (screen === 'play') fitBoard(); });
+    var R = play.roadW || ROADW, W = sr.width, H = sr.height;
+    var ring = rel(document.getElementById('ring')), pier = rel(document.getElementById('pier'));
+    var g = { W: W, H: H, R: R };
+    g.xl = ring.l + R / 2; g.xr = ring.r - R / 2; g.yT = ring.t + R / 2; g.yB = ring.b - R / 2;
+    g.rc = Math.round(R * 0.8);
+    g.Py = pier.t + pier.h / 2; g.pierBottom = pier.b;
+    g.rr = Math.round(R * 0.9);
+    g.xw = Math.min(8 + R / 2, g.xl); g.xe = Math.max(W - 8 - R / 2, g.xr);
+    g.yLeg = g.yB + g.rc;
 
-  function introTip(text) {
-    var stage = document.getElementById('stage');
-    if (!stage) return;
-    var n = document.createElement('div');
-    n.className = 'intro-tip';
-    n.textContent = text;
-    stage.appendChild(n);
-    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 3600);
+    /* loop sign sits on the quay inside the road loop; deco fills the sand either side of it */
+    var yE = g.Py - R / 2;
+    var innerL = g.xl + R / 2 + 8, innerR = g.xr - R / 2 - 8;
+    var zoneT = g.yB + R / 2 + 6, zoneB = yE - 6;
+    var ls = document.getElementById('loop-sign');
+    var lsW = Math.min(innerR - innerL, ls.offsetWidth || 150), lsH = ls.offsetHeight || 34;
+    var lsL = (innerL + innerR) / 2 - lsW / 2;
+    var lsT = Math.max(zoneT - 2, (zoneT + zoneB) / 2 - lsH / 2);
+    ls.style.left = lsL + 'px'; ls.style.top = lsT + 'px'; ls.style.maxWidth = (innerR - innerL) + 'px';
+    var dr = rel(document.getElementById('dock-row'));
+    [['.bed-l', innerL, lsL - 6, 58, 26], ['.cone', lsL + lsW + 6, innerR, 20, 20]].forEach(function (d) {
+      var el = stage.querySelector('#dock-row ' + d[0]); if (!el) return;
+      var room = d[2] - d[1], hRoom = zoneB - zoneT;
+      if (room < d[3] * 0.6 || hRoom < d[4] * 0.6) { el.style.display = 'none'; return; }
+      var k = Math.min(1, room / d[3], hRoom / d[4]);
+      var w = d[3] * k, h = d[4] * k;
+      el.style.display = ''; el.style.right = 'auto'; el.style.bottom = 'auto';
+      el.style.width = w + 'px'; el.style.height = h + 'px';
+      el.style.left = ((d[1] + d[2]) / 2 - w / 2 - dr.l) + 'px';
+      el.style.top = ((zoneT + zoneB) / 2 - h / 2 - dr.t) + 'px';
+    });
+    g.loop = buildLoop(g);
+
+    /* ferries + ramps (measured from the berth, which never animates) */
+    g.berths = [];
+    var F = Art.FERRY;
+    Array.prototype.forEach.call(stage.querySelectorAll('.berth'), function (el) {
+      var i = Number(el.getAttribute('data-berth'));
+      var fe = el.querySelector('.ferry');
+      if (!fe) { g.berths[i] = null; return; }
+      var b = rel(el);
+      var fw = b.w, fh = fw * F.vh / F.vw;
+      var fid = fe.getAttribute('data-ferry');
+      var f = play.view.docked.filter(function (x) { return x.id === fid; })[0];
+      var slots = Art.ferrySlots(f ? f.capacity : 1).map(function (s) {
+        return { cx: b.l + (s.x + s.w / 2) / 100 * fw, cy: b.t + (s.y + s.h / 2) / 100 * fh, w: s.w / 100 * fw, h: s.h / 100 * fh };
+      });
+      g.berths[i] = { id: fid, x: b.l, y: b.t, w: fw, h: fh, rampX: b.l + F.rampX * fw, rampW: Math.max(R - 2, F.rampWf * fw), deckTop: b.t + F.deckTop * fh, slots: slots };
+    });
+    Array.prototype.forEach.call(stage.querySelectorAll('.ramp'), function (el) {
+      var bg = g.berths[Number(el.getAttribute('data-ramp'))];
+      if (!bg) return;
+      el.style.left = (bg.rampX - bg.rampW / 2) + 'px';
+      el.style.width = bg.rampW + 'px';
+      el.style.top = (g.pierBottom - 4) + 'px';
+      el.style.height = Math.max(10, bg.deckTop - g.pierBottom + 10) + 'px';
+    });
+    play.geo = g;
+    drawRoads(g);
   }
 
-  function maybeTutorial() {
-    if (!play || play.mode === 'daily' || save.seenTutorial) return;
-    var stage = document.getElementById('stage');
-    if (!stage) return;
-    var legal = Engine.legalMoves(play.level, play.state);
-    var step = play.tutorialStep || 0;
-    var text = [
-      'Tap a car that can drive out. The road ahead must be clear.',
-      'Cars follow the road to the pier and board the ferry of their color.',
-      'Wrong color? It parks in a waiting bay until its ferry docks.'
-    ][Math.min(step, 2)];
-    var tutor = document.createElement('div');
-    tutor.className = 'tutor';
-    tutor.innerHTML = '<div class="bubble">' + text + '<div><button type="button" class="btn sm" data-act="tutor-next">Got it</button></div></div>';
-    if (step === 0 && legal[0]) {
-      var car = stage.querySelector('[data-car="' + legal[0] + '"]');
-      if (car) {
-        var sr = stage.getBoundingClientRect(), cr = car.getBoundingClientRect();
-        var hand = document.createElement('div');
-        hand.className = 'hand-wrap';
-        hand.innerHTML = Art.handSVG();
-        hand.style.left = (cr.left - sr.left + cr.width * 0.4) + 'px';
-        hand.style.top = (cr.top - sr.top + cr.height * 0.4) + 'px';
-        tutor.appendChild(hand);
+  function drawRoads(g) {
+    var svg = document.getElementById('roads');
+    if (!svg) return;
+    var R = g.R, rc = g.rc, rr = g.rr, f = 9;
+    var xl = g.xl, xr = g.xr, yT = g.yT, yB = g.yB, Py = g.Py;
+    var ring = 'M' + P(xl + rc, yT) + ' H' + f1(xr - rc) + ' A' + rc + ',' + rc + ' 0 0 1 ' + P(xr, yT + rc) + ' V' + f1(yB - rc) +
+      ' A' + rc + ',' + rc + ' 0 0 1 ' + P(xr - rc, yB) + ' H' + f1(xl + rc) + ' A' + rc + ',' + rc + ' 0 0 1 ' + P(xl, yB - rc) +
+      ' V' + f1(yT + rc) + ' A' + rc + ',' + rc + ' 0 0 1 ' + P(xl + rc, yT) + ' Z';
+    var hR = hermite({ x: xr, y: g.yLeg }, PI / 2, { x: g.xe, y: Py - rr }, PI / 2);
+    var hL = hermite({ x: xl, y: g.yLeg }, PI / 2, { x: g.xw, y: Py - rr }, PI / 2);
+    var legR = 'M' + P(xr, yB - rc) + ' V' + f1(g.yLeg) + ' C' + P(hR.c1.x, hR.c1.y) + ' ' + P(hR.c2.x, hR.c2.y) + ' ' + P(g.xe, Py - rr) +
+      ' A' + rr + ',' + rr + ' 0 0 1 ' + P(g.xe - rr, Py);
+    var legL = 'M' + P(xl, yB - rc) + ' V' + f1(g.yLeg) + ' C' + P(hL.c1.x, hL.c1.y) + ' ' + P(hL.c2.x, hL.c2.y) + ' ' + P(g.xw, Py - rr) +
+      ' A' + rr + ',' + rr + ' 0 0 0 ' + P(g.xw + rr, Py);
+    var forkR = 'M' + P(xr - rc - 4, yB) + ' H' + f1(xr - rc) + ' A' + rc + ',' + rc + ' 0 0 1 ' + P(xr, g.yLeg);
+    var forkL = 'M' + P(xl + rc + 4, yB) + ' H' + f1(xl + rc) + ' A' + rc + ',' + rc + ' 0 0 0 ' + P(xl, g.yLeg);
+    var pierRoad = 'M' + P(g.xw + rr, Py) + ' H' + f1(g.xe - rr);
+    var strokes = [ring, legR, legL, forkR, forkL, pierRoad];
+    /* branch shapes with curved fillets, so every junction is rounded */
+    var shapes = [];
+    var yS = Py + R / 2;
+    g.berths.forEach(function (b) {
+      if (!b) return;
+      var x0 = b.rampX - b.rampW / 2, x1 = b.rampX + b.rampW / 2, yb = g.pierBottom - 1;
+      shapes.push('M' + P(x0 - f, yS - 3) + ' V' + f1(yS) + ' A' + f + ',' + f + ' 0 0 1 ' + P(x0, yS + f) + ' V' + f1(yb) + ' H' + f1(x1) +
+        ' V' + f1(yS + f) + ' A' + f + ',' + f + ' 0 0 1 ' + P(x1 + f, yS) + ' V' + f1(yS - 3) + ' Z');
+    });
+    var marks = [ring, 'M' + P(xr, g.yLeg) + ' C' + P(hR.c1.x, hR.c1.y) + ' ' + P(hR.c2.x, hR.c2.y) + ' ' + P(g.xe, Py - rr) + ' A' + rr + ',' + rr + ' 0 0 1 ' + P(g.xe - rr, Py) + ' H' + f1(g.xw + rr) +
+      ' A' + rr + ',' + rr + ' 0 0 1 ' + P(g.xw, Py - rr) + ' C' + P(hL.c2.x, hL.c2.y) + ' ' + P(hL.c1.x, hL.c1.y) + ' ' + P(xl, g.yLeg)];
+    var all = strokes.join(' '); /* one path per layer, so translucent layers never double up at junctions */
+    function paths(list, attrs) { return list.map(function (d) { return '<path d="' + d + '" ' + attrs + '/>'; }).join(''); }
+    /* v6 road style: ink kerb, granite stone edge, slate asphalt, cream edge lines, mustard centre dashes,
+       and clockwise chevrons on the harbor loop so the one-way convoy reads at a glance */
+    var arrows = '';
+    if (g.loop && g.loop.total > 1) {
+      for (var ai = 0; ai < 10; ai++) {
+        var pa = loopAt(g.loop, (ai + 0.5) / 10), ca = Math.cos(pa.h), sa = Math.sin(pa.h), k = 4.5;
+        arrows += '<path d="M' + P(pa.x - ca * k - sa * k, pa.y - sa * k + ca * k) + ' L' + P(pa.x + ca * k, pa.y + sa * k) +
+          ' L' + P(pa.x - ca * k + sa * k, pa.y - sa * k - ca * k) + '"/>';
       }
     }
-    stage.appendChild(tutor);
+    var out =
+      '<g fill="none" stroke-linejoin="round">' +
+        paths([all], 'stroke="#0d2a3a" stroke-opacity=".28" stroke-width="' + (R + 9) + '" transform="translate(3,4)"') +
+        paths(strokes, 'stroke="#1F2B3D" stroke-width="' + (R + 7) + '"') +
+        paths(strokes, 'stroke="#D8CFBD" stroke-width="' + (R + 4) + '"') +
+      '</g>' +
+      paths(shapes, 'fill="#1F2B3D" stroke="#1F2B3D" stroke-width="7" stroke-linejoin="round"') +
+      paths(shapes, 'fill="#D8CFBD" stroke="#D8CFBD" stroke-width="4" stroke-linejoin="round"') +
+      paths(strokes, 'fill="none" stroke="#4A5262" stroke-width="' + R + '"') +
+      paths(shapes, 'fill="#4A5262"') +
+      '<g fill="none" stroke-linejoin="round">' +
+        paths([all], 'stroke="#E9E2D2" stroke-opacity=".55" stroke-width="' + (R - 5) + '"') +
+        paths([all], 'stroke="#4A5262" stroke-width="' + (R - 8) + '"') +
+      '</g>' +
+      '<g fill="none" stroke="#F2C766" stroke-width="2.2" stroke-dasharray="8 12" stroke-linecap="round">' + paths(marks, '') + '</g>' +
+      '<g fill="none" stroke="#F2C766" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".85">' + arrows + '</g>';
+    svg.setAttribute('viewBox', '0 0 ' + f1(g.W) + ' ' + f1(g.H));
+    svg.setAttribute('width', f1(g.W));
+    svg.setAttribute('height', f1(g.H));
+    svg.innerHTML = out;
   }
 
-  /* ---------------- motion + juice ---------------- */
-  function wp(name, stage) {
-    var el = stage.querySelector('[data-wp="' + name + '"]');
-    if (!el) return null;
-    var sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - sr.left, y: r.top + r.height / 2 - sr.top };
-  }
-  function buildPath(start, edge, destName, stage) {
-    var N = wp('N', stage), E = wp('E', stage), Wp = wp('W', stage), S = wp('S', stage);
-    var pts = [start];
-    if (edge === 'N') pts.push({ x: start.x, y: N.y }, { x: E.x, y: N.y }, { x: E.x, y: S.y });
-    else if (edge === 'E') pts.push({ x: E.x, y: start.y }, { x: E.x, y: S.y });
-    else if (edge === 'W') pts.push({ x: Wp.x, y: start.y }, { x: Wp.x, y: S.y });
-    else pts.push({ x: start.x, y: S.y });
-    pts.push(S);
-    var neck = wp('NECK', stage), pier = wp('PIER', stage);
-    if (neck) pts.push({ x: S.x, y: neck.y });
-    if (pier) pts.push({ x: S.x, y: pier.y });
-    if (destName.indexOf('ferry-') === 0) {
-      var ramp = wp('ramp-' + destName.split('-')[1], stage);
-      if (ramp) { pts.push({ x: ramp.x, y: pts[pts.length - 1].y }); pts.push(ramp); }
+  /* ---------------- turtle paths (the same curves the roads use) ---------------- */
+  function Turtle(x, y, h) { this.x = x; this.y = y; this.h = h; this.rev = false; this.pts = [{ x: x, y: y, rev: false }]; }
+  Turtle.prototype.push = function (x, y) { this.x = x; this.y = y; this.pts.push({ x: x, y: y, rev: this.rev }); };
+  Turtle.prototype.fwd = function (d) {
+    if (!(d > 0.5)) return this;
+    var n = Math.ceil(d / 6), x0 = this.x, y0 = this.y, cx = Math.cos(this.h), cy = Math.sin(this.h);
+    for (var i = 1; i <= n; i++) this.push(x0 + cx * d * i / n, y0 + cy * d * i / n);
+    return this;
+  };
+  Turtle.prototype.toX = function (x) { return this.fwd(Math.abs(x - this.x) * (Math.sign(Math.cos(this.h) * (x - this.x)) > 0 ? 1 : 0)); };
+  Turtle.prototype.toY = function (y) { return this.fwd(Math.abs(y - this.y) * (Math.sign(Math.sin(this.h) * (y - this.y)) > 0 ? 1 : 0)); };
+  Turtle.prototype.turn = function (r, dir) {
+    var cxx = this.x + r * Math.cos(this.h + dir * PI / 2), cyy = this.y + r * Math.sin(this.h + dir * PI / 2);
+    var a0 = Math.atan2(this.y - cyy, this.x - cxx), n = Math.max(4, Math.ceil(r * PI / 2 / 4));
+    for (var i = 1; i <= n; i++) {
+      var a = a0 + dir * (PI / 2) * i / n;
+      this.push(cxx + r * Math.cos(a), cyy + r * Math.sin(a));
     }
-    var dest = wp(destName, stage);
-    if (dest) {
-      if (destName.indexOf('bay-') === 0) pts.push({ x: dest.x, y: pts[pts.length - 1].y });
-      pts.push(dest);
+    this.h += dir * PI / 2;
+    return this;
+  };
+  Turtle.prototype.curveTo = function (x, y, h3) {
+    var p0 = { x: this.x, y: this.y }, p3 = { x: x, y: y }, c = hermite(p0, this.h, p3, h3);
+    var d = Math.hypot(x - p0.x, y - p0.y), n = Math.max(4, Math.ceil(d / 5));
+    for (var i = 1; i <= n; i++) {
+      var t = i / n, u = 1 - t;
+      this.push(u * u * u * p0.x + 3 * u * u * t * c.c1.x + 3 * u * t * t * c.c2.x + t * t * t * x,
+        u * u * u * p0.y + 3 * u * u * t * c.c1.y + 3 * u * t * t * c.c2.y + t * t * t * y);
     }
-    return pts.filter(function (p, i) { return i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 1; });
-  }
+    this.h = h3;
+    return this;
+  };
+  Turtle.prototype.length = function () {
+    var L = 0;
+    for (var i = 1; i < this.pts.length; i++) L += Math.hypot(this.pts[i].x - this.pts[i - 1].x, this.pts[i].y - this.pts[i - 1].y);
+    return L;
+  };
+  var HEAD = { N: -PI / 2, E: 0, S: PI / 2, W: PI };
 
-  function animatePath(flyer, pts, w, h, endScale, rot0) {
-    var segs = [], total = 0, i;
-    for (i = 1; i < pts.length; i++) {
-      var dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
-      var len = Math.hypot(dx, dy) || 1;
-      segs.push({ a: pts[i - 1], b: pts[i], len: len, ang: Math.atan2(dy, dx) * 180 / Math.PI + 90 });
-      total += len;
+  /* lot -> down the chosen side (R or L) of the ring, ending heading south at the top of that leg */
+  function routeLot(g, start, dir, side) {
+    var t = new Turtle(start.x, start.y, HEAD[dir]), rt = Math.min(g.R / 2, g.rc);
+    var xs = side === 'R' ? g.xr : g.xl, sgn = side === 'R' ? 1 : -1;
+    if (dir === 'N') {
+      t.toY(g.yT + rt).turn(rt, sgn); t.toX(xs - sgn * g.rc).turn(g.rc, sgn); t.toY(g.yLeg);
+    } else if (dir === 'E') {
+      t.toX(g.xr - rt).turn(rt, 1); t.toY(g.yLeg);
+    } else if (dir === 'W') {
+      t.toX(g.xl + rt).turn(rt, -1); t.toY(g.yLeg);
+    } else {
+      t.toY(g.yB - rt).turn(rt, -sgn); t.toX(xs - sgn * g.rc).turn(g.rc, sgn);
     }
-    if (!segs.length) return Promise.resolve();
-    var dur = Math.max(650, Math.min(1100, total * 1.1));
-    var frames = [], acc = 0, prevRot = rot0;
-    segs.forEach(function (s, k) {
-      var rot = s.ang;
-      while (rot - prevRot > 180) rot -= 360;
-      while (rot - prevRot < -180) rot += 360;
-      var sc1 = (k === segs.length - 1) ? (endScale || 1) : 1;
-      var o0 = acc / total;
-      acc += s.len;
-      frames.push({ offset: o0, transform: 'translate(' + (s.a.x - w / 2) + 'px,' + (s.a.y - h / 2) + 'px) rotate(' + rot + 'deg) scale(1)' });
-      frames.push({ offset: Math.min(1, acc / total), transform: 'translate(' + (s.b.x - w / 2) + 'px,' + (s.b.y - h / 2) + 'px) rotate(' + rot + 'deg) scale(' + sc1 + ')' });
-      prevRot = rot;
+    return t;
+  }
+  function legDown(t, g, side) {
+    if (side === 'R') { t.curveTo(g.xe, g.Py - g.rr, PI / 2); t.turn(g.rr, 1); }
+    else { t.curveTo(g.xw, g.Py - g.rr, PI / 2); t.turn(g.rr, -1); }
+    return t;
+  }
+  /* along the pier road and into a ramp (then onto the deck) */
+  function pierTo(t, g, side, target) {
+    var r = Math.min(14, g.R / 2 + 2), sgn = side === 'R' ? 1 : -1;
+    if (target.type === 'ramp') {
+      t.toX(target.x + sgn * r).turn(r, -sgn); t.markLen = t.length(); t.toY(target.deckTop + 4);
+      t.curveTo(target.slot.cx, target.slot.cy, PI / 2);
+    } else {
+      t.toX(target.x);
+    }
+    return t;
+  }
+  function routeFromLot(g, start, dir, target) {
+    var sides = dir === 'E' ? ['R'] : dir === 'W' ? ['L'] : ['R', 'L'];
+    var best = null;
+    sides.forEach(function (side) {
+      var t = pierTo(legDown(routeLot(g, start, dir, side), g, side), g, side, target);
+      var L = t.length();
+      if (!best || L < best.L) best = { t: t, L: L };
     });
-    frames[0].offset = 0;
-    frames[frames.length - 1].offset = 1;
-    var anim = flyer.animate(frames, { duration: dur, delay: 110, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' });
-    return anim.finished.catch(function () {});
+    return best.t;
+  }
+  /* ---------------- the harbor loop: cars circle the ring road nose to tail ---------------- */
+  /* u = 0 is the turn-off at the ring's bottom-right corner, where the leg drops to the pier.
+     Traffic on the loop runs clockwise, one lane, no overtaking. */
+  function buildLoop(g) {
+    var t = new Turtle(g.xr, g.yB - g.rc, PI / 2);
+    t.turn(g.rc, 1); t.toX(g.xl + g.rc); t.turn(g.rc, 1); t.toY(g.yT + g.rc);
+    t.turn(g.rc, 1); t.toX(g.xr - g.rc); t.turn(g.rc, 1); t.toY(g.yB - g.rc);
+    var pts = t.pts, cum = [0];
+    for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    return { pts: pts, cum: cum, total: cum[cum.length - 1] || 1 };
+  }
+  function cyc(u) { return ((u % 1) + 1) % 1; }
+  function loopAt(L, u) {
+    var s = cyc(u) * L.total, lo = 0, hi = L.cum.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (L.cum[m] <= s) lo = m; else hi = m; }
+    var a = L.pts[lo], b = L.pts[hi], seg = (L.cum[hi] - L.cum[lo]) || 1, k = (s - L.cum[lo]) / seg;
+    var h0 = Math.atan2(b.y - a.y, b.x - a.x);
+    var c = L.pts[Math.min(hi + 1, L.pts.length - 1)], h1 = hi + 1 < L.pts.length ? Math.atan2(c.y - b.y, c.x - b.x) : h0;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, h: angLerp(h0, h1, k * 0.5), i: hi };
+  }
+  function loopProject(L, x, y) {
+    var best = 0, bd = 1e9;
+    for (var i = 0; i < L.pts.length; i++) {
+      var d = Math.hypot(L.pts[i].x - x, L.pts[i].y - y);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return L.cum[best] / L.total;
+  }
+  /* lot -> straight out to the ring, then a right turn to join the loop traffic */
+  function routeJoin(g, start, dir) {
+    var t = new Turtle(start.x, start.y, HEAD[dir]), rt = Math.min(g.R / 2, g.rc);
+    if (dir === 'N') t.toY(g.yT + rt).turn(rt, 1);
+    else if (dir === 'E') t.toX(g.xr - rt).turn(rt, 1);
+    else if (dir === 'S') t.toY(g.yB - rt).turn(rt, 1);
+    else t.toX(g.xl + rt).turn(rt, 1);
+    t.fwd(g.R * 0.5);
+    return t;
+  }
+  /* lead car: carry on round the loop to the turn-off, down the leg, along the pier, up the ramp */
+  function routeFromLoop(g, u, target) {
+    var L = g.loop, p = loopAt(L, u), t = new Turtle(p.x, p.y, p.h);
+    for (var i = p.i; i < L.pts.length; i++) t.push(L.pts[i].x, L.pts[i].y);
+    t.h = PI / 2;
+    t.toY(g.yLeg);
+    legDown(t, g, 'R');
+    return pierTo(t, g, 'R', target);
+  }
+  var CRUISE_V = 58; /* px per second on the loop */
+  function cruiserEl(car) {
+    var cell = play.cell || 48, len = car.len || 1;
+    var el = document.createElement('div');
+    el.className = 'flyer cruiser';
+    el.style.width = cell + 'px';
+    el.style.height = (cell * len) + 'px';
+    el.setAttribute('data-cruiser', car.id);
+    el.innerHTML = '<div class="fl-sh">' + Art.carShadowSVG(car) + '</div><div class="fl-car">' + Art.carSVG(car, { dir: 'N', noShadow: true }) + '</div>';
+    flyLayer().appendChild(el);
+    return el;
+  }
+  function addCruiser(car, u) {
+    var old = play.cruise[car.id];
+    if (old && old.el.parentNode) old.el.parentNode.removeChild(old.el);
+    play.cruise[car.id] = { car: car, u: cyc(u), el: cruiserEl(car) };
+    placeCruiser(play.cruise[car.id]);
+    startCruise();
+  }
+  function dropCruiser(id) {
+    var c = play && play.cruise[id];
+    if (!c) return null;
+    if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+    delete play.cruise[id];
+    return c;
+  }
+  function placeCruiser(c, sr) {
+    var g = play.geo, stage = document.getElementById('stage');
+    if (!g || !g.loop || !stage) return;
+    sr = sr || stage.getBoundingClientRect();
+    var p = loopAt(g.loop, c.u), cell = play.cell || 48, w = cell, h = cell * (c.car.len || 1);
+    var deg = p.h * 180 / PI + 90;
+    c.el.style.width = w + 'px'; c.el.style.height = h + 'px';
+    c.el.style.transform = 'translate(' + f1(sr.left + p.x - w / 2) + 'px,' + f1(sr.top + p.y - h / 2) + 'px)';
+    c.el.firstChild.style.transform = 'translate(' + f1(w * 0.05) + 'px,' + f1(w * 0.07) + 'px) rotate(' + f1(deg) + 'deg)';
+    c.el.lastChild.style.transform = 'rotate(' + f1(deg) + 'deg)';
+  }
+  /* make every loop car that is not driving somewhere have a cruiser; drop strays */
+  function syncCruisers() {
+    if (!play || !play.geo || !play.geo.loop) return;
+    var V = play.view, keep = {};
+    var cell = play.cell || 48, tot = play.geo.loop.total, u = 0.62, prev = 0;
+    V.loop.forEach(function (c) {
+      keep[c.id] = true;
+      if (play.hidden[c.id] || play.cruise[c.id]) return;
+      if (prev) u -= cell * ((prev + (c.len || 1)) / 2 + 0.7) / tot; /* length-aware spacing: vans need more room */
+      prev = c.len || 1;
+      addCruiser(c, u);
+    });
+    Object.keys(play.cruise).forEach(function (id) { if (!keep[id]) dropCruiser(id); });
+  }
+  function startCruise() {
+    if (play && !play.cruiseRaf) { play.cruiseT = null; play.cruiseRaf = requestAnimationFrame(cruiseTick); }
+  }
+  function cruiseTick(now) {
+    if (!play) return;
+    play.cruiseRaf = 0;
+    var ids = Object.keys(play.cruise);
+    if (screen !== 'play' || !ids.length) return;
+    var stage = document.getElementById('stage'), g = play.geo;
+    if (!stage || !g || !g.loop) return;
+    var v = vtime(now), v0 = play.cruiseT == null ? v : play.cruiseT, dt = (v - v0) / 1000;
+    play.cruiseT = v;
+    var du = CRUISE_V * dt * (window.__fjSlowMo ? 1 / window.__fjSlowMo : 1) / g.loop.total;
+    if (play.boost) du += play.boost.rate * Math.max(0, Math.min(v, play.boost.until) - v0) / 1000;
+    var sr = stage.getBoundingClientRect();
+    ids.forEach(function (id) { var c = play.cruise[id]; c.u = cyc(c.u + du); placeCruiser(c, sr); });
+    play.cruiseRaf = requestAnimationFrame(cruiseTick);
+  }
+  /* a car will merge at uMerge in about T seconds: nudge the convoy ahead so it slots in behind the tail */
+  function makeRoom(uMerge, T, newLen) {
+    var g = play.geo, ids = Object.keys(play.cruise);
+    if (!ids.length) return;
+    var cell = play.cell || 48, vu = CRUISE_V / g.loop.total, shift = 0;
+    function gapFor(id) { return cell * (((play.cruise[id].car.len || 1) + (newLen || 1)) / 2 + 0.65) / g.loop.total; }
+    for (var pass = 0; pass < 4; pass++) {
+      var need = 0;
+      ids.forEach(function (id) {
+        var gap = gapFor(id), pu = cyc(play.cruise[id].u + vu * T + shift), d = cyc(pu - uMerge);
+        if (d < gap || d > 1 - gap) need = Math.max(need, cyc(uMerge + gap - pu));
+      });
+      if (!need) break;
+      shift += need;
+    }
+    if (shift > 0) play.boost = { rate: shift / Math.max(0.3, T * 0.8), until: vtime() + Math.max(0.3, T * 0.8) * 1000 };
   }
 
-  function dustTrail(flyer, stage, until) {
-    var t = setInterval(function () {
-      if (!flyer.parentNode) { clearInterval(t); return; }
-      var sr = stage.getBoundingClientRect(), r = flyer.getBoundingClientRect();
-      var d = document.createElement('i');
-      d.className = 'dust';
-      d.style.left = (r.left + r.width / 2 - sr.left - 8 + (Math.random() * 6 - 3)) + 'px';
-      d.style.top = (r.top + r.height / 2 - sr.top - 8 + (Math.random() * 6 - 3)) + 'px';
-      stage.appendChild(d);
-      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 620);
-    }, 75);
-    until.then(function () { clearInterval(t); });
-  }
-
+  /* ---------------- juice ---------------- */
   function fxBanner(text, cls) {
     var stage = document.getElementById('stage');
     if (!stage) return;
@@ -755,82 +1067,368 @@
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 950);
   }
 
-  function destFor(result, nextState) {
-    if (result.how === 'hold') return 'bay-' + Math.max(0, nextState.hold.length - 1);
-    if (result.how === 'ferry') {
-      var docked = play._prevDocked || [], found = 0;
-      for (var i = 0; i < docked.length; i++) if (docked[i].id === result.ferryId) { found = i; break; }
-      return 'ferry-' + found;
+
+  /* ---------------- flights: cars drive the whole way ---------------- */
+  function flyLayer() {
+    var l = document.getElementById('fly-layer');
+    if (!l) { l = document.createElement('div'); l.id = 'fly-layer'; document.body.appendChild(l); }
+    return l;
+  }
+  function cancelFlights() {
+    if (play) {
+      play.epoch = (play.epoch || 0) + 1;
+      (play.flights || []).forEach(function (f) { f.cancelled = true; });
+      play.flights = [];
+      play.cruise = {};
+      play.boost = null;
+      play.catchup = false;
     }
-    return 'PIER';
+    var l = document.getElementById('fly-layer');
+    if (l) l.innerHTML = '';
+    busy = false;
+  }
+  function vbOf(svg) {
+    var m = /viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);
+    return m ? { w: +m[3], h: +m[4] } : { w: 110, h: 168 };
+  }
+  function fitK(vb, w, h) { return Math.min(w / vb.w, h / vb.h); }
+  function angLerp(a, b, t) {
+    var d = b - a;
+    while (d > PI) d -= 2 * PI;
+    while (d < -PI) d += 2 * PI;
+    return a + d * t;
+  }
+  function puff(x, y) {
+    var d = document.createElement('i');
+    d.className = 'dust';
+    d.style.left = (x - 8) + 'px';
+    d.style.top = (y - 8) + 'px';
+    flyLayer().appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 620);
   }
 
-  function sailAway(result, done) {
-    var fEl = document.querySelector('.ferry[data-ferry="' + result.ferryId + '"]');
-    if (!fEl) { done(); return; }
-    var prevF = (play._prevDockedFull || []).filter(function (f) { return f.id === result.ferryId; })[0];
-    if (prevF && result.car) {
-      var s = Art.ferrySlots(prevF.capacity)[prevF.loaded];
-      if (s) {
-        var d = document.createElement('div');
-        d.className = 'fslot pop';
-        d.style.cssText = 'left:' + s.x + '%;top:' + s.y + '%;width:' + s.w + '%;height:' + s.h + '%';
-        d.innerHTML = deckCarHtml(result.car, 'E');
-        fEl.querySelector('.ferry-slots').appendChild(d);
-      }
+  function fly(car, turtle, opts) {
+    opts = opts || {};
+    var stage = document.getElementById('stage');
+    var sr = stage.getBoundingClientRect();
+    var cell = play.cell || 48, len = car.len || 1;
+    var w = cell, h = cell * len;
+    var svg = Art.carSVG(car, { dir: 'N', noShadow: true });
+    var vb = vbOf(svg), k0 = fitK(vb, w, h);
+    var endScale = opts.endBox ? Math.min(1.05, fitK(vb, opts.endBox.w, opts.endBox.h) / k0) : 1;
+    var pts = turtle.pts.slice();
+    if (pts.length < 2) pts.push({ x: pts[0].x, y: pts[0].y - 1, rev: false });
+    var cum = [0], fac = [], i;
+    for (i = 1; i < pts.length; i++) {
+      var dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
+      cum.push(cum[i - 1] + Math.hypot(dx, dy));
+      fac.push(Math.atan2(dy, dx) + (pts[i].rev ? PI : 0));
     }
-    var berth = fEl.parentNode;
-    var sign = berth && berth.querySelector('.berth-sign');
-    if (sign) { sign.classList.add('full'); var b = sign.querySelector('b'); if (b) b.textContent = prevF.capacity + '/' + prevF.capacity; }
-    fxBanner('FERRY FULL!', 'big');
-    sfx('horn');
-    var r = fEl.getBoundingClientRect();
-    setTimeout(function () {
-      splashAt(fEl);
-      burstConfetti(r.left + r.width / 2, r.top + r.height * 0.4, 60);
-      fEl.classList.add('sailing');
-    }, 280);
-    setTimeout(done, 1050);
-  }
-
-  function finishMove(result) {
-    function after() {
-      renderPlay();
-      var st = play.state;
-      if (result.how === 'ferry' && !result.sailed) {
-        var f = document.querySelector('.ferry[data-ferry="' + result.ferryId + '"]');
-        if (f) {
-          f.classList.add('bob');
-          var slots = f.querySelectorAll('.fslot');
-          if (slots.length) slots[slots.length - 1].classList.add('pop');
+    var total = cum[cum.length - 1] || 1;
+    var scaleFrom = opts.scaleFrom != null ? Math.min(opts.scaleFrom, total) : total;
+    var el = document.createElement('div');
+    el.className = 'flyer';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.innerHTML = '<div class="fl-sh">' + Art.carShadowSVG(car) + '</div><div class="fl-car">' + svg + '</div>';
+    flyLayer().appendChild(el);
+    var shEl = el.firstChild, carEl = el.lastChild;
+    var dur = Math.max(600, Math.min(opts.maxDur || 1000, total * 1.0)) * (play.flights.length ? 0.85 : 1) * (opts.speed || 1) * (window.__fjSlowMo || 1); /* __fjSlowMo: screenshot tooling only */
+    var delay = opts.delay != null ? opts.delay : 90;
+    var flight = { el: el, cancelled: false };
+    var shx = w * 0.05, shy = w * 0.07, seg = 0;
+    function place(s) {
+      while (seg < cum.length - 2 && cum[seg + 1] < s) seg++;
+      var a = cum[seg], b = cum[seg + 1], t = b > a ? Math.max(0, Math.min(1, (s - a) / (b - a))) : 0;
+      var p0 = pts[seg], p1 = pts[seg + 1];
+      var x = p0.x + (p1.x - p0.x) * t, y = p0.y + (p1.y - p0.y) * t;
+      var face = angLerp(fac[seg], fac[Math.min(seg + 1, fac.length - 1)], t * 0.5);
+      var sc = s > scaleFrom ? 1 + (endScale - 1) * Math.min(1, (s - scaleFrom) / Math.max(1, total - scaleFrom)) : 1;
+      var deg = face * 180 / PI + 90;
+      el.style.transform = 'translate(' + f1(sr.left + x - w / 2) + 'px,' + f1(sr.top + y - h / 2) + 'px)';
+      carEl.style.transform = 'rotate(' + f1(deg) + 'deg) scale(' + sc.toFixed(3) + ')';
+      shEl.style.transform = 'translate(' + f1(shx * sc) + 'px,' + f1(shy * sc) + 'px) rotate(' + f1(deg) + 'deg) scale(' + sc.toFixed(3) + ')';
+      return { x: sr.left + x, y: sr.top + y, face: face, sc: sc };
+    }
+    place(0);
+    var sv = carEl.querySelector('svg');
+    if (opts.squash !== false && sv && sv.animate) {
+      sv.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.16,.84)' }, { transform: 'scale(.92,1.1)' }, { transform: 'scale(1,1)' }], { duration: 260, easing: 'ease-out' });
+    }
+    flight.promise = new Promise(function (resolve) {
+      var t0 = null, lastPuff = 0;
+      function step(now) {
+        if (flight.cancelled) return;
+        var vnowT = vtime(now);
+        if (t0 == null) t0 = vnowT + delay;
+        var t = Math.max(0, Math.min(1, (vnowT - t0) / dur));
+        var e = 0.3 * t + 0.7 * (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+        var p = place(e * total);
+        if (t > 0.02 && t < 0.9 && now - lastPuff > 70) {
+          lastPuff = now;
+          puff(p.x - Math.cos(p.face) * h * 0.5 * p.sc, p.y - Math.sin(p.face) * h * 0.5 * p.sc);
         }
+        if (t < 1) requestAnimationFrame(step); else resolve();
       }
-      if (result.how === 'hold') {
-        var bs = document.querySelectorAll('.waiting-bays .bay.full');
-        if (bs.length) bs[bs.length - 1].classList.add('pop');
-      }
-      if (result.combo >= 2) {
-        fxBanner('COMBO ×' + result.combo, 'combo');
-        bumpQuest('combo', 1);
-        save.stats.combos = (save.stats.combos || 0) + 1;
-      }
-      busy = false;
-      if (st.status === 'won') onWin();
-      else if (st.status === 'lost') onLose(result.how === 'jammed' ? 'Every waiting bay is full and no ferry matches.' : 'No car can reach the road.');
-      else if (moveQueue.length) tryMove(moveQueue.shift());
+      requestAnimationFrame(step);
+    });
+    play.flights.push(flight);
+    return flight;
+  }
+  function endFlight(fl, keepEl) {
+    var i = play.flights.indexOf(fl);
+    if (i >= 0) play.flights.splice(i, 1);
+    if (!keepEl && fl.el.parentNode) fl.el.parentNode.removeChild(fl.el);
+  }
+  function afterFlights() { return Promise.all(play.flights.map(function (f) { return f.promise; })); }
+  /* Virtual animation clock. It runs at real speed for a single tap and speeds up while taps are waiting behind
+     a running animation, so the board is never more than about half a second behind the player
+     (see CATCHUP_RATE; the UI test measures the lag). Flights, cruisers, boosts and waits all read it. */
+  var CATCHUP_RATE = 14, FLIGHT_CATCHUP = 3.5;
+  var VC = { t: 0, last: null };
+  function vrate() { return play ? (moveQueue.length ? CATCHUP_RATE : (play.catchup ? FLIGHT_CATCHUP : 1)) : 1; }
+  function vtime(now) {
+    if (now == null) now = performance.now();
+    if (VC.last == null) VC.last = now;
+    if (now > VC.last) { VC.t += Math.min(100, now - VC.last) * vrate(); VC.last = now; }
+    return VC.t;
+  }
+  window.__fjClock = function () { return { t: VC.t, rate: vrate() }; };
+  function wait(ms) {
+    return new Promise(function (resolve) {
+      var end = vtime() + ms;
+      (function poll(now) { if (vtime(now) >= end) resolve(); else requestAnimationFrame(poll); })(performance.now());
+    });
+  }
+
+  function updateSign(fid) {
+    var f = play.view.docked.filter(function (x) { return x.id === fid; })[0];
+    var s = document.querySelector('[data-sign="' + fid + '"]');
+    if (f && s) s.innerHTML = signInner(f);
+  }
+  function reveal(carId, at) {
+    delete play.hidden[carId];
+    var el = document.querySelector('[data-cid="' + carId + '"]');
+    if (el && el.classList.contains('fslot')) {
+      el.classList.remove('pending');
+      el.classList.add('pop');
+      var fe = el.closest('.ferry');
+      if (fe) { fe.classList.remove('bob'); void fe.offsetWidth; fe.classList.add('bob'); updateSign(fe.getAttribute('data-ferry')); }
+    } else if (at && play.geo && play.geo.loop) {
+      var car = play.view.loop.filter(function (c) { return c.id === carId; })[0];
+      if (car) addCruiser(car, loopProject(play.geo.loop, at.x, at.y));
+      updateLoopSign();
+      var sign = document.getElementById('loop-sign');
+      if (sign) { sign.classList.remove('pop'); void sign.offsetWidth; sign.classList.add('pop'); }
     }
-    if (result.sailed) {
+    sfx('tap');
+  }
+  function targetForFerry(fid, carId) {
+    var g = play.geo, b = play.berthOf[fid], bg = g && g.berths[b];
+    if (!bg) return null;
+    var f = play.view.docked.filter(function (x) { return x.id === fid; })[0];
+    var k = f ? (f.cargo || []).map(function (c) { return c.id; }).indexOf(carId) : 0;
+    var slot = bg.slots[Math.max(0, k)] || bg.slots[0];
+    return { type: 'ramp', x: bg.rampX, deckTop: bg.deckTop, slot: slot, endBox: { w: slot.w, h: slot.h } };
+  }
+  function driveFromLot(car, start, target) {
+    if (target.type === 'loop') {
+      var tj = routeJoin(play.geo, start, car.dir), end = tj.pts[tj.pts.length - 1];
+      var T = (Math.max(600, Math.min(1000, tj.length())) + 90) / 1000;
+      makeRoom(loopProject(play.geo.loop, end.x, end.y), T, car.len || 1);
+      var fj = fly(car, tj, {});
+      fj.end = end;
+      return fj;
+    }
+    var tur = routeFromLot(play.geo, start, car.dir, target);
+    return fly(car, tur, { endBox: target.endBox, scaleFrom: tur.markLen });
+  }
+  function ferryOf(S, carId) {
+    var all = S.docked.concat(S.sailed || []);
+    for (var i = 0; i < all.length; i++) if ((all[i].cargo || []).some(function (c) { return c.id === carId; })) return all[i].id;
+    return null;
+  }
+
+  function sailFx(f) {
+    var el = document.querySelector('.ferry[data-ferry="' + f.id + '"]');
+    var full = (f.cargo || []).length >= f.capacity;
+    var sign = document.querySelector('[data-sign="' + f.id + '"]');
+    if (sign) { sign.classList.add('full'); sign.innerHTML = full ? 'FULL · SAILING' : 'TIME UP · SAILING'; }
+    if (full) {
+      fxBanner('FERRY FULL!', 'big');
+      sfx('horn');
       save.stats.ferries = (save.stats.ferries || 0) + 1;
       bumpQuest('ferries', 1);
       save.tickets += (ECO.ferryFullBonus || 0);
       persist();
-      sailAway(result, after);
-    } else after();
+      var chip = document.querySelector('[data-tickets]');
+      if (chip) chip.textContent = save.tickets;
+    } else {
+      toast('A ferry left on its timer');
+      sfx('horn');
+    }
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    setTimeout(function () {
+      splashAt(el);
+      if (full) burstConfetti(r.left + r.width / 2, r.top + r.height * 0.4, 60);
+      el.classList.add('sailing');
+    }, 220);
   }
 
-  function tryMove(carId) {
-    if (!play || play.state.status !== 'playing') return;
+  /* play out the engine's result step by step on the visual state, so nothing jumps */
+  function resolveSeq(T, epoch, guard) {
+    guard = guard || 0;
+    if (!play || epoch !== play.epoch || guard > 16) return Promise.resolve();
+    var V = play.view;
+    var room = {};
+    V.docked.forEach(function (f) { room[f.id] = f.capacity - (f.cargo || []).length; });
+    var drains = [];
+    for (var qi = 0; qi < V.loop.length; qi++) {
+      var h = V.loop[qi];
+      if (hasId(T.loop, h.id)) break;            /* first one still circling: nobody behind it may leave */
+      var fid = ferryOf(T, h.id);
+      if (!(fid && room[fid] > 0)) break;
+      room[fid] -= 1; drains.push({ h: h, fid: fid });
+    }
+    if (drains.length) {
+      /* the convoy speeds up together until the lead car reaches the turn-off, then it drives down at road speed
+         (no long jump around the ring inside one short flight) */
+      var lead = play.cruise[drains[0].h.id], gL = play.geo;
+      if (lead && gL && gL.loop) {
+        var rem = cyc(1 - lead.u), remPx = rem * gL.loop.total;
+        if (remPx > 70) {
+          var slow = window.__fjSlowMo || 1;
+          var Tc = Math.min(1.7, Math.max(0.4, remPx / 620)) * slow;
+          var target = Math.max(0, rem - 8 / gL.loop.total);
+          play.boost = { rate: Math.max(0, target / Tc - CRUISE_V / slow / gL.loop.total), until: vtime() + Tc * 1000 };
+          startCruise();
+          return wait(Tc * 1000 + 30).then(function () { play.boost = null; return resolveSeq(T, epoch, guard + 1); });
+        }
+      }
+      var starts = drains.map(function (d) { var c = play.cruise[d.h.id]; return c ? c.u : 0.75; });
+      drains.forEach(function (d) {
+        V.loop = V.loop.filter(function (x) { return x.id !== d.h.id; });
+        var f = V.docked.filter(function (x) { return x.id === d.fid; })[0];
+        f.cargo = f.cargo || [];
+        f.cargo.push({ id: d.h.id, color: d.h.color, len: d.h.len });
+        f.loaded = f.cargo.length;
+        play.hidden[d.h.id] = true;
+      });
+      renderPlay();
+      var ps = drains.map(function (d, i) {
+        var target = targetForFerry(d.fid, d.h.id);
+        var c = dropCruiser(d.h.id);
+        if (!target) { reveal(d.h.id); return Promise.resolve(); }
+        var tur = routeFromLoop(play.geo, c ? c.u : starts[i], target);
+        sfx('drive');
+        var fl = fly(d.h, tur, { endBox: target.endBox, scaleFrom: tur.markLen, delay: i * 140, squash: false, maxDur: 1500 });
+        return fl.promise.then(function () { if (epoch !== play.epoch) return; reveal(d.h.id); endFlight(fl); });
+      });
+      return Promise.all(ps).then(function () { return resolveSeq(T, epoch, guard + 1); });
+    }
+    var sails = V.docked.filter(function (f) {
+      if (hasId(T.docked, f.id)) return false;
+      var fin = (T.sailed || []).filter(function (s) { return s.id === f.id; })[0];
+      return fin && (fin.cargo || []).length === (f.cargo || []).length;
+    });
+    if (sails.length) {
+      sails.forEach(sailFx);
+      return wait(1000).then(function () {
+        if (epoch !== play.epoch) return;
+        V.docked = V.docked.filter(function (f) { return !sails.some(function (s) { return s.id === f.id; }); });
+        while (V.docked.length < play.berthCount && V.queue.length &&
+          (hasId(T.docked, V.queue[0].id) || hasId(T.sailed, V.queue[0].id))) {
+          var nx = V.queue.shift();
+          var tv = T.docked.filter(function (x) { return x.id === nx.id; })[0];
+          if (tv && tv.timeLeft != null) nx.timeLeft = tv.timeLeft;
+          nx.cargo = []; nx.loaded = 0;
+          V.docked.push(nx);
+        }
+        renderPlay();
+        return wait(V.docked.length ? 650 : 80).then(function () { return resolveSeq(T, epoch, guard + 1); });
+      });
+    }
+    return Promise.resolve();
+  }
+
+  function settle() {
+    if (!play || busy || play.flights.length) return;
+    if (play.state.status !== 'playing') { finishLevel(); return; }
+    if (moveQueue.length) tryMove(moveQueue.shift(), true);
+  }
+  function finishLevel() {
+    if (play.ended) return;
+    play.ended = true;
+    if (play.state.status === 'won') onWin();
+    else if (play.state.status === 'lost') onLose(play.loseWhy);
+  }
+
+  function runSimple(car, start, result) {
+    var epoch = play.epoch;
+    play.hidden[car.id] = true;
+    renderPlay();
+    var target = result.how === 'ferry' ? targetForFerry(result.ferryId, car.id) : { type: 'loop' };
+    if (!target) { delete play.hidden[car.id]; renderPlay(); settle(); return; }
+    var fl = driveFromLot(car, start, target);
+    fl.promise.then(function () {
+      if (!play || epoch !== play.epoch) return;
+      reveal(car.id, fl.end);
+      endFlight(fl);
+      settle();
+    });
+  }
+
+  function runComplex(car, start, result, prev, T) {
+    busy = true;
+    var epoch = play.epoch;
+    play.catchup = play.flights.length > 0;   /* drives still running: let them finish quickly */
+    afterFlights().then(function () {
+      if (!play || epoch !== play.epoch) return null;
+      play.catchup = false;
+      var V = play.view = Engine.clone(prev);
+      V.cars = V.cars.filter(function (c) { return c.id !== car.id; });
+      V.keysCollected = T.keysCollected; V.openGates = T.openGates; V.moves = T.moves;
+      var mini = { id: car.id, color: car.color, len: car.len };
+      if (result.how === 'ferry') {
+        var f = V.docked.filter(function (x) { return x.id === result.ferryId; })[0];
+        if (f) { f.cargo = f.cargo || []; f.cargo.push(mini); f.loaded = f.cargo.length; }
+        play.hidden[car.id] = true;
+      } else if (result.how === 'loop') {
+        V.loop.push(Engine.clone(result.car));
+        play.hidden[car.id] = true;
+      }
+      renderPlay();
+      var target = result.how === 'ferry' ? targetForFerry(result.ferryId, car.id)
+        : { type: 'loop' };
+      if (!target) return resolveSeq(T, epoch);
+      var fl = driveFromLot(car, start, target);
+      return fl.promise.then(function () {
+        if (epoch !== play.epoch) return null;
+        if (result.how === 'jammed') { endFlight(fl, true); sfx('honk'); return null; }
+        reveal(car.id, fl.end);
+        endFlight(fl);
+        return resolveSeq(T, epoch);
+      });
+    }).then(function () {
+      if (!play || epoch !== play.epoch) return;
+      busy = false;
+      renderPlay();
+      settle();
+    });
+  }
+
+  /* debug/test hook (read-only snapshot) */
+  window.__fjDebug = function () {
+    return play && { cars: play.state.cars.length, loop: play.state.loop.map(function (c) { return c.id; }), status: play.state.status,
+      queue: moveQueue.slice(), busy: busy, flights: (play.flights || []).length, history: play.history.length };
+  };
+  function tryMove(carId, fromQueue) {
+    if (window.__fjTrace) console.debug('tryMove', carId, 'busy', busy, 'q', moveQueue.join(','), 'fl', play && play.flights.length);
+    if (!play || play.ended || play.state.status !== 'playing') return;
     if (busy) { if (moveQueue.indexOf(carId) === -1) moveQueue.push(carId); return; }
+    /* taps queued during an animation run first, in tap order, before this new one */
+    if (!fromQueue && moveQueue.length) { if (moveQueue.indexOf(carId) === -1) moveQueue.push(carId); carId = moveQueue.shift(); }
     var lv = play.level, st = play.state;
     var car = st.cars.filter(function (c) { return c.id === carId; })[0];
     if (!car) return;
@@ -843,53 +1441,88 @@
       if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(function () { el.classList.remove('shake'); }, 420); }
       return;
     }
-    busy = true;
-    play._prevDocked = st.docked.map(function (f) { return { id: f.id }; });
-    play._prevDockedFull = Engine.clone(st.docked);
+    var step = Engine.apply(lv, st, carId), result = step.result, T = step.state;
+    if (!result.ok && result.how !== 'jammed') { sfx('bump'); return; }
     play.history.push(Engine.clone(st));
-    var step = Engine.apply(lv, st, carId);
-    var result = step.result;
-    play.state = step.state;
-    if (!result.ok && result.how !== 'jammed') { play.state = play.history.pop(); busy = false; sfx('bump'); return; }
+    play.state = T;
     if (play.tutorialStep === 0) play.tutorialStep = 1;
-    else if (result.how === 'hold') play.tutorialStep = 2;
-
-    var stage = document.getElementById('stage');
-    if (!el || !stage || !el.animate) { sfx('drive'); finishMove(result); return; }
-    var sr = stage.getBoundingClientRect(), box = el.getBoundingClientRect();
-    var cell = play.cell || 48, len = car.len || 1;
-    var fw = cell * 0.9, fh = cell * len * 0.9;
-    var start = { x: box.left + box.width / 2 - sr.left, y: box.top + box.height / 2 - sr.top };
-    var rot0 = { N: 0, E: 90, S: 180, W: 270 }[car.dir] || 0;
-    var flyer = document.createElement('div');
-    flyer.className = 'flyer';
-    flyer.style.width = fw + 'px';
-    flyer.style.height = fh + 'px';
-    flyer.style.transform = 'translate(' + (start.x - fw / 2) + 'px,' + (start.y - fh / 2) + 'px) rotate(' + rot0 + 'deg)';
-    flyer.innerHTML = Art.carSVG(car, { dir: 'N' });
-    stage.appendChild(flyer);
-    el.parentNode.removeChild(el);
-    var inner = flyer.firstElementChild;
-    if (inner && inner.animate) inner.animate([
-      { transform: 'scale(1,1)' }, { transform: 'scale(1.18,.82)' }, { transform: 'scale(.9,1.12)' }, { transform: 'scale(1,1)' }
-    ], { duration: 280, easing: 'ease-out' });
+    else if (result.how === 'loop') play.tutorialStep = 2;
+    play.loseWhy = result.how === 'jammed' ? 'The loop was full and no ferry matched that car.' : (T.loop.length && !T.cars.length ? 'The lead car on the loop has no ferry left, and nobody can overtake it.' : 'No car can reach the road.');
+    if (result.combo >= 2) {
+      fxBanner('COMBO ×' + result.combo, 'combo');
+      bumpQuest('combo', 1);
+      save.stats.combos = (save.stats.combos || 0) + 1;
+    }
+    var stage = document.getElementById('stage'), sr = stage.getBoundingClientRect();
+    var box = el ? el.getBoundingClientRect() : null;
+    var start = box ? { x: box.left + box.width / 2 - sr.left, y: box.top + box.height / 2 - sr.top } : { x: sr.width / 2, y: sr.height / 3 };
     sfx('drive');
-    var dest = destFor(result, play.state);
-    var pts = buildPath(start, result.edge || 'S', dest, stage);
-    var endScale = dest.indexOf('ferry-') === 0 ? 0.5 : (dest.indexOf('bay-') === 0 ? 0.75 : 1);
-    var p = animatePath(flyer, pts, fw, fh, endScale, rot0);
-    dustTrail(flyer, stage, p);
-    p.then(function () {
-      if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
-      finishMove(result);
-    });
+    var info = result.car;
+    var loopAfter = st.loop.concat(result.how === 'loop' ? [{ id: carId }] : []);
+    var simple = ((result.how === 'ferry' && !result.sailed) || result.how === 'loop') &&
+      idsOf(st.docked) === idsOf(T.docked) && idsOf(T.loop) === idsOf(loopAfter) && idsOf(st.queue) === idsOf(T.queue);
+    if (simple) runSimple(info, start, result);
+    else runComplex(info, start, result, st, T);
+  }
+
+  /* Tips and tutorial bubbles dock over the power bar, so they never cover the lot, the loop road,
+     the ferries or the NEXT/THEN queue. Only the pointing hand sits on the board. */
+  function tipDock(cls, html) {
+    var bar = document.querySelector('.play .powerbar');
+    if (!bar) return null;
+    var n = document.createElement('div');
+    n.className = 'tip-dock ' + cls;
+    n.innerHTML = html;
+    bar.appendChild(n);
+    return n;
+  }
+  function introTip(text) {
+    if (document.querySelector('.tutor-dock')) return;
+    var n = tipDock('intro-tip', '<span>' + text + '</span>');
+    if (!n) return;
+    n.addEventListener('click', function () { if (n.parentNode) n.parentNode.removeChild(n); });
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 4200);
+  }
+  function maybeTutorial() {
+    if (!play || play.mode === 'daily' || save.seenTutorial) return;
+    var stage = document.getElementById('stage');
+    if (!stage) return;
+    var legal = Engine.legalMoves(play.level, play.state);
+    var step = play.tutorialStep || 0;
+    var text = [
+      'Tap a car that can drive out. The road ahead must be clear.',
+      'Cars follow the road down to the pier and drive up the ramp of their colour.',
+      'No ferry for that colour? It circles the loop road. Only the lead car can turn off, so mind the order.'
+    ][Math.min(step, 2)];
+    document.querySelectorAll('.tip-dock.intro-tip').forEach(function (n) { n.parentNode.removeChild(n); });
+    tipDock('tutor-dock', '<div class="bubble"><span>' + text + '</span><button type="button" class="btn sm" data-act="tutor-next">Got it</button></div>');
+    if (step === 0 && legal[0]) {
+      var car = stage.querySelector('[data-car="' + legal[0] + '"]');
+      if (car) {
+        var tutor = document.createElement('div');
+        tutor.className = 'tutor';
+        var sr = stage.getBoundingClientRect(), cr = car.getBoundingClientRect();
+        var hand = document.createElement('div');
+        hand.className = 'hand-wrap';
+        hand.innerHTML = Art.handSVG();
+        hand.style.left = (cr.left - sr.left + cr.width * 0.4) + 'px';
+        hand.style.top = (cr.top - sr.top + cr.height * 0.4) + 'px';
+        tutor.appendChild(hand);
+        stage.appendChild(tutor);
+      }
+    }
   }
 
   /* ---------------- level flow ---------------- */
   function undo() {
-    if (!play || busy) return;
+    if (!play) return;   /* also while animations run: the engine state is authoritative, the view is rebuilt from it */
     if (!play.history.length) { toast('Nothing to undo'); return; }
-    function applyUndo() { play.state = play.history.pop(); moveQueue = []; renderPlay(); }
+    function applyUndo() {
+      var lanes = play.state.extraLanes || 0, used = play.state.usedLane; /* a bought Loop +1 survives undo */
+      play.state = play.history.pop();
+      if (lanes > (play.state.extraLanes || 0)) { play.state.extraLanes = lanes; play.state.usedLane = used; }
+      moveQueue = []; resetVisual(); renderPlay();
+    }
     if (play.freeUndos > 0) { play.freeUndos -= 1; applyUndo(); return; }
     openModal('<h3>Undo</h3><p>Free undos are used up for this level.</p><div class="actions">' +
       '<button class="btn block" data-act="undo-pay">' + Art.ticketSVG() + ' Spend ' + ECO.undoCost + '</button>' +
@@ -904,6 +1537,7 @@
     play.history = [];
     play.freeUndos = ECO.freeUndosPerLevel || 3;
     play.shownDocked = {};
+    resetVisual();
     renderPlay();
   }
   function rateStars(state) {
@@ -975,11 +1609,11 @@
     sfx('bump');
     var extra = play.mode === 'daily'
       ? '<button class="btn teal block" data-act="streak-save">' + Art.icon('ad', '#fff') + ' Watch ad · save streak</button>'
-      : '<button class="btn teal block" data-act="bay-ad-retry">' + Art.icon('ad', '#fff') + ' Watch ad · undo + extra bay</button>' +
+      : '<button class="btn teal block" data-act="lane-ad-retry">' + Art.icon('ad', '#fff') + ' Watch ad · undo + Loop +1</button>' +
         '<button class="btn white block" data-act="skip">Skip level · ' + ECO.skipCost + ' coins</button>';
     openModal(
-      '<h3>Jammed!</h3><div class="lose-art">' + Art.carSVG({ color: 'red', id: 'jam' }, { dir: 'E', kind: 'sedan' }) + Art.carSVG({ color: 'blue', id: 'jam2' }, { dir: 'W', kind: 'mini' }) + '</div>' +
-      '<p>' + (why || 'The waiting bays filled before the right ferry arrived.') + '</p>' +
+      '<h3>Road jam!</h3><div class="lose-art">' + Art.carSVG({ color: 'red', id: 'jam' }, { dir: 'E', kind: 'sedan' }) + Art.carSVG({ color: 'blue', id: 'jam2' }, { dir: 'W', kind: 'mini' }) + '</div>' +
+      '<p>' + (why || 'The loop filled up before the right ferry arrived.') + '</p>' +
       '<div class="actions"><button class="btn mega block" data-act="restart-close">' + Art.icon('restart', '#fff') + ' Try again</button>' + extra +
       '<button class="btn ghost block" data-act="after-win-levels">Levels</button></div>', 'lose');
   }
@@ -1006,12 +1640,12 @@
     toast('Try this car');
     return true;
   }
-  function doExtraBay() {
-    play.state = Engine.addExtraSlot(play.state);
+  function doLoopLane() {
+    play.state = Engine.addLane(play.state);
     renderPlay();
-    var b = document.querySelectorAll('.waiting-bays .bay');
-    if (b.length) b[b.length - 1].classList.add('pop');
-    toast('Extra waiting bay added');
+    var sign = document.getElementById('loop-sign');
+    if (sign) sign.classList.add('pop');
+    toast('The loop now fits one more car');
   }
   function settingsModal() {
     var inPlay = screen === 'play' && play;
@@ -1022,15 +1656,27 @@
       '</div><div class="actions">' +
         (inPlay ? '<button class="btn block" data-act="restart-close">' + Art.icon('restart', '#fff') + ' Restart level</button>' : '') +
         '<button class="btn white block" data-go="help">' + Art.icon('help') + ' How to play</button>' +
+        (window.Monetize && Monetize.native ? '<button class="btn white block" data-act="restore-iap">Restore purchases</button>' : '') +
+        (window.Monetize && Monetize.privacyOptionsRequired ? '<button class="btn white block" data-act="privacy-options">Privacy choices (ads)</button>' : '') +
         (inPlay ? '<button class="btn white block" data-go="home">' + Art.icon('home') + ' Home</button>' : '') +
+        '<button class="btn ghost block" data-act="reset-data">Reset progress &amp; data</button>' +
         '<button class="btn ghost block" data-act="close-modal">Close</button>' +
-      '</div><p class="fine dark">Ferry Jam by Jonidge · jonidge@yahoo.com</p>', 'settings-modal');
+      '</div><p class="fine dark">' + BRAND.name + ' by ' + BRAND.developer + ' · ' + BRAND.email + '<br>' +
+      '<a href="' + BRAND.legal.privacy + '" target="_blank" rel="noopener">Privacy</a> · <a href="' + BRAND.legal.terms + '" target="_blank" rel="noopener">Terms</a> · ' +
+      '<a href="' + BRAND.legal.support + '" target="_blank" rel="noopener">Support</a> · <a href="' + BRAND.legal.deleteData + '" target="_blank" rel="noopener">Delete data</a></p>', 'settings-modal');
   }
   function handleBuy(id) {
     var p = Economy.product(id);
     if (!p) return;
     IAP.purchase(id).then(function (res) {
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) { if (res && res.error && !res.cancelled) toast(res.error); return; }
+      grantProduct(p);
+      toast((window.Monetize && Monetize.native ? 'Thanks! Unlocked: ' : 'Demo unlock: ') + p.title);
+      if (screen === 'shop') renderShop();
+    });
+  }
+  function grantProduct(p) {
+    {
       if (p.tickets) save.tickets += p.tickets;
       if (p.type === 'ads' || (p.extras && p.extras.removeAds)) save.noAds = true;
       if (p.type === 'starter') { save.starterBought = true; save.hintTokens = (save.hintTokens || 0) + 3; }
@@ -1040,10 +1686,15 @@
         save.skins[p.skin.kind] = p.skin.id;
       }
       persist();
-      toast('Demo unlock: ' + p.title);
-      if (screen === 'shop') renderShop();
-    });
+    }
   }
+  /* restored non-consumables (native builds; js/monetize.js) */
+  if (window.Monetize) Monetize.onEntitlement = function (id) {
+    var p = ECO.products ? ECO.products.filter(function (x) { return x.id === id; })[0] : (window.Economy && Economy.product(id));
+    if (!p || p.type === 'pass') return;
+    grantProduct(p);
+    if (screen === 'shop') renderShop();
+  };
   function rewarded(reason, onOk) {
     Ads.showRewarded(reason).then(function (ok) { if (!ok) return; lastRewarded = Date.now(); onOk(); });
   }
@@ -1061,7 +1712,20 @@
     if (window.AudioFx) { AudioFx.resume(); if (t.getAttribute('data-car') == null) sfx('tap'); }
     var act = t.getAttribute('data-act'), go = t.getAttribute('data-go');
     var lvl = t.getAttribute('data-level'), car = t.getAttribute('data-car'), buy = t.getAttribute('data-buy');
-    if (go) { closeModal(); screen = go; render(); return; }
+    if (go) {
+      closeModal();
+      if (screen === 'play' && go !== 'play') {
+        cancelFlights(); moveQueue = []; busy = false;
+        /* left right after the final tap: still record the clear (no modal) */
+        if (play && !play.ended && play.state.status === 'won') {
+          play.ended = true;
+          var st0 = rateStars(play.state);
+          if (play.mode === 'daily') markDailyWin(st0, play.state.moves);
+          grantWinRewards(st0);
+        }
+      } /* stop the drive/sail chain so it cannot redraw the board */
+      screen = go; render(); return;
+    }
     if (lvl) { startLevel(Number(lvl)); return; }
     if (car) { tryMove(car); return; }
     if (buy) { handleBuy(buy); return; }
@@ -1075,6 +1739,16 @@
       case 'mute-sfx': save.mutedSfx = !save.mutedSfx; persist(); applyMute(); settingsModal(); return;
       case 'mute-bgm': save.mutedBgm = !save.mutedBgm; persist(); applyMute(); settingsModal(); return;
       case 'undo': undo(); return;
+      case 'reset-data':
+        openModal('<h3>Reset?</h3><p>This deletes all progress, coins, streak and settings stored on this device. Store purchases can be restored later.</p><div class="actions">' +
+          '<button class="btn block" data-act="reset-data-yes">Delete everything</button><button class="btn ghost block" data-act="close-modal">Cancel</button></div>');
+        return;
+      case 'reset-data-yes':
+        try { Object.keys(localStorage).forEach(function (k) { if (k === KEY || (BRAND.legacyStorageKeys || []).indexOf(k) >= 0 || k.indexOf(KEY.split(':')[0]) === 0) localStorage.removeItem(k); }); } catch (e) {}
+        location.reload();
+        return;
+      case 'restore-iap': closeModal(); Monetize.restorePurchases().then(function (ok) { toast(ok ? 'Purchases restored' : 'Could not reach the store'); }); return;
+      case 'privacy-options': closeModal(); Monetize.showPrivacyOptions(); return;
       case 'restart': case 'restart-close': closeModal(); restart(); return;
       case 'hint':
         if (busy) return;
@@ -1086,19 +1760,19 @@
         return;
       case 'hint-pay': closeModal(); if (spend(ECO.hintCost, 'a hint')) doHint(); return;
       case 'hint-ad': closeModal(); rewarded('hint', doHint); return;
-      case 'extra-bay':
+      case 'loop-lane':
         if (busy) return;
-        if ((save.bayTokens || 0) > 0) { save.bayTokens -= 1; persist(); doExtraBay(); return; }
-        openModal('<h3>Extra bay</h3><p>Add one more waiting bay on the pier for this level.</p><div class="actions">' +
-          '<button class="btn block" data-act="bay-pay">' + Art.ticketSVG() + ' Spend ' + ECO.extraBayCost + '</button>' +
-          '<button class="btn teal block" data-act="bay-ad">' + Art.icon('ad', '#fff') + ' Watch ad</button>' +
+        if ((save.laneTokens || 0) > 0) { save.laneTokens -= 1; persist(); doLoopLane(); return; }
+        openModal('<h3>Loop +1</h3><p>Widen the loop road so one more car can circle it this level.</p><div class="actions">' +
+          '<button class="btn block" data-act="lane-pay">' + Art.ticketSVG() + ' Spend ' + ECO.loopLaneCost + '</button>' +
+          '<button class="btn teal block" data-act="lane-ad">' + Art.icon('ad', '#fff') + ' Watch ad</button>' +
           '<button class="btn ghost block" data-act="close-modal">Cancel</button></div>');
         return;
-      case 'bay-pay': closeModal(); if (spend(ECO.extraBayCost, 'an extra bay')) doExtraBay(); return;
-      case 'bay-ad': closeModal(); rewarded('extra-bay', doExtraBay); return;
-      case 'bay-ad-retry':
+      case 'lane-pay': closeModal(); if (spend(ECO.loopLaneCost, 'Loop +1')) doLoopLane(); return;
+      case 'lane-ad': closeModal(); rewarded('loop-lane', doLoopLane); return;
+      case 'lane-ad-retry':
         closeModal();
-        rewarded('extra-bay', function () { if (play.history.length) play.state = play.history.pop(); doExtraBay(); });
+        rewarded('loop-lane', function () { var ln = play.state.extraLanes || 0; if (play.history.length) play.state = play.history.pop(); if (ln > (play.state.extraLanes || 0)) play.state.extraLanes = ln; resetVisual(); doLoopLane(); });
         return;
       case 'undo-pay': closeModal(); if (spend(ECO.undoCost, 'undo') && modalRoot._undoApply) modalRoot._undoApply(); return;
       case 'undo-ad': closeModal(); rewarded('undo', function () { play.freeUndos += 2; if (modalRoot._undoApply) modalRoot._undoApply(); }); return;
@@ -1134,7 +1808,7 @@
         return;
       case 'daily-play': startLevel('daily', 'daily'); return;
       case 'daily-share':
-        var text = save.daily.result || ('Ferry Jam Daily ' + utcToday());
+        var text = save.daily.result || (BRAND.name + ' Daily ' + utcToday());
         openModal('<h3>Share</h3><div class="share-box">' + text.replace(/</g, '') + '</div><div class="actions">' +
           '<button class="btn green block" data-act="copy-share">Copy</button><button class="btn ghost block" data-act="close-modal">Close</button></div>');
         modalRoot._share = text;
@@ -1160,8 +1834,7 @@
           play.tutorialStep = (play.tutorialStep || 0) + 1;
           if (play.tutorialStep >= 3) { save.seenTutorial = true; persist(); }
         } else { save.seenTutorial = true; persist(); }
-        var old = document.querySelector('.tutor');
-        if (old) old.parentNode.removeChild(old);
+        document.querySelectorAll('.tutor, .tutor-dock').forEach(function (n) { n.parentNode.removeChild(n); });
         maybeTutorial();
         return;
     }

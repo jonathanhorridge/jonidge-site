@@ -1,4 +1,4 @@
-/* Ferry Jam audio: MP3 assets when present, Web Audio synth otherwise. */
+/* Game audio: MP3 assets when present, Web Audio synth otherwise. */
 (function (root) {
   'use strict';
 

@@ -970,7 +970,7 @@
     var v = vtime(now), v0 = play.cruiseT == null ? v : play.cruiseT, dt = (v - v0) / 1000;
     play.cruiseT = v;
     var du = CRUISE_V * dt * (window.__fjSlowMo ? 1 / window.__fjSlowMo : 1) / g.loop.total;
-    if (play.boost) du += play.boost.rate * Math.max(0, Math.min(v, play.boost.until) - v0) / 1000;
+    if (play.boost) du += play.boost.rate * Math.max(0, Math.min(v, play.boost.until) - Math.max(v0, play.boost.from || 0)) / 1000;
     var sr = stage.getBoundingClientRect();
     ids.forEach(function (id) { var c = play.cruise[id]; c.u = cyc(c.u + du); placeCruiser(c, sr); });
     play.cruiseRaf = requestAnimationFrame(cruiseTick);
@@ -990,7 +990,7 @@
       if (!need) break;
       shift += need;
     }
-    if (shift > 0) play.boost = { rate: shift / Math.max(0.3, T * 0.8), until: vtime() + Math.max(0.3, T * 0.8) * 1000 };
+    if (shift > 0) play.boost = { rate: shift / Math.max(0.3, T * 0.8), from: vtime(), until: vtime() + Math.max(0.3, T * 0.8) * 1000 };
   }
 
   /* ---------------- juice ---------------- */
@@ -1150,6 +1150,7 @@
       shEl.style.transform = 'translate(' + f1(shx * sc) + 'px,' + f1(shy * sc) + 'px) rotate(' + f1(deg) + 'deg) scale(' + sc.toFixed(3) + ')';
       return { x: sr.left + x, y: sr.top + y, face: face, sc: sc };
     }
+    if (skipping()) { place(total); flight.promise = Promise.resolve(); play.flights.push(flight); return flight; }
     place(0);
     var sv = carEl.querySelector('svg');
     if (opts.squash !== false && sv && sv.animate) {
@@ -1184,7 +1185,9 @@
   /* Virtual animation clock. It runs at real speed for a single tap and speeds up while taps are waiting behind
      a running animation, so the board is never more than about half a second behind the player
      (see CATCHUP_RATE; the UI test measures the lag). Flights, cruisers, boosts and waits all read it. */
-  var CATCHUP_RATE = 14, FLIGHT_CATCHUP = 3.5;
+  var CATCHUP_RATE = 30, FLIGHT_CATCHUP = 3.5;
+  /* while a tap is waiting, new animation steps are skipped to their end state (no drive, no waits) */
+  function skipping() { return !!(play && moveQueue.length); }
   var VC = { t: 0, last: null };
   function vrate() { return play ? (moveQueue.length ? CATCHUP_RATE : (play.catchup ? FLIGHT_CATCHUP : 1)) : 1; }
   function vtime(now) {
@@ -1195,6 +1198,7 @@
   }
   window.__fjClock = function () { return { t: VC.t, rate: vrate() }; };
   function wait(ms) {
+    if (skipping()) return Promise.resolve();
     return new Promise(function (resolve) {
       var end = vtime() + ms;
       (function poll(now) { if (vtime(now) >= end) resolve(); else requestAnimationFrame(poll); })(performance.now());
@@ -1297,11 +1301,12 @@
       var lead = play.cruise[drains[0].h.id], gL = play.geo;
       if (lead && gL && gL.loop) {
         var rem = cyc(1 - lead.u), remPx = rem * gL.loop.total;
-        if (remPx > 70) {
+        if (remPx > gL.loop.total - 60) { rem = 0; remPx = 0; }   /* just past the turn-off after a coarse fast-forward frame */
+        if (remPx > 70 && !skipping()) {
           var slow = window.__fjSlowMo || 1;
           var Tc = Math.min(1.7, Math.max(0.4, remPx / 620)) * slow;
           var target = Math.max(0, rem - 8 / gL.loop.total);
-          play.boost = { rate: Math.max(0, target / Tc - CRUISE_V / slow / gL.loop.total), until: vtime() + Tc * 1000 };
+          play.boost = { rate: Math.max(0, target / Tc - CRUISE_V / slow / gL.loop.total), from: vtime(), until: vtime() + Tc * 1000 };
           startCruise();
           return wait(Tc * 1000 + 30).then(function () { play.boost = null; return resolveSeq(T, epoch, guard + 1); });
         }
@@ -1424,7 +1429,6 @@
       queue: moveQueue.slice(), busy: busy, flights: (play.flights || []).length, history: play.history.length };
   };
   function tryMove(carId, fromQueue) {
-    if (window.__fjTrace) console.debug('tryMove', carId, 'busy', busy, 'q', moveQueue.join(','), 'fl', play && play.flights.length);
     if (!play || play.ended || play.state.status !== 'playing') return;
     if (busy) { if (moveQueue.indexOf(carId) === -1) moveQueue.push(carId); return; }
     /* taps queued during an animation run first, in tap order, before this new one */

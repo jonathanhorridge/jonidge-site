@@ -741,3 +741,38 @@ body{font-weight:600;font-stretch:92%}
 .wordmark.long{font-size:44px;line-height:1.05;letter-spacing:-1px}
 @media (max-height:760px){.play .water{flex:0 0 60px;min-height:60px}}
 @media (max-height:660px){.play .yard{min-height:110px}.play .water{flex:0 0 56px;min-height:56px}}
+
+/* v6c: compact layout for short phones (320x568 up to 375x667): slimmer HUD and button bar, no web ad placeholder,
+   smaller ferries/pier so the board keeps readable cells between the top and bottom bars */
+@media (max-height:700px){
+  .play .hud{padding:4px 10px 4px;gap:6px}
+  .play .level-pill{height:34px;padding:0 10px 0 4px;font-size:15px}
+  .play .level-pill .ico{width:18px;height:18px}
+  .play .coin-chip{height:32px;padding:0 34px 0 3px}
+  .play .coin-chip .ticket-svg{width:26px;height:26px}
+  .play .coin-chip b{font-size:17px;min-width:24px}
+  .play .coin-chip .plus{width:24px;height:24px;top:2px}
+  .play .round-btn{width:36px;height:36px}
+  .play .round-btn .ico{width:22px;height:22px}
+  .play .streak-badge{width:44px;height:42px;margin-top:2px}
+  .play .streak-badge .flame-svg{width:24px;height:28px;top:-10px}
+  .play .streak-badge b{font-size:16px;margin-top:10px}
+  .play .powerbar{padding:4px 10px 3px}
+  .play .power{width:64px;gap:0}
+  .play .power b{font-size:11px}
+  .play .orb{width:38px;height:38px;border-radius:6px 14px 6px 14px}
+  .play .orb .ico{width:22px;height:22px}
+  .play .power .cnt{min-width:18px;height:18px;padding:0 4px;font-size:11px;right:6px;top:-6px}
+  .play .power{padding-bottom:2px}
+  .play .streak-badge small{font-size:7px}
+  .ad-banner{display:none}
+  .dock-row{height:46px}
+  .pier{height:30px}
+  .berths{padding-top:14px}
+  .berth{max-width:150px}
+  .play .yard{min-height:100px}
+  .qferry{width:62px}.qferry + .qferry{width:54px}
+  .queue-row{padding-top:16px;gap:8px}
+  .play .water{flex:0 0 58px;min-height:58px}
+}
+@media (max-height:780px){.ad-banner{display:none}} /* web ad placeholder only; native builds never show it */

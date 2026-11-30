@@ -77,6 +77,14 @@
       "notes": []
     },
     {
+      "name": "Kite Sprint",
+      "slug": "kite-sprint",
+      "kind": "game",
+      "blurb": "One-thumb kite racing: hold to rise, release to dive. A new course every day, plus a world map, Endless mode and Workshop.",
+      "icon": "/play/kite-sprint/assets/icon-192.png",
+      "notes": []
+    },
+    {
       "name": "Hexglen",
       "slug": "hexglen",
       "kind": "game",

@@ -559,7 +559,7 @@
   }
   /** iOS only: a short, honest explainer before Apple's tracking question (App Tracking Transparency). */
   function attExplainer(then) {
-    var o = doc.createElement('div'); o.className = 'adscreen'; o.innerHTML = '<div style="font-size:44px">🌻</div><h2 style="margin:0">One quick question</h2><p style="max-width:290px">Sunny breaks are short ads that keep Pocket Burrow free. Next, your iPhone asks whether ads may use your activity from other apps. Either answer is fine: you get the same rewards.</p><button class="btn gold" id="attok">Continue</button>';
+    var o = doc.createElement('div'); o.className = 'adscreen'; o.innerHTML = '<div style="font-size:44px">🌻</div><h2 style="margin:0">One quick question</h2><p style="max-width:290px">Sunny breaks are short ads that keep Pocket Burrow free. Next, your iPhone asks whether ads may use your activity from other apps. Either answer is fine: you get the same rewards. The <a href="' + legalPageUrl('privacy') + '" target="_blank" rel="noopener">privacy policy</a> explains what is collected.</p><button class="btn gold" id="attok">Continue</button>';
     $('app').appendChild(o); $('attok').onclick = function () { o.remove(); ADS.requestTracking().then(function () { then(); }); };
   }
   function buy(sku) {
@@ -586,18 +586,63 @@
     else { st.berries += p.berries; toast('+' + p.berries + ' ' + ic('berry')); }
     snd('gift'); dirtyUp(); save(); if (sheet) renderSheet();
   }
+  function legalPageUrl(page) {
+    return String((CFG && CFG.legalUrl) || 'https://jonidge.com/pocket-burrow/').replace(/\/?$/, '/') + page;
+  }
   function legalSheet(page) {
     var titles = { privacy: 'Privacy', terms: 'Terms', support: 'Support', 'data-deletion': 'Delete my data' };
-    return { title: titles[page] || 'Legal', kind: 'legal', live: false, render: function () { return '<iframe class="legal" src="' + (CFG.legalBase || 'legal/') + page + '.html" title="' + esc(titles[page] || page) + '"></iframe>'; } };
+    var url = legalPageUrl(page);
+    return { title: titles[page] || 'Legal', kind: 'legal', live: false, render: function () {
+      var html = '<p class="mut" style="text-align:center;margin:8px 16px">The official page is on jonidge.com.</p>'
+        + '<p style="text-align:center"><a class="btn gold" data-legal-url="' + esc(url) + '" href="' + esc(url) + '" target="_blank" rel="noopener">Open ' + esc(titles[page] || 'page') + '</a></p>';
+      // Offline copy (legal/app, with the contact address) is bundled into the Capacitor app only, never the web build.
+      // Use Capacitor.isNativePlatform (false in the browser, even when PocketNative is mocked in tests).
+      var nativeApp = false; try { nativeApp = !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()); } catch (e) {}
+      if (nativeApp) html += '<p class="mut" style="text-align:center">Or read the copy stored in the app (works offline):</p><iframe class="legal" src="' + (CFG.legalFallback || 'legal/') + page + '.html" title="' + esc(titles[page] || page) + '"></iframe>';
+      return html;
+    } };
   }
 
   // ---------- input ----------
-  var ptr = null;
-  function toWorld(ev) { var r = canvas.getBoundingClientRect(); return { x: (ev.clientX - r.left) / view.scale, y: (ev.clientY - r.top) / view.scale + view.cam }; }
-  canvas.addEventListener('pointerdown', function (e) { AU.unlock(); canvas.setPointerCapture(e.pointerId); ptr = { sy: e.clientY, ly: e.clientY, moved: false }; view.vel = 0; view.target = null; });
-  canvas.addEventListener('pointermove', function (e) { if (!ptr) return; var dy = e.clientY - ptr.ly; if (Math.abs(e.clientY - ptr.sy) > 8) ptr.moved = true; if (ptr.moved) { view.cam -= dy / view.scale; clampCam(); view.vel = -dy / view.scale / 4 * .6 + view.vel * .4; } ptr.ly = e.clientY; });
-  canvas.addEventListener('pointerup', function (e) { if (!ptr) return; var p = ptr; ptr = null; if (!p.moved) tap(toWorld(e)); });
-  canvas.addEventListener('pointercancel', function () { ptr = null; });
+  // Finger taps on a phone almost always wobble a little. An 8 CSS-px slop treated a normal
+  // tap as a drag, so digging and building felt like they needed a still, held press.
+  // 12 px of movement (and any short duration) is still a tap; a real vertical drag pans.
+  var TAP_SLOP = 12, ptr = null;
+  function toWorldXY(cx, cy) { var r = canvas.getBoundingClientRect(); return { x: (cx - r.left) / view.scale, y: (cy - r.top) / view.scale + view.cam }; }
+  function toWorld(ev) { return toWorldXY(ev.clientX, ev.clientY); }
+  function ptrStart(e) {
+    if (e.isPrimary === false) return;
+    AU.unlock();
+    if (e.cancelable) e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ptr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
+    view.vel = 0; view.target = null;
+  }
+  function ptrMove(e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    // Only vertical travel starts a pan (the burrow only scrolls up and down). Horizontal
+    // jitter must not cancel a tap.
+    if (!ptr.moved && Math.abs(e.clientY - ptr.sy) > TAP_SLOP) ptr.moved = true;
+    if (ptr.moved) {
+      var dy = e.clientY - ptr.ly;
+      view.cam -= dy / view.scale; clampCam();
+      view.vel = -dy / view.scale / 4 * .6 + view.vel * .4;
+    }
+    ptr.lx = e.clientX; ptr.ly = e.clientY;
+  }
+  function ptrEnd(e) {
+    if (!ptr || (e && e.pointerId != null && e.pointerId !== ptr.id)) return;
+    var p = ptr; ptr = null;
+    // Use the press point so a little finger roll still hits the same cell. A cancelled
+    // pointer (common in mobile WebViews) is still a tap if it never became a drag.
+    if (!p.moved) tap(toWorldXY(p.sx, p.sy));
+  }
+  canvas.addEventListener('pointerdown', ptrStart);
+  canvas.addEventListener('pointermove', ptrMove);
+  canvas.addEventListener('pointerup', ptrEnd);
+  canvas.addEventListener('pointercancel', ptrEnd);
+  canvas.addEventListener('lostpointercapture', function (e) { if (ptr && ptr.id === e.pointerId) ptrEnd(e); });
+  canvas.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
   canvas.addEventListener('wheel', function (e) { view.cam += e.deltaY / view.scale; clampCam(); e.preventDefault(); }, { passive: false });
 
   function tap(w) {
@@ -678,7 +723,7 @@
       if (!fresh) setTimeout(function () { greetAll(); if (!sheet && !introOpen()) { maybeWelcome(before); if (!sheet && st.tut >= 5 && S.dailyAvailable(st, now())) { setTab('door'); openSheet(doorSheet()); } } }, 500);
       (doc.fonts && doc.fonts.load ? Promise.all([doc.fonts.load('600 12px Fredoka'), doc.fonts.load('400 20px "Lilita One"')]) : Promise.resolve()).catch(function () {}).then(function () { root.requestAnimationFrame(frame); });
       setInterval(function () { if (dirty) save(); }, 10000);
-      root.PB = { state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
     });
   }
   function introArt() {

@@ -17,7 +17,8 @@
     publisher: 'Jonidge',
     storageKey: 'pocketburrow:v1',
     supportEmail: 'jonidge@yahoo.com',
-    legalBase: 'legal/',                    // bundled pages (www/legal on the web, in-app copy with address in the native apps)
+    legalUrl: 'https://jonidge.com/pocket-burrow/',  // live pages: /privacy /terms /support /data-deletion (not bundled in the web build)
+    legalFallback: 'legal/',                // offline copy in the native app only (legal/app, via tools/bundle-legal.sh)
     features: { ads: false, purchases: false },
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units

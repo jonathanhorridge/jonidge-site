@@ -45,6 +45,8 @@
   <h2>What the game stores on your device</h2>
   <p>The game does not ask you to create an account. Progress stays in your browser or app storage (localStorage on the web, and the same storage inside the app WebView). That includes your best score, coins, owned cosmetics, equipped skin and trail, daily-mission progress, sound settings, graphics quality, ad-consent choice, whether you have seen the swipe hint, and the invite code stored on this device.</p>
   <p>Uninstalling the app, or clearing the site data for the page you played on, deletes that storage. There is no separate online account to delete. Invite records, when the invite service has stored any, are described below.</p>
+  <h2>Cloud backup</h2>
+  <p>On iOS and Android the game may back up progress to the player's own iCloud key-value store or Google Play Games account, so a reinstall on the same platform can restore coins, purchases and progress. That backup stays in the player's Apple or Google account. Jonidge has no access to it. The web build keeps progress on the device only and does not use iCloud or Play Games.</p>
   <h2>Advertising</h2>
   <p>On iOS and Android the game can show ads through Google AdMob. The build shipped from this repository uses Google’s test ad unit ids until live ids are pasted into the ad config and the test flag is turned off. When a live build requests an ad, Google may process your IP address, device advertising identifier, coarse location derived from IP, and ad interaction. You can choose non-personalized ads in the game. Google’s policy is at <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
   <p>The web build shows a local stand-in for ads. That stand-in does not call Google.</p>

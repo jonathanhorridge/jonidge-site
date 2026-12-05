@@ -1,0 +1,84 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "BUQB643WF2.com.jonidge.minimuddle",
+        "paths": [
+          "/i/minimuddle",
+          "/i/minimuddle/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.meltpup",
+        "paths": [
+          "/i/meltpup",
+          "/i/meltpup/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.convoycove",
+        "paths": [
+          "/i/convoy-cove",
+          "/i/convoy-cove/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.kitesprint",
+        "paths": [
+          "/i/kite-sprint",
+          "/i/kite-sprint/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.pocketburrow",
+        "paths": [
+          "/i/pocket-burrow",
+          "/i/pocket-burrow/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.lilyward",
+        "paths": [
+          "/i/lilyward",
+          "/i/lilyward/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.sunplop.game",
+        "paths": [
+          "/i/sunplop",
+          "/i/sunplop/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.hexglen",
+        "paths": [
+          "/i/hexglen",
+          "/i/hexglen/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.pinchshore",
+        "paths": [
+          "/i/pinchshore",
+          "/i/pinchshore/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.rubberbandbridge",
+        "paths": [
+          "/i/rubber-band-bridge",
+          "/i/rubber-band-bridge/*"
+        ]
+      },
+      {
+        "appID": "BUQB643WF2.com.jonidge.minnowake",
+        "paths": [
+          "/i/minnowake",
+          "/i/minnowake/*"
+        ]
+      }
+    ]
+  }
+}

@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Page not found — Jonidge</title>
-  <meta name="robots" content="noindex">
+  <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#F6F6F4">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/styles.css" id="sheet">
+  <link rel="stylesheet" href="/i/invite.css" id="invite-sheet">
   <style>
     body { margin:0; font-family: Geist, ui-sans-serif, system-ui, sans-serif; background:#f6f6f4; color:#161615; }
     .error-page { text-align:center; padding:6rem 1.25rem 5rem; }
     h1 { margin:0 0 .5rem; font-size:2.4rem; letter-spacing:-0.04em; }
     a { color:#3d4a5c; }
+    .invite-shell[hidden] { display: none !important; }
   </style>
   <script>
     (function () {
@@ -29,12 +31,66 @@
           sessionStorage.setItem("jonidge-radar-bite-path", path + location.search + location.hash);
         } catch (e) {}
         location.replace(prefix);
+        return;
+      }
+      var invitePrefix = base === "/" ? "/i/" : (base + "i/");
+      var inviteBare = invitePrefix.slice(0, -1);
+      if (path === inviteBare || path.indexOf(invitePrefix) === 0) {
+        document.documentElement.setAttribute("data-invite", "1");
       }
     })();
   </script>
 </head>
 <body>
-  <main class="error-page">
+  <div id="invite-shell" class="invite-shell" hidden>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/">
+          <img class="mark" src="/assets/jonidge-mark.svg" width="32" height="32" alt="">
+          <span class="name">Jonidge</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/#games">Games</a>
+          <a href="mailto:jonidge@yahoo.com">Contact</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="invite-main wrap">
+      <div class="invite-card">
+        <h1 id="invite-title">A friend invited you to play.</h1>
+        <p class="invite-lead" id="invite-lead">Enter this code in the app when you open it. You do not need a code to play.</p>
+        <div class="invite-code-wrap" id="invite-code-wrap">
+          <div class="invite-code" id="invite-code" aria-live="polite"></div>
+          <div class="invite-actions" id="invite-actions">
+            <button type="button" class="btn-play" id="invite-copy">Copy code</button>
+            <button type="button" class="btn-ghost" id="invite-open" hidden>Open in the app</button>
+          </div>
+        </div>
+        <p class="invite-error" id="invite-error" hidden></p>
+        <div class="invite-stores" id="invite-stores" hidden>
+          <a class="btn-play" id="invite-appstore" hidden rel="noopener">App Store</a>
+          <a class="btn-play" id="invite-play" hidden rel="noopener">Google Play</a>
+        </div>
+        <p class="invite-soon" id="invite-soon">This game is coming soon to the App Store and Google Play.</p>
+        <p class="invite-note">Questions? Email <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>.</p>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <a class="brand" href="/">
+          <img class="mark" src="/assets/jonidge-mark.svg" width="32" height="32" alt="">
+          <span class="name">Jonidge</span>
+        </a>
+        <div class="footer-contact">
+          <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
+        </div>
+        <p class="copyright">© 2026 Jonidge</p>
+      </div>
+    </footer>
+  </div>
+
+  <main class="error-page" id="error-page">
     <h1>This page isn’t here.</h1>
     <p><a id="home" href="/">Back to Jonidge</a></p>
   </main>
@@ -46,8 +102,24 @@
       if (home) home.setAttribute("href", base);
       var sheet = document.getElementById("sheet");
       if (sheet) sheet.href = base + "css/styles.css";
+      var inviteSheet = document.getElementById("invite-sheet");
+      if (inviteSheet) inviteSheet.href = base + "i/invite.css";
       var icon = document.querySelector('link[rel="icon"]');
       if (icon) icon.href = base + "assets/favicon.svg";
+      var isInvite = document.documentElement.getAttribute("data-invite") === "1";
+      if (isInvite) {
+        document.title = "Invite — Jonidge";
+        document.getElementById("error-page").hidden = true;
+        document.getElementById("invite-shell").hidden = false;
+        var s1 = document.createElement("script");
+        s1.src = base + "i/games.js";
+        s1.onload = function () {
+          var s2 = document.createElement("script");
+          s2.src = base + "i/invite.js";
+          document.body.appendChild(s2);
+        };
+        document.body.appendChild(s1);
+      }
     })();
   </script>
 </body>

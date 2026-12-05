@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sunplop.game",
+      "sha256_cert_fingerprints": [
+        "15:49:5E:C7:A4:27:E3:0A:6F:A7:F5:4E:A2:9D:89:20:E9:9A:89:B1:AE:70:E9:E9:78:4B:D2:B4:7B:5C:51:F8"
+      ]
+    }
+  }
+]

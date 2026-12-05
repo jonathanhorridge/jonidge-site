@@ -33,8 +33,8 @@
       "notes": []
     },
     {
-      "name": "Fin to Feather",
-      "slug": "fin-to-feather",
+      "name": "Minnowake",
+      "slug": "minnowake",
       "kind": "game",
       "blurb": "An endless runner where you start as a tiny fish and evolve into a mighty sky bird.",
       "icon": "/play/icons/fin-to-feather.svg",
@@ -52,17 +52,17 @@
     },
     {
       "name": "Pinchshore",
-      "slug": "clawcastle",
+      "slug": "pinchshore",
       "kind": "game",
       "blurb": "Match beach treasures to send your crab army up that column, then topple rival sandcastles that fire back. Tactical match-3 meets base building.",
-      "icon": "/play/clawcastle/assets/img/icon-192.png",
+      "icon": "/play/pinchshore/assets/img/icon-192.png",
       "notes": []
     },
     {
       "name": "Radar Bite",
       "slug": "radar-bite",
       "kind": "app",
-      "blurb": "A free, food-only map of restaurants, takeaways and cafés worldwide, from OpenStreetMap.",
+      "blurb": "A free, food-only map of restaurants, takeaways and caf\u00e9s worldwide, from OpenStreetMap.",
       "icon": "/play/icons/radar-bite.png",
       "notes": [
         "Map needs WebGL2"

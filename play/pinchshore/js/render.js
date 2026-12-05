@@ -420,6 +420,7 @@
     H.flagGhost += (H.flag - H.flagGhost) * Math.min(1, dt * 1.6);
     H.defGhost += (H.def - H.defGhost) * Math.min(1, dt * 1.6);
     H.pulse = Math.max(0, H.pulse - dt * 2);
+    if (hp.flag <= 0 && H.flag < 0.5) { H.flag = 0; H.flagGhost = Math.min(H.flagGhost, 0.5); } // snap to 0 so the label never sticks at 1
     var x = v.ox, w = v.ts * COLS, y = v.bandY, pad = 6;
     ctx.save();
     ctx.fillStyle = H.pulse > 0 ? 'rgba(180,40,20,' + (0.55 + H.pulse * 0.4) + ')' : 'rgba(40,25,12,.72)';
@@ -431,15 +432,20 @@
     R.hpBar(ctx, x + pad, y + 22, w - pad * 2, 14, H.flag / hp.flagMax, H.flagGhost / hp.flagMax, R.hpColor(H.flag / hp.flagMax, true), label);
     ctx.restore();
   }
-  function drawSpotlight(s, t) {
-    var sp = R.spotlight; if (!sp) return;
+  R.spotRect = function (sp) {
     var v = R.view, x, y, w, h;
     if (sp === 'board') { x = v.ox - 6; y = v.by - 6; w = v.ts * COLS + 12; h = v.ts * ROWS + 12; }
     else if (sp === 'flagbar') { x = v.ox - 6; y = v.bandY - 4; w = v.ts * COLS + 12; h = v.bandH + 4; }
     else if (sp === 'castle') { x = v.ox - 6; y = v.castleTop - 4; w = v.ts * COLS + 12; h = v.bfTop - v.castleTop + 4; }
     else if (sp === 'lanes') { x = v.ox - 6; y = v.bfTop - 4; w = v.ts * COLS + 12; h = v.by - v.bfTop; }
     else if (typeof sp === 'number') { x = v.ox + sp * v.ts; y = v.castleTop - 4; w = v.ts; h = v.by - v.castleTop; }
-    else return;
+    else return null;
+    return { x: x, y: y, w: w, h: h };
+  };
+  function drawSpotlight(s, t) {
+    var sp = R.spotlight; if (!sp) return;
+    var v = R.view, r = R.spotRect(sp); if (!r) return;
+    var x = r.x, y = r.y, w = r.w, h = r.h;
     ctx.save();
     ctx.fillStyle = 'rgba(10,20,40,.45)';
     ctx.fillRect(0, 0, v.W, v.H);
@@ -563,15 +569,31 @@
     });
     var list = Object.keys(R.tvis).map(function (id) { return R.tvis[id]; });
     list.sort(function (a, b) { return a.tr.id - b.tr.id; });
-    // crabs sharing a lane spot fan out (centre, left, right); 4+ show a count badge instead of piling up
-    list.forEach(function (vt) { if (vt.dying) return; var key = vt.tr.lane + ':' + vt.tr.pos; (stacks[key] = stacks[key] || []).push(vt); });
-    var OFFS = [0, -1, 1];
+    // Crabs of the same kind on the same lane spot merge into ONE sprite with an xN badge and a summed HP bar.
+    // Different kinds on one spot sit side by side (up to 5), so a pile is never more than a few readable sprites.
+    var spots = {};
     list.forEach(function (vt) {
-      var tr = vt.tr;
+      vt._cl = null; if (vt.dying || !seen[vt.tr.id]) return;
+      var tr = vt.tr, key = tr.lane + ':' + tr.pos, sp = spots[key] = spots[key] || { order: [], by: {} }, tk = tr.k + (tr.brute ? 'b' : '');
+      var cl = sp.by[tk]; if (!cl) { cl = sp.by[tk] = { ci: sp.order.length, members: [], rep: vt, sp: sp }; sp.order.push(cl); }
+      cl.members.push(vt); vt._cl = cl;
+    });
+    Object.keys(spots).forEach(function (k) {
+      var sp = spots[k];
+      sp.order.forEach(function (cl) {
+        cl.nC = sp.order.length; cl.n = cl.members.length; cl.hp = 0; cl.max = 0;
+        cl.members.forEach(function (m) { cl.hp += Math.max(0, m.hp); cl.max += m.tr.max; });
+        var rep = cl.rep; rep.cghost = rep.cghost == null ? cl.hp : rep.cghost + (cl.hp - rep.cghost) * Math.min(1, dt * 1.6);
+        if (rep.cghost < cl.hp) rep.cghost = cl.hp;
+      });
+    });
+    var OFX = [-0.26, 0.26, -0.26, 0.26, 0], OFY = [0, 0, 1.0, 1.0, 2.0]; // 2 per row, so side by side stays 2 sprites wide
+    list.forEach(function (vt) {
+      var tr = vt.tr, cl = vt._cl;
       if (!seen[tr.id] && !vt.dying) { vt.gone += dt; if (vt.gone > 1.4) vt.dying = 'fade'; }
-      var grp = stacks[tr.lane + ':' + tr.pos] || [vt], gi = Math.max(0, grp.indexOf(vt)), n = grp.length;
-      vt.stackN = gi === 0 ? n : 0; vt.small = n > 1;
-      var tx = R.laneX(tr.lane) + OFFS[Math.min(2, gi)] * v.ts * 0.27 * (n > 1 ? 1 : 0), ty = R.posY(tr.pos) + (gi > 0 ? v.rh * 0.12 : 0) + (gi > 2 ? v.rh * 0.1 : 0);
+      var multi = cl && cl.nC > 1, ci = cl ? Math.min(4, cl.ci) : 0;
+      var tx = R.laneX(tr.lane) + (multi ? (cl.nC % 2 === 1 && ci === cl.nC - 1 ? 0 : OFX[ci]) * v.ts : 0), ty = R.posY(tr.pos) + (multi ? OFY[ci] * v.rh : 0);
+      vt.small = !!multi;
       if (vt.dying === 'home') { ty = v.by + v.ts * 0.2; }
       var sp = vt.dying ? 3 : 6;
       vt.x += (tx - vt.x) * Math.min(1, dt * sp); vt.y += (ty - vt.y) * Math.min(1, dt * sp);
@@ -583,22 +605,24 @@
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (vt) {
       if (!R.tvis[vt.tr.id]) return;
-      var tr = vt.tr, ly = Math.sin((vt.lunge || 0) * Math.PI) * v.ts * 0.3, S = vt.small ? S0 * 0.8 : S0;
+      var cl = vt._cl; if (cl && cl.rep !== vt) return; // merged into its cluster's sprite
+      var tr = vt.tr, ly = Math.sin((vt.lunge || 0) * Math.PI) * v.ts * 0.3, S = vt.small ? S0 * 0.72 : S0;
+      if (cl) cl.members.forEach(function (m) { if (m.lunge > ly) ly = Math.sin(m.lunge * Math.PI) * v.ts * 0.3; });
       ctx.save(); ctx.globalAlpha = Math.max(0, vt.a);
       R.drawTroop(ctx, tr.k, vt.x + (vt.hurt ? Math.sin(vt.hurt * 50) * 3 : 0), vt.y - ly, S, t, { brute: tr.brute, seed: vt.seed });
-      if (vt.hurt > 0) { ctx.globalCompositeOperation = 'source-atop'; }
       ctx.restore();
-      if (!vt.dying) {
-        var bw = S * 0.95, bh = 9, byy = vt.y - S * (tr.brute ? 0.86 : 0.66);
-        var f = Math.max(0, vt.hp / tr.max);
-        vt.ghost = (vt.ghost == null) ? vt.hp : vt.ghost + (vt.hp - vt.ghost) * Math.min(1, dt * 1.6);
-        R.hpBar(ctx, vt.x - bw / 2, byy, bw, bh, f, vt.ghost / tr.max, R.hpColor(f, false), Math.max(0, Math.ceil(vt.hp)));
-        if (vt.stackN > 3) {
-          var bxx = vt.x + v.ts * 0.42, byb = byy - 2;
-          ctx.fillStyle = '#E2531A'; ctx.beginPath(); ctx.arc(bxx, byb, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-          ctx.fillStyle = '#fff'; ctx.font = '12px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('x' + vt.stackN, bxx, byb + 0.5);
+      if (!vt.dying && cl) {
+        var bw = Math.max(26, S * 0.95), bh = vt.small ? 8 : 9, byy = vt.y - S * (tr.brute ? 0.86 : 0.66);
+        var hpv = cl.hp, f = Math.max(0, hpv / cl.max), g = Math.max(hpv, vt.cghost == null ? hpv : vt.cghost);
+        R.hpBar(ctx, vt.x - bw / 2, byy, bw, bh, f, g / cl.max, R.hpColor(f, false), Math.max(0, Math.ceil(hpv)));
+        if (cl.n > 1) { // count badge, top-right of the sprite, clear of the HP bar
+          var bxx = vt.x + bw / 2 + 3, byb = vt.y + S * 0.42, lab = '\u00D7' + cl.n;
+          ctx.font = '11px ' + FONT; var bwid = Math.max(20, ctx.measureText(lab).width + 8);
+          ctx.fillStyle = '#E2531A'; rr(ctx, bxx - bwid + 6, byb - 8, bwid, 16, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, bxx - bwid / 2 + 6, byb + 0.5);
+        } else if (tr.st > 0 && tr.k !== 'puffer') {
+          for (var i = 0; i < tr.st; i++) { ctx.fillStyle = '#FFE36E'; ctx.strokeStyle = '#7A5A00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(vt.x - (tr.st - 1) * 4 + i * 8, vt.y + S * 0.46, 2.6, 0, 7); ctx.fill(); ctx.stroke(); }
         }
-        if (tr.st > 0 && tr.k !== 'puffer') for (var i = 0; i < tr.st; i++) { ctx.fillStyle = '#FFE36E'; ctx.strokeStyle = '#7A5A00'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(vt.x - (tr.st - 1) * 4 + i * 8, vt.y + S * 0.46, 2.6, 0, 7); ctx.fill(); ctx.stroke(); }
       }
     });
   }
@@ -640,11 +664,11 @@
     var c = q[0];
     if (!c.max) { c.max = c.life = (q.length > 1 ? 0.45 : 0.7) * Math.max(0.4, R.speed); }
     c.life -= dt; if (c.life <= 0) { q.shift(); return; }
-    var k = c.life / c.max, pop = k > 0.8 ? 1 + (k - 0.8) * 1.5 : 1, y = v.by - v.ts * 0.42;
+    var k = c.life / c.max, pop = k > 0.8 ? 1 + (k - 0.8) * 1.5 : 1, y = v.by + v.ts * 1.6; // fixed band on the board: never over crabs or HP bars
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 3);
     ctx.font = Math.round(c.size * pop) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var tw = ctx.measureText(c.text).width + 24;
-    ctx.fillStyle = 'rgba(40,20,5,.55)'; rr(ctx, v.W / 2 - tw / 2, y - c.size * 0.75, tw, c.size * 1.5, c.size * 0.6); ctx.fill();
+    ctx.fillStyle = 'rgba(40,20,5,.72)'; rr(ctx, v.W / 2 - tw / 2, y - c.size * 0.75, tw, c.size * 1.5, c.size * 0.6); ctx.fill();
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(60,30,10,.85)'; ctx.strokeText(c.text, v.W / 2, y); ctx.fillStyle = c.col; ctx.fillText(c.text, v.W / 2, y);
     ctx.restore();
   }
@@ -679,13 +703,14 @@
       return true;
     });
   }
-  R.showBanner = function (text, sub, color) { var l = 1.2 * Math.max(0.5, R.speed); R.banner = { text: text, sub: sub, col: color || '#FFD23F', life: l, max: l }; };
+  // where: 'board' (default, centred on the board, below the combo band) or 'field' (the empty battlefield, for the siege title)
+  R.showBanner = function (text, sub, color, where) { var l = 1.2 * Math.max(0.5, R.speed); R.banner = { text: text, sub: sub, col: color || '#FFD23F', life: l, max: l, where: where || 'board' }; };
   function drawBanner(t, dt) {
     var b = R.banner, v = R.view; b.life -= dt; if (b.life <= 0) { R.banner = null; return; }
     var k = b.life / b.max, inn = Math.min(1, (1 - k) * 6), out = Math.min(1, k * 4), a = Math.min(inn, out);
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = a;
-    var y = v.bfTop + v.rh * 1.5;
-    ctx.fillStyle = 'rgba(30,60,90,.55)'; ctx.fillRect(0, y - 34, v.W, 68);
+    var y = b.where === 'field' ? v.bfTop + v.rh * 1.5 : v.by + v.ts * 4.1;
+    ctx.fillStyle = b.where === 'field' ? 'rgba(30,60,90,.55)' : 'rgba(30,20,10,.74)'; ctx.fillRect(0, y - 34, v.W, 68);
     ctx.font = '38px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var sc = 0.6 + 0.4 * inn; ctx.translate(v.W / 2, y - (b.sub ? 6 : 0)); ctx.scale(sc, sc);
     ctx.lineWidth = 7; ctx.strokeStyle = '#5A2A00'; ctx.strokeText(b.text, 0, 0); ctx.fillStyle = b.col; ctx.fillText(b.text, 0, 0);

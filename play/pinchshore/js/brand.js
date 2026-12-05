@@ -63,7 +63,7 @@
       cap: 10,      // friends who can earn Reward A per player
       qualifyUnits: 3, bonusUnits: 10, qualifyDays: 2, bonusDays: 3,
       qualifyMinUnits: 1, // both rewards need at least one played raid
-      playUnitName: 'finished raid',
+      playUnitName: 'finished storm',
       iosAppStoreId: '',
       linkBase: 'https://jonidge.com/i/',
       // Web/JS adapter config from /workspace/referrals/firebase-config/web.json (same project as the native files).

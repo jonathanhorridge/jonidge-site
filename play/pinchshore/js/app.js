@@ -1,4 +1,4 @@
-/* Pinchshore app v2: screens, battle input, village, raids, dailies, shop. */
+/* Pinchshore app v2: screens, battle input, village, storms, dailies, shop. */
 (function () {
   'use strict';
   var D = window.CCData, E = window.CCEngine, M = window.CCMeta, R = window.Render, Sfx = window.Sfx;
@@ -144,7 +144,7 @@
       (inv ? '' : '<button class="btn small ghost" id="inv-have">Have a friend\u2019s code?</button>') + '</div></div>' +
       '<p class="invite-prog" id="inv-prog">' + stt.successfulInvites + ' of ' + stt.cap + ' invites used</p>' +
       '<ol class="invite-how"><li>Your friend opens ' + rc.name + ' and enters your code (or uses your link).</li>' +
-      '<li>When they have played a few raids, you earn ' + rc.rewardA + ' ' + rc.currencyName + '.</li>' +
+      '<li>When they have played a few storms, you earn ' + rc.rewardA + ' ' + rc.currencyName + '.</li>' +
       '<li>If they keep playing, you earn ' + rc.rewardB + ' more. Up to ' + rc.cap + ' friends.</li></ol>' +
       '<p class="invite-note">' + (stt.waiting ? 'We\u2019ll add your invite reward when you\u2019re back online.' : 'You never need to invite anyone, or enter a code, to play.') + '</p>' +
       (inv ? '<p class="invite-note">You entered a friend\u2019s code: <b>' + inv.code + '</b></p>' : '') +
@@ -547,7 +547,7 @@
     if (!r) return '';
     var bits = [];
     if (r.sand) bits.push(r.sand + ' Sand');
-    if (r.pearls) bits.push(r.pearls + ' Pearls');
+    if (r.pearls) bits.push(r.pearls + (r.pearls === 1 ? ' Pearl' : ' Pearls'));
     if (r.gems) bits.push(r.gems + ' Gems');
     if (r.chest) bits.push((D.CHESTS[r.chest] || { name: 'Chest' }).name);
     if (r.skin) bits.push('skin');
@@ -611,7 +611,7 @@
   function showRew(title, g) {
     var bits = [];
     if (g.sand) bits.push('+' + g.sand + ' Sand');
-    if (g.pearls) bits.push('+' + g.pearls + ' Pearls');
+    if (g.pearls) bits.push('+' + g.pearls + (g.pearls === 1 ? ' Pearl' : ' Pearls'));
     if (g.gems) bits.push('+' + g.gems + ' Gems');
     if (g.copies && g.copies.length) bits.push(g.copies.length + ' card copies');
     if (g.chests && g.chests.length) bits.push('a chest');
@@ -718,16 +718,19 @@
     R.reset(); busy = false; extraUsed = false; idleT = 0;
     show('game');
     hud(name, label);
-    R.showBanner(label, name);
+    R.showBanner(label, name, null, 'field');
   }
   function showTut() {
     var step = TUT[tutStep]; if (!step) { $('#coach').hidden = true; R.spotlight = null; save.seen.tutorial = 1; persist(); return; }
     R.spotlight = step.sp;
     var c = $('#coach');
     // never cover the board: sit at the top for the board/lane steps, in the battlefield gap for the castle/flag steps
+    // Rule: a step's card never covers what that step points at. Step 1 points at the board, so the card
+    // sits at the top. The other steps point at the lanes, the castle or the flag bar, so the card sits on the
+    // (idle) board, which none of them mention.
     var v = R.view;
     c.style.bottom = 'auto';
-    c.style.top = (step.sp === 'board' || step.sp === 'lanes') ? 'calc(58px + env(safe-area-inset-top,0px))' : Math.round(v.bfTop + 2) + 'px';
+    c.style.top = step.sp === 'board' ? 'calc(58px + env(safe-area-inset-top,0px))' : Math.round(v.by + v.ts * 2.3) + 'px';
     c.className = 'coach-' + step.sp;
     c.innerHTML = '<span>' + step.text + '</span><button class="btn small blue" id="tut-next">' + (tutStep === TUT.length - 1 ? 'Let\u2019s storm!' : 'Next') + '</button>';
     c.hidden = false;

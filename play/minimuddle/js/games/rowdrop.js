@@ -79,7 +79,7 @@
         turn = 3 - turn; if (!duo && turn === 2) think = .55;
       }
       return {
-        debug: function () { return { b: b, falling: falling, turn: turn, cell: cell, bx: bx, by: by }; },   // read-only test hook (headless checks)
+        debug: function () { return { b: b, falling: falling, turn: turn, cell: cell, bx: bx, by: by, bh: bh }; },   // read-only test hook (headless checks)
         update: function (dt) {
           if (falling) { var f = falling, ty = cy(f.r); f.v = Math.min(f.v + 3200 * dt, 2400); f.y += f.v * dt; if (f.y >= ty) { if (f.bounce < 1 && f.v > 300) { f.y = ty; f.v = -f.v * .28; f.bounce++; api.sfx('clack'); } else { f.y = ty; land(); } } }
           if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.cpu(b, 2, api.diff || 'medium', rnd)); }
@@ -93,14 +93,21 @@
           if (label) { g.font = U.font(24, 900); var tw = g.measureText(label).width; U.piece(g, api.piece, W / 2 - tw / 2 - 6, api.safeTop + 52, 13, pc); U.text(g, label, W / 2 + 14, api.safeTop + 52, 24, pc, 'center', 900); }
           if (duo && !over) U.text(g, 'Pass the phone', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
           if (hoverC >= 0 && !falling) { g.fillStyle = 'rgba(255,255,255,.12)'; U.rr(g, bx + hoverC * cell + 3, by - cell * .9, cell - 6, bh + cell * .9, cell * .3); g.fill(); U.piece(g, api.piece, cx(hoverC), by - cell * .5, cell * .36, pc); }
-          // rack
+          // rack, drawn like a real board: back + slot interiors, then the pebbles, then the front face with holes
+          // punched out (evenodd), so a falling pebble is hidden behind the face and shows through hole by hole.
+          var HR = cell * .38;
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - 8, by - 6, bw + 16, bh + 20, 22); g.fill();
-          g.save(); g.fillStyle = '#2958A8'; U.rr(g, bx - 8, by - 10, bw + 16, bh + 16, 22); g.fill();
-          for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r];
-            if (p) U.piece(g, api.piece, cx(c), cy(r), cell * .4, p === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(10,20,50,.55)'; U.circle(g, cx(c), cy(r), cell * .38); g.fill(); } }
-          g.restore();
-          // falling pebble drawn ON TOP of the rack so it stays visible all the way down the column
-          if (falling) { var fc = falling.p === 1 ? U.P1 : U.P2; g.fillStyle = 'rgba(0,0,0,.18)'; U.circle(g, cx(falling.c), Math.min(falling.y, cy(falling.r)) + 4, cell * .4); g.fill(); U.piece(g, api.piece, cx(falling.c), falling.y, cell * .4, fc); }
+          g.fillStyle = '#0E1C40'; U.rr(g, bx - 4, by - 6, bw + 8, bh + 8, 18); g.fill();          // back panel / slot interior
+          for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r]; if (p) U.piece(g, api.piece, cx(c), cy(r), cell * .4, p === 1 ? U.P1 : U.P2); }
+          if (falling) U.piece(g, api.piece, cx(falling.c), falling.y, cell * .4, falling.p === 1 ? U.P1 : U.P2);
+          g.fillStyle = '#2958A8'; U.rr(g, bx - 8, by - 10, bw + 16, bh + 16, 22);
+          for (var c2 = 0; c2 < C; c2++) for (var r2 = 0; r2 < R; r2++) { g.moveTo(cx(c2) + HR, cy(r2)); g.arc(cx(c2), cy(r2), HR, 0, Math.PI * 2); }
+          g.fill('evenodd');
+          // subtle inner rim for depth: shadow on the upper inside edge, a faint highlight on the lower one
+          g.lineWidth = Math.max(2, cell * .05);
+          for (var c3 = 0; c3 < C; c3++) for (var r3 = 0; r3 < R; r3++) { var hx = cx(c3), hy = cy(r3);
+            g.strokeStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.arc(hx, hy, HR - g.lineWidth / 2, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+            g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(hx, hy, HR - g.lineWidth / 2, Math.PI * .15, Math.PI * .85); g.stroke(); }
           g.fillStyle = '#1F468A'; g.fillRect(bx - 18, by + bh + 4, 12, 26); g.fillRect(bx + bw + 6, by + bh + 4, 12, 26);
           if (winner) { g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); var a = winner.cells[0], z = winner.cells[3]; g.moveTo(cx(a[0]), cy(a[1])); g.lineTo(cx(z[0]), cy(z[1])); g.stroke(); }
           if (!duo) U.text(g, 'You', bx + 30, by + bh + 50, 14, U.P1, 'center', 800), U.text(g, 'Computer', bx + bw - 40, by + bh + 50, 14, U.P2, 'center', 800);

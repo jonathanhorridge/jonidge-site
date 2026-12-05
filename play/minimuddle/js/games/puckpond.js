@@ -32,7 +32,7 @@
       }
       function goal(p) {
         score[p - 1]++; flash = 1.2; flashP = p; api.sfx('score'); api.buzz(40); api.P.burst(pk.x, p === 1 ? top : bot, p === 1 ? U.P1 : U.P2, 30, 260);
-        if (score[p - 1] >= GOAL) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: score[0] + ' – ' + score[1] }); }
+        if (score[p - 1] >= GOAL) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
         else reset(p === 1 ? 2 : 1);
       }
       function cpu(dt) {
@@ -65,8 +65,10 @@
           pk.vx *= Math.pow(.72, dt); pk.vy *= Math.pow(.72, dt);
           trail.push({ x: pk.x, y: pk.y }); if (trail.length > 10) trail.shift();
         },
-        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) return; owner[id] = i; pad[i].tx = x; pad[i].ty = y - (i === 0 ? 30 : -30); },
-        move: function (id, x, y) { var i = owner[id]; if (i == null) return; pad[i].tx = x; pad[i].ty = y - (i === 0 ? 30 : -30); },
+        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) return; owner[id] = i; pad[i].tx = x; pad[i].ty = y; },
+        move: function (id, x, y) { var i = owner[id]; if (i == null) return; pad[i].tx = x; pad[i].ty = y; },
+        hover: function (x, y) { if (y > mid - RD || !duo) { pad[0].tx = x; pad[0].ty = y; } },
+        debug: function () { return { pad: pad.map(function (p) { return { x: p.x, y: p.y, tx: p.tx, ty: p.ty }; }), mid: mid, RD: RD }; },
         up: function (id) { delete owner[id]; },
         draw: function (g) {
           var t = api.theme;
@@ -80,13 +82,14 @@
           g.fillStyle = U.P2; U.rr(g, W / 2 - GW / 2, top - 8, GW, 14, 7); g.fill(); g.fillStyle = U.P1; U.rr(g, W / 2 - GW / 2, bot - 6, GW, 14, 7); g.fill();
           g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, top, GW / 2, 0, Math.PI); g.stroke(); g.beginPath(); g.arc(W / 2, bot, GW / 2, Math.PI, 0); g.stroke();
           // scores (each upright for its owner)
-          U.text(g, score[0], 34, mid + 36, 38, U.P1, 'center', 900); U.textFlip(g, score[1], 34, mid - 36, 38, U.P2, true, 900);
-          if (flash > 0) { var txt = 'GOAL!'; g.globalAlpha = Math.min(1, flash); U.text(g, txt, W / 2, mid + 90, 44, flashP === 1 ? U.P1 : U.P2, 'center', 900); U.textFlip(g, txt, W / 2, mid - 90, 44, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
+          if (duo) { U.text(g, score[0], 34, mid + 36, 38, U.P1, 'center', 900); U.text(g, 'P1', 34, mid + 60, 11, t.soft, 'center', 800); U.textFlip(g, score[1], W - 34, mid - 36, 38, U.P2, true, 900); U.textFlip(g, 'P2', W - 34, mid - 60, 11, t.soft, true, 800); }
+          else { U.text(g, score[1], 34, mid - 30, 34, U.P2, 'center', 900); U.text(g, 'Computer', 34, mid - 58, 10, t.soft, 'center', 800); U.text(g, score[0], 34, mid + 44, 34, U.P1, 'center', 900); U.text(g, 'You', 34, mid + 66, 11, t.soft, 'center', 800); }
+          if (flash > 0) { var txt = duo ? 'GOAL!' : flashP === 1 ? 'GOAL!' : 'Computer scores'; g.globalAlpha = Math.min(1, flash); U.text(g, txt, W / 2, mid + 90, duo || flashP === 1 ? 44 : 30, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, txt, W / 2, mid - 90, 44, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           trail.forEach(function (p, i) { g.globalAlpha = i / trail.length * .25; g.fillStyle = '#fff'; U.circle(g, p.x, p.y, RK * (i / trail.length)); g.fill(); }); g.globalAlpha = 1;
           g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, pk.x + 3, pk.y + 4, RK); g.fill();
           g.fillStyle = '#1F2440'; U.circle(g, pk.x, pk.y, RK); g.fill(); g.strokeStyle = t.gold; g.lineWidth = 3; U.circle(g, pk.x, pk.y, RK * .62); g.stroke();
           paddle(g, pad[0].x, pad[0].y, RD, U.P1); paddle(g, pad[1].x, pad[1].y, RD, U.P2);
-          if (!duo) U.textFlip(g, 'Computer', W / 2, top + 30, 14, t.soft, true, 800);
+          if (!duo) U.text(g, 'Computer', W / 2, top + 22, 13, t.soft, 'center', 800);
         }
       };
     }

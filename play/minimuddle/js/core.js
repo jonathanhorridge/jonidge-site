@@ -16,7 +16,7 @@
   var UNLOCK_COST = 150, WELCOME = 100;
 
   function fresh() {
-    return { v: 1, coins: WELCOME, owned: { theme: { dusk: 1 }, piece: { round: 1 }, effect: { dot: 1 }, hat: { none: 1 } },
+    return { v: 2, coins: WELCOME, owned: { theme: { dusk: 1 }, piece: { round: 1 }, effect: { dot: 1 }, hat: { none: 1 } },
       eq: { theme: 'dusk', piece: 'round', effect: 'dot', hat: 'none' }, unlocked: {}, best: {}, plays: {},
       settings: { sfx: true, music: true, haptics: true }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
       diff: {}, noAds: false, created: Date.now() };
@@ -24,7 +24,9 @@
   function load() {
     if (Q.get('reset') === '1') PL.Store.clear();
     var raw = PL.Store.read(), s = null; try { s = raw && JSON.parse(raw); } catch (e) {}
-    var f = fresh(); if (!s || s.v !== 1) return f;
+    var f = fresh(); if (!s || (s.v !== 1 && s.v !== 2)) return f;
+    // v1 saves came from pre-release test builds: keep coins/looks/unlocks, but start stats from zero
+    if (s.v === 1) { s.best = {}; s.plays = {}; s.diff = {}; s.v = 2; }
     Object.keys(f).forEach(function (k) { if (s[k] == null) s[k] = f[k]; });
     ['owned', 'eq', 'settings', 'ads', 'diff'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = f[k]; Object.keys(f[k]).forEach(function (j) { if (s[k][j] == null) s[k][j] = f[k][j]; }); });
     return s;
@@ -48,10 +50,10 @@
   var DIFFS = ['easy', 'medium', 'hard'], DIFF_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   function gameDiff(g) {
     var q = Q.get('diff'); if (q && DIFFS.indexOf(q) >= 0) return q;
-    var d = (S.diff && S.diff[g.id]) || 'medium';
+    var d = (S.diff && S.diff[g.id]) || S.lastDiff || 'medium';   // unplayed games inherit the last difficulty used
     return DIFFS.indexOf(d) >= 0 ? d : 'medium';
   }
-  function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; save(); }
+  function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; S.lastDiff = d; save(); }
 
   /* ---------- layered sheets ---------- */
   function openLayer(html, opt) {
@@ -72,11 +74,13 @@
     d.className = 'adsim';
     d.innerHTML = '<span class="lbl">TEST AD · SIMULATED</span><h2>' + (kind === 'rewarded' ? 'Rewarded test ad' : 'Between-rounds test ad') + '</h2>' +
       '<p>Web test build: this stands in for a Google AdMob ' + kind + ' ad. Nothing is loaded from any network.</p><div class="cnt">' + secs + '</div>';
+    // the Collect/Close button is laid out from the start (hidden) so the text doesn't jump when it appears
+    var b = document.createElement('button'); b.className = 'adbtn'; b.textContent = kind === 'rewarded' ? 'Collect reward' : 'Close'; b.style.visibility = 'hidden'; b.disabled = true; d.appendChild(b);
+    b.onclick = function () { if (b.disabled) return; d.remove(); done(true); };
     $('#layer').appendChild(d);
     var iv = setInterval(function () {
       secs--; d.querySelector('.cnt').textContent = Math.max(0, secs);
-      if (secs <= 0) { clearInterval(iv); var b = document.createElement('button'); b.textContent = kind === 'rewarded' ? 'Collect reward' : 'Close'; d.appendChild(b);
-        b.onclick = function () { d.remove(); done(true); }; }
+      if (secs <= 0) { clearInterval(iv); b.style.visibility = 'visible'; b.disabled = false; }
     }, 1000);
     if (kind === 'rewarded') { var sk = document.createElement('button'); sk.textContent = 'Skip (no reward)'; sk.style.cssText = 'position:absolute;bottom:calc(var(--sb) + 24px);background:transparent;color:#aaa'; sk.onclick = function () { clearInterval(iv); d.remove(); done(false); }; d.appendChild(sk); }
   }
@@ -220,7 +224,7 @@
   /* ---------- play loop ---------- */
   var cv, g2, run = null, lastT = 0, pointers = {};
   function sizeCanvas() {
-    var d = Math.min(3, root.devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+    var d = Math.min(3, root.devicePixelRatio || 1), w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
     cv.width = Math.round(w * d); cv.height = Math.round(h * d); run && (run.fit = fit(w, h)); return d;
   }
   function fit(w, h) { var s = Math.min(w / run.W, h / run.H); return { s: s, ox: (w - run.W * s) / 2, oy: (h - run.H * s) / 2 }; }
@@ -232,7 +236,8 @@
     $('#pauseBtn').classList.toggle('mid', mode === 'duo' && g.duo === 'split');
     var sf = safe();
     var diff = (mode === 'solo' && g.solo === 'cpu') ? gameDiff(g) : null;
-    run = { g: g, mode: mode, diff: diff, W: innerWidth, H: innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles() };
+    if (diff && !Q.get('diff')) { S.diff[g.id] = diff; S.lastDiff = diff; }
+    run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles() };
     var seed = Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
     var api = {
       W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
@@ -245,7 +250,6 @@
     run.api = api; run.inst = g.create(api); sizeCanvas();
     if (run.inst.start) run.inst.start();
     lastT = performance.now(); pointers = {};
-    S.plays[g.id] = (S.plays[g.id] || 0) + 1; save();
     if (!start._loop) { start._loop = true; requestAnimationFrame(loop); }
   }
   function loop(now) {
@@ -257,8 +261,8 @@
       else run.inst.update && run.inst.update(dt);
       run.t += dt; run.P.update(dt);
     }
-    var d = cv.width / innerWidth, f = run.fit || (run.fit = fit(innerWidth, innerHeight));
-    g2.setTransform(d, 0, 0, d, 0, 0); g2.fillStyle = theme().bg[0]; g2.fillRect(0, 0, innerWidth, innerHeight);
+    var vw = cv.clientWidth || innerWidth, vh = cv.clientHeight || innerHeight, d = cv.width / vw, f = run.fit || (run.fit = fit(vw, vh));
+    g2.setTransform(d, 0, 0, d, 0, 0); g2.fillStyle = theme().bg[0]; g2.fillRect(0, 0, vw, vh);
     g2.setTransform(d * f.s, 0, 0, d * f.s, d * f.ox, d * f.oy);
     U.bg(g2, run.W, run.H, theme());
     try { run.inst.draw(g2); } catch (e) { console.error(e); }
@@ -268,19 +272,31 @@
   function drawCountdown(g) {
     var n = Math.ceil(run.cd), W = run.W, H = run.H, k = run.cd % 1, lbl = n > 3 ? '' : n <= 0 ? 'Go!' : String(n);
     if (n > 3) return;
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, W, H);
     var sz = 90 * (0.8 + 0.4 * k);
     var flip = run.mode === 'duo' && run.g.duo === 'split';
+    var disc = function (y) { g.fillStyle = 'rgba(14,8,36,.82)'; U.circle(g, W / 2, y, 70); g.fill(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 3; g.stroke(); };
+    if (flip) { disc(H * .25); disc(H * .75); } else disc(H / 2);
     if (flip) { U.textFlip(g, lbl, W / 2, H * .25, sz, '#fff', true, 900); U.text(g, lbl, W / 2, H * .75, sz, '#fff', 'center', 900); }
     else U.text(g, lbl, W / 2, H / 2, sz, '#fff', 'center', 900);
   }
-  function toLocal(e) { var r = cv.getBoundingClientRect(), f = run.fit; return { x: (e.clientX - r.left - f.ox) / f.s, y: (e.clientY - r.top - f.oy) / f.s }; }
+  function toLocal(e) {
+    // client px -> canvas CSS px (handles a CSS-scaled host page / iframe frame), then -> game units
+    var r = cv.getBoundingClientRect(), cw = cv.clientWidth || innerWidth, ch = cv.clientHeight || innerHeight, f = run.fit;
+    var kx = r.width ? cw / r.width : 1, ky = r.height ? ch / r.height : 1;
+    return { x: ((e.clientX - r.left) * kx - f.ox) / f.s, y: ((e.clientY - r.top) * ky - f.oy) / f.s };
+  }
   function bindInput() {
     cv.addEventListener('pointerdown', function (e) { e.preventDefault(); A.unlock(); if (!run || run.paused || run.cd > 0 || run.ended) return; var p = toLocal(e); pointers[e.pointerId] = 1; try { cv.setPointerCapture(e.pointerId); } catch (x) {} run.inst.down && run.inst.down(e.pointerId, p.x, p.y); });
-    cv.addEventListener('pointermove', function (e) { if (!run || run.paused || !pointers[e.pointerId]) return; var p = toLocal(e); run.inst.move && run.inst.move(e.pointerId, p.x, p.y); });
+    cv.addEventListener('pointermove', function (e) { if (!run || run.paused) return; if (!pointers[e.pointerId]) { if (e.pointerType === 'mouse' && run.inst.hover && run.cd <= 0 && !run.ended) { var hp = toLocal(e); run.inst.hover(hp.x, hp.y); } return; } var p = toLocal(e); run.inst.move && run.inst.move(e.pointerId, p.x, p.y); });
     var up = function (e) { if (!run || !pointers[e.pointerId]) return; delete pointers[e.pointerId]; var p = toLocal(e); run.inst.up && run.inst.up(e.pointerId, p.x, p.y); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    $('#pauseBtn').onclick = function () { if (!run || run.ended) return; sfx('soft'); pause(); };
+    var pb = $('#pauseBtn'), holdT = null;
+    pb.onclick = function () { if (!run || run.ended || pb.classList.contains('mid')) return; sfx('soft'); pause(); };
+    // split-screen: hold to pause so a stray thumb near the corner can't pause the match
+    var holdEnd = function () { clearTimeout(holdT); holdT = null; pb.classList.remove('holding'); };
+    pb.addEventListener('pointerdown', function (e) { if (!pb.classList.contains('mid') || !run || run.ended) return; e.preventDefault(); holdEnd(); pb.classList.add('holding'); holdT = setTimeout(function () { holdEnd(); if (run && !run.ended && !run.paused) { sfx('soft'); pause(); } }, 450); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { pb.addEventListener(k, holdEnd); });
     document.addEventListener('visibilitychange', function () { if (document.hidden && run && !run.ended && !run.paused) pause(); });
   }
   function pause() {
@@ -301,7 +317,9 @@
     var coins = res.coins != null ? res.coins : solo ? (res.winner === 1 ? 30 : res.winner === 0 ? 15 : 10) : 20;
     if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
     coins = Math.max(0, Math.min(60, Math.round(coins)));
-    ADS.policy.noteRound(S.ads); save();
+    // one play = one round for the ad pacing, even if a rewarded continue lets it end twice
+    if (!run.counted) { run.counted = true; S.plays[g.id] = (S.plays[g.id] || 0) + 1; ADS.policy.noteRound(S.ads); }
+    save();
     if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) sfx('win'); else if (solo && res.winner === 2) sfx('lose');
     var r = run;
     setTimeout(function () { if (run !== r) return; ensureATT(function () { showResults(res, coins, newBest); }); }, res.delay != null ? res.delay : 900);

@@ -6,6 +6,8 @@
   MG.logic.tower = {
     /** returns { w, x, cut } for dropping a block (x,w) on top (tx,tw); w<=0 means a miss */
     /** The placed block never extends past the block below: it keeps only the overlap. pieces = sliced-off parts. */
+    /** perfect-snap tolerance: a few px, but never more than 15% of the top block (thin late stacks) */
+    snapFor: function (snap, topW) { return Math.min(snap, topW * .15); },
     drop: function (x, w, tx, tw, perfectPx) {
       var l = Math.max(x, tx), r = Math.min(x + w, tx + tw), ov = r - l;
       if (ov <= 0.5) return { x: x, w: 0, cut: w, perfect: false, miss: true, pieces: [{ x: x, w: w }] };
@@ -26,7 +28,7 @@
       function spawn() { var top = stack[stack.length - 1]; dir = stack.length % 2 ? 1 : -1; var w = nextW || top.w; nextW = null; cur = { x: dir > 0 ? -w * .3 : W - w * .7, w: w, hue: hue(stack.length) }; speed = Math.min(420, 170 + stack.length * 7); }
       function yOf(i) { return H - api.safeBottom - 120 - i * BH + cam; }
       function drop() {
-        if (!cur || over) return; var top = stack[stack.length - 1], r = MG.logic.tower.drop(cur.x, cur.w, top.x, top.w, SNAP), y = yOf(stack.length);
+        if (!cur || over) return; var top = stack[stack.length - 1], r = MG.logic.tower.drop(cur.x, cur.w, top.x, top.w, MG.logic.tower.snapFor(SNAP, top.w)), y = yOf(stack.length);
         if (r.miss) { debris.push({ x: cur.x, y: y, w: cur.w, vy: 0, vx: dir * 60, rot: 0, hue: cur.hue, a: 1 }); cur = null; over = true; api.sfx('miss'); api.buzz(40);
           api.end({ score: score, title: score + (score === 1 ? ' block' : ' blocks'), detail: score >= 30 ? 'A towering effort!' : 'Tap right as the block lines up.', canContinue: true, coins: U.clamp(5 + score, 5, 45), delay: 900 }); return; }
         if (r.perfect) { combo++; api.sfx('perfect'); api.buzz(14); flash = .8; flashTxt = combo > 1 ? 'Perfect ×' + combo : 'Perfect!';
@@ -38,7 +40,7 @@
       return {
         debug: function () { return { stack: stack, cur: cur, debris: debris, over: over }; },   // read-only test hook (headless checks)
         start: spawn,
-        onContinue: function () { over = false; var top = stack[stack.length - 1]; nextW = Math.max(top.w, 40); spawn(); api.sfx('perfect'); },
+        onContinue: function () { over = false; var top = stack[stack.length - 1]; nextW = top.w; spawn(); api.sfx('perfect'); },   // continue block is never wider than the block it lands on
         update: function (dt) {
           cam = U.lerp(cam, camT, Math.min(1, dt * 6)); flash = Math.max(0, flash - dt);
           if (cur) { cur.x += dir * speed * dt; if (cur.x > W - cur.w * .7 && dir > 0) dir = -1; if (cur.x < -cur.w * .3 && dir < 0) dir = 1; }

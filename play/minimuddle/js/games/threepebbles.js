@@ -54,7 +54,7 @@
       function cx(i) { return bx + (i % 3 + .5) * cell; } function cy(i) { return by + (Math.floor(i / 3) + .5) * cell; }
       return {
         update: function (dt) {
-          Object.keys(anim).forEach(function (k) { anim[k] += dt; }); if (ghost) { ghost.t += dt; if (ghost.t > .5) ghost = null; }
+          Object.keys(anim).forEach(function (k) { anim[k] += dt; }); if (ghost) { ghost.t += dt; if (ghost.t > .22) ghost = null; }
           if (roundEnd > 0) { roundEnd -= dt; if (roundEnd <= 0) newRound(); return; }
           if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) place(L.ai(s, 2, rnd, api.diff || 'medium')); }
         },
@@ -66,14 +66,15 @@
             U.text(g, duo ? 'Player ' + p : p === 1 ? 'You' : 'Computer', x, api.safeTop + 50, 15, on ? '#fff' : t.soft, 'center', 800);
             for (var k = 0; k < 2; k++) { U.circle(g, x - 14 + k * 28, api.safeTop + 78, 9); g.fillStyle = k < wins[p - 1] ? (on ? '#fff' : c) : 'rgba(255,255,255,.18)'; g.fill(); } });
           var msg = roundEnd > 0 ? (line ? 'Round to ' + (s.b[line[0]] === 1 ? (duo ? 'Player 1' : 'you') : (duo ? 'Player 2' : 'the computer')) + '!' : 'Round drawn') : over ? '' : duo ? 'Player ' + turn + "'s turn" : turn === 1 ? 'Your turn' : 'Computer…';
-          U.text(g, msg, W / 2, api.safeTop + 134, 22, roundEnd > 0 ? t.gold : pc, 'center', 900);
+          U.text(g, 'Rounds won · first to 2', W / 2, api.safeTop + 112, 12, t.soft, 'center', 800);
+          U.text(g, msg, W / 2, api.safeTop + 140, 22, roundEnd > 0 ? t.gold : pc, 'center', 900);
           g.fillStyle = 'rgba(0,0,0,.18)'; U.rr(g, bx - 14, by - 14, size + 28, size + 28, 28); g.fill();
           for (var i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.07)'; U.rr(g, bx + (i % 3) * cell + 5, by + Math.floor(i / 3) * cell + 5, cell - 10, cell - 10, 18); g.fill(); }
           for (var j = 0; j < 9; j++) { var p = s.b[j]; if (!p) continue; var k2 = anim[j] != null ? U.easeBack(Math.min(1, anim[j] * 4)) : 1, oldest = s.q[p].length >= 3 && s.q[p][0] === j && turn === p && roundEnd <= 0 && !over;
             if (oldest) { g.globalAlpha = .45 + Math.sin(Date.now() / 160) * .2; }
             U.piece(g, api.piece, cx(j), cy(j), cell * .3 * k2, p === 1 ? U.P1 : U.P2); g.globalAlpha = 1;
             if (oldest) { g.strokeStyle = t.gold; g.lineWidth = 3; g.setLineDash([6, 6]); U.circle(g, cx(j), cy(j), cell * .38); g.stroke(); g.setLineDash([]); } }
-          if (ghost) { g.globalAlpha = 1 - ghost.t * 2; U.piece(g, api.piece, cx(ghost.i), cy(ghost.i) - ghost.t * 60, cell * .3, ghost.p === 1 ? U.P1 : U.P2); g.globalAlpha = 1; }
+          if (ghost) { g.globalAlpha = Math.max(0, 1 - ghost.t / .22); U.piece(g, api.piece, cx(ghost.i), cy(ghost.i) - ghost.t * 90, cell * .3 * (1 - ghost.t * 1.5), ghost.p === 1 ? U.P1 : U.P2); g.globalAlpha = 1; }
           if (line) { g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx(line[0]), cy(line[0])); g.lineTo(cx(line[2]), cy(line[2])); g.stroke(); }
           U.text(g, 'Your oldest pebble glows before it drifts away', W / 2, by + size + 44, 13, t.soft, 'center', 700);
         }

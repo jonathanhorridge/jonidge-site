@@ -42,7 +42,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .pause{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(var(--st) + 10px);width:42px;height:42px;border-radius:14px;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px;z-index:2}
 .pause span{width:5px;height:16px;border-radius:3px;background:#fff}
-.pause.mid{top:50%;left:auto;right:10px;transform:translateY(-50%);width:36px;height:36px}
+.pause.mid{top:auto;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.28);overflow:hidden}
+.pause.mid::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(255,255,255,.55) var(--hold,0%),transparent 0);opacity:.9}
+.pause.mid span{position:relative;height:13px;width:4px}
+.pause.mid.holding{--hold:100%;transition:--hold .45s linear}
+@property --hold{syntax:'<percentage>';inherits:false;initial-value:0%}
+.pause.mid::after{content:'hold';position:absolute;bottom:-1px;font-size:8px;font-weight:800;color:rgba(255,255,255,.7);letter-spacing:.04em}
+
 /* sheets */
 #layer{position:fixed;inset:0;pointer-events:none;z-index:10}
 .veil{position:absolute;inset:0;background:rgba(8,4,24,.6);display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;animation:fade .18s}
@@ -99,7 +105,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .adsim h2{margin:0;font-size:24px}.adsim p{margin:0;opacity:.7;font-weight:700;max-width:300px}
 .adsim .cnt{font-size:48px;font-weight:900}
 .adsim button{background:#fff;color:#111;padding:12px 22px;border-radius:14px;font-weight:900}
-#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 100px);transform:translateX(-50%) translateY(20px);background:rgba(10,6,30,.85);color:#fff;padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:40;max-width:86%;text-align:center}
+#toast{position:fixed;left:50%;top:calc(var(--st) + 14px);transform:translateX(-50%) translateY(-20px);background:rgba(10,6,30,.85);color:#fff;padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:40;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 body.light .card,body.light .sheet{box-shadow:0 4px 0 rgba(30,40,70,.12)}
 body.light .bar{background:rgba(255,255,255,.75)}

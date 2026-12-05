@@ -21,7 +21,8 @@
     ai: function (s, p, rnd, diff) {
       var f = L.free(s), r = rnd || Math.random; diff = diff || 'medium';
       var take = f.filter(function (e) { return L.boxesOf(e).some(function (b) { return L.sides(s, b[0], b[1]) === 3; }); });
-      if (take.length && (diff !== 'easy' || r() > .4)) return take[Math.floor(r() * take.length)];
+      // Hard always takes a free square; Medium usually; Easy often overlooks one
+      if (take.length && (diff === 'hard' || r() > (diff === 'easy' ? .55 : .2))) return take[Math.floor(r() * take.length)];
       if (diff === 'easy' && r() < .5) return f[Math.floor(r() * f.length)];
       var safe = f.filter(function (e) { return L.boxesOf(e).every(function (b) { return L.sides(s, b[0], b[1]) < 2; }); });
       if (safe.length && (diff === 'hard' || r() > .12)) return safe[Math.floor(r() * safe.length)];
@@ -46,7 +47,7 @@
         if (cnt[1] + cnt[2] === N * N) { over = true; var w = cnt[1] > cnt[2] ? 1 : cnt[2] > cnt[1] ? 2 : 0; if (w) api.celebrate(W / 2, by + bw / 2, w === 1 ? U.P1 : U.P2);
           api.end({ winner: w, detail: cnt[1] + ' – ' + cnt[2] + ' squares', delay: 1100, coins: duo ? 20 : w === 1 ? 35 : w === 0 ? 15 : 10 }); return; }
         if (!got) turn = 3 - turn;
-        if (!duo && turn === 2) think = .45;
+        if (!duo && turn === 2) think = .55 + rnd() * .35;
       }
       function pick(x, y) {
         var best = null, bd = cell * .42;
@@ -64,7 +65,7 @@
             g.fillStyle = on ? c : 'rgba(0,0,0,.2)'; U.rr(g, x - 66, api.safeTop + 30, 132, 58, 20); g.fill();
             U.text(g, cnt[p], x - 26, api.safeTop + 59, 30, on ? '#fff' : c, 'center', 900);
             U.text(g, duo ? 'Player ' + p : p === 1 ? 'You' : 'CPU', x + 22, api.safeTop + 59, 15, on ? '#fff' : t.soft, 'center', 800); });
-          U.text(g, over ? '' : duo ? 'Player ' + turn + ' – tap between two posts' : turn === 1 ? 'Your turn – tap between two posts' : 'Computer is building…', W / 2, api.safeTop + 116, 15, t.soft, 'center', 800);
+          U.text(g, over ? '' : duo ? 'Player ' + turn + ' – tap between two posts' : turn === 1 ? 'Your turn – tap between two posts' : 'Computer thinking…', W / 2, api.safeTop + 116, 15, t.soft, 'center', 800);
           // field
           g.fillStyle = 'rgba(90,170,90,.16)'; U.rr(g, bx - 16, by - 16, bw + 32, bw + 32, 20); g.fill();
           for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) { var o = s.own[r][c]; if (!o) continue; var pp = pop.filter(function (q) { return q.r === r && q.c === c; })[0], k = pp ? U.easeBack(Math.min(1, pp.t * 3)) : 1;
@@ -75,6 +76,7 @@
           for (var r1 = 0; r1 <= N; r1++) for (var c1 = 0; c1 < N; c1++) edge(bx + c1 * cell, by + r1 * cell, bx + (c1 + 1) * cell, by + r1 * cell, s.h[r1][c1], lastE && lastE[0] === 'h' && lastE[1] === r1 && lastE[2] === c1);
           for (var r3 = 0; r3 < N; r3++) for (var c3 = 0; c3 <= N; c3++) edge(bx + c3 * cell, by + r3 * cell, bx + c3 * cell, by + (r3 + 1) * cell, s.v[r3][c3], lastE && lastE[0] === 'v' && lastE[1] === r3 && lastE[2] === c3);
           for (var i = 0; i <= N; i++) for (var j = 0; j <= N; j++) { g.fillStyle = '#7A5A3A'; U.circle(g, bx + j * cell, by + i * cell, 7); g.fill(); g.fillStyle = '#F3E1B6'; U.circle(g, bx + j * cell, by + i * cell - 1, 5); g.fill(); }
+          if (!duo && turn === 2 && !over) { g.fillStyle = 'rgba(8,4,24,.38)'; U.rr(g, bx - 16, by - 16, bw + 32, bw + 32, 20); g.fill(); var dots = '.'.repeat(1 + Math.floor(Date.now() / 300) % 3); g.fillStyle = 'rgba(14,8,36,.85)'; U.rr(g, W / 2 - 100, by + bw + 26, 200, 44, 22); g.fill(); U.text(g, 'Computer thinking' + dots, W / 2 - 78, by + bw + 48, 16, U.P2, 'left', 900); }
         }
       };
     }

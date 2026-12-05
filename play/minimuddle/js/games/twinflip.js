@@ -34,7 +34,7 @@
             if (cards.every(function (q) { return q.done; })) { over = true; api.celebrate(W / 2, gy + 2 * ch, [SYM[0][1], SYM[1][1], SYM[3][1]]);
               if (duo) api.end({ winner: pairs[0] > pairs[1] ? 1 : pairs[1] > pairs[0] ? 2 : 0, detail: pairs[0] + ' – ' + pairs[1] + ' pairs', delay: 900 });
               else api.end({ score: turns, title: turns + ' turns', detail: 'Cleared in ' + time.toFixed(1) + ' s' + (turns <= 12 ? ' · sharp memory!' : ''), coins: U.clamp(52 - turns * 1.5, 8, 40), delay: 900 }); } }
-          else { lock = .9; }
+          else { lock = 2.0; }
         }
       }
       return {
@@ -43,14 +43,16 @@
           cards.forEach(function (c) { var tgt = c.up || c.done ? 1 : 0; c.f += U.clamp(tgt - c.f, -dt * 6, dt * 6); });
           if (lock > 0) { lock -= dt; if (lock <= 0) { open.forEach(function (i) { cards[i].up = false; }); open = []; if (duo) { turn = 3 - turn; api.sfx('soft'); } } }
         },
-        down: function (id, x, y) { for (var i = 0; i < 16; i++) { var p = at(i); if (x >= p.x && x <= p.x + cw && y >= p.y && y <= p.y + ch) { tap(i); return; } } },
+        down: function (id, x, y) { if (lock > 0) { lock = 0.0001; return; }   // a mismatch stays up ~2 s, or until tapped
+          for (var i = 0; i < 16; i++) { var p = at(i); if (x >= p.x && x <= p.x + cw && y >= p.y && y <= p.y + ch) { tap(i); return; } } },
         draw: function (g) {
           var t = api.theme;
           if (duo) [1, 2].forEach(function (p) { var x = p === 1 ? W * .3 : W * .7, c = p === 1 ? U.P1 : U.P2, on = turn === p && !over;
             g.fillStyle = on ? c : 'rgba(0,0,0,.2)'; U.rr(g, x - 70, api.safeTop + 30, 140, 64, 22); g.fill();
             U.text(g, 'Player ' + p, x, api.safeTop + 50, 15, on ? '#fff' : t.soft, 'center', 800); U.text(g, pairs[p - 1] + ' pairs', x, api.safeTop + 76, 20, on ? '#fff' : c, 'center', 900); });
           else { U.text(g, 'Turns ' + turns, W * .35, api.safeTop + 60, 24, t.ink, 'center', 900); U.text(g, time.toFixed(1) + ' s', W * .7, api.safeTop + 60, 24, t.soft, 'center', 900); if (api.best != null) U.text(g, 'Best ' + api.best + ' turns', W / 2, api.safeTop + 92, 14, t.soft, 'center', 700); }
-          if (duo && !over) U.text(g, lock > 0 ? 'No match – pass the phone' : 'Player ' + turn + ': pick two cards', W / 2, api.safeTop + 120, 16, lock > 0 ? t.gold : t.soft, 'center', 800);
+          if (!duo && lock > 0 && !over) U.text(g, 'No match – tap to continue', W / 2, api.safeTop + 120, 15, t.gold, 'center', 800);
+          if (duo && !over) U.text(g, lock > 0 ? 'No match – tap to pass the phone' : 'Player ' + turn + ': pick two cards', W / 2, api.safeTop + 120, 16, lock > 0 ? t.gold : t.soft, 'center', 800);
           cards.forEach(function (c, i) {
             var p = at(i), sx = Math.abs(Math.cos(c.f * Math.PI)), face = c.f > .5;
             g.save(); g.translate(p.x + cw / 2, p.y + ch / 2); g.scale(Math.max(.02, sx), 1);

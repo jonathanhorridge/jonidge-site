@@ -6,8 +6,8 @@
   MG.register({
     id: 'snap', name: 'Snap Duel', color: '#E0565B', duo: 'split', solo: 'score', soloNote: 'test your reflexes', lowerIsBetter: true,
     tagline: 'Wait for green… then tap first!',
-    rules: ['The lantern glows amber. Do not tap yet!', 'When it turns green, tap your side as fast as you can.', 'Tap too early and the point goes to the other player.', 'Watch out for flickers. First to 5 wins.'],
-    bestFmt: function (v) { return v + ' ms'; },
+    rules: ['The lantern glows amber. Do not tap yet!', 'When it turns green, tap your side as fast as you can.', 'Tap too early and the point goes to the other player.', 'Watch out for flickers. First to 5 wins.', 'Solo: 5 tests, early or slower than 1 s counts as 1000 ms.'],
+    bestFmt: function (v) { return v >= 1000 ? 'Too slow' : v + ' ms'; },
     icon: function (g, s) { lantern(g, s / 2, s / 2, s * .3, '#5BE37D', 1); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
@@ -23,18 +23,18 @@
         update: function (dt) {
           st.t += dt; st.wob += dt;
           if (st.phase === 'wait' && st.t >= st.goAt) { st.phase = 'go'; st.t = 0; api.sfx('perfect'); }
-          if (st.phase === 'go' && !duo && st.t > 2) { st.times.push(2000); next(); }
+          if (st.phase === 'go' && !duo && st.t > 1) { st.times.push(1000); st.msg = 'Too slow'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('bad'); next(true); }
           if (st.phase === 'show') { st.msgT -= dt; if (st.msgT <= 0) arm(); }
         },
         down: function (id, x, y) {
           var p = duo ? (y < H / 2 ? 2 : 1) : 1;
           if (st.phase === 'wait') {
             if (duo) point(p === 1 ? 2 : 1, 'Too early!');
-            else { st.msg = 'Too early! (1000 ms)'; st.msgP = 1; st.msgT = 1.2; st.phase = 'show'; st.times.push(1000); api.sfx('bad'); st.t = 0; st.round++; if (st.round >= 5) done(); }
+            else { st.msg = 'Too early!'; st.msgP = 1; st.msgT = 1.2; st.phase = 'show'; st.times.push(1000); api.sfx('bad'); st.t = 0; st.round++; if (st.round >= 5) done(); }
           } else if (st.phase === 'go') {
             var ms = Math.round(st.t * 1000); st.react = ms;
             api.P.burst(duo ? W / 2 : x, duo ? (p === 2 ? H * .25 : H * .75) : y, p === 2 ? U.P2 : U.P1, 16, 200);
-            if (duo) point(p, ms + ' ms');
+            if (duo) point(p, ms >= 1000 ? 'Too slow' : ms + ' ms');
             else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); next(true); }
           }
         },
@@ -58,7 +58,7 @@
             U.text(g, 'Test ' + Math.min(5, st.round + 1) + ' / 5', cx, api.safeTop + 40, 18, api.theme.soft, 'center', 800);
             var txt = st.phase === 'show' ? st.msg : st.phase === 'go' ? 'TAP!' : 'Wait for green…';
             U.text(g, txt, cx, H * .7, 34, st.phase === 'go' ? '#5BE37D' : api.theme.ink, 'center', 900);
-            if (st.times.length) { var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length); U.text(g, 'Average ' + avg + ' ms', cx, H * .78, 18, api.theme.soft, 'center', 800); }
+            if (st.times.length) { var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length); U.text(g, 'Average ' + (avg >= 1000 ? 'Too slow' : avg + ' ms'), cx, H * .78, 18, api.theme.soft, 'center', 800); }
             U.text(g, 'Tap anywhere', cx, H - api.safeBottom - 30, 14, api.theme.soft, 'center', 700);
           }
         }
@@ -66,7 +66,8 @@
       function next(ok) { st.round++; if (st.round >= 5) done(); else if (!ok) arm(); }
       function done() {
         var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length);
-        st.phase = 'end'; api.end({ score: avg, winner: null, title: avg + ' ms', detail: avg < 260 ? 'Lightning reflexes!' : avg < 360 ? 'Quick hands!' : 'Keep practising!', coins: U.clamp(Math.round((600 - avg) / 10), 5, 40) });
+        var valid = st.times.some(function (v) { return v < 1000; }); avg = Math.min(1000, avg);
+        st.phase = 'end'; api.end({ score: valid ? avg : null, winner: null, title: valid ? avg + ' ms' : 'Too slow',  detail: !valid ? 'Tap as soon as the lantern turns green.' : avg < 260 ? 'Lightning reflexes!' : avg < 360 ? 'Quick hands!' : 'Keep practising!', coins: U.clamp(Math.round((600 - avg) / 10), 5, 40) });
       }
     }
   });

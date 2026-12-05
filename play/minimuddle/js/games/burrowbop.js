@@ -12,8 +12,8 @@
       var W = api.W, H = api.H, duo = api.duo, R = api.rng, TIME = 40;
       var time = TIME, spawnT = .6, over = false, hh = H / 2;
       var layout = [];
-      if (duo) { for (var r = 0; r < 2; r++) for (var c = 0; c < 3; c++) layout.push({ x: W * (.2 + c * .3), y: hh * (.42 + r * .36), r: Math.min(W * .12, hh * .16) }); }
-      else { var top = api.safeTop + 150, bot = H - api.safeBottom - 60, rh = (bot - top) / 3; for (var r2 = 0; r2 < 3; r2++) for (var c2 = 0; c2 < 3; c2++) layout.push({ x: W * (.2 + c2 * .3), y: top + rh * (r2 + .62), r: Math.min(W * .12, rh * .34) }); }
+      if (duo) { for (var r = 0; r < 2; r++) for (var c = 0; c < 3; c++) layout.push({ x: W * (.2 + c * .3), y: hh * (.42 + r * .36), r: Math.min(W * .105, hh * .14) }); }
+      else { var top = api.safeTop + 150, bot = H - api.safeBottom - 60, rh = (bot - top) / 3; for (var r2 = 0; r2 < 3; r2++) for (var c2 = 0; c2 < 3; c2++) layout.push({ x: W * (.2 + c2 * .3), y: top + rh * (r2 + .62), r: Math.min(W * .105, rh * .3) }); }
       var players = duo ? [1, 2] : [1], holes = {}, score = { 1: 0, 2: 0 }, pops = [];
       players.forEach(function (p) { holes[p] = layout.map(function () { return null; }); });
       function spawn() {
@@ -54,8 +54,8 @@
               g.fillStyle = '#5B3E2A'; g.beginPath(); g.ellipse(L.x, L.y, L.r * 1.15, L.r * .42, 0, 0, Math.PI * 2); g.fill();
               g.fillStyle = '#25170F'; g.beginPath(); g.ellipse(L.x, L.y, L.r * .95, L.r * .3, 0, 0, Math.PI * 2); g.fill();
               if (h && k > 0) {
-                g.save(); g.beginPath(); g.rect(L.x - L.r * 1.5, L.y - L.r * 3, L.r * 3, L.r * 3); g.clip();
-                var cy = L.y + L.r * .9 - k * L.r * 1.6, sq = h.hit ? 1 - Math.min(.5, h.hit * 3) : 1;
+                g.save(); g.beginPath(); g.moveTo(L.x + L.r * 1.08, L.y); g.lineTo(L.x + L.r * 1.08, L.y - L.r * 3); g.lineTo(L.x - L.r * 1.08, L.y - L.r * 3); g.lineTo(L.x - L.r * 1.08, L.y); g.ellipse(L.x, L.y, L.r * 1.08, L.r * .36, 0, Math.PI, 0, true); g.closePath(); g.clip();
+                var cy = L.y + L.r * .95 - k * L.r * 1.45, sq = h.hit ? 1 - Math.min(.5, h.hit * 3) : 1;
                 g.translate(L.x, cy); g.scale(1 + (1 - sq) * .6, sq);
                 if (h.kind === 'hog') hog(g, 0, 0, L.r * .78); else U.blob(g, 0, 0, L.r * .78, h.kind === 'gold' ? '#FFC94A' : h.col, h.hit ? 'wow' : 'happy', { hat: api.hat });
                 g.restore();
@@ -66,7 +66,7 @@
           }
           if (duo) {
             for (var p = 1; p <= 2; p++) { U.half.begin(g, p, W, H); g.fillStyle = p === 1 ? U.P1 : U.P2; g.globalAlpha = .08; g.fillRect(0, 0, W, hh); g.globalAlpha = 1; field(p);
-              U.text(g, score[p], 34, hh - 40, 34, p === 1 ? U.P1 : U.P2, 'center', 900); U.text(g, Math.ceil(time) + 's', W - 40, hh - 40, 20, t.soft, 'center', 900); U.half.end(g); }
+              U.text(g, score[p], W * .5 - 34, hh - 30, 32, p === 1 ? U.P1 : U.P2, 'center', 900); U.text(g, Math.ceil(time) + 's', W * .5 + 38, hh - 30, 20, t.soft, 'center', 900); U.half.end(g); }
             U.divider(g, W, H, t);
           } else {
             field(1);

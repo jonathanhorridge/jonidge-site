@@ -468,13 +468,13 @@
         case 'screech': R.shake = 16; R.flash = Math.max(R.flash, 0.45); R.ring(px, py, ts * 4, 'rgba(240,220,160,0.9)'); S.play('boss'); break;
         case 'chorus':
           R.flashRgb = '160,255,120'; R.flash = Math.max(R.flash, reduceMotion() ? 0.55 : 1);
-          R.flashHold = Math.max(R.flashHold || 0, reduceMotion() ? 0.2 : 0.28);
+          R.flashHold = Math.max(R.flashHold || 0, reduceMotion() ? 0.12 : 0.16);
           if (!reduceMotion()) {
-            R.shake = 36;
-            R.ring(v.W / 2, v.H / 2, v.H * 0.28, 'rgba(255,255,220,1)', 0.95);
-            R.ring(v.W / 2, v.H / 2, v.H * 0.55, 'rgba(180,255,140,1)', 1.05);
-            R.ring(v.W / 2, v.H / 2, v.H * 0.85, 'rgba(120,220,90,1)', 1.15);
-            R.ring(v.W / 2, v.H / 2, v.H * 1.15, 'rgba(90,200,70,.95)', 1.2);
+            R.shake = 32;
+            R.ring(v.W / 2, v.H / 2, v.H * 0.28, 'rgba(255,255,220,1)', 0.8);
+            R.ring(v.W / 2, v.H / 2, v.H * 0.55, 'rgba(180,255,140,1)', 0.9);
+            R.ring(v.W / 2, v.H / 2, v.H * 0.85, 'rgba(120,220,90,1)', 1.0);
+            R.ring(v.W / 2, v.H / 2, v.H * 1.15, 'rgba(90,200,70,.95)', 1.0);
           } else {
             R.ring(v.W / 2, v.H / 2, v.H * 0.7, 'rgba(160,255,120,1)', 0.7);
           }
@@ -491,7 +491,7 @@
     var im = R.imgs[themeOf(s) === 'night' ? 'pond-night' : (dusk(s) ? 'pond-dusk' : 'pond-day')];
     if (R.bgKey !== s.level + ':' + v.W + 'x' + v.H + ':' + (im && im.complete ? 1 : 0)) buildBg(s, dpr);
     c.save();
-    if (R.shake > 0) { if (!reduceMotion()) c.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake); R.shake = Math.max(0, R.shake - dt * 22); }
+    if (R.shake > 0) { if (!reduceMotion()) c.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake); R.shake = Math.max(0, R.shake - dt * 32); }
     c.drawImage(R.bg, 0, 0, v.W, v.H);
     // moving sparkles on water
     c.fillStyle = 'rgba(255,255,255,0.12)';
@@ -556,7 +556,7 @@
     });
     c.restore();
     if (s.chorusStun > 0) { c.fillStyle = 'rgba(170,255,140,' + (s.chorusStun / 2.5 * 0.15) + ')'; c.fillRect(0, 0, v.W, v.H); }
-    if (R.flash > 0) { c.fillStyle = 'rgba(' + (R.flashRgb || '255,70,70') + ',' + Math.min(0.7, R.flash * 0.72) + ')'; c.fillRect(0, 0, v.W, v.H); if (R.flashHold > 0) R.flashHold -= dt; else R.flash = Math.max(0, R.flash - dt * 0.85); if (R.flash <= 0) { R.flashRgb = '255,70,70'; R.flashHold = 0; } }
+    if (R.flash > 0) { c.fillStyle = 'rgba(' + (R.flashRgb || '255,70,70') + ',' + Math.min(0.7, R.flash * 0.72) + ')'; c.fillRect(0, 0, v.W, v.H); if (R.flashHold > 0) R.flashHold -= dt; else R.flash = Math.max(0, R.flash - dt * 1.2); if (R.flash <= 0) { R.flashRgb = '255,70,70'; R.flashHold = 0; } }
   };
   R.reset = function () { R.particles = []; R.texts = []; R.rings = []; R.shake = 0; R.flash = 0; R.flashHold = 0; R.flashRgb = '255,70,70'; R.bgKey = ''; };
   R.drawFrogIcon = function (cv, type, hat) {

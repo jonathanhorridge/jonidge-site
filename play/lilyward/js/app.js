@@ -41,7 +41,7 @@
 
 
   // ---------- save ----------
-  var defaults = { v: 1, ads: {}, stars: [], flies: 0, pearls: 0, up: { coins: 0, lives: 0, power: 0, chorus: 0 }, hats: { none: 1 }, hat: 'none', removeAds: false, starter: false, muted: false, stats: { levelEnds: 0, lastInterstitial: 0, plays: 0 }, daily: '', tut: false, seen: {} };
+  var defaults = { v: 1, ads: {}, stars: [], flies: 0, pearls: 0, up: { coins: 0, lives: 0, power: 0, chorus: 0 }, hats: { none: 1 }, hat: 'none', removeAds: false, starter: false, muted: false, stats: { levelEnds: 0, lastInterstitial: 0, plays: 0 }, daily: '', tut: false, seen: {}, lastWorld: null };
   var save = load();
   function load() { try { var s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1) return Object.assign({}, JSON.parse(JSON.stringify(defaults)), s); } catch (e) {} return JSON.parse(JSON.stringify(defaults)); }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -161,7 +161,7 @@
   function meta() { return save.up; }
   function startLevel(i) {
     G = E.create(i, meta()); G.winHandled = false; G.deadHandled = false; R.reset(); sel = null; speed = 1; paused = false; acc = 0;
-    save.stats.plays++; persist();
+    save.lastWorld = (D.LEVELS[i] && D.LEVELS[i].world) || 0; save.stats.plays++; persist();
     closeModal(); show('game'); closeSheet(); updateHud(true);
     var L = D.LEVELS[i], news = [];
     D.TOWER_ORDER.forEach(function (k) { if (D.TOWERS[k].unlock === i + 1 && i > 0) news.push('New frog: <b>' + D.TOWERS[k].name + '</b> \u2014 ' + D.TOWERS[k].desc); });
@@ -226,7 +226,7 @@
     var sw = $('#send'), can = E.canSendWave(G), label;
     if (G.status === 'ready') label = 'Start wave';
     else if (!can) label = G.wave >= G.waves.length ? 'Final wave!' : 'Wave ' + G.wave + '\u2026';
-    else label = 'Next wave' + (G.breakT > 0 ? ' +' + Math.ceil(G.breakT) : ' +' + (6 + G.level * 2));
+    else { var bonus = E.waveSendBonus(G); label = 'Next wave' + (bonus > 0 ? ' +' + bonus : ''); }
     setText('#send-label', label);
     if (hudCache.can !== can) { hudCache.can = can; sw.disabled = !can; sw.classList.toggle('pulse', can); }
     if (sel && $('#sheet').dataset.kind) refreshSheetAfford();
@@ -353,7 +353,7 @@
     var m = modal('<h2 class="win">' + (last ? 'Pond saved!' : 'Victory!') + '</h2><div class="stars">' + st + '</div>' +
       '<div class="reward">' + ic('fly') + '<b id="w-flies">+' + flies + '</b> flies' + (pearls ? ' &nbsp; ' + ic('pearl') + '<b>+' + pearls + '</b>' : '') + '</div>' +
       '<button class="btn gold" data-a="double">' + ic('play', 'tv') + 'Watch ad: double flies</button>' +
-      (last ? '<p class="small">World 1 complete! World 2 \u201cMisty Marsh\u201d coming soon.</p>' : '<button class="btn green big" data-a="next">Next level</button>') +
+      (last ? '<p class="small">You cleared the pond! More levels coming.</p>' : '<button class="btn green big" data-a="next">Next level</button>') +
       '<button class="btn blue" data-a="map">Map</button>', 'win');
     m.onclick = function (ev) {
       if (adShowing()) return;
@@ -527,10 +527,17 @@
     var un = unlockedLevels(), total = save.stars.reduce(function (a, b) { return a + (b || 0); }, 0);
     var open = worldUnlocks();
     if (worldIdx == null) {
-      var next = D.LEVELS[Math.min(un, D.LEVELS.length) - 1];
-      mapWorld = next && next.world != null ? next.world : 0;
+      if (save.lastWorld != null && open[save.lastWorld]) mapWorld = save.lastWorld;
+      else {
+        mapWorld = 0;
+        for (var si = 0; si < D.LEVELS.length; si++) {
+          if ((save.stars[si] || 0) < 3) { mapWorld = D.LEVELS[si].world || 0; break; }
+          mapWorld = D.LEVELS[si].world || 0;
+        }
+      }
     } else mapWorld = worldIdx;
     if (!open[mapWorld]) mapWorld = open.lastIndexOf(true); if (mapWorld < 0) mapWorld = 0;
+    save.lastWorld = mapWorld; persist();
     var W = D.WORLDS[mapWorld] || { name: 'Willow Pond' };
     var tabs = '', nodes = '', ni = 0;
     (D.WORLDS || []).forEach(function (w, wi) {
@@ -611,7 +618,7 @@
     if (link) { ev.preventDefault(); openExternal(link.getAttribute('data-url')); return; }
     var consent = ev.target.closest('[data-consent]');
     if (consent) { ev.preventDefault(); if (Ads.showPrivacyOptions) Ads.showPrivacyOptions(); return; }
-    var b = ev.target.closest('[data-go],[data-level],[data-up],[data-iap],[data-hat],[data-shop]'); if (!b || b.disabled) return;
+    var b = ev.target.closest('[data-go],[data-level],[data-world],[data-up],[data-iap],[data-hat],[data-shop]'); if (!b || b.disabled) return;
     Sfx.play('tap');
     var go = b.dataset.go;
     if (go && Date.now() - navLock < 280) return;
@@ -680,13 +687,25 @@
     if (screen === 'map' || screen === 'title') showMap();
     return true;
   }
-  showTitle();
-  if (isWebBuild()) {
+  function applyQaParams() {
+    if (!isWebBuild()) return;
     try {
-      var qa = new URLSearchParams(location.search || '').get('qa');
-      if (qa === 'unlockall') qaUnlockAll();
+      var q = new URLSearchParams(location.search || ''), lv, wr;
+      if (q.get('qa') === 'unlockall') qaUnlockAll();
+      lv = q.get('level');
+      wr = q.get('world');
+      if (lv != null && lv !== '') {
+        lv = parseInt(lv, 10);
+        if (lv === lv && lv >= 0 && lv < D.LEVELS.length) { startLevel(lv); return; }
+      }
+      if (wr != null && wr !== '') {
+        wr = parseInt(wr, 10);
+        if (wr === wr && wr >= 0 && wr < (D.WORLDS || []).length) showMap(wr);
+      }
     } catch (e) {}
   }
+  showTitle();
+  applyQaParams();
   if (refOn()) {
     Ref.init();
     try { Ref.ingestLaunch({ url: location.href + (location.hash || '') }); } catch (e) {}

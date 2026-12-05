@@ -83,11 +83,15 @@
   function ev(s, e) { s.events.push(e); }
 
   function canSendWave(s) { return s.status === 'play' || s.status === 'ready' ? s.wave < s.waves.length && s.spawns.length === 0 : false; }
+  function waveSendBonus(s) {
+    if (!s) return 0;
+    if (s.status === 'play' && s.enemies.length > 0) return 6 + stageOf(s.L, s.level) * 2;
+    if (s.breakT > 0) return Math.ceil(s.breakT);
+    return 0;
+  }
   function sendWave(s) {
     if (!canSendWave(s)) return false;
-    var bonus = 0;
-    if (s.status === 'play' && s.enemies.length > 0) bonus = 6 + stageOf(s.L, s.level) * 2;
-    else if (s.breakT > 0) bonus = Math.ceil(s.breakT);
+    var bonus = waveSendBonus(s);
     s.coins += bonus; s.breakT = 0;
     var w = s.waves[s.wave], wm = 1 + s.wave * 0.06;
     w.forEach(function (sp) { s.spawns.push({ type: sp.type, at: s.time + sp.t, hpm: wm }); });
@@ -360,7 +364,7 @@
   }
 
   var Engine = { create: create, step: step, build: build, buildCost: buildCost, upgrade: upgrade, upgradeCost: upgradeCost, sell: sell, sellValue: sellValue,
-    sendWave: sendWave, canSendWave: canSendWave, chorus: chorus, tap: tap, revive: revive, towerStats: towerStats, pathPos: pathPos };
+    sendWave: sendWave, canSendWave: canSendWave, waveSendBonus: waveSendBonus, chorus: chorus, tap: tap, revive: revive, towerStats: towerStats, pathPos: pathPos };
   root.Engine = Engine;
   if (typeof module !== 'undefined') module.exports = Engine;
 })(typeof self !== 'undefined' ? self : this);

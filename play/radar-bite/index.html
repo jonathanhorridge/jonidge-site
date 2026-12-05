@@ -41,6 +41,7 @@
 </script>
 
     
+    
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
@@ -65,33 +66,53 @@
     </style>
   <meta name="theme-color" content="#E5532D">
 <link rel="icon" href="/play/radar-bite/favicon.ico"/><link rel="preload" href="/play/radar-bite/_expo/static/css/maplibre-gl-dc3f9f1339c2c312db0e4c8f314a98f9.css" as="style">
-<link rel="stylesheet" href="/play/radar-bite/_expo/static/css/maplibre-gl-dc3f9f1339c2c312db0e4c8f314a98f9.css"><script id="rb-startup-watchdog">
+<link rel="stylesheet" href="/play/radar-bite/_expo/static/css/maplibre-gl-dc3f9f1339c2c312db0e4c8f314a98f9.css"><link rel="preload" href="/play/radar-bite/assets/vendor/@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.e5b5fc505484ff3ca24da73cba67c660.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/play/radar-bite/assets/vendor/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.2f7de7a336f650f9cee5ed919cc3b003.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/play/radar-bite/assets/vendor/@expo-google-fonts/inter/400Regular/Inter_400Regular.51b6ad87261f18b6433ec52871ddfabc.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/play/radar-bite/assets/vendor/@expo-google-fonts/inter/500Medium/Inter_500Medium.137ab18bace28dd0bd83eb3b8ed2bc54.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/play/radar-bite/assets/vendor/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.a5f35888d2da465de352e0dcfaf33324.ttf" as="font" type="font/ttf" crossorigin><style id="rb-splash-css">
+#rb-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#F5F1EA;color:#1B1714;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:opacity .25s ease}
+#rb-splash .rb-in{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;padding:24px;max-width:420px}
+#rb-splash .rb-ring{width:64px;height:64px;border-radius:50%;border:6px solid #F3D6CC;border-top-color:#E5532D;animation:rbspin 1s linear infinite}
+#rb-splash .rb-name{font-size:22px;font-weight:700;letter-spacing:-.02em}
+#rb-splash .rb-msg{display:none;font-size:15px;line-height:1.45;color:#6B625A}
+#rb-splash .rb-btn{display:none;background:#E5532D;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px}
+#rb-splash.rb-failed .rb-ring{display:none}#rb-splash.rb-failed .rb-msg,#rb-splash.rb-failed .rb-btn{display:inline-block}
+@keyframes rbspin{to{transform:rotate(360deg)}}
+@media (prefers-color-scheme:dark){#rb-splash{background:#141210;color:#F5F1EA}#rb-splash .rb-ring{border-color:#3A2A24;border-top-color:#FF6B43}#rb-splash .rb-msg{color:#B8AFA5}}
+@media (prefers-reduced-motion:reduce){#rb-splash .rb-ring{animation-duration:3s}}
+</style><script id="rb-startup-watchdog">
 (function () {
-  var shown = false;
-  function msg(title, body) {
-    if (shown) return; shown = true;
-    var root = document.getElementById('root');
-    if (!root) return;
-    root.innerHTML = '<div style="margin:auto;padding:32px;max-width:420px;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#2A2420">'
-      + '<div style="font-size:22px;font-weight:700;margin-bottom:10px">' + title + '</div>'
-      + '<div style="font-size:15px;line-height:1.45;color:#6B625A;margin-bottom:18px">' + body + '</div>'
-      + '<a href="" onclick="location.reload();return false" style="display:inline-block;background:#E5532D;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px">Reload</a></div>';
+  var booted = false, failed = false, KEY = 'rb-auto-reload';
+  var el = function () { return document.getElementById('rb-splash'); };
+  window.__rbBoot = function () {
+    booted = true;
+    var s = el(); if (!s) return;
+    s.style.opacity = '0'; s.style.pointerEvents = 'none';
+    setTimeout(function () { var x = el(); if (x && x.parentNode) x.parentNode.removeChild(x); }, 320);
+    try { sessionStorage.removeItem(KEY); } catch (e) {}
+  };
+  function fail(text) {
+    if (booted || failed) return; failed = true;
+    var s = el(); if (!s) return;
+    document.getElementById('rb-msg').textContent = text;
+    s.className = 'rb-failed'; s.setAttribute('role', 'alert');
   }
-  function empty() { var r = document.getElementById('root'); return !r || !(r.innerText || '').trim(); }
   window.addEventListener('error', function (e) {
     var t = e && e.target;
-    if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+    if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && !/font/.test(t.as || '')) {
       console.error('[Radar Bite] failed to load', t.src || t.href);
-      msg('Radar Bite could not load', 'Part of the app failed to download. Check your connection and reload.');
+      fail('Part of the app failed to download. Check your connection and reload.');
     }
   }, true);
   window.addEventListener('unhandledrejection', function (e) { console.error('[Radar Bite] unhandled rejection', e && e.reason); });
-  setTimeout(function () {
-    if (empty()) {
-      console.error('[Radar Bite] nothing rendered after 12 s');
-      msg('Radar Bite is taking too long to start', 'Your browser may be blocking something the app needs (storage, fonts or WebGL). Reload, or try another browser.');
-    }
-  }, 12000);
+  var waited = 0;
+  setTimeout(function check() {
+    if (booted || failed) return;
+    // Don't judge a slow download: wait while the page is still loading (up to 90 s).
+    if (document.readyState !== 'complete' && waited < 90000) { waited += 3000; return setTimeout(check, 3000); }
+    console.error('[Radar Bite] app did not start');
+    var again = false;
+    try { again = sessionStorage.getItem(KEY) === '1'; if (!again) sessionStorage.setItem(KEY, '1'); } catch (e) { again = true; }
+    if (!again) { location.reload(); return; }
+    fail('Radar Bite is taking too long to start. Your browser may be blocking storage, fonts or WebGL. Reload, or try another browser.');
+  }, 15000);
 })();
 </script>
 </head>
@@ -101,6 +122,7 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-  <script src="/play/radar-bite/_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js" defer></script><script src="/play/radar-bite/_expo/static/js/web/__common-c9026c4bc5efca6232117e17ec6f4d49.js" defer></script><script src="/play/radar-bite/_expo/static/js/web/entry-0a5a094844e2248c2d802692165f7a82.js" defer></script>
+    <div id="rb-splash" role="status" aria-live="polite"><div class="rb-in"><div class="rb-ring"></div><div class="rb-name">Radar Bite</div><div class="rb-msg" id="rb-msg"></div><a class="rb-btn" href="" onclick="location.reload();return false">Reload</a></div></div>
+  <script src="/play/radar-bite/_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js" defer></script><script src="/play/radar-bite/_expo/static/js/web/__common-5c46d0c9012e590568731679543ed795.js" defer></script><script src="/play/radar-bite/_expo/static/js/web/entry-2aaff614ecf97a58abad89342db48d4c.js" defer></script>
 </body>
 </html>

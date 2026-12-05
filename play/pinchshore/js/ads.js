@@ -7,7 +7,10 @@
 (function (root) {
   'use strict';
   var B = root.CCBrand || { flags: { ads: 'simulated', iap: 'simulated' }, ads: {}, iap: { products: [] } };
-  var P = root.Platform || { native: false, os: 'web' };
+  var P = root.Platform || (function () {
+    var cap = root.Capacitor, native = !!(cap && ((cap.isNativePlatform && cap.isNativePlatform()) || (cap.platform && cap.platform !== 'web')));
+    return { native: native, os: native ? ((cap.getPlatform && cap.getPlatform()) || cap.platform) : 'web' };
+  })();
   var N = P.N || (root.Capacitor && root.Capacitor.Plugins) || {};
   var AdMob = P.native && N.AdMob ? N.AdMob : null;
   var Purchases = P.native && N.Purchases ? N.Purchases : null;
@@ -74,8 +77,35 @@
       return Purchases.purchaseStoreProduct({ productIdentifier: product })
         .then(function (res) { return { ok: true, mode: mode, sku: sku, res: res }; })
         .catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode, sku: sku }; });
-    }
+    },
+    // Restore Purchases (Apple requires the button for non-consumables). Returns the product ids / entitlements the
+    // store says this player owns. Consumable currency is never restorable from the stores; cloud save covers it.
+    // iOS: RevenueCat restorePurchases (StoreKit restore + current entitlements). Android: RevenueCat queries the
+    // Play purchases (queryPurchasesAsync). Simulated: a local test stub list, never a network call.
+    restore: function (opts) { return restoreOrQuery(opts && opts.silent ? 'getCustomerInfo' : 'restorePurchases'); },
+    // silent check on start (Android queryPurchasesAsync / iOS currentEntitlements equivalent)
+    ownedOnStart: function () { return restoreOrQuery('getCustomerInfo'); },
+    available: function () { return !!(P.native || stubOn()); }
   };
+  function stubOn() { try { return root.localStorage && localStorage.getItem('pinchshore-iap-stub') === '1'; } catch (e) { return false; } }
+  function stubOwned() { try { return JSON.parse(localStorage.getItem('pinchshore-iap-stub-owned') || '[]'); } catch (e) { return []; } }
+  function skusFrom(info) {
+    var ci = (info && (info.customerInfo || info)) || {}, out = [];
+    (ci.allPurchasedProductIdentifiers || []).forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); });
+    Object.keys((ci.entitlements && ci.entitlements.active) || {}).forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); });
+    (ci.nonSubscriptionTransactions || []).forEach(function (t) { var p = t && (t.productIdentifier || t.productId); if (p && out.indexOf(p) < 0) out.push(p); });
+    return out;
+  }
+  function restoreOrQuery(call) {
+    var mode = iapMode();
+    if (mode === 'simulated' || !Purchases) {
+      if (stubOn()) return Promise.resolve({ ok: true, mode: 'stub', skus: stubOwned() });
+      return Promise.resolve({ ok: !P.native, mode: mode, skus: [], reason: P.native ? 'store_not_set_up' : 'web' });
+    }
+    if (typeof Purchases[call] !== 'function') return Promise.resolve({ ok: false, mode: mode, skus: [], reason: 'no_' + call });
+    return Purchases[call]().then(function (info) { return { ok: true, mode: mode, skus: skusFrom(info) }; })
+      .catch(function (err) { return { ok: false, mode: mode, skus: [], reason: (err && err.message) || String(err) }; });
+  }
 
   root.Ads = Ads;
   root.IAP = IAP;

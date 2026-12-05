@@ -53,7 +53,10 @@
       iap: 'simulated',
       // Invite-a-friend. 'off' = invisible and inert (shipping default). Firebase config is present but unused while off.
       // 'local' = UI + code + offline queue, no network. 'on' = also use Firebase (needs referrals.firebase filled in).
-      referrals: 'off'
+      referrals: 'off',
+      // CLOUD_SAVE_ENABLED: iCloud key-value (iOS) / Play Games Saved Games (Android) backup of progress and currency.
+      // Keep false until Jonathan enables the iCloud capability and Play Games Services (launch/CLOUD-SAVE.md).
+      cloudSave: false
     },
     referrals: {
       gameId: 'pinchshore',

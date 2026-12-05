@@ -15,6 +15,29 @@
   var bootEvents = M.tickDailies(save);
   M.save(save);
 
+  // ---- cloud save (iCloud KV / Play Games Saved Games); inert unless CCBrand.flags.cloudSave is true ----
+  var CS = window.CCCloudSave;
+  function cloudOn() { return !!CS && CS.active(); }
+  if (CS) {
+    var csTest = null; try { csTest = window.__csAdapter || null; } catch (e) {}
+    CS.init({
+      enabled: !!(window.CCBrand && CCBrand.flags && CCBrand.flags.cloudSave) || !!csTest, adapter: csTest || undefined,
+      getSave: function () { return save; },
+      setSave: function (next) { save = M.migrate(next); },
+      persistLocal: function () { M.save(save); },
+      toast: function (m) { toast(m, 2600); }
+    });
+  }
+  function cloudSync(why) {
+    if (!cloudOn()) return Promise.resolve(null);
+    return CS.sync(why).then(function (r) { if (r && r.merged) afterCloudMerge(); return r; });
+  }
+  function afterCloudMerge() {
+    Sfx.set('sound', save.sound); Sfx.set('music', save.music); soundLabels(); updateWallet();
+    if (screen !== 'game' && SCREENS.indexOf(screen) >= 0) show(screen); // the battle keeps going; menus refresh
+  }
+  function cloudNotify(reason) { if (cloudOn()) CS.notify(reason); }
+
   // ---- invite a friend (optional; inert unless CCBrand.flags.referrals is 'local' or 'on') ----
   var Ref = window.CCReferrals;
   (function initReferrals() {
@@ -30,7 +53,7 @@
   })();
   function refOn() { return !!Ref && Ref.enabled(); }
 
-  function persist() { M.save(save); if (M.RaidAPI && M.RaidAPI.syncVillage) M.RaidAPI.syncVillage(save); }
+  function persist() { M.save(save); if (M.RaidAPI && M.RaidAPI.syncVillage) M.RaidAPI.syncVillage(save); cloudNotify('change'); }
   function wait(ms) {
     var id = battleId;
     return new Promise(function (r) {
@@ -518,7 +541,7 @@
     var p = M.SHOP.filter(function (x) { return x.sku === sku; })[0];
     if (p && p.type === 'gem') {
       var r = M.buy(save, sku, false);
-      if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); toast('Bought ' + p.name + '!'); buildShop(); }
+      if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); cloudNotify('purchase'); toast('Bought ' + p.name + '!'); buildShop(); }
       return;
     }
     var mode = window.IAP && window.IAP.mode ? window.IAP.mode() : 'simulated';
@@ -527,7 +550,7 @@
       $('#buy-ok').onclick = function () {
         var r = M.buy(save, sku, true);
         closeModal();
-        if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); toast('Preview: ' + p.name + ' added.'); buildShop(); updateWallet(); }
+        if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); cloudNotify('purchase'); toast('Preview: ' + p.name + ' added.'); buildShop(); updateWallet(); }
       };
       $('#m-close').onclick = closeModal;
       return;
@@ -538,7 +561,7 @@
       window.IAP.purchase(sku).then(function (res) {
         if (!res || !res.ok) { toast('Purchase did not complete.'); return; }
         var r = M.buy(save, sku, true);
-        if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); toast(p.name + ' added.'); buildShop(); updateWallet(); }
+        if (r.err) toast(r.err); else { Sfx.play('coin'); persist(); cloudNotify('purchase'); toast(p.name + ' added.'); buildShop(); updateWallet(); }
       });
     };
     $('#m-close').onclick = closeModal;
@@ -966,7 +989,7 @@
         M.recordAttack(save, pendingOpp, s, rew);
         if (M.RaidAPI && M.RaidAPI.submitRaid) M.RaidAPI.submitRaid(save, pendingOpp, s, rew);
       }
-      persist();
+      persist(); cloudNotify('level');
       var st = ''; for (var k = 0; k < 3; k++) st += '<span class="' + (k < stars ? 'on' : '') + '">\u2605</span>';
       var next = !pendingOpp && s.level + 1 < D.LEVELS.length;
       modal('<h2>Castle toppled!</h2><div class="stars">' + st + '</div><p>' + (s.charge ? 'Won in the final charge!' : s.moves + ' moves to spare') + ' &middot; ' + s.stats.troops + ' troops sent</p>' +
@@ -1157,17 +1180,54 @@
         try { localStorage.removeItem('clawcastle-save-v1'); } catch (e) {}
         try { localStorage.removeItem('pinchshore-offline'); } catch (e) {}
         try { localStorage.removeItem('clawcastle-offline'); } catch (e) {}
+        try { localStorage.removeItem('pinchshore-cloud-meta-v1'); localStorage.removeItem('pinchshore-save-backup-v1'); } catch (e) {}
         if (window.CCReferrals) CCReferrals.clearLocal();
         closeModal();
         toast('Your account and local save have been deleted.');
         setTimeout(function () { location.reload(); }, 800);
       };
-      if (api && api.deleteMyData) {
-        api.deleteMyData().then(function () { done(); }).catch(function () { done(); });
-      } else done();
+      var wipeCloud = cloudOn() ? CS.wipe(M.defaults()) : Promise.resolve(); // the backup in the player's own iCloud / Play Games too
+      wipeCloud.catch(function () {}).then(function () {
+        if (api && api.deleteMyData) {
+          api.deleteMyData().then(function () { done(); }).catch(function () { done(); });
+        } else done();
+      });
     };
   }
   if ($('#btn-delete-account')) $('#btn-delete-account').onclick = function () { Sfx.play('click'); confirmDeleteAccount(); };
+
+  // ---- Restore purchases (store app builds only; hidden on the web, where there is nothing to restore) ----
+  function applyOwned(res, loud) {
+    var added = (res && res.ok) ? CS.applyEntitlements(save, res.skus) : [];
+    if (added.length) { persist(); cloudNotify('purchase'); updateWallet(); if (screen === 'shop') buildShop(); }
+    if (loud) {
+      if (!res || !res.ok) toast('Could not reach the store. Try again in a moment.');
+      else toast(added.length ? 'Restored: ' + added.map(function (k) { var p = M.SHOP.filter(function (x) { return x.sku === k; })[0]; return p ? p.name : k; }).join(', ') : 'Everything you bought is already here.', 3000);
+    }
+    return added;
+  }
+  function restorePurchases() {
+    if (!window.IAP || !window.IAP.restore || !CS) return Promise.resolve([]);
+    var b = $('#btn-restore'); if (b) b.disabled = true;
+    return window.IAP.restore().then(function (res) { if (b) b.disabled = false; return applyOwned(res, true); });
+  }
+  (function initRestore() {
+    var b = $('#btn-restore'), avail = !!(window.IAP && window.IAP.available && window.IAP.available());
+    if (b) { b.hidden = !avail; b.onclick = function () { Sfx.play('click'); restorePurchases(); }; }
+    if (avail && window.IAP.ownedOnStart && CS) window.IAP.ownedOnStart().then(function (r) { applyOwned(r, false); }).catch(function () {});
+    var note = $('#cloud-note');
+    if (note && cloudOn()) { note.hidden = false; $('#cloud-where').textContent = CS.status().kind === 'icloud' ? 'iCloud' : CS.status().kind === 'playgames' ? 'Google Play Games' : 'cloud'; }
+  })();
+  // cloud sync on launch, on resume and when going to the background (all no-ops while the flag is off)
+  if (cloudOn()) {
+    setTimeout(function () { cloudSync('launch'); }, 300);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) cloudNotify('background'); else cloudSync('resume'); });
+    var capApp2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp2 && capApp2.addListener) {
+      capApp2.addListener('pause', function () { cloudNotify('background'); });
+      capApp2.addListener('resume', function () { cloudSync('resume'); });
+    }
+  }
   wireLegalLinks();
   if (typeof CCBrand !== 'undefined' && CCBrand.apply) CCBrand.apply(document);
 
@@ -1178,6 +1238,7 @@
     openNamePicker: openNamePicker, openReport: openReport, confirmDeleteAccount: confirmDeleteAccount, setName: function (n) { var e = M.setName(save, n); if (!e) persist(); return e; },
     botMove: function () { if (!s || busy || s.status !== 'play') return false; var m = E.botMove(s); if (!m) return false; runMove(m[0], m[1]); return true; },
     attempt: attempt, openChest: openChest, openInvite: openInvite, openCodePrompt: openCodePrompt, Ref: Ref,
-    reset: function () { save = M.defaults(); persist(); }
+    reset: function () { save = M.defaults(); persist(); },
+    CS: CS, cloudSync: cloudSync, restorePurchases: restorePurchases
   };
 })();

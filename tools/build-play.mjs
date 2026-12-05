@@ -80,7 +80,6 @@ const sources = [
   { slug: "lilyward", from: "/workspace/tower-defense/www" },
   { slug: "clawcastle", from: "/workspace/clawcastle/www" },
   { slug: "radar-bite", from: "/workspace/radarbite/dist-jonidge" },
-  { slug: "gust-rally", from: "/workspace/kite-clash/www" },
   { slug: "kite-sprint", from: "/workspace/kite-clash/launch/web-publish/play-kite-sprint" },
   { slug: "hexglen", from: "/workspace/hexhaven/web-drop/hexglen" },
   { slug: "pocket-burrow", from: "/workspace/web-builds/pocket-burrow" },

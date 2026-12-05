@@ -75,7 +75,7 @@
       waves: L.waves.map(parseWave), wave: 0, spawns: [], time: 0,
       enemies: [], towers: [], projectiles: [], fx: [], events: [],
       rng: (function (seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; })(levelIndex * 7919 + 17),
-      status: 'ready', breakT: 0, autoWave: wrd > 0, holdWave: false, chorus: 0, chorusStun: 0, nextId: 1, kills: 0, leaked: 0, revived: false, earned: 0
+      status: 'ready', breakT: 0, autoWave: wrd > 0, holdWave: false, chorus: 0, chorusStun: 0, graceT: 0, nextId: 1, kills: 0, leaked: 0, revived: false, earned: 0
     };
     return s;
   }
@@ -146,14 +146,17 @@
   }
 
   function towerStats(t) { return D.TOWERS[t.type].lv[t.lvl]; }
-  // Crowding: extra copies of the same frog cost more, with a gentler early bump (about +10% for the first two extras)
-  // and a steeper tax after that so single-type spam still falls behind a mixed pond.
+  // Crowding: each extra copy of the same frog costs a steady step more (Lasher +5: 45, 50, 55, 60).
+  // After three extras the step doubles (70, 80, 90…) so late spam still falls behind a mixed pond.
   function countType(s, type) { var n = 0; for (var i = 0; i < s.towers.length; i++) if (s.towers[i].type === type) n++; return n; }
+  function crowdStep(base) { return Math.max(5, Math.round(base * 0.12 / 5) * 5); }
   function buildCost(s, type) {
-    var base = D.TOWERS[type].cost, n = countType(s, type);
+    var base = D.TOWERS[type].cost, n = countType(s, type), step, i, cost;
     if (!n) return base;
-    var rate = n <= 2 ? 0.10 : n <= 3 ? 0.111 : 0.18;
-    return Math.round(base * (1 + rate * n) / 5) * 5;
+    step = crowdStep(base);
+    cost = base;
+    for (i = 1; i <= n; i++) cost += i <= 3 ? step : step * 2;
+    return cost;
   }
   function build(s, padIdx, type) {
     var pad = s.pads[padIdx], cost = buildCost(s, type);
@@ -194,9 +197,16 @@
     return true;
   }
   function revive(s) {
-    if (s.status !== 'dead' || s.revived) return false;
-    s.revived = true; s.lives = 5; s.status = 'play';
-    s.enemies.forEach(function (e) { e.stun = 3; e.d = Math.max(0, e.d - 3); });
+    if (s.revived) return false;
+    if (s.status !== 'dead' && s.lives > 0) return false;
+    s.revived = true;
+    s.graceT = 3;
+    s.enemies.forEach(function (e) {
+      e.stun = Math.max(e.stun || 0, 3);
+      e.d = Math.max(0, Math.min(e.d, s.path.length - 2.2) - 2.2);
+    });
+    s.lives = 5;
+    s.status = 'play';
     ev(s, { t: 'revive' });
     return true;
   }
@@ -321,7 +331,9 @@
         }
       }
       if (e.d >= s.path.length) {
-        e.hp = 0; e.leaked = true; s.lives = Math.max(0, s.lives - e.E.lives); s.leaked += e.E.lives;
+        e.hp = 0; e.leaked = true;
+        if (!(s.graceT > 0)) s.lives = Math.max(0, s.lives - e.E.lives);
+        s.leaked += e.E.lives;
         ev(s, { t: 'leak', x: e.x, y: e.y, n: e.E.lives });
       }
     }
@@ -338,6 +350,7 @@
         if (s.breakT <= 0) { s.breakT = 0; sendWave(s); }
       }
     }
+    if (s.graceT > 0) s.graceT = Math.max(0, s.graceT - dt);
     if (s.lives <= 0) { s.status = 'dead'; ev(s, { t: 'dead' }); return; }
     if (s.wave >= s.waves.length && !s.spawns.length && !s.enemies.length) {
       s.status = 'won';

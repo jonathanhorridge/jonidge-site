@@ -26,6 +26,18 @@
     var v = window.LILYWARD_VERSION || '1.0.1', b = window.LILYWARD_BUILD;
     return b ? 'Lilyward ' + v + ' \u00B7 ' + b : 'Lilyward ' + v;
   }
+  function isWebBuild() {
+    try {
+      var C = window.Capacitor;
+      if (C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()) return false;
+      if (C && C.getPlatform && C.getPlatform() !== 'web') return false;
+    } catch (e) {}
+    return true;
+  }
+  function todayKey() {
+    var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
 
 
   // ---------- save ----------
@@ -148,7 +160,7 @@
   var G = null, speed = 1, sel = null, paused = false, lastT = 0, acc = 0;
   function meta() { return save.up; }
   function startLevel(i) {
-    G = E.create(i, meta()); G.winHandled = false; R.reset(); sel = null; speed = 1; paused = false; acc = 0;
+    G = E.create(i, meta()); G.winHandled = false; G.deadHandled = false; R.reset(); sel = null; speed = 1; paused = false; acc = 0;
     save.stats.plays++; persist();
     closeModal(); show('game'); closeSheet(); updateHud(true);
     var L = D.LEVELS[i], news = [];
@@ -156,9 +168,9 @@
     var types = {}; L.waves.forEach(function (w) { w.split(',').forEach(function (g) { types[g.split('*')[0]] = 1; }); });
     Object.keys(types).forEach(function (k) { if (!save.seen[k] && D.ENEMIES[k].tip) news.push('Watch out: <b>' + D.ENEMIES[k].name + '</b> \u2014 ' + D.ENEMIES[k].tip); save.seen[k] = 1; });
     persist();
-    if (i === 0 && !save.tut) { tutStep = 'place'; coach('Tap a glowing <b>lily pad</b> to place a frog', 0); }
-    else if (news.length) coach(news[0], 5000);
-    else coach('Level ' + (i + 1) + ': ' + L.name, 3200);
+    if (i === 0 && !save.tut) { tutStep = 'place'; coach('Tap a glowing <b>lily pad</b> to place a frog', 2500); }
+    else if (news.length) coach(news[0], 2000);
+    else coach('Level ' + (i + 1) + ': ' + L.name, 2000);
   }
   var coachT = null, tutStep = null;
   function coach(html, ms) {
@@ -177,17 +189,19 @@
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
     if (!G || screen !== 'game') return;
-    if (!paused && !modalOpen) {
+    if (!paused && !modalOpen && !adShowing()) {
       acc += dt * speed;
       var n = 0; while (acc >= 1 / 60 && n < 10) { E.step(G, 1 / 60); acc -= 1 / 60; n++; }
       if (n === 10) acc = 0;
     }
     R.consume(G);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    R.draw(ctx, G, paused ? 0 : dt * (modalOpen ? 1 : speed), selView(), dpr);
+    R.draw(ctx, G, paused ? 0 : dt * (modalOpen || adShowing() ? 1 : speed), selView(), dpr);
     updateHud();
-    if (G.status === 'won' && !modalOpen) onWin();
-    else if (G.status === 'dead' && !modalOpen) onDead();
+    if (!adShowing()) {
+      if (G.status === 'won' && !modalOpen) onWin();
+      else if (G.status === 'dead' && !modalOpen) onDead();
+    }
   }
   requestAnimationFrame(frame);
   function selView() {
@@ -247,8 +261,8 @@
     D.TOWER_ORDER.forEach(function (k) {
       var T = D.TOWERS[k], locked = T.unlock > unlockedLevels(), bc = E.buildCost(G, k);
       html += '<button class="card' + (locked ? ' locked' : '') + '" data-build="' + k + '" data-cost="' + bc + '"' + (locked ? ' disabled' : '') + '>' +
-        (locked ? '<span class="lockic">' + ICON.lock + '</span><span class="cname">Level ' + T.unlock + '</span>' :
-          '<canvas class="ficon" data-type="' + k + '"></canvas><span class="cname">' + T.name.split(' ')[0] + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + ic('coin') + bc + '</span>') + '</button>';
+        (locked ? '<span class="lockic">' + ICON.lock + '</span><span class="cmeta"><span class="cname">Level ' + T.unlock + '</span></span>' :
+          '<canvas class="ficon sm" data-type="' + k + '"></canvas><span class="cmeta"><span class="cname">' + T.name + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + ic('coin') + bc + '</span></span>') + '</button>';
     });
     html += '</div><div class="sheet-hint">Each extra copy of the same frog costs a bit more — mix your frogs!</div>';
     showSheet('build', html, pi);
@@ -368,15 +382,27 @@
     }
   }
   function onDead() {
+    if (!G || G.deadHandled) return;
+    G.deadHandled = true;
     Sfx.play('lose');
-    var canRevive = !G.revived;
+    var canRevive = !G.revived, waveAtDeath = G.wave;
     var m = modal('<h2 class="lose">The bugs got in!</h2><p>Wave ' + G.wave + ' of ' + G.waves.length + '</p>' +
       (canRevive ? '<button class="btn gold big revive-btn" data-a="revive">' + ic('play', 'tv') + '<span class="revive-copy"><b>Watch ad to continue</b><small>+5 lives</small></span></button>' : '') +
       '<button class="btn green" data-a="retry">Try again</button><button class="btn blue" data-a="map">Map</button>' +
       '<p class="small">Tip: spend flies on <b>Upgrades</b> to get stronger.</p>', 'lose');
     m.onclick = function (ev) {
+      if (adShowing()) return;
       var a = ev.target.closest('[data-a]'); if (!a) return; var k = a.dataset.a;
-      if (k === 'revive') { a.disabled = true; Ads.showRewarded('revive').then(function (ok) { if (ok && E.revive(G)) { closeModal(); coach('Second chance! Bugs are dazed.', 2000); } else a.disabled = false; }); }
+      if (k === 'revive') {
+        a.disabled = true;
+        Ads.showRewarded('revive').then(function (ok) {
+          if (ok && G && E.revive(G)) {
+            G.deadHandled = false;
+            closeModal();
+            coach('Second chance! Bugs are dazed. Wave ' + waveAtDeath + ' continues.', 2000);
+          } else { a.disabled = false; }
+        });
+      }
       if (k === 'retry') { recordFinishedLevel(); save.stats.levelEnds++; persist(); var l = G.level; afterLevel(function () { startLevel(l); }); }
       if (k === 'map') { recordFinishedLevel(); save.stats.levelEnds++; persist(); afterLevel(showMap); }
     };
@@ -462,13 +488,30 @@
       else if (k === 'music') { save.music = save.music === false; Sfx.setMusic(save.music !== false); persist(); a.textContent = save.music === false ? 'Music: off' : 'Music: on'; }
       else if (k === 'close') { closeModal(); if (src === 'title') showTitle(); else if (src === 'game') updateHud(true); }
     };
+    if (isWebBuild()) {
+      var ver = document.getElementById('build-ver');
+      if (ver) {
+        ver.style.cursor = 'pointer';
+        ver.title = 'QA';
+        ver.onclick = function (ev) {
+          ev.stopPropagation();
+          var now = Date.now();
+          if (now - (openSettings._tapAt || 0) > 2000) openSettings._taps = 0;
+          openSettings._tapAt = now;
+          openSettings._taps = (openSettings._taps || 0) + 1;
+          if (openSettings._taps >= 5) { openSettings._taps = 0; qaUnlockAll(); }
+        };
+      }
+    }
   }
   function showTitle() {
-    var today = new Date().toISOString().slice(0, 10), daily = save.daily !== today;
+    var today = todayKey(), daily = save.daily !== today;
     $('#scr-title').innerHTML = '<div class="logo"><h1>Lily<span>ward</span></h1><p class="tag">Frog Pond Defense</p></div>' +
       '<div class="menu"><button class="btn green huge" data-go="map">' + ic('play') + 'Play</button>' +
       '<div class="row"><button class="btn blue" data-go="upgrades">Upgrades</button><button class="btn pink" data-go="shop">Shop</button></div>' +
-      (daily ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>' : '') +
+      (daily
+        ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>'
+        : '<button class="btn" data-go="daily" disabled>Gift claimed — back tomorrow</button>') +
       (refOn() ? '<button class="btn blue" data-go="invite">Invite a friend</button>' : '') +
       '<button class="btn blue" data-go="settings">Settings</button></div>' +
       '<div class="foot"><button class="iconbtn" data-go="sound" aria-label="Sound">' + (save.muted ? ICON.mute : ICON.sound) + '</button><button class="iconbtn' + (save.music === false ? ' off' : '') + '" data-go="music" aria-label="Music">' + (save.music === false ? ICON.noteOff : ICON.note) + '</button><span>\u00A9 2026 Jonidge \u00B7 jonidge@yahoo.com</span></div>' +
@@ -494,7 +537,7 @@
       var wLocked = !open[wi], wStars = 0, wMax = 0;
       D.LEVELS.forEach(function (L, i) { if (L.world === wi) { wMax += 3; wStars += save.stars[i] || 0; } });
       tabs += '<button class="wtab' + (wi === mapWorld ? ' on' : '') + (wLocked ? ' locked' : '') + '" data-world="' + wi + '"' + (wLocked ? ' disabled' : '') + '>' +
-        '<b>' + w.name + '</b><span>' + (wLocked ? 'Clear world ' + wi + ' first' : (wStars + '/' + wMax + ' ' )) + '</span></button>';
+        '<b>' + w.name + '</b><span>' + (wLocked ? 'Clear ' + ((D.WORLDS[wi - 1] || {}).name || ('World ' + wi)) + ' first' : (wStars + '/' + wMax + ' stars')) + '</span></button>';
     });
     D.LEVELS.forEach(function (L, i) {
       if ((L.world || 0) !== mapWorld) return;
@@ -503,10 +546,12 @@
       nodes += '<button class="node ' + (locked ? 'locked' : '') + (L.boss ? ' boss' : '') + (i === un - 1 && !s ? ' current' : '') + '" data-level="' + i + '" style="--i:' + (ni++) + '"' + (locked ? ' disabled' : '') + '>' +
         '<span class="num">' + (locked ? ICON.lock : num) + '</span><span class="ntext"><span class="nname">' + L.name + '</span><span class="nstars">' + st + '</span></span></button>';
     });
+    var dailyOpen = save.daily !== todayKey();
     $('#scr-map').innerHTML = '<div class="top"><button class="iconbtn" data-go="title">' + ICON.back + '</button><h2>' + W.name + '</h2>' + wallet() + '</div>' +
       '<div class="wtabs">' + tabs + '</div>' +
       '<div class="worldinfo">' + ic('star') + total + ' / ' + D.LEVELS.length * 3 + '</div><div class="nodes">' + nodes + '</div>' +
-      '<div class="row map-foot"><button class="btn blue" data-go="upgrades">Upgrades</button><button class="btn pink" data-go="shop">Shop</button></div>';
+      '<div class="row map-foot"><button class="btn blue" data-go="upgrades">Upgrades</button><button class="btn pink" data-go="shop">Shop</button>' +
+      (dailyOpen ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>' : '') + '</div>';
     show('map');
   }
   function showUpgrades() {
@@ -580,7 +625,8 @@
     else if (go === 'sound') { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); showTitle(); }
     else if (go === 'music') { save.music = save.music === false; Sfx.setMusic(save.music); persist(); showTitle(); }
     else if (go === 'daily') {
-      save.daily = new Date().toISOString().slice(0, 10); save.flies += 30; save.pearls += 3; persist();
+      if (save.daily === todayKey()) { toast('Come back tomorrow for another gift'); return; }
+      save.daily = todayKey(); save.flies += 30; save.pearls += 3; persist();
       toast('Daily gift: +30 flies, +3 pearls!'); Sfx.play('upgrade');
       b.disabled = true; b.classList.remove('gold'); b.innerHTML = 'Gift claimed!';
     }
@@ -624,7 +670,23 @@
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (evn) { document.addEventListener(evn, function () { Sfx.unlock(); }, { capture: true, passive: true }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && G && screen === 'game' && !modalOpen) openPause(); });
 
+  function qaUnlockAll() {
+    if (!isWebBuild()) return false;
+    var i, pearls = save.pearls, flies = save.flies;
+    for (i = 0; i < D.LEVELS.length; i++) save.stars[i] = Math.max(save.stars[i] || 0, 1);
+    save.pearls = pearls; save.flies = flies;
+    persist();
+    toast('QA: all levels unlocked');
+    if (screen === 'map' || screen === 'title') showMap();
+    return true;
+  }
   showTitle();
+  if (isWebBuild()) {
+    try {
+      var qa = new URLSearchParams(location.search || '').get('qa');
+      if (qa === 'unlockall') qaUnlockAll();
+    } catch (e) {}
+  }
   if (refOn()) {
     Ref.init();
     try { Ref.ingestLaunch({ url: location.href + (location.hash || '') }); } catch (e) {}
@@ -641,6 +703,7 @@
   window.__ll = {
     get state() { return G; }, get save() { return save; }, get screen() { return screen; },
     step: function (n) { for (var i = 0; i < n && G && G.status === 'play'; i++) E.step(G, 1 / 60); },
-    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap, referrals: Ref
+    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap, referrals: Ref,
+    qaUnlock: qaUnlockAll, isWebBuild: isWebBuild
   };
 })();

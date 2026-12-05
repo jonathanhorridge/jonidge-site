@@ -254,6 +254,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
 #settings .pill,#settings .cta{align-self:stretch}
 #settings .danger{border-color:rgba(226,87,76,.45);color:#ffd0cc}
 #settings .cta.danger{background:#8a2a28;color:#fff;border:none}
+#settings .set-note{margin:0;padding:0 4px;color:#b9d3ea;font-size:12px;line-height:1.35}
 #settings .set-warn{margin:0;padding:0 4px;color:#ffd0cc;font-weight:700;font-size:13px}
 #settings .set-foot{margin-top:auto;display:flex;justify-content:space-between;opacity:.7;font-weight:700;padding:8px 4px 0}
 </style>
@@ -377,6 +378,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
         <a href="https://jonidge.com/meltpup/terms/" target="_blank" rel="noopener">Terms</a>
         <a href="https://jonidge.com/meltpup/support/" target="_blank" rel="noopener">Support</a>
       </div>
+      <p class="set-note hidden" id="setCloud"></p>
       <button class="pill hidden" id="setRestore">Restore purchases</button>
       <button class="pill hidden" id="setInvite">Invite a friend</button>
       <button class="pill danger" id="setReset">Reset progress</button>
@@ -449,10 +451,11 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
  * (cordova-plugin-purchase) and to AdMob (Capacitor plugin, Google test ids until real ids are filled in ads-config.js).
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.6.4',
+  version: '0.6.5',
   name: 'Meltpup',
   monetisation: false,          // IAP (early region unlocks). Web must stay false.
   ads: false,                   // Rewarded + interstitial ads. Web must stay false.
+  CLOUD_SAVE_ENABLED: false,    // Cloud save (iCloud key-value on iOS, Play Games Saved Games on Android). Off until Jonathan enables the capabilities. Web never has it.
   referrals: false,             // Invite-a-friend. Off in shipped builds (no UI, no storage, no network). Firebase client configs are wired; leave this false.
   contactEmail: 'jonidge@yahoo.com',
   developer: 'Jonidge',
@@ -8788,7 +8791,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   function fresh() {
     return { v: 3, region: 0, seenRegion: {}, fullGame: false, noAds: false, ownedRegions: [], stars: [], flakes: 0, earned: 0, owned: ['hat_none', 'scarf_red', 'lamp_brass'], equip: { hat: 'hat_none', scarf: 'scarf_red', lamp: 'lamp_brass' },
       streak: { count: 0, last: '', best: 0, claimed: '' }, daily: {}, secrets: {}, thawed: {}, ach: {}, mapNode: 0, seenIntro: false, unlockAll: false,
-      stats: { rewinds: 0, flakesKept: 0, clears: 0, hints: 0 }, adsPace: { lastAt: 0, winsSince: 0 }, lv: IDS ? IDS.slice() : undefined };
+      stats: { rewinds: 0, flakesKept: 0, clears: 0, hints: 0 }, adsPace: { lastAt: 0, winsSince: 0 }, updatedAt: 0, deviceId: '', epoch: 0, lv: IDS ? IDS.slice() : undefined };
   }
   // Tolerant loader: any missing/corrupt field falls back to its default (a bad save must never break the game).
   function sanitize(raw) {
@@ -8807,6 +8810,10 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (raw.adsPace && typeof raw.adsPace === 'object') { s.adsPace.lastAt = Math.max(0, raw.adsPace.lastAt | 0); s.adsPace.winsSince = Math.max(0, raw.adsPace.winsSince | 0); }
     if (raw.seenRegion && typeof raw.seenRegion === 'object' && !Array.isArray(raw.seenRegion)) s.seenRegion = raw.seenRegion;
     s.mapNode = Math.max(0, raw.mapNode | 0); s.seenIntro = !!raw.seenIntro; s.unlockAll = !!raw.unlockAll;
+    // cloud-save bookkeeping (see cloud.js): last content change time, random per-install id, reset counter
+    if (isFinite(raw.updatedAt) && raw.updatedAt > 0) s.updatedAt = Math.floor(raw.updatedAt);
+    if (typeof raw.deviceId === 'string' && /^[a-z0-9-]{1,64}$/.test(raw.deviceId)) s.deviceId = raw.deviceId;
+    if (isFinite(raw.epoch) && raw.epoch > 0) s.epoch = Math.min(1e6, Math.floor(raw.epoch));
     remap(raw, s); if (IDS) s.lv = IDS.slice();
     return s;
   }
@@ -8877,6 +8884,192 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   return { KEY: KEY, V2_KEY: V2_KEY, OLD_KEY: OLD_KEY, PAID_FROM: PAID_FROM, SKU_PREFIX: SKU_PREFIX, SKU_ALL: SKU_ALL, SKU_FULL: SKU_FULL, SKU_FULL_OLD: SKU_FULL_OLD, V3_IDS: V3_IDS, setLevelIds: setLevelIds, setRegions: setRegions, regionUnlocked: regionUnlocked, regionDone: regionDone, regionOfLevel: regionOfLevel, regionIndex: regionIndex, paywalled: paywalled, canEarlyBuy: canEarlyBuy, grantIap: grantIap, adsRemoved: adsRemoved, skuForRegion: skuForRegion, regionIdFromSku: regionIdFromSku, isAllSku: isAllSku, regionProgress: regionProgress, SHOP: SHOP, PACKS: PACKS, ACH: ACH, STREAK_REWARDS: STREAK_REWARDS, HINT_COST: HINT_COST, STAR_REWARD: STAR_REWARD, DAILY_REWARD: DAILY_REWARD,
     fresh: fresh, sanitize: sanitize, load: load, save: save, addDays: addDays, checkIn: checkIn, recordLevel: recordLevel, recordDaily: recordDaily,
     findSecret: findSecret, checkAch: checkAch, buy: buy, grantPack: grantPack, equip: equip, spend: spend, item: item, unlocked: unlocked, sum: sum, earn: earn };
+});
+
+</script>
+<script>
+/* js/cloud.js */
+/* Meltpup — cloud save + merge (spec: /workspace/cloud-save/SPEC.md).
+ *
+ *  iOS      iCloud key-value store (NSUbiquitousKeyValueStore) through the local Capacitor plugin "MeltCloudSave".
+ *  Android  Google Play Games Services v2 Saved Games (one snapshot) through the same plugin name.
+ *  Web      no cloud save, ever (local only).
+ *  No accounts, no servers of ours: the save goes to the player's OWN iCloud / Google Play Games account.
+ *
+ * EVERYTHING here is behind MELT_CONFIG.CLOUD_SAVE_ENABLED (false until the capabilities are enabled).
+ * With the flag off nothing is read, written or contacted. Tests (and only tests) can force the flag on with ?cloud=1,
+ * which always uses an in-memory stub backend and never a real service.
+ *
+ * Blob stored in the cloud (compact JSON, version tagged, well under 1 MB):
+ *   { schemaVersion, updatedAt, deviceId, save: <the game save> }
+ *
+ * Merge rules (SPEC "Merge rules", same for all games):
+ *   progress / unlocks / lifetime totals ..... per field MAX
+ *   spendable currency (flakes) .............. value of the most recently updated save (NEVER summed)
+ *   owned non-consumables / cosmetics ........ UNION
+ *   purchases (fullGame, noAds, regions) ..... always UNION, they never go backwards
+ *   reset ("epoch") .......................... the higher epoch wins whole, only purchases survive it
+ *   a pristine install loses to any real progress, whatever the clocks say
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MeltCloud = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var SCHEMA = 1, MAX_BYTES = 900000, DEBOUNCE_MS = 5000, MAX_DAILY = 800;
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function sum(a) { var n = 0; for (var i = 0; i < (a || []).length; i++) n += a[i] || 0; return n; }
+  function keys(o) { return o && typeof o === 'object' ? Object.keys(o) : []; }
+  /* No real progress yet (a check-in streak bonus alone does not count). */
+  function pristine(s) {
+    return !s || (sum(s.stars) === 0 && !(s.stats && s.stats.clears) && keys(s.daily).length === 0 && keys(s.secrets).length === 0 && keys(s.ach).length === 0 &&
+      (s.owned || []).length <= 3 && !s.fullGame && !(s.ownedRegions && s.ownedRegions.length));
+  }
+  /* The part of a save that matters for "did anything change" (device-local pacing and bookkeeping excluded). */
+  function content(s) {
+    var c = clone(s); delete c.updatedAt; delete c.deviceId; delete c.adsPace; delete c.lv;
+    return stable(c);
+  }
+  function stable(v) {
+    if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}';
+    return JSON.stringify(v);
+  }
+  function same(a, b) { return content(a) === content(b); }
+  function unionObj(a, b, takeMax) {
+    var out = {}, k;
+    keys(a).forEach(function (x) { out[x] = a[x]; });
+    keys(b).forEach(function (x) { out[x] = (x in out) ? (takeMax ? Math.max(+out[x] || 0, +b[x] || 0) || out[x] : out[x]) : b[x]; });
+    return out;
+  }
+  function unionArr(a, b) { var out = (a || []).slice(); (b || []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); return out; }
+
+  /* merge(local, cloud, opts) -> merged save. Both inputs are already sanitized saves. opts.isPremium(id) marks IAP cosmetics. */
+  function merge(local, cloud, opts) {
+    opts = opts || {};
+    var L = clone(local), C = clone(cloud), out;
+    var le = L.epoch | 0, ce = C.epoch | 0;
+    function purchases(o) {
+      o.fullGame = !!(L.fullGame || C.fullGame); o.ownedRegions = unionArr(L.ownedRegions, C.ownedRegions);
+      o.noAds = !!(L.noAds || C.noAds || o.fullGame || o.ownedRegions.length);
+      return o;
+    }
+    if (le !== ce) {                       // a reset happened on one side: that side wins whole; purchases (and IAP cosmetics) are kept
+      out = clone(le > ce ? L : C);
+      purchases(out);
+      var prem = function (id) { return opts.isPremium ? opts.isPremium(id) : false; };
+      unionArr(L.owned, C.owned).forEach(function (id) { if (prem(id) && out.owned.indexOf(id) < 0) out.owned.push(id); });
+    } else if (pristine(L) && !pristine(C)) {
+      out = purchases(clone(C));
+    } else if (pristine(C) && !pristine(L)) {
+      out = purchases(clone(L));
+    } else {
+      var lNew = (L.updatedAt || 0) >= (C.updatedAt || 0), B = lNew ? L : C, O = lNew ? C : L;
+      out = clone(B);
+      var n = Math.max(L.stars.length, C.stars.length); out.stars = [];
+      for (var i = 0; i < n; i++) out.stars.push(Math.max(L.stars[i] || 0, C.stars[i] || 0));
+      out.flakes = B.flakes;                                  // spendable currency: the newest save, never a sum
+      out.earned = Math.max(L.earned || 0, C.earned || 0);
+      out.owned = unionArr(B.owned, O.owned);
+      ['hat', 'scarf', 'lamp'].forEach(function (k) { if (out.owned.indexOf(out.equip[k]) < 0) out.equip[k] = O.equip[k] && out.owned.indexOf(O.equip[k]) >= 0 ? O.equip[k] : out.equip[k]; });
+      purchases(out);
+      // daily streak: the more recent check-in wins count/last/claimed; best is the max
+      var bs = (L.streak.last || '') >= (C.streak.last || '') ? L.streak : C.streak, os = bs === L.streak ? C.streak : L.streak;
+      out.streak = { count: bs.count, last: bs.last, claimed: (L.streak.claimed || '') > (C.streak.claimed || '') ? L.streak.claimed : C.streak.claimed, best: Math.max(L.streak.best | 0, C.streak.best | 0, bs.count | 0, os.best | 0) };
+      out.daily = unionObj(L.daily, C.daily, true);
+      out.secrets = unionObj(L.secrets, C.secrets, false); out.thawed = unionObj(L.thawed, C.thawed, false);
+      out.ach = unionObj(L.ach, C.ach, false); out.seenRegion = unionObj(L.seenRegion, C.seenRegion, false);
+      out.stats = {}; keys(B.stats).concat(keys(O.stats)).forEach(function (k) { out.stats[k] = Math.max(L.stats[k] | 0, C.stats[k] | 0); });
+      out.seenIntro = !!(L.seenIntro || C.seenIntro); out.unlockAll = !!(L.unlockAll || C.unlockAll);
+    }
+    out.updatedAt = Math.max(L.updatedAt || 0, C.updatedAt || 0);
+    out.deviceId = L.deviceId || C.deviceId || '';
+    out.adsPace = clone(L.adsPace);                           // ad pacing is per device
+    out.epoch = Math.max(le, ce);
+    return out;
+  }
+
+  /* ---- blob (de)serialisation ---- */
+  function toBlob(save) {
+    var s = clone(save), d = keys(s.daily);
+    if (d.length > MAX_DAILY) { d.sort(); d.slice(0, d.length - MAX_DAILY).forEach(function (k) { delete s.daily[k]; }); }
+    var txt = JSON.stringify({ schemaVersion: SCHEMA, updatedAt: s.updatedAt || 0, deviceId: s.deviceId || '', save: s });
+    return txt.length > MAX_BYTES ? null : txt;
+  }
+  function fromBlob(txt) {
+    if (!txt || typeof txt !== 'string' || txt.length > 4 * MAX_BYTES) return null;
+    try { var b = JSON.parse(txt); if (!b || typeof b !== 'object' || !(b.schemaVersion >= 1) || b.schemaVersion > SCHEMA || !b.save || typeof b.save !== 'object') return null; return b; } catch (e) { return null; }
+  }
+
+  /* ---- backends ---- */
+  /* In-memory stand-in (tests only): behaves like a cloud slot that may be unavailable or fail. */
+  function StubBackend(init) {
+    var B = { data: init || null, available: true, failRead: false, failWrite: false, reads: 0, writes: 0, listeners: [], name: 'stub' };
+    B.isAvailable = function () { return Promise.resolve(!!B.available); };
+    B.read = function () { B.reads++; return B.failRead ? Promise.reject(new Error('read failed')) : Promise.resolve(B.data); };
+    B.write = function (txt) { B.writes++; if (B.failWrite) return Promise.reject(new Error('write failed')); B.data = txt; return Promise.resolve(true); };
+    B.onChange = function (cb) { B.listeners.push(cb); };
+    B.remoteChange = function (txt) { B.data = txt; B.listeners.forEach(function (cb) { cb(); }); };
+    return B;
+  }
+  /* The real thing: a local Capacitor plugin (iOS Swift / Android Java). Returns null if it is not in the app. */
+  function nativeBackend(root2) {
+    var cap = root2 && root2.Capacitor, P = cap && cap.Plugins && cap.Plugins.MeltCloudSave;
+    if (!P || !(cap.isNativePlatform ? cap.isNativePlatform() : true)) return null;
+    var B = { name: (cap.getPlatform && cap.getPlatform()) || 'native' };
+    B.isAvailable = function () { return P.isAvailable().then(function (r) { return !!(r && r.available); }); };
+    B.read = function () { return P.read().then(function (r) { return (r && typeof r.data === 'string') ? r.data : null; }); };
+    B.write = function (txt) { return P.write({ data: txt }).then(function () { return true; }); };
+    B.onChange = function (cb) { try { if (P.addListener) P.addListener('cloudChanged', function () { cb(); }); } catch (e) {} };
+    return B;
+  }
+
+  /* ---- controller ---- */
+  /* create({ enabled, backend, meta, getSave, setSave(merged, info), now, timers, onRestored, onStatus }) */
+  function create(o) {
+    var enabled = !!o.enabled && !!o.backend, B = o.backend, now = o.now || function () { return Date.now(); };
+    var setT = (o.timers && o.timers.set) || setTimeout, clearT = (o.timers && o.timers.clear) || clearTimeout;
+    var debounce = o.debounceMs == null ? DEBOUNCE_MS : o.debounceMs;
+    var C = { enabled: enabled, status: enabled ? 'idle' : 'off', lastSync: 0, syncs: 0, restored: false, busy: false, queued: false, timer: null, wrote: 0, errors: 0 };
+    function status(s) { C.status = s; if (o.onStatus) { try { o.onStatus(s, C); } catch (e) {} } }
+    function runSync(reason) {
+      return B.isAvailable().then(function (ok) {
+        if (!ok) { status('unavailable'); return null; }       // no iCloud / no Play Games: local save only, silently
+        return B.read().then(function (txt) {
+          var blob = fromBlob(txt), local = o.getSave(), cloudSave = blob ? o.meta.sanitize(blob.save) : null, out = local, changedLocal = false;
+          var wasPristine = pristine(local);
+          if (cloudSave) {
+            out = merge(local, cloudSave, { isPremium: function (id) { var it = o.meta.item && o.meta.item(id); return !!(it && it.premium); } });
+            changedLocal = !same(out, local);
+            if (changedLocal) { o.setSave(out, { reason: reason, restored: wasPristine && !pristine(out) }); if (wasPristine && !pristine(out)) { C.restored = true; if (o.onRestored) o.onRestored(); } }
+          }
+          var cur = o.getSave();                                  // setSave may have re-stamped it
+          var needWrite = !cloudSave || !same(cur, cloudSave) || (cur.updatedAt || 0) > (cloudSave.updatedAt || 0);
+          if (pristine(cur) && !cloudSave) needWrite = false;     // never upload an empty install
+          if (!needWrite) { C.lastSync = now(); C.syncs++; status('synced'); return { changedLocal: changedLocal, wrote: false }; }
+          var t = toBlob(cur); if (!t) { status('too-big'); return { changedLocal: changedLocal, wrote: false }; }
+          return B.write(t).then(function () { C.lastSync = now(); C.syncs++; C.wrote++; status('synced'); return { changedLocal: changedLocal, wrote: true }; });
+        });
+      });
+    }
+    /* Serialised: a sync request that arrives while one is running just queues one more run. */
+    C.sync = function (reason) {
+      if (!enabled) return Promise.resolve(null);
+      if (C.timer) { clearT(C.timer); C.timer = null; }
+      if (C.busy) { C.queued = true; return Promise.resolve(null); }
+      C.busy = true; status('syncing');
+      return runSync(reason).then(function (r) { return r; }, function () { C.errors++; status('error'); return null; }).then(function (r) {
+        C.busy = false; if (C.queued) { C.queued = false; C.sync('queued'); } return r;
+      });
+    };
+    C.flush = function (reason) { return C.sync(reason || 'flush'); };                 // purchases, level complete, going to background
+    C.schedule = function () { if (!enabled) return; if (C.timer) clearT(C.timer); C.timer = setT(function () { C.timer = null; C.sync('debounced'); }, debounce); };
+    if (enabled && B.onChange) B.onChange(function () { C.sync('remote'); });
+    return C;
+  }
+
+  return { SCHEMA: SCHEMA, MAX_BYTES: MAX_BYTES, DEBOUNCE_MS: DEBOUNCE_MS, merge: merge, pristine: pristine, same: same, content: content, toBlob: toBlob, fromBlob: fromBlob, StubBackend: StubBackend, nativeBackend: nativeBackend, create: create };
 });
 
 </script>
@@ -9081,7 +9274,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       o.order().then(function (err) { if (err) finishPending(err.code === C.ErrorCode.PAYMENT_CANCELLED ? 'cancelled' : 'unavailable'); });
     };
     M.restore = function (cb) {
-      store.restorePurchases().then(function () {
+      var refresh = function () { try { return (typeof store.update === 'function') ? Promise.resolve(store.update()).catch(function () {}) : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
+      store.restorePurchases().then(refresh).then(function () {
         regs.forEach(function (r) { if (store.owned(r.id)) markOwned(r.id); });
         var skus = ownedList();
         cb(skus.length ? { ok: true, skus: skus, noAds: anyOwned(), full: !!(owned[ALL] || owned[FULL] || owned[FULL_OLD]) } : false);
@@ -10208,6 +10402,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
 
   P.setRegion = function (region) {
     this.region = region; this.first = region.first || 0;
+    this.layer = null; // 0.6.5: the static layer belongs to the previous region (different height => different DPR cap); rebuild on the next resize
     var D = this.D = region.id === 'alps' ? ALPS : makeDef(region);
     this.n = D.nodes.length; this.fog = D.fog.map(function () { return 1; }); this.thawFx = []; this.walk = null; this.parts = [];
     var pts = [D.start].concat(D.nodes).concat([D.gate]), path = [], marks = [0];
@@ -10248,10 +10443,11 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   };
   P.resize = function (w, h, dpr) {
     if (w < 2 || h < 2) return;
-    var changed = w !== this.w || Math.min(dpr || 1, 2) !== this.reqDpr || !this.layer; this.reqDpr = Math.min(dpr || 1, 2);
-    this.w = w; this.h = h; this.k = w / 100; this.dpr = Math.min(dpr || 1, 2);
+    var k = w / 100, d = Math.min(dpr || 1, 2);
     // the static map layer is tall (whole scrolling map): keep its backing store under ~4.5 MP
-    var area = w * Math.ceil(this.D.h * this.k); if (area * this.dpr * this.dpr > 4500000) this.dpr = Math.max(1, Math.round(Math.sqrt(4500000 / area) * 100) / 100);
+    var area = w * Math.ceil(this.D.h * k); if (area * d * d > 4500000) d = Math.max(1, Math.round(Math.sqrt(4500000 / area) * 100) / 100);
+    var changed = w !== this.w || d !== this.layerDpr || !this.layer;   // compare the POST-cap dpr, not the requested one
+    this.w = w; this.h = h; this.k = k; this.dpr = d;
     if (changed) this.buildLayer();
     this.clampCam();
   };
@@ -10283,7 +10479,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     c.width = Math.max(1, Math.round(W * d)); c.height = Math.max(1, Math.round(H * d));
     var g = c.getContext('2d'); g.scale(d, d);
     if (this.D.id === 'alps') this.paintAlps(g, k, W, H); else this.paintRegion(g, k, W, H);
-    this.layer = c;
+    this.layer = c; this.layerDpr = d;
   };
   P.paintAlps = function (g, k, W, H) {
     var H0 = 560 * k, self = this;
@@ -10853,10 +11049,18 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   var REGIONS = RG.setCounts(LEVELS); META.setRegions(REGIONS); META.setLevelIds(LEVELS.files);
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('game'), R = new MeltRenderer(canvas);
-  var STEP = 1 / CFG.tickHz, SNAP_EVERY = 5, SNAP_MAX = 120, MAX_CATCHUP = 4;
+  var STEP = 1 / CFG.tickHz, SNAP_EVERY = 5, SNAP_MAX = 120, MAX_CATCHUP = 8;
   var store = null; try { store = window.localStorage; store.getItem('x'); } catch (e) { store = null; } // private mode / sandboxed iframes
   var save = META.load(store);
-  function persist() { META.save(store, save); }
+  // ---- cloud save (iCloud key-value / Play Games Saved Games). Off unless MELT_CONFIG.CLOUD_SAVE_ENABLED; see cloud.js and /workspace/cloud-save/SPEC.md ----
+  var CM = window.MeltCloud, CLOUD = null, lastContent = '';
+  function newDeviceId() { var a = ''; try { var u = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(u); for (var i = 0; i < u.length; i++) a += (u[i] < 16 ? '0' : '') + u[i].toString(16); } catch (e) { for (var j = 0; j < 24; j++) a += Math.floor(Math.random() * 16).toString(16); } return a; }
+  if (!save.deviceId) save.deviceId = newDeviceId();
+  if (CM && !save.updatedAt && !CM.pristine(save)) save.updatedAt = Date.now();   // pre-0.6.5 save with progress: stamp it once
+  if (CM) lastContent = CM.content(save);
+  function stamp() { if (!CM) return; var h = CM.content(save); if (h !== lastContent) { lastContent = h; save.updatedAt = Date.now(); } }
+  /* persist(true) also asks the cloud to sync right now (purchases, level clears, background); plain persist() debounces ~5 s */
+  function persist(now) { stamp(); META.save(store, save); if (CLOUD && CLOUD.enabled) { if (now) CLOUD.flush(now === true ? 'event' : now); else CLOUD.schedule(); } }
   var S = {
     screen: 'title', mode: 'level', level: 0, text: '', sim: null, acc: 0, last: 0, input: { on: false, x: 0, y: 0 }, pointer: null,
     lamp: null, snaps: [], rewinding: false, ended: false, prevPuck: null, flakeState: '', demo: null, token: 0, trans: null,
@@ -11135,8 +11339,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   canvas.addEventListener('wheel', function (e) { if (S.screen === 'map') { map.cam += e.deltaY / map.k; map.clampCam(); map.lastDrag = map.t; map.camTarget = null; e.preventDefault(); } }, { passive: false });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { releaseInput(); A.suspend(); S.paused = true; persist(); }
-    else { A.resume(); S.last = 0; S.paused = false; if (S.screen === 'map' && DAILY.today() !== S.today) checkInToday(); }
+    if (document.hidden) { releaseInput(); A.suspend(); S.paused = true; persist('background'); }
+    else { A.resume(); S.last = 0; S.paused = false; if (CLOUD && CLOUD.enabled) CLOUD.sync('resume'); if (S.screen === 'map' && DAILY.today() !== S.today) checkInToday(); }
   });
   window.addEventListener('blur', releaseInput);
   window.addEventListener('pagehide', persist);
@@ -11191,6 +11395,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var inv = window.MELT_INVITE && MELT_INVITE.on && MELT_INVITE.on();
     if ($('setInvite')) $('setInvite').classList.toggle('hidden', !inv);
     if ($('setRestore')) $('setRestore').classList.toggle('hidden', !(MON && MON.iap));
+    if (typeof paintCloudLine === 'function') paintCloudLine();
     resetSettingsConfirm(false);
   }
   function resetSettingsConfirm(on) {
@@ -11205,9 +11410,10 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       localStorage.removeItem('melt.save.v2');
       localStorage.removeItem('melt.progress.v1');
     } catch (e) {}
-    save = META.sanitize(null);
+    var did = save.deviceId, ep = (save.epoch | 0) + 1;     // a reset is an epoch bump, so the cloud copy cannot bring the old progress back
+    save = META.sanitize(null); save.deviceId = did; save.epoch = ep;
     R.cos = save.equip;
-    persist();
+    persist('reset');
     resetSettingsConfirm(false);
     toast('Progress reset.', 2000);
     show('title');
@@ -11298,14 +11504,14 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   /* Choose a region (globe tap or gate): locked by progress -> optional early-unlock offer (never a paywall); else fly. */
   function buySku(sku, cb) {
     MON.purchase(sku, function (res) {
-      if (res === 'ok') { META.grantIap(save, sku); persist(); if (cb) cb(true); }
+      if (res === 'ok') { META.grantIap(save, sku); persist('purchase'); if (cb) cb(true); }
       else { toast(res === 'pending' ? 'Purchase pending: it unlocks as soon as the store confirms it.' : res === 'cancelled' ? 'Purchase cancelled' : 'Purchase unavailable right now', 2400); if (cb) cb(false); }
     });
   }
   function applyOwnedSkus(skus) {
     if (!skus || !skus.length) return false;
     skus.forEach(function (sku) { META.grantIap(save, sku); });
-    persist();
+    persist('restore');
     return true;
   }
   function pickRegion(r) {
@@ -11339,7 +11545,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (cb) cb(!!skus.length);
     });
   }
-  if (MON.onOwned) MON.onOwned(function (sku) { META.grantIap(save, sku); persist(); });
+  if (MON.onOwned) MON.onOwned(function (sku) { META.grantIap(save, sku); persist('purchase'); });
   if (MON.iap && $('btnRestore')) { $('btnRestore').classList.remove('hidden'); bindTap($('btnRestore'), function () { A.click(); restorePurchases(); }); }
   if (MON.iap && $('tabUnlock')) $('tabUnlock').classList.remove('hidden');
   function enterRegion(r, opts) {
@@ -11373,7 +11579,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     S.ended = true; A.hum(false); A.sizzle(0); releaseInput();
     var sim = S.sim, stars = sim.stars(), par = parseFloat(sim.meta.par || '3'), lamp = sim.lampTicks / CFG.tickHz, kept = !!(sim.flake && sim.flake.alive), res;
     if (S.mode === 'daily') res = META.recordDaily(save, S.today, stars); else res = META.recordLevel(save, S.level, stars, kept);
-    var achs = META.checkAch(save, LEVELS.length, MeltMap.SECRETS.length); persist();
+    var achs = META.checkAch(save, LEVELS.length, MeltMap.SECRETS.length); persist('level');
     if (window.MELT_INVITE) MELT_INVITE.playUnit();
     A.win();
     S.basinSkate = null;
@@ -11683,6 +11889,38 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   R.resize(); show('title'); requestAnimationFrame(frame);
 
   // test hooks (headless suite)
+  // ---- cloud save glue ----
+  function paintCloudLine() {
+    var el = $('setCloud'); if (!el) return;
+    var on = !!(CLOUD && CLOUD.enabled);
+    var rw = $('setResetWarn'); if (rw) rw.textContent = on ? 'This cannot be undone. All stars, snowflakes and unlocks will be cleared on this device and in your cloud backup. Purchases stay yours and can be restored.' : 'This cannot be undone. All stars, snowflakes and unlocks on this device will be cleared.';
+    el.classList.toggle('hidden', !on); if (!on) return;
+    var who = (window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios') ? 'iCloud' : 'Google Play Games';
+    var st = CLOUD.status;
+    el.textContent = st === 'unavailable' ? 'Cloud backup is off on this device (' + who + ' is not available). Progress stays on this device.'
+      : 'Progress is backed up to your own ' + who + ' account' + (CLOUD.lastSync ? ' · saved ' + new Date(CLOUD.lastSync).toTimeString().slice(0, 5) : '') + '.';
+  }
+  function applyCloudSave(m, info) {
+    var keepDev = save.deviceId;
+    save = META.sanitize(m); if (!save.deviceId) save.deviceId = keepDev;
+    R.cos = save.equip; lastContent = CM.content(save); META.save(store, save);
+    try { if (S.screen === 'map') map.setSave(save, !!save.daily[S.today]); refreshMapUI(true); if (S.screen === 'settings') paintSettings(); } catch (e) {}
+  }
+  (function initCloud() {
+    if (!CM) return;
+    var cfg = window.MELT_CONFIG || {}, forced = false;
+    try { forced = /[?&]cloud=1(?:&|$)/.test(location.search); } catch (e) {}     // tests only: always an in-memory stub, never a real service
+    var backend = forced ? (window.__meltCloudStub = CM.StubBackend(window.__meltCloudSeed || null)) : (cfg.CLOUD_SAVE_ENABLED ? CM.nativeBackend(window) : null);
+    if (!backend) return;
+    CLOUD = CM.create({
+      enabled: true, backend: backend, meta: META, debounceMs: forced && window.__meltCloudDebounce != null ? window.__meltCloudDebounce : undefined,
+      getSave: function () { return save; }, setSave: applyCloudSave,
+      onRestored: function () { setTimeout(function () { toast('Progress restored', 2600); }, 400); },
+      onStatus: function () { paintCloudLine(); }
+    });
+    window.MELT_CLOUD = CLOUD;
+    CLOUD.sync('launch');
+  })();
   window.MELT = { regions: REGIONS, globe: globe, enterRegion: enterRegion, pickRegion: pickRegion, skipTrans: skipTrans, levelLabel: levelLabel, state: S, startLevel: startLevel, startDaily: startDaily, show: show, goMap: goMap, openSettings: function () { openSettings(S.screen); }, save: function () { return save; }, setSave: function (s) { save = META.sanitize(s); R.cos = save.equip; persist(); }, renderer: R, map: map, persist: persist, _tick: tick, transition: transition, openCard: openCard, openDaily: openDaily, invite: window.MELT_INVITE || null };
 })();
 

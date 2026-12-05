@@ -194,11 +194,16 @@
     // The plugin measures that margin from the bottom safe-area edge itself (Android: adds the remaining navigation-bar
     // inset; iOS: anchored to safeAreaLayoutGuide, above the home indicator), so the safe area must NOT be in the margin.
     // Units: CSS px = dp in the Android WebView (device-width viewport, no zoom) and = pt in WKWebView, the plugin's units.
+    _syncDock: function () {
+      var app = root.document && document.getElementById('app'), dock = document.getElementById('dock');
+      if (app) app.style.setProperty('--dock-h', (dock ? Math.round(dock.getBoundingClientRect().height) : 0) + 'px');
+    },
     _strip: function (h) {
       h = Math.max(0, Math.round(h || 0)); if (h) Ads._lastSize = h;
       Ads.bannerH = h;
       var s = root.document && document.getElementById('ad-banner');
       if (s) { s.style.height = h + 'px'; s.classList.toggle('filled', h > 0); }
+      Ads._syncDock();
     },
     _safeBottom: function () {
       var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;padding-bottom:var(--safe-b);visibility:hidden;pointer-events:none';
@@ -237,6 +242,7 @@
     },
     /** Screen change (tab bar shown/hidden): move the native banner so it stays right on top of the strip. */
     layoutBanner: function () {
+      Ads._syncDock();
       if (!AdMob || !Ads.bannerShown || Ads._hidden || Ads.bannerPaused > 0) return;
       var m = Ads.bannerMargin(); if (m === Ads.bannerMarginUsed) return;
       Ads.bannerMarginUsed = m;
@@ -255,8 +261,10 @@
     showPrivacyOptions: function () {
       if (!AdMob) return Promise.resolve(false);
       Ads.lastDialogAt = Date.now();
+      Ads.bannerPause(true);
       return AdMob.showPrivacyOptionsForm().then(function () { return AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: Ads.child || Ads.minor }); })
-        .then(function (info) { Ads._consent(info); return Ads._initSdk(); }).then(function () { return true; }).catch(function () { return false; });
+        .then(function (info) { Ads._consent(info); return Ads._initSdk(); }).then(function () { return true; }).catch(function () { return false; })
+        .then(function (ok) { Ads.bannerPause(false); return ok; });
     },
 
     // ---------- iOS App Tracking Transparency (B4) ----------

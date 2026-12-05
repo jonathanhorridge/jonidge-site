@@ -51,8 +51,9 @@
     </div>
   </header>
   <main id="view"></main>
-  <!-- Bottom dock: ad strip directly above the tab bar. In the app the anchored adaptive AdMob banner is drawn exactly over
-       the strip; the strip is 0 px tall unless an ad is really showing (ads.js). Hidden when "No ads" is owned. -->
+  <!-- Fixed bottom dock: ad strip directly above the tab bar. In the app the anchored adaptive AdMob banner is drawn exactly
+       over the strip; the strip is 0 px tall unless an ad is really showing (ads.js). Hidden when "No ads" is owned.
+       #app padding-bottom tracks the dock height so tall pages (Levels) clear the banner and tab bar. -->
   <div class="dock" id="dock">
   <div id="ad-banner" class="ad-banner hidden" aria-hidden="true"></div>
   <nav class="tabbar" id="tabbar"></nav>

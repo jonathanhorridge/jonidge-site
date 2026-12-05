@@ -51,6 +51,8 @@ SunplopStore.whenReady(function () {
         reminder: false, reminderTime: '19:00', reminderAsks: 0, reminderAskedAt: 0, reminderDenied: false }, welcomed: false, levelSet: 4, iap: { granted: {}, waivers: [] } };
   }
   var db;
+  // Banner grace: no banner on the very first screen of the very first session (no save existed before this launch).
+  var bannerGrace = (function () { try { return !localStorage.getItem(STORE_KEY); } catch (e) { return false; } })(), firstViewKey = null;
   try { var raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); db = Object.assign(fresh(), raw); if (raw.wallet != null && !raw.levelSet) db.levelSet = 2; } catch (e) { db = fresh(); }
   // Level set v2 had a 25-level 4x4 chapter 1; v3 keeps 10 of those and every later level moved down by 15.
   // Move records by puzzle identity (E.fromLegacy); Rays already earned stay in the wallet.
@@ -88,9 +90,19 @@ SunplopStore.whenReady(function () {
   I18N.setLang(db.settings.lang || I18N.detect());
   var COUNTRY = Economy.detectCountry();
   // Invite a friend (js/referrals.js + js/referrals-ui.js). Off unless SUNPLOP_CONFIG.referrals.enabled: then nothing is
-  // shown, stored or sent. No backend yet (Firebase not created): the stub keeps everything queued on the device.
+  // shown, stored or sent. Backend 'stub' keeps everything queued on the device; 'firestore' uses js/referrals-firestore.js
+  // (Firestore REST + anonymous auth, created only here, only when enabled).
   var RCFG = SUNPLOP_CONFIG.referrals, RefUI = (RCFG && RCFG.enabled && window.Referrals && window.ReferralsUI) ? window.ReferralsUI : null;
-  if (RefUI) Referrals.init({ config: RCFG, state: db.ref || (db.ref = {}), persist: function () { save(); }, backend: Referrals.stubBackend });
+  if (RefUI) {
+    db.ref = db.ref || {};
+    var refBackend = Referrals.stubBackend;
+    if (RCFG.backend === 'firestore' && window.ReferralsFirestore && window.SUNPLOP_FIREBASE_WEB) {
+      refBackend = ReferralsFirestore.create({ web: window.SUNPLOP_FIREBASE_WEB, gameId: RCFG.gameId,
+        authStore: { load: function () { return db.ref.auth || null; }, save: function (a) { db.ref.auth = a; save(); } } });
+      if (!refBackend.available) refBackend = Referrals.stubBackend;
+    }
+    Referrals.init({ config: RCFG, state: db.ref, persist: function () { save(); }, backend: refBackend });
+  }
 
   // ---------- puzzles ----------
   var pcache = {};
@@ -165,8 +177,10 @@ SunplopStore.whenReady(function () {
     var c = $('#chip-coins'); c.innerHTML = ICON.coin + '<span>' + db.wallet + '</span>';
     $('#chip-streak').innerHTML = ICON.flame + '<span>' + currentStreak() + '</span>';
     if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
-    $('#ad-banner').classList.toggle('hidden', !!db.owned.no_ads || !Ads.enabled);
-    Ads.setBanner(!db.owned.no_ads && Ads.enabled);
+    var adsOk = !db.owned.no_ads && Ads.enabled;
+    $('#ad-banner').classList.toggle('hidden', !adsOk);
+    // Banner only on Today / Levels / Shop: held hidden while a puzzle is open (bottom tap area) and on the very first screen.
+    Ads.setBanner(adsOk && !G && !bannerGrace, adsOk);
   }
   function confetti() {
     var cv = $('#fx'), ctx = cv.getContext('2d'), W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
@@ -213,6 +227,7 @@ SunplopStore.whenReady(function () {
   var lastView = null;
   function render() {
     document.body.classList.toggle('in-game', !!G);
+    if (bannerGrace) { var vk = G ? 'game:' + G.id : tab; if (firstViewKey === null) firstViewKey = vk; else if (vk !== firstViewKey) bannerGrace = false; }
     renderTabs(); updateChips();
     var v = $('#view'); v.style.animation = 'none'; void v.offsetWidth; v.style.animation = '';
     // new screen -> start at the top (the level map scrolls to the current level; that scroll must not carry over)
@@ -521,7 +536,7 @@ SunplopStore.whenReady(function () {
     if (solvedView) board = p.solution.map(function (v) { return v ? 1 : 0; });
     G = { id: id, p: p, mode: isDaily ? 'daily' : 'level', date: isDaily ? parts[1] : null, L: isDaily ? null : +parts[1],
       board: board, hist: [], elapsed: (prog && !solvedView && prog.elapsed) || 0, hints: (prog && !solvedView && prog.hints) || 0,
-      hinted: ((prog && !solvedView && prog.hinted) || []).slice(), solved: !!solvedView, start: performance.now(), running: false };
+      hinted: ((prog && !solvedView && prog.hinted) || []).slice(), solved: !!solvedView, last: performance.now(), running: false };
     if (solvedView) G.elapsed = rec.time;
     tab = isDaily ? 'today' : 'levels';
     render(); startTimer(); syncClock();
@@ -531,20 +546,29 @@ SunplopStore.whenReady(function () {
   // (skip, hint, shop, settings, help, intro…), while the tab/app is hidden (visibilitychange, Capacitor pause) and
   // while a rewarded ad plays. Saved progress stores the counted seconds only, so time across a reload or an app restart
   // is never counted. Clear does NOT reset the clock (it only empties your own marks).
-  var appPaused = false;
-  function clockShouldRun() { return !!G && !G.solved && !document.hidden && !appPaused && !G.adHold && !topModal(); }
+  // Elapsed = accumulated ACTIVE time: each tick adds the real time since the previous tick, capped at CLOCK_MAX_GAP s.
+  // So a frozen/throttled background tab, a missed visibilitychange, a sleeping device or a long stall never adds more
+  // than CLOCK_MAX_GAP seconds, even if no pause event arrived. Window blur, pagehide and page-lifecycle freeze also pause it.
+  var appPaused = false, winBlurred = false, pageGone = false, CLOCK_MAX_GAP = 1.5;
+  function clockShouldRun() { return !!G && !G.solved && !document.hidden && !appPaused && !winBlurred && !pageGone && !G.adHold && !topModal(); }
+  function accrue() {
+    if (!G || G.solved || !G.running) return;
+    var now = performance.now(), d = (now - G.last) / 1000;
+    if (d > 0) G.elapsed += Math.min(d, CLOCK_MAX_GAP);
+    G.last = now;
+  }
   function syncClock() {
     if (!G || G.solved) return;
     var run = clockShouldRun();
-    if (run !== !!G.running) { if (run) { G.start = performance.now(); G.running = true; } else { G.elapsed = elapsed(); G.running = false; } }
+    if (run !== !!G.running) { if (run) { G.last = performance.now(); G.running = true; } else { accrue(); G.running = false; } }
     var el = $('#timer'); if (el) { el.classList.toggle('paused', !run); el.textContent = fmtTime(elapsed()); }
   }
-  function elapsed() { return G.solved || !G.running ? G.elapsed : G.elapsed + (performance.now() - G.start) / 1000; }
+  function elapsed() { accrue(); return G.elapsed; }
   function startTimer() { stopTimer(); timerInt = setInterval(function () { var el = $('#timer'); if (el && G) el.textContent = fmtTime(elapsed()); }, 250); }
   function stopTimer() { clearInterval(timerInt); timerInt = null; }
   function persist() {
     if (!G || G.solved) return;
-    G.elapsed = elapsed(); if (G.running) G.start = performance.now();
+    G.elapsed = elapsed();
     var snap = { board: G.board, elapsed: G.elapsed, hints: G.hints, hinted: G.hinted };
     if (G.mode === 'daily') db.daily[G.date] = Object.assign(db.daily[G.date] || {}, snap);
     else db.progress[G.id] = snap;
@@ -571,7 +595,7 @@ SunplopStore.whenReady(function () {
     h += '<div class="controls' + (G.mode === 'level' ? ' four' : '') + '"><button class="ctrl" data-act="undo">' + ICON.undo + T('undo') + '</button><button class="ctrl" data-act="clear">' + ICON.clear + T('clear') +
       '</button><button class="ctrl" data-act="hint">' + ICON.bulb + T('hint') + '</button>' +
       (G.mode === 'level' ? '<button class="ctrl" data-act="skip">' + ICON.skip + T('skip') + '</button>' : '') + '</div>';
-    h += '<div class="legend"><span>' + ICON.sun + '×1</span><span><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7E6E60"></i>×2</span><span>∅×3</span></div>';
+    h += '<div class="legend" data-legend><b>' + T('legend_tap') + '</b><span>' + ICON.sun + T('legend_sun') + '</span><span><i class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#7E6E60"></i>' + T('legend_dot') + '</span><span>' + T('legend_clear') + '</span></div>';
     $('#view').innerHTML = h;
     paintBoard();
   }
@@ -627,6 +651,18 @@ SunplopStore.whenReady(function () {
     else if (rs === k || cs === k) snd('line_complete', { delay: 0.06 });
   }
   function starTarget(p) { return Economy.starPar(p.par, p.n); }   // 3-star time: frozen par scaled by grid size (economy.js)
+  /** Why the level got fewer than 3 stars, e.g. ["★★★ missed: Hint used · Over 0:42"]. Empty for 3 stars or a skip. */
+  function missedStarLines(stars, time, hints, par) {
+    var out = [], S = EC.stars;
+    if (stars >= 3 || stars <= 0) return out;
+    var r3 = []; if (hints) r3.push(T('miss_hint')); if (time > par) r3.push(T('miss_time', { t: fmtTime(par) }));
+    if (r3.length) out.push(T('miss_star', { s: '★★★', r: r3.join(' · ') }));
+    if (stars < 2) {
+      var r2 = []; if (hints > S.twoStarMaxHints) r2.push(T('miss_hints', { n: S.twoStarMaxHints })); if (time > par * S.twoStarParFactor) r2.push(T('miss_time', { t: fmtTime(par * S.twoStarParFactor) }));
+      if (r2.length) out.push(T('miss_star', { s: '★★', r: r2.join(' · ') }));
+    }
+    return out;
+  }
   function starsFor(time, hints, par) {
     if (!hints && time <= par) return 3;
     if (hints <= EC.stars.twoStarMaxHints && time <= par * EC.stars.twoStarParFactor) return 2;
@@ -722,7 +758,8 @@ SunplopStore.whenReady(function () {
     var L = G.L, h = '<h2>' + T('level_complete') + '</h2><div class="big-stars">';
     for (var i = 0; i < 3; i++) h += '<i class="' + (i < res.stars ? 'on' : '') + '" style="animation-delay:' + (0.15 + i * 0.22) + 's">' + ICON.star + '</i>';
     h += '</div><div class="stats3"><div class="stat"><b>' + fmtTime(G.elapsed) + '</b><span>' + T('time') + '</span></div><div class="stat"><b>' + G.hints + '</b><span>' + T('hints_used') +
-      '</span></div><div class="stat"><b>' + fmtTime(starTarget(G.p)) + '</b><span>★★★</span></div></div>' + rewardLinesHtml(res);
+      '</span></div><div class="stat"><b>' + fmtTime(starTarget(G.p)) + '</b><span>★★★</span></div></div>' +
+      missedStarLines(res.stars, G.elapsed, G.hints, starTarget(G.p)).map(function (t) { return '<p class="miss-why" data-miss>' + t + '</p>'; }).join('') + rewardLinesHtml(res);
     var hasNext = L < E.TOTAL_LEVELS;
     h += '<div class="actions">' + (hasNext ? '<button class="btn block" data-next>' + T('next_level') + ' →</button>' : '') +
       '<div class="grid2"><button class="btn white" data-replay>↻ ' + T('replay') + '</button><button class="btn ghost" data-map>' + T('map') + '</button></div></div>';
@@ -915,7 +952,7 @@ SunplopStore.whenReady(function () {
     }, { cls: 'policy', noX: true });
   }
   function supportMail() {
-    var C = SUNPLOP_CONFIG, body = 'App version ' + C.version + ', platform ' + Platform.os + (IAP.appUserId ? ', ' + T('support_id') + ' ' + IAP.appUserId : '') + '\n\n';
+    var C = SUNPLOP_CONFIG, body = 'App version ' + C.version + ' (' + C.versionCode + ', ' + (C.build || 'dev') + '), platform ' + Platform.os + (IAP.appUserId ? ', ' + T('support_id') + ' ' + IAP.appUserId : '') + '\n\n';
     Platform.openUrl('mailto:' + C.supportEmail + '?subject=' + encodeURIComponent('Sunplop support') + '&body=' + encodeURIComponent(body));
   }
   function openWithdraw() {
@@ -931,9 +968,10 @@ SunplopStore.whenReady(function () {
     }, { sticky: true });
   }
   var deleting = false;
+  function buildId() { var C = SUNPLOP_CONFIG; return T('version', { v: C.version + ' (' + C.versionCode + ')' }) + ' · ' + Platform.os + ' · ' + (C.build || 'dev'); }
   function openAbout() {
     var C = SUNPLOP_CONFIG;
-    modal('<h2>' + C.brand + '</h2><p>' + T('version', { v: C.version }) + ' · ' + Platform.os + '<br>© ' + C.copyrightYear + ' ' + C.brand + '</p><p class="small">' + T('about_licences') + '</p>' +
+    modal('<h2>' + C.brand + '</h2><p>' + '<span data-build>' + buildId() + '</span><br>© ' + C.copyrightYear + ' ' + C.brand + '</p><p class="small">' + T('about_licences') + '</p>' +
       (IAP.appUserId ? '<p class="small">' + T('support_id') + ': ' + IAP.appUserId + '</p>' : '') +
       '<div class="actions"><button class="btn ghost block" data-x>' + T('close') + '</button></div>', function (el, close) { el.querySelector('[data-x]').onclick = close; });
   }
@@ -1035,13 +1073,22 @@ SunplopStore.whenReady(function () {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     var top = topModal(); if (top && !top.dataset.sticky && top._close) { e.preventDefault(); top._close(); }
   });
-  window.addEventListener('pagehide', function () { if (!deleting) persist(); });
+  window.addEventListener('resize', function () { Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { Ads.layoutBanner(); });
+  window.addEventListener('pagehide', function () { pageGone = true; syncClock(); if (!deleting) persist(); });
+  window.addEventListener('pageshow', function () { pageGone = false; syncClock(); });
+  window.addEventListener('blur', function () { winBlurred = true; syncClock(); });
+  window.addEventListener('focus', function () { winBlurred = false; syncClock(); });
+  // Any real input means the window has focus again (some WebViews never send 'focus').
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (winBlurred) { winBlurred = false; syncClock(); } }, true); });
+  document.addEventListener('freeze', function () { pageGone = true; syncClock(); persist(); });
+  document.addEventListener('resume', function () { pageGone = false; syncClock(); });
 
   // test hooks (automated tests / screenshots only)
   window.__sunplop = { audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
-    solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { G.board[i] = cnt >= left ? 1 : 0; cnt++; } else G.board[i] = 2; } paintBoard(); persist(); },
+    solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { if (isHinted(i)) { G.board[i] = 1; continue; } G.board[i] = cnt >= left ? 1 : 0; cnt++; } else if (!isHinted(i)) G.board[i] = 2; } paintBoard(); persist(); },   // never leaves a locked hint cell as the one to tap
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
-    setElapsed: function (s) { G.elapsed = s; G.start = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
+    setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
 
   // Midnight rollover: a new local day refreshes Today (new daily, streak/Joker state) unless a puzzle is open.
   var shownDay = todayKey();

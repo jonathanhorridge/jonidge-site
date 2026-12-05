@@ -17,7 +17,7 @@
       saved: 'Thanks! The code is saved.', saved_off: 'Thanks! The code is saved and will be sent when you’re online.',
       used: 'Friend’s code: {code}', e_format: 'That code doesn’t look right. Codes have 6 letters and numbers.', e_own: 'That’s your own code.',
       e_already: 'A friend’s code is already saved on this device.', e_rate: 'Too many tries today. Please try again tomorrow.',
-      e_unknown: 'We couldn’t find that code. You can try another one.',
+      e_full: 'That code can’t take more friends right now. You can play as usual or try another code.', e_unknown: 'We couldn’t find that code. You can try another one.',
       rew_a: 'Your friend finished their first games. You earned {n} Rays. Thank you for sharing.',
       rew_b: 'Your friend keeps playing. You earned {n} more Rays. Thank you for sharing.', ok: 'OK',
       share_text: 'Play Sunplop with me! Use my invite code {code} when you open the app, or this link: {link}' },
@@ -31,7 +31,7 @@
       saved: 'Danke! Der Code ist gespeichert.', saved_off: 'Danke! Der Code ist gespeichert und wird gesendet, sobald du online bist.',
       used: 'Code eines Freundes: {code}', e_format: 'Dieser Code stimmt nicht. Codes haben 6 Buchstaben und Ziffern.', e_own: 'Das ist dein eigener Code.',
       e_already: 'Auf diesem Gerät ist schon ein Code gespeichert.', e_rate: 'Zu viele Versuche heute. Bitte morgen erneut versuchen.',
-      e_unknown: 'Diesen Code haben wir nicht gefunden. Du kannst einen anderen eingeben.',
+      e_full: 'Dieser Code kann gerade keine weiteren Freunde aufnehmen. Du kannst ganz normal spielen oder einen anderen Code eingeben.', e_unknown: 'Diesen Code haben wir nicht gefunden. Du kannst einen anderen eingeben.',
       rew_a: 'Deine Freundin oder dein Freund hat die ersten Spiele beendet. Du bekommst {n} Strahlen. Danke fürs Teilen.',
       rew_b: 'Deine Freundin oder dein Freund spielt weiter. Du bekommst {n} weitere Strahlen. Danke fürs Teilen.', ok: 'OK',
       share_text: 'Spiel Sunplop mit mir! Gib beim Öffnen der App meinen Einladungscode {code} ein oder nutze diesen Link: {link}' },
@@ -45,7 +45,7 @@
       saved: 'Merci ! Le code est enregistré.', saved_off: 'Merci ! Le code est enregistré et sera envoyé dès que vous serez en ligne.',
       used: 'Code d’un ami : {code}', e_format: 'Ce code ne semble pas correct. Les codes ont 6 lettres et chiffres.', e_own: 'C’est votre propre code.',
       e_already: 'Un code est déjà enregistré sur cet appareil.', e_rate: 'Trop d’essais aujourd’hui. Réessayez demain.',
-      e_unknown: 'Nous n’avons pas trouvé ce code. Vous pouvez en essayer un autre.',
+      e_full: 'Ce code ne peut plus accueillir d’amis pour le moment. Vous pouvez jouer normalement ou essayer un autre code.', e_unknown: 'Nous n’avons pas trouvé ce code. Vous pouvez en essayer un autre.',
       rew_a: 'Votre ami a terminé ses premières parties. Vous gagnez {n} Rayons. Merci d’avoir partagé.',
       rew_b: 'Votre ami continue à jouer. Vous gagnez {n} Rayons de plus. Merci d’avoir partagé.', ok: 'OK',
       share_text: 'Joue à Sunplop avec moi ! Utilise mon code d’invitation {code} en ouvrant l’app, ou ce lien : {link}' },
@@ -59,7 +59,7 @@
       saved: '¡Gracias! El código está guardado.', saved_off: '¡Gracias! El código está guardado y se enviará cuando estés en línea.',
       used: 'Código de un amigo: {code}', e_format: 'Ese código no parece correcto. Los códigos tienen 6 letras y números.', e_own: 'Ese es tu propio código.',
       e_already: 'Ya hay un código guardado en este dispositivo.', e_rate: 'Demasiados intentos hoy. Vuelve a intentarlo mañana.',
-      e_unknown: 'No encontramos ese código. Puedes probar otro.',
+      e_full: 'Ese código no admite más amigos ahora mismo. Puedes jugar con normalidad o probar otro código.', e_unknown: 'No encontramos ese código. Puedes probar otro.',
       rew_a: 'Tu amigo terminó sus primeras partidas. Has ganado {n} Rayos. Gracias por compartir.',
       rew_b: 'Tu amigo sigue jugando. Has ganado {n} Rayos más. Gracias por compartir.', ok: 'OK',
       share_text: '¡Juega a Sunplop conmigo! Usa mi código de invitación {code} al abrir la app, o este enlace: {link}' },
@@ -73,7 +73,7 @@
       saved: 'Obrigado! O código foi guardado.', saved_off: 'Obrigado! O código foi guardado e será enviado quando estiveres online.',
       used: 'Código de um amigo: {code}', e_format: 'Esse código não parece correto. Os códigos têm 6 letras e números.', e_own: 'Esse é o teu próprio código.',
       e_already: 'Já existe um código guardado neste dispositivo.', e_rate: 'Demasiadas tentativas hoje. Tenta novamente amanhã.',
-      e_unknown: 'Não encontrámos esse código. Podes tentar outro.',
+      e_full: 'Esse código não aceita mais amigos de momento. Podes jogar normalmente ou tentar outro código.', e_unknown: 'Não encontrámos esse código. Podes tentar outro.',
       rew_a: 'O teu amigo terminou os primeiros jogos. Ganhaste {n} Raios. Obrigado por partilhares.',
       rew_b: 'O teu amigo continua a jogar. Ganhaste mais {n} Raios. Obrigado por partilhares.', ok: 'OK',
       share_text: 'Joga Sunplop comigo! Usa o meu código de convite {code} quando abrires a app, ou este link: {link}' }
@@ -117,7 +117,7 @@
     }
     var pre = s.prefill || '';
     var h = '<h2>' + t('have') + '</h2><p class="small">' + (pre ? t('prefilled') : t('have_body')) + '</p>' +
-      (s.redeemState === 'rejected' && s.redeemReason === 'unknown' ? '<p class="small" style="color:#C0392B">' + t('e_unknown') + '</p>' : '') +
+      (s.redeemState === 'rejected' && { unknown: 1, self: 1, full: 1 }[s.redeemReason] ? '<p class="small" style="color:#C0392B">' + t({ unknown: 'e_unknown', self: 'e_own', full: 'e_full' }[s.redeemReason]) + '</p>' : '') +
       '<div class="row" style="gap:8px"><input id="ref-input" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + t('placeholder') + '" value="' + esc(pre) + '" style="flex:1;font:700 22px ui-monospace,monospace;letter-spacing:3px;text-transform:uppercase;padding:10px;border-radius:12px;border:2px solid #E8D9C2;min-width:0">' +
       '<button class="btn ghost sm" data-ref-paste>' + t('paste') + '</button></div><p class="small" id="ref-err" style="color:#C0392B;min-height:1.2em"></p>' +
       '<div class="actions"><button class="btn block" data-ref-ok>' + t('confirm') + '</button><button class="btn ghost block" data-ref-later>' + t('not_now') + '</button></div>';

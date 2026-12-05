@@ -6,6 +6,8 @@
   var TEST_UNITS = { android: {}, ios: {} };
   root.SUNPLOP_CONFIG = {
     version: '1.0.1',                              // keep in sync with android versionName / iOS MARKETING_VERSION
+    versionCode: 6,                                // Android versionCode (keep in sync); native copies get the platform's real build number from tools/stamp-build.py
+    build: '497f99b',                                  // git short hash, stamped into the build copies by tools/stamp-build.py (web + native)
     brand: 'Sunplop',
     copyrightYear: 2026,
     supportEmail: 'jonidge@yahoo.com',
@@ -31,12 +33,13 @@
       testDeviceIds: []
     },
     // Invite a friend (shared Jonidge spec /workspace/referrals/SPEC.md). OFF: no UI, nothing stored, no network.
-    // Turn on only after Jonathan has created the free Firebase Spark project (no card, no Blaze) and the Firestore rules
-    // are published, the invite pages are live on jonidge.com, and the store privacy labels / Data safety are updated.
-    // With enabled: true and firebase: null the feature runs local-only (code shown, everything queued, no network).
+    // The free Firebase Spark project jonidge-referrals exists and its rules are published. Turn on only together with the
+    // store privacy labels / Data safety update, and only on Jonathan's go-ahead (see REFERRALS.md).
+    // backend 'stub': local only (code shown, everything queued, no network). backend 'firestore': Firestore REST API with the
+    // web config in js/firebase-config.js (no Firebase SDK). Both are ignored while enabled is false.
     referrals: {
       enabled: false,
-      firebase: null,                              // Firebase web config (apiKey, projectId, appId) from jonidge-referrals; not a secret
+      backend: 'stub',                             // 'stub' | 'firestore'
       gameId: 'sunplop', slug: 'sunplop', linkBase: 'https://jonidge.com/i/',
       packageName: 'com.sunplop.game', iosAppStoreId: '6837958710', currencyName: 'Rays',
       rewardA: 50,                                 // Rays to the inviter when the friend qualifies (= welcome gift)

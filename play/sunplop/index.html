@@ -51,9 +51,12 @@
     </div>
   </header>
   <main id="view"></main>
-  <!-- Ad slot (50 px): in the app the native AdMob banner is drawn over it; hidden when "No ads" is owned. -->
+  <!-- Bottom dock: ad strip directly above the tab bar. In the app the anchored adaptive AdMob banner is drawn exactly over
+       the strip; the strip is 0 px tall unless an ad is really showing (ads.js). Hidden when "No ads" is owned. -->
+  <div class="dock" id="dock">
   <div id="ad-banner" class="ad-banner hidden" aria-hidden="true"></div>
   <nav class="tabbar" id="tabbar"></nav>
+  </div>
 </div>
 <div id="modal-root"></div>
 <canvas id="fx"></canvas>
@@ -71,6 +74,8 @@
 <script src="js/audio.js"></script>
 <script src="js/reminders.js"></script>
 <script src="js/referrals.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/referrals-firestore.js"></script>
 <script src="js/referrals-ui.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -2,7 +2,10 @@
  * Pure logic, no DOM: works in Node (tests), the web build and the Capacitor app. UI lives in js/referrals-ui.js.
  *
  * - Master switch SUNPLOP_CONFIG.referrals.enabled (default false). Off = completely inert: no UI, no queue, no network.
- * - On without a backend (firebase: null) = local only: code shown, everything queued, no network calls.
+ * - On with backend 'stub' (default) = local only: code shown, everything queued, no network calls.
+ *   backend 'firestore' = js/referrals-firestore.js (Firestore REST + anonymous auth, no SDK), created by app.js only when on.
+ * - Milestones match firestore.rules exactly: A = 3 plays OR (1 play + day-2 open); B = 10 plays OR (1 play + 3 days);
+ *   both need playUnits >= 1 (raid floor) and >= 60 s after the previous step (redeem -> A -> B).
  * - Only the INVITER is rewarded (Reward A after the friend qualifies, Reward B at the bonus milestone), in Rays,
  *   at most `cap` friends. The friend gets nothing extra for installing or entering a code (App Review 3.2.2 / 5.6.3).
  * - Offline first: code registration, redeem, qualify/bonus events and inbox claims are queued and flushed later.
@@ -11,9 +14,12 @@
   'use strict';
   var ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';   // no 0/O, 1/I/L
   var CODE_RE = /^[2-9ABCDEFGHJKMNP-Z]{6}$/;
-  var DEFAULTS = { enabled: false, firebase: null, gameId: 'sunplop', slug: 'sunplop', linkBase: 'https://jonidge.com/i/',
+  var DEFAULTS = { enabled: false, backend: 'stub', gameId: 'sunplop', slug: 'sunplop', linkBase: 'https://jonidge.com/i/',
     packageName: 'com.sunplop.game', iosAppStoreId: '', currencyName: 'Rays', rewardA: 50, rewardB: 150, cap: 10,
-    qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, maxAttemptsPerDay: 8 };
+    qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, minUnits: 1, maxAttemptsPerDay: 8 };
+  // Firestore rules (firestore.rules, "raid floor"): every milestone needs playUnits >= 1, and at least 60 s between
+  // redeem -> qualify and qualify -> bonus. The client waits a little longer so it does not waste denied writes.
+  var MIN_GAP_MS = 60000, GAP_MARGIN_MS = 5000, MAX_TRIES = 5;
 
   // ---------- SHA-256 (sync, small; crypto.subtle is async and missing on some WebViews) ----------
   function sha256(str) {
@@ -64,7 +70,7 @@
   var stubBackend = { name: 'stub', available: false };
 
   // ---------- module ----------
-  var C = null, S = null, persist = function () {}, backend = stubBackend, now = function () { return Date.now(); }, flushing = null;
+  var C = null, S = null, persist = function () {}, backend = stubBackend, now = function () { return Date.now(); }, flushing = null, later = null, timer = null;
   function on() { return !!(C && C.enabled); }
   function save() { try { persist(); } catch (e) {} }
   function dayKey(d) { d = d || new Date(now()); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
@@ -75,11 +81,13 @@
     C = Object.assign({}, DEFAULTS, opts.config || {});
     S = opts.state || {}; persist = opts.persist || function () {}; now = opts.now || function () { return Date.now(); };
     backend = opts.backend || stubBackend; flushing = null;
+    later = opts.schedule !== undefined ? opts.schedule : function (fn, ms) { var t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; };
+    if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
     if (!on()) return api;   // off: do not even create a code or touch the save
     if (!S.v) Object.assign(S, { v: 1, installId: null, deviceHash: null, code: null, oldCodes: [], codeRegistered: false,
       prefill: null, prefillSource: null, promptDone: false, redeemedCode: null, redeemState: null, redeemReason: null,
       units: 0, days: [], qualified: false, bonused: false, queue: [], attempts: { date: '', n: 0 }, granted: {}, paid: {},
-      referrerRead: false, serverCount: 0 });
+      referrerRead: false, serverCount: 0, redeemedAt: null, qualifiedAt: null });
     if (!S.installId) S.installId = uuid();
     if (!S.deviceHash) S.deviceHash = sha256(C.gameId + ':' + S.installId);
     if (!S.code) { S.code = newCode(); S.queue.push({ op: 'register', code: S.code }); }
@@ -103,7 +111,7 @@
     if (code === S.code || S.oldCodes.indexOf(code) >= 0) return { ok: false, reason: 'own' };
     // play counters start at code entry, so entering a code alone never qualifies anyone
     Object.assign(S, { redeemedCode: code, redeemState: 'queued', redeemReason: null, units: 0, days: [dayKey()], qualified: false, bonused: false,
-      prefill: null, promptDone: true });
+      prefill: null, promptDone: true, redeemedAt: null, qualifiedAt: null });
     S.queue = S.queue.filter(function (q) { return q.op !== 'redeem' && q.op !== 'qualify' && q.op !== 'bonus'; });
     queue({ op: 'redeem', code: code });
     return { ok: true, code: code };
@@ -120,10 +128,16 @@
   }
   function dismissPrompt() { if (!on()) return; S.promptDone = true; save(); }
 
+  /** Same test as firestore.rules: A = playUnits >= 1 and (3 plays or a 2nd-day open); B = playUnits >= 1 and (10 plays or 3 days).
+   *  Days are distinct local calendar days since the code was entered (the entry day is day 1). */
+  function meets(units, days, kind) {
+    if (units < C.minUnits) return false;
+    return kind === 'A' ? (units >= C.qualifyUnits || days >= C.qualifyDays) : (units >= C.bonusUnits || days >= C.bonusDays);
+  }
   function checkMilestones() {
     if (!S.redeemedCode || S.redeemState === 'rejected') return;
-    if (!S.qualified && (S.units >= C.qualifyUnits || S.days.length >= C.qualifyDays)) { S.qualified = true; queue({ op: 'qualify' }); }
-    if (S.qualified && !S.bonused && (S.units >= C.bonusUnits || S.days.length >= C.bonusDays)) { S.bonused = true; queue({ op: 'bonus' }); }
+    if (!S.qualified && meets(S.units, S.days.length, 'A')) { S.qualified = true; queue({ op: 'qualify' }); }
+    if (S.qualified && !S.bonused && meets(S.units, S.days.length, 'B')) { S.bonused = true; queue({ op: 'bonus' }); }
   }
   /** One real play unit finished (Sunplop: a solved Daily Sun, or a completed or honestly skipped level). */
   function recordPlayUnit() { if (!on() || !S.redeemedCode) return; S.units++; save(); checkMilestones(); }
@@ -136,36 +150,51 @@
 
   function paidCount() { return Object.keys(S.paid).length; }
 
-  /** Send queued work in order. Stops at the first item that cannot be sent (offline / quota); it stays queued. */
+  /** Send queued work in order. Stops at the first item that cannot be sent yet (offline / quota / too early); it stays queued.
+   *  Permanent refusals are dropped with a calm local state; unexplained refusals are retried up to MAX_TRIES times. */
   function flush() {
     if (!on() || !backend.available) return Promise.resolve({ sent: 0, left: on() ? S.queue.length : 0 });
     if (flushing) return flushing;
     var sent = 0;
+    function wait(at) { if (later && !timer) timer = later(function () { timer = null; flush(); }, Math.max(1000, at - now())); return 'stop'; }
     function step() {
       var q = S.queue[0]; if (!q) return Promise.resolve();
+      var counts = { playUnits: Math.min(10000, S.units || 0), dayCount: Math.min(10000, (S.days || []).length) };
+      if (q.op === 'qualify' && S.redeemedAt && now() < S.redeemedAt + MIN_GAP_MS + GAP_MARGIN_MS) return Promise.resolve(wait(S.redeemedAt + MIN_GAP_MS + GAP_MARGIN_MS));
+      if (q.op === 'bonus' && S.qualifiedAt && now() < S.qualifiedAt + MIN_GAP_MS + GAP_MARGIN_MS) return Promise.resolve(wait(S.qualifiedAt + MIN_GAP_MS + GAP_MARGIN_MS));
       var p;
       if (q.op === 'register') p = backend.registerCode({ code: q.code, deviceHash: S.deviceHash });
       else if (q.op === 'redeem') p = backend.redeem({ code: q.code, deviceHash: S.deviceHash });
-      else if (q.op === 'qualify') p = backend.advance({ deviceHash: S.deviceHash, to: 'qualified', amount: C.rewardA, currency: C.currencyName });
-      else if (q.op === 'bonus') p = backend.advance({ deviceHash: S.deviceHash, to: 'bonused', amount: C.rewardB, currency: C.currencyName });
+      else if (q.op === 'qualify') p = backend.advance(Object.assign({ deviceHash: S.deviceHash, to: 'qualified', amount: C.rewardA, currency: C.currencyName }, counts));
+      else if (q.op === 'bonus') p = backend.advance(Object.assign({ deviceHash: S.deviceHash, to: 'bonused', amount: C.rewardB, currency: C.currencyName }, counts));
       else if (q.op === 'claim') p = backend.markClaimed({ id: q.id });
       else p = Promise.resolve({ ok: true });
       return Promise.resolve(p).then(function (r) {
         r = r || {};
         if (r.offline) return 'stop';
+        if (r.retryAt) return wait(r.retryAt);
+        var drop = true;
         if (q.op === 'register') {
           if (r.ok) S.codeRegistered = true;
           else if (r.reason === 'taken') { S.oldCodes.push(S.code); S.code = newCode(); S.queue.splice(1, 0, { op: 'register', code: S.code }); }
-        } else if (q.op === 'redeem' && !r.ok) {
-          S.redeemState = 'rejected'; S.redeemReason = r.reason || 'unknown';
-          S.queue = S.queue.filter(function (x) { return x.op !== 'qualify' && x.op !== 'bonus'; });
-          if (S.redeemReason === 'unknown') S.redeemedCode = null;   // typo: the player may try another code
-        } else if (q.op === 'redeem') S.redeemState = 'pending';
+          else drop = false;
+        } else if (q.op === 'redeem') {
+          if (r.ok) { S.redeemState = 'pending'; S.redeemedAt = now(); }
+          else if (/^(unknown|self|device|full)$/.test(r.reason || '')) {
+            S.redeemState = 'rejected'; S.redeemReason = r.reason;
+            S.queue = S.queue.filter(function (x) { return x.op !== 'qualify' && x.op !== 'bonus'; });
+            if (r.reason !== 'device') S.redeemedCode = null;   // typo / own / full code: the player may try another one
+          } else drop = false;
+        } else if (q.op === 'qualify' || q.op === 'bonus') {
+          if (r.ok) { if (q.op === 'qualify') S.qualifiedAt = now(); }
+          else if (r.reason !== 'cap' && r.reason !== 'gone') drop = false;   // cap: friend keeps playing, inviter not paid
+        } else if (q.op === 'claim' && !r.ok && r.reason !== 'gone') drop = false;
+        if (!drop) { q.tries = (q.tries || 0) + 1; q.lastReason = r.reason || 'error'; if (q.tries < MAX_TRIES) { save(); return 'stop'; } }
         S.queue.shift(); sent++; save();
         return step();
       }, function () { return 'stop'; });
     }
-    flushing = step().then(function () { flushing = null; return { sent: sent, left: S.queue.length }; });
+    flushing = step().then(function () { flushing = null; return { sent: sent, left: S.queue.length }; }, function () { flushing = null; return { sent: sent, left: S.queue.length }; });
     return flushing;
   }
 
@@ -199,8 +228,8 @@
       online: !!backend.available, rewardA: C.rewardA, rewardB: C.rewardB };
   }
 
-  // ---------- in-memory backend: mirrors the Firestore security rules in SPEC.md (tests, local demos) ----------
-  function memoryServer() { return { online: true, codes: {}, devices: {}, redemptions: {}, players: {}, inboxes: {}, seq: 0 }; }
+  // ---------- in-memory backend: mirrors firestore.rules (raid floor, 60 s gaps, cap 10); tests and local demos only ----------
+  function memoryServer(clock) { return { online: true, codes: {}, devices: {}, redemptions: {}, players: {}, inboxes: {}, now: clock || function () { return Date.now(); } }; }
   function memoryBackend(srv, uid, gameId) {
     gameId = gameId || 'sunplop';
     var off = function () { return srv.online ? null : Promise.resolve({ offline: true }); };
@@ -208,42 +237,61 @@
     return { name: 'memory', available: true, uid: uid,
       registerCode: function (o) { return off() || Promise.resolve((function () {
         var c = srv.codes[key(o.code)]; if (c && c.ownerUid !== uid) return { ok: false, reason: 'taken' };
+        if (!c && srv.devices[key(o.deviceHash)] && srv.devices[key(o.deviceHash)].uid !== uid) return { ok: false, reason: 'denied' };
+        srv.devices[key(o.deviceHash)] = srv.devices[key(o.deviceHash)] || { uid: uid, redeemedCode: null };
         srv.codes[key(o.code)] = c || { code: o.code, ownerUid: uid, successCount: 0, bonusCount: 0 };
-        srv.players[key(uid)] = srv.players[key(uid)] || { uid: uid, code: o.code, deviceHash: o.deviceHash, inviteSuccessCount: 0 };
-        srv.players[key(uid)].code = o.code; return { ok: true }; })()); },
+        srv.players[key(uid)] = srv.players[key(uid)] || { uid: uid, code: o.code, deviceHash: o.deviceHash, inviteSuccessCount: 0, redeemedCode: null };
+        return { ok: true }; })()); },
       redeem: function (o) { return off() || Promise.resolve((function () {
         var c = srv.codes[key(o.code)]; if (!c) return { ok: false, reason: 'unknown' };
-        if (c.ownerUid === uid) return { ok: false, reason: 'self' };
-        var p = srv.players[key(c.ownerUid)]; if (p && p.deviceHash === o.deviceHash) return { ok: false, reason: 'self' };
-        if (srv.devices[key(o.deviceHash)] || srv.redemptions[key(o.deviceHash)]) return { ok: false, reason: 'device' };
-        if (Object.keys(srv.redemptions).some(function (k) { return srv.redemptions[k].inviteeUid === uid; })) return { ok: false, reason: 'device' };
-        srv.devices[key(o.deviceHash)] = { uid: uid, redeemedCode: o.code };
-        srv.redemptions[key(o.deviceHash)] = { code: o.code, inviteeUid: uid, inviteeDeviceHash: o.deviceHash, inviterUid: c.ownerUid, state: 'pending' };
+        var me = srv.players[key(uid)]; if (!me) return { ok: false, reason: 'denied' };   // rules: own player doc must exist
+        if (c.ownerUid === uid || me.code === o.code) return { ok: false, reason: 'self' };
+        var owner = srv.players[key(c.ownerUid)]; if (owner && owner.deviceHash === o.deviceHash) return { ok: false, reason: 'self' };
+        var dev = srv.devices[key(o.deviceHash)];
+        if ((dev && dev.redeemedCode) || srv.redemptions[key(o.deviceHash)] || me.redeemedCode) return { ok: false, reason: 'device' };
+        if (c.successCount >= 10) return { ok: false, reason: 'full' };
+        srv.devices[key(o.deviceHash)] = { uid: uid, redeemedCode: o.code }; me.redeemedCode = o.code;
+        srv.redemptions[key(o.deviceHash)] = { code: o.code, inviteeUid: uid, inviteeDeviceHash: o.deviceHash, inviterUid: c.ownerUid, state: 'pending',
+          createdAt: srv.now(), qualifiedAt: null, bonusedAt: null, playUnits: 0, dayCount: 0 };
         return { ok: true }; })()); },
       advance: function (o) { return off() || Promise.resolve((function () {
-        var id = key(o.deviceHash), r = srv.redemptions[id]; if (!r || r.inviteeUid !== uid) return { ok: false, reason: 'none' };
-        var inv = srv.players[key(r.inviterUid)] || (srv.players[key(r.inviterUid)] = { inviteSuccessCount: 0 });
+        var id = key(o.deviceHash), r = srv.redemptions[id]; if (!r || r.inviteeUid !== uid) return { ok: false, reason: 'gone' };
+        var t = srv.now(), pu = o.playUnits | 0, dc = o.dayCount | 0;
+        if (pu < r.playUnits || dc < r.dayCount) return { ok: false, reason: 'denied' };   // counters only grow
+        var c = srv.codes[key(r.code)], inv = srv.players[key(r.inviterUid)] || { inviteSuccessCount: 0 };
         var box = srv.inboxes[key(r.inviterUid)] = srv.inboxes[key(r.inviterUid)] || {};
-        if (o.to === 'qualified' && r.state === 'pending') {
-          if (inv.inviteSuccessCount >= 10) return { ok: false, reason: 'cap' };   // rules reject the qualify write past the cap
-          r.state = 'qualified'; inv.inviteSuccessCount++; srv.codes[key(r.code)].successCount++;
+        if (o.to === 'qualified') {
+          if (r.state !== 'pending') return { ok: true };   // already done (idempotent)
+          if (t < r.createdAt + 60000) return { ok: false, reason: 'early', retryAt: r.createdAt + 60000 + 5000 };
+          if (!(pu >= 1 && (pu >= 3 || dc >= 2))) return { ok: false, reason: 'denied' };   // raid floor
+          if (c.successCount >= 10) return { ok: false, reason: 'cap' };
+          Object.assign(r, { state: 'qualified', qualifiedAt: t, playUnits: pu, dayCount: dc }); c.successCount++; inv.inviteSuccessCount = Math.min(10, (inv.inviteSuccessCount || 0) + 1);
           box[id + '_A'] = { id: id + '_A', kind: 'A', amount: o.amount, redemptionId: id, claimed: false };
-        } else if (o.to === 'bonused' && r.state === 'qualified') {
-          r.state = 'bonused'; srv.codes[key(r.code)].bonusCount++;
+        } else if (o.to === 'bonused') {
+          if (r.state === 'bonused') return { ok: true };
+          if (r.state !== 'qualified') return { ok: false, reason: 'denied' };
+          if (t < r.qualifiedAt + 60000) return { ok: false, reason: 'early', retryAt: r.qualifiedAt + 60000 + 5000 };
+          if (!(pu >= 1 && (pu >= 10 || dc >= 3))) return { ok: false, reason: 'denied' };
+          if (c.bonusCount + 1 > c.successCount) return { ok: false, reason: 'denied' };
+          Object.assign(r, { state: 'bonused', bonusedAt: t, playUnits: pu, dayCount: dc }); c.bonusCount++;
           box[id + '_B'] = { id: id + '_B', kind: 'B', amount: o.amount, redemptionId: id, claimed: false };
         }
         return { ok: true }; })()); },
       fetchInbox: function () { return off() || Promise.resolve((function () {
-        var box = srv.inboxes[key(uid)] || {}, p = srv.players[key(uid)];
-        return { items: Object.keys(box).map(function (k) { return box[k]; }).filter(function (i) { return !i.claimed; }), successCount: p ? p.inviteSuccessCount : 0 }; })()); },
-      markClaimed: function (o) { return off() || Promise.resolve((function () { var box = srv.inboxes[key(uid)] || {}; if (box[o.id]) box[o.id].claimed = true; return { ok: true }; })()); }
+        var box = srv.inboxes[key(uid)] || {}, p = srv.players[key(uid)], c = p && srv.codes[key(p.code)];
+        return { items: Object.keys(box).map(function (k) { return box[k]; }).filter(function (i) { return !i.claimed; }), successCount: c ? c.successCount : 0 }; })()); },
+      markClaimed: function (o) { return off() || Promise.resolve((function () {
+        var box = srv.inboxes[key(uid)] || {}, it = box[o.id]; if (!it) return { ok: false, reason: 'gone' };
+        var r = srv.redemptions[it.redemptionId], due = r && (it.kind === 'A' ? (r.state === 'qualified' || r.state === 'bonused') : r.state === 'bonused');
+        if (!due) return { ok: false, reason: 'denied' };
+        it.claimed = true; return { ok: true }; })()); }
     };
   }
 
   var api = { init: init, enabled: on, myCode: myCode, link: function (c) { return on() ? link(c) : null; }, applyCode: applyCode,
     ingestLaunch: ingestLaunch, dismissPrompt: dismissPrompt, recordPlayUnit: recordPlayUnit, recordDayOpen: recordDayOpen,
     flush: flush, pullInboxAndGrant: pullInboxAndGrant, status: status, state: function () { return S; },
-    _: { sha256: sha256, newCode: newCode, normalize: normalize, isCode: isCode, parseInvite: parseInvite, ALPHABET: ALPHABET, DEFAULTS: DEFAULTS },
+    _: { sha256: sha256, newCode: newCode, normalize: normalize, isCode: isCode, parseInvite: parseInvite, meets: function (u, d, k) { return meets(u, d, k); }, ALPHABET: ALPHABET, DEFAULTS: DEFAULTS, MIN_GAP_MS: MIN_GAP_MS },
     stubBackend: stubBackend, memoryServer: memoryServer, memoryBackend: memoryBackend };
   root.Referrals = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

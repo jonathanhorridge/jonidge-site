@@ -32,15 +32,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .icon-btn svg{width:18px;height:18px}
 #view{flex:1;padding:6px 14px 16px;animation:fadein .25s}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
-.tabbar{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#fffdf8ee;backdrop-filter:blur(10px);
+.dock{position:sticky;bottom:0;z-index:5}
+.in-game .dock{padding-bottom:var(--safe-b)}
+.tabbar{display:grid;grid-template-columns:repeat(3,1fr);background:#fffdf8ee;backdrop-filter:blur(10px);
   border-top:1px solid var(--line);padding:6px 6px calc(6px + var(--safe-b));z-index:5}
 .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:var(--muted);padding:4px;border-radius:12px}
 .tab svg{width:24px;height:24px}
 .tab.active{color:var(--orange)}
 .tab.active svg{transform:translateY(-1px)}
 .in-game .tabbar{display:none}
-.ad-banner{margin:0 auto 6px;width:320px;max-width:94%;height:50px;border:2px dashed #d8c3a4;border-radius:10px;display:grid;place-items:center;
-  color:#b39a77;font-size:12px;font-weight:800;letter-spacing:1px;background:#fffaf2}
+.ad-banner{height:0;overflow:hidden;display:grid;place-items:center;background:#fffdf8;
+  color:#b39a77;font-size:12px;font-weight:800;letter-spacing:1px}
+.ad-banner.filled{border-top:1px solid var(--line)}
 .ad-banner.hidden{display:none}
 
 /* cards */
@@ -91,12 +94,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .cell{position:relative;aspect-ratio:1;border-radius:12px;background:#FBF4EA;display:grid;place-items:center;box-shadow:inset 0 -3px 0 #EFE2CF;transition:background .15s}
 .cell:active{transform:scale(.94)}
 .cell.clue{background:var(--sky);box-shadow:inset 0 -3px 0 #C3D4EC;color:var(--sky-ink);font-weight:900;font-size:clamp(18px,6vw,28px);cursor:default}
-.cell.clue.done{opacity:.45}
+.cell.clue.done{background:#E2F2E8;box-shadow:inset 0 -3px 0 #BFE3CC;color:var(--sky-ink)}
+.cell.clue.done::before{content:"✓";position:absolute;bottom:3%;right:9%;font-size:.38em;font-weight:900;color:#1F7A4D;line-height:1}
 .cell.clue.err{background:#FFD9D9;color:var(--bad);box-shadow:inset 0 -3px 0 #F5B5B5;animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .cell .sun{width:78%;height:78%;animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
 .cell.err .sun circle{fill:#FF8A8A}
-.cell .dot{width:30%;height:auto;aspect-ratio:1;border-radius:50%;background:#7E6E60;animation:pop .2s}
+.cell .dot{width:36%;height:auto;aspect-ratio:1;border-radius:50%;background:#7E6E60;animation:pop .2s}
 @keyframes pop{from{transform:scale(.2);opacity:0}}
 .cell.hinted{outline:3px solid #3A9BE0;outline-offset:-3px;background:#EAF6FF;cursor:not-allowed}
 /* paid hint cells are locked: small padlock badge in the corner */
@@ -117,7 +121,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .board.win .cell.clue{z-index:2}
 @keyframes wave{40%{transform:scale(1.04) translateY(-2px)}}
 @keyframes spinpop{50%{transform:scale(1.08) rotate(90deg)}}
-.legend{display:flex;justify-content:center;gap:14px;margin-top:12px;color:var(--muted);font-weight:800;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px;margin-top:12px;color:var(--muted);font-weight:800;font-size:13px}
 .legend span{display:flex;align-items:center;gap:4px}
 .legend svg{width:18px;height:18px}
 
@@ -261,7 +265,7 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
   .chip{font-size:14px;padding:4px 8px 4px 5px}
 }
 /* ---- store build: legal links, settings list, waiver, policy viewer ---- */
-.native .ad-banner{border:0;color:transparent}
+.native .ad-banner{color:transparent}
 .link{background:none;border:0;padding:0;font:inherit;font-weight:800;color:#B5541F;text-decoration:underline;cursor:pointer;min-height:0}
 .notice{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .shop-foot{font-size:12.5px;color:var(--muted);font-weight:700;text-align:center;margin:14px 6px 0;line-height:1.45}
@@ -296,6 +300,9 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 .stats-grid .stat{background:#fff;border-radius:16px;padding:12px 8px;box-shadow:0 2px 0 var(--line);text-align:center}
 .stats-grid .stat b{display:block;font-size:26px;font-weight:900}
 .stats-grid .stat span{color:var(--muted);font-weight:800;font-size:13px}
+
+.legend b{font-weight:800;color:var(--ink,#4A3B30)}
+.miss-why{margin:6px 0 0;text-align:center;font-size:13px;font-weight:800;color:var(--muted)}
 
 /* web build only (tools/build-web.sh): unobtrusive test marker */
 .test-build-badge{

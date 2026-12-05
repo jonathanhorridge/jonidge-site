@@ -26,6 +26,7 @@
     started: false, sdkReady: false, canRequest: false, consentStatus: 'UNKNOWN', privacyRequired: false,
     child: false, minor: false, att: 'unknown', lastDialogAt: 0,
     interstitialLoaded: false, rewardedLoaded: false, bannerShown: false, bannerWanted: false, bannerPaused: 0,
+    bannerH: 0, bannerMarginUsed: null,   // reserved strip height and the margin the native banner was placed with (CSS px = dp = pt)
     log: [],
     _logErr: function (where, e) {
       var code = e && (e.code != null ? e.code : (e.data && e.data.code));
@@ -88,6 +89,11 @@
         on('onRewardedVideoAdFailedToShow', function (err) { Ads.rewardedLoaded = false; Ads._logErr('rewarded FailedToShow', err); Ads._fire('rewardedDone'); });
         on('onRewardedVideoAdFailedToLoad', function (err) { Ads.rewardedLoaded = false; Ads._logErr('rewarded FailedToLoad', err); });
         Ads._loadInterstitial(); Ads._loadRewarded();
+        // Reserved strip = the banner's real (adaptive) height once it has an ad; 0 on no fill. hideBanner() also reports
+        // 0 x 0: ignore that while a popup has it paused, so the page does not jump under the popup.
+        on('bannerAdSizeChanged', function (sz) { if (Ads.bannerShown && Ads.bannerPaused === 0 && !Ads._hidden) Ads._strip(sz && sz.height > 0 ? sz.height : 0); });
+        on('bannerAdLoaded', function () { if (Ads.bannerShown && !Ads._hidden && !Ads.bannerH && Ads._lastSize) Ads._strip(Ads._lastSize); });
+        on('bannerAdFailedToLoad', function (err) { Ads._logErr('banner FailedToLoad', err); Ads._strip(0); Ads._lastSize = 0; });
         if (Ads.bannerWanted) Ads._showBanner();
       }).catch(function (e) { Ads._logErr('init', e); })
         .then(function () { Ads._initing = false; });
@@ -179,26 +185,70 @@
       });
     },
 
-    // ---------- banner: native view drawn over the reserved 50 px slot (#ad-banner) ----------
-    setBanner: function (want) {
+    // ---------- banner: anchored adaptive banner at BOTTOM_CENTER, directly above the tab bar ----------
+    // #ad-banner is a strip in the bottom dock (index.html: strip, then the tab bar). Its height is the banner's real height
+    // while an ad is showing and 0 otherwise (no fill, "No ads", no consent / SDK not started), so there is never empty space
+    // and page content (and the puzzle board) never sits under the ad. The native view is placed with
+    //   position BOTTOM_CENTER, margin = tab bar height above the safe area. Not shown (held hidden, strip 0) in a puzzle,
+    //   and not on the very first screen of the very first session.
+    // The plugin measures that margin from the bottom safe-area edge itself (Android: adds the remaining navigation-bar
+    // inset; iOS: anchored to safeAreaLayoutGuide, above the home indicator), so the safe area must NOT be in the margin.
+    // Units: CSS px = dp in the Android WebView (device-width viewport, no zoom) and = pt in WKWebView, the plugin's units.
+    _strip: function (h) {
+      h = Math.max(0, Math.round(h || 0)); if (h) Ads._lastSize = h;
+      Ads.bannerH = h;
+      var s = root.document && document.getElementById('ad-banner');
+      if (s) { s.style.height = h + 'px'; s.classList.toggle('filled', h > 0); }
+    },
+    _safeBottom: function () {
+      var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;padding-bottom:var(--safe-b);visibility:hidden;pointer-events:none';
+      document.body.appendChild(d); var h = d.getBoundingClientRect().height; d.remove(); return h;
+    },
+    /** Bottom margin for the native banner: the visible tab bar's height minus its safe-area padding; 0 when it is hidden. */
+    bannerMargin: function () {
+      var tb = document.getElementById('tabbar');
+      if (!tb || getComputedStyle(tb).display === 'none') return 0;
+      return Math.max(0, Math.round(tb.getBoundingClientRect().height - Ads._safeBottom()));
+    },
+    /** want: show the banner here. hold: not here, but keep the loaded banner hidden for later (a puzzle is open, or the
+     *  first screen of the very first session). Neither: remove it ("No ads", ads disabled). */
+    setBanner: function (want, hold) {
       Ads.bannerWanted = !!want;
-      if (!AdMob) return;
-      if (want) Ads._showBanner(); else if (Ads.bannerShown) { Ads.bannerShown = false; AdMob.removeBanner().catch(function () {}); }
+      var slot = root.document && document.getElementById('ad-banner');
+      if (!AdMob) { Ads._strip(want && slot && !slot.classList.contains('hidden') ? 50 : 0); return; }   // browser: 320x50 placeholder
+      if (want) {
+        if (!Ads.bannerShown) return Ads._showBanner();
+        if (Ads._hidden) { Ads._hidden = false; if (Ads.bannerPaused === 0) { AdMob.resumeBanner().catch(function () {}); Ads._strip(Ads._lastSize || 0); } }
+        Ads.layoutBanner();   // re-measure every render (tab bar, insets, rotation) and move the banner if needed
+      } else if (hold) {
+        Ads._strip(0);
+        if (Ads.bannerShown && !Ads._hidden) { Ads._hidden = true; AdMob.hideBanner().catch(function () {}); }
+      } else {
+        Ads._strip(0); Ads._hidden = false;
+        if (Ads.bannerShown) { Ads.bannerShown = false; Ads.bannerMarginUsed = null; AdMob.removeBanner().catch(function () {}); }
+      }
     },
     _showBanner: function () {
       if (!Ads.sdkReady || !units().banner || Ads.bannerShown || Ads.bannerPaused > 0) return;
       var slot = document.getElementById('ad-banner'); if (!slot || slot.classList.contains('hidden')) return;
-      var margin = Math.max(0, Math.round(root.innerHeight - slot.getBoundingClientRect().bottom));
-      Ads.bannerShown = true;
-      var o = Ads._opts(units().banner); o.adSize = 'BANNER'; o.position = 'BOTTOM_CENTER'; o.margin = margin;
-      AdMob.showBanner(o).catch(function (e) { Ads.bannerShown = false; Ads._logErr('showBanner', e); });
+      Ads.bannerShown = true; Ads.bannerMarginUsed = Ads.bannerMargin();
+      var o = Ads._opts(units().banner); o.adSize = 'ADAPTIVE_BANNER'; o.position = 'BOTTOM_CENTER'; o.margin = Ads.bannerMarginUsed;
+      AdMob.showBanner(o).catch(function (e) { Ads.bannerShown = false; Ads.bannerMarginUsed = null; Ads._strip(0); Ads._logErr('showBanner', e); });
+    },
+    /** Screen change (tab bar shown/hidden): move the native banner so it stays right on top of the strip. */
+    layoutBanner: function () {
+      if (!AdMob || !Ads.bannerShown || Ads._hidden || Ads.bannerPaused > 0) return;
+      var m = Ads.bannerMargin(); if (m === Ads.bannerMarginUsed) return;
+      Ads.bannerMarginUsed = m;
+      var o = Ads._opts(units().banner); o.adSize = 'ADAPTIVE_BANNER'; o.position = 'BOTTOM_CENTER'; o.margin = m;
+      AdMob.showBanner(o).catch(function (e) { Ads._logErr('moveBanner', e); });
     },
     /** Popups and full-screen ads must never sit under the native banner: hide it while they are open. */
     bannerPause: function (pause) {
       Ads.bannerPaused = Math.max(0, Ads.bannerPaused + (pause ? 1 : -1));
       if (!AdMob || !Ads.sdkReady) return;
-      if (Ads.bannerPaused > 0 && Ads.bannerShown) AdMob.hideBanner().catch(function () {});
-      else if (Ads.bannerPaused === 0 && Ads.bannerWanted) { if (Ads.bannerShown) AdMob.resumeBanner().catch(function () {}); else Ads._showBanner(); }
+      if (Ads.bannerPaused > 0 && Ads.bannerShown && !Ads._hidden) AdMob.hideBanner().catch(function () {});
+      else if (Ads.bannerPaused === 0 && Ads.bannerWanted) { if (Ads.bannerShown) { if (!Ads._hidden) { AdMob.resumeBanner().catch(function () {}); Ads._strip(Ads._lastSize || Ads.bannerH); Ads.layoutBanner(); } } else Ads._showBanner(); }
     },
 
     /** Settings -> Manage privacy choices / Do Not Sell or Share (UMP privacy options form). */
@@ -225,7 +275,7 @@
         .then(function (r) { Ads.att = r.status; Ads.lastDialogAt = Date.now(); return r.status; }).catch(function () { return 'error'; })
         .then(function (st) { return Ads._initSdk().then(function () { return st; }); });   // ads start only now (see _initSdk)
     },
-    state: function () { return { native: Ads.native, sdkReady: Ads.sdkReady, attPending: !!Ads.attPending, canRequest: Ads.canRequest, consent: Ads.consentStatus, privacyRequired: Ads.privacyRequired, child: Ads.child, minor: Ads.minor, att: Ads.att, banner: Ads.bannerShown, log: Ads.log.slice() }; }
+    state: function () { return { native: Ads.native, sdkReady: Ads.sdkReady, attPending: !!Ads.attPending, canRequest: Ads.canRequest, consent: Ads.consentStatus, privacyRequired: Ads.privacyRequired, child: Ads.child, minor: Ads.minor, att: Ads.att, banner: Ads.bannerShown, bannerHidden: !!Ads._hidden, bannerH: Ads.bannerH, bannerMargin: Ads.bannerMarginUsed, log: Ads.log.slice() }; }
   };
   root.Ads = Ads;
 })(typeof self !== 'undefined' ? self : this);

@@ -425,6 +425,12 @@
    'practice_new', 'reward_archive', 'diff_easy', 'diff_medium', 'diff_hard'].forEach(function (k) { Object.keys(S).forEach(function (l) { delete S[l][k]; }); });
 
   var current = 'en';
+  // ---- v1.0.x QA round 2: tap legend, why a star was missed ----
+  Object.assign(S.en, { legend_tap: 'Tap a cell:', legend_sun: '1× sun', legend_dot: '2× dot', legend_clear: '3× clear', miss_star: '{s} missed: {r}', miss_hint: 'Hint used', miss_hints: 'More than {n} hint', miss_time: 'Over {t}' });
+  Object.assign(S.de, { legend_tap: 'Feld tippen:', legend_sun: '1× Sonne', legend_dot: '2× Punkt', legend_clear: '3× leeren', miss_star: '{s} verpasst: {r}', miss_hint: 'Tipp benutzt', miss_hints: 'Mehr als {n} Tipp', miss_time: 'Über {t}' });
+  Object.assign(S.fr, { legend_tap: 'Touchez une case :', legend_sun: '1× soleil', legend_dot: '2× point', legend_clear: '3× effacer', miss_star: '{s} manquées : {r}', miss_hint: 'Indice utilisé', miss_hints: 'Plus de {n} indice', miss_time: 'Plus de {t}' });
+  Object.assign(S.es, { legend_tap: 'Toca una casilla:', legend_sun: '1× sol', legend_dot: '2× punto', legend_clear: '3× borrar', miss_star: '{s} perdidas: {r}', miss_hint: 'Pista usada', miss_hints: 'Más de {n} pista', miss_time: 'Más de {t}' });
+  Object.assign(S.pt, { legend_tap: 'Toque numa casa:', legend_sun: '1× sol', legend_dot: '2× ponto', legend_clear: '3× limpar', miss_star: '{s} perdidas: {r}', miss_hint: 'Dica usada', miss_hints: 'Mais de {n} dica', miss_time: 'Acima de {t}' });
   // ---- v1.0.x QA round 1: locked hint cells, daily target, stats ----
   Object.assign(S.en, {
     hint_locked: 'Hint cell: locked', daily_target: 'No stars on the Daily Sun · speed bonus: no hints, under {t}',

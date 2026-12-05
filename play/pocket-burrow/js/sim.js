@@ -31,7 +31,7 @@
       album: {},                       // id -> { met: ts, resident: bool, since: ts|null, visits: n }
       visitors: [],                    // [{ id, critter, good, n, arrivedAt, expiresAt, wanderer, rare }]
       vis: { lastSlot: now, lastRareDay: dayKey(now), uid: 1, earlyLeft: 0, earlyAt: 0 },
-      forage: { n: D.FORAGE.max, at: now },   // charges stored at time `at` (see forageInfo)
+      forage: { n: D.FORAGE.max, at: now, earlyLeft: D.FORAGE.earlyRefills || 0 },   // charges stored at time `at` (see forageInfo)
       quest: { i: 0 },                       // index of the current starter goal (D.QUESTS)
       daily: { lastDay: null, index: 0 },
       visitDays: 0, lastVisitDay: null,
@@ -40,7 +40,7 @@
       ads: { day: dayKey(now), watched: 0, doubles: 0, berry: 0, bell: 0 },
       iap: { tx: [] },                 // store transaction ids already granted (a purchase is never granted twice)
       supporter: false, albumClaimed: {},
-      settings: { sound: true, music: true, notifications: false, southern: false, reduceMotion: false, reduceMotionSet: false },
+      settings: { sound: true, music: true, notifications: false, southern: false, reduceMotion: false, reduceMotionSet: false, goalHintSeen: false },
       stats: { collects: 0, acornsEarned: 0, requestsDone: 0, forages: 0, gifts: 0 }
     };
     // the entrance hall under the front door is already dug (not counted for dig costs)
@@ -337,6 +337,10 @@
     s.acorns -= bi.cost;
     c.room = { id: roomId, lvl: 1, stock: 0, at: now, critters: [], giftAt: null, giftReady: false, full: false };
     var moved = settleFriends(s, now);
+    // First Bakery collect is immediate (first-session stall fix); later rooms still start empty.
+    if (roomId === 'bakery' && D.START.bakeryBasket) {
+      c.room.stock = Math.min(roomCap(c.room), D.START.bakeryBasket); c.room.at = now;
+    }
     return { ok: true, cost: bi.cost, moved: moved };
   }
   function upgradeInfo(s, room) {
@@ -366,6 +370,8 @@
     var goods = n * mult, acorns = n * g.value * mult;
     s.goods[def.good] = (s.goods[def.good] || 0) + goods;
     s.acorns += acorns; s.stats.collects++; s.stats.acornsEarned += acorns;
+    if (!s.stats.roomCollects) s.stats.roomCollects = {};
+    s.stats.roomCollects[r.id] = (s.stats.roomCollects[r.id] || 0) + 1;
     return { ok: true, good: def.good, goods: goods, acorns: acorns, doubled: mult === 2 };
   }
   function collectAll(s, now) {
@@ -500,7 +506,9 @@
       ev.push({ t: 'tutVisitor' });
     }
     if (s.tut === 3 && s.album.crumb) { s.tut = 4; }
-    if (s.tut === 4 && dugCount(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; s.vis.earlyLeft = D.VISITORS.early.count; s.vis.earlyAt = now + D.VISITORS.early.afterMin * 60000; s.forage = { n: D.FORAGE.max, at: now }; ev.push({ t: 'tutDone' }); }
+    // dugDone counts finished tunnels only. dugCount also includes in-progress digs, which used to fire
+    // tutDone (and the "See you soon" finale) in the middle of the second tunnel.
+    if (s.tut === 4 && dugDone(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; s.vis.earlyLeft = D.VISITORS.early.count; s.vis.earlyAt = now + D.VISITORS.early.afterMin * 60000; s.forage = { n: D.FORAGE.max, at: now, earlyLeft: D.FORAGE.earlyRefills || 0 }; ev.push({ t: 'tutDone' }); }
     return ev;
   }
 
@@ -510,22 +518,34 @@
     amount = Math.max(0, Math.floor(amount) || 0); if (!amount) return 0;
     s.berries += amount; s.stats.inviteBerries = (s.stats.inviteBerries || 0) + amount; s.stats['invite' + kind] = (s.stats['invite' + kind] || 0) + 1; return amount;
   }
+  function forageEarlyInit(s, f) {
+    if (f.earlyLeft != null) return;
+    // Old saves: only still-early burrows get the short first-session refills.
+    f.earlyLeft = (s.stats.forages || 0) < 6 ? (D.FORAGE.earlyRefills || 0) : 0;
+  }
+  function forageStepMs(f) { return ((f.earlyLeft > 0 ? D.FORAGE.earlyEveryMin : D.FORAGE.everyMin) || D.FORAGE.everyMin) * 60000; }
   function forageNorm(s, now) {
-    var F = D.FORAGE, f = s.forage, step = F.everyMin * 60000;
+    var F = D.FORAGE, f = s.forage;
+    forageEarlyInit(s, f);
     if (f.n >= F.max) { f.n = F.max; f.at = now; return f; }
     if (now < f.at) { f.at = now; return f; }                               // clock moved back: never grants charges
-    var k = Math.floor((now - f.at) / step);
-    if (k > 0) { f.n = Math.min(F.max, f.n + k); f.at += k * step; if (f.n >= F.max) f.at = now; }
+    while (f.n < F.max) {
+      var step = forageStepMs(f);
+      if (now < f.at + step) break;
+      f.at += step; f.n++;
+      if (f.earlyLeft > 0) f.earlyLeft--;
+    }
+    if (f.n >= F.max) f.at = now;
     return f;
   }
   function forageReward(s) { return D.FORAGE.base + D.FORAGE.perLevel * (level(s) - 1); }
-  function forageInfo(s, now) { var f = forageNorm(s, now); return { charges: f.n, max: D.FORAGE.max, reward: forageReward(s), nextAt: f.n >= D.FORAGE.max ? null : f.at + D.FORAGE.everyMin * 60000 }; }
+  function forageInfo(s, now) { var f = forageNorm(s, now); return { charges: f.n, max: D.FORAGE.max, reward: forageReward(s), nextAt: f.n >= D.FORAGE.max ? null : f.at + forageStepMs(f), earlyLeft: f.earlyLeft || 0 }; }
   function forage(s, now) {
     var f = forageNorm(s, now);
-    if (f.n < 1) return { ok: false, reason: 'empty', nextAt: f.at + D.FORAGE.everyMin * 60000 };
+    if (f.n < 1) return { ok: false, reason: 'empty', nextAt: f.at + forageStepMs(f) };
     var acorns = forageReward(s);
     f.n--; s.acorns += acorns; s.stats.acornsEarned += acorns; s.stats.forages = (s.stats.forages || 0) + 1;
-    return { ok: true, acorns: acorns, charges: f.n, nextAt: f.at + D.FORAGE.everyMin * 60000 };
+    return { ok: true, acorns: acorns, charges: f.n, nextAt: f.at + forageStepMs(f) };
   }
 
   // ---------- starter goals (a short chain, one at a time, never expire) ----------
@@ -533,6 +553,7 @@
   function questProgress(s, q) {
     switch (q.kind) {
       case 'forages': return s.stats.forages || 0;
+      case 'collectRoom': return (s.stats.roomCollects && s.stats.roomCollects[q.room]) || 0;
       case 'room': return hasRoom(s, q.room) ? 1 : 0;
       case 'album': return albumCount(s);
       case 'upgrade': var m = 0; eachRoom(s, function (r) { m = Math.max(m, r.lvl); }); return m >= 2 ? 1 : 0;
@@ -600,7 +621,9 @@
     o = migrate(o); if (!o || !o.cells || o.v > SAVE_VERSION) return null;
     var base = newState(now, o.rng); // fill any field missing from older saves
     for (var k in base) if (o[k] === undefined) o[k] = base[k];
-    ['ads', 'iap', 'settings', 'stats', 'vis', 'daily', 'season', 'decor', 'albumClaimed'].forEach(function (g) { o[g] = Object.assign({}, base[g], o[g]); });
+    var hadGoalHint = !!(o.settings && Object.prototype.hasOwnProperty.call(o.settings, 'goalHintSeen'));
+    ['ads', 'iap', 'settings', 'stats', 'vis', 'daily', 'season', 'decor', 'albumClaimed', 'quest'].forEach(function (g) { o[g] = Object.assign({}, base[g], o[g]); });
+    if (o.tut >= 5 && !hadGoalHint) o.settings.goalHintSeen = true;   // existing burrows: don't replay the new post-tutorial hint
     if (!isFinite(o.lastSeen)) o.lastSeen = now;
     return o;
   }

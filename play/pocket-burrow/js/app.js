@@ -288,7 +288,10 @@
   // ---------- free actions: Forage button and the little-goal chip (both always free, never time-limited) ----------
   function mmss(ms) { var sec = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
   function goalProgressText(qi) { return S.questProgressLabel(st, qi); }
-  function goalText(qi) { return qi.ready ? '🎯 Goal done · Claim' : qi.q.icon + ' ' + esc(qi.q.text) + ' · ' + goalProgressText(qi); }
+  function goalText(qi) {
+    if (qi.ready) return qi.q.kind === 'room' ? (qi.q.icon + ' Built ✓ · Claim') : '🎯 Goal done · Claim';
+    return qi.q.icon + ' ' + esc(qi.q.text) + ' · ' + goalProgressText(qi);
+  }
   function refreshForage() {
     var fb = $('btn-forage'), gc = $('goal-chip'), show = st.tut >= 5 && !sheet && !introOpen();
     fb.classList.toggle('hidden', !show);
@@ -327,7 +330,8 @@
     1: 'Lovely! Tap the empty chamber to build your first room: a Mushroom Farm.',
     2: 'Truffle moved in! Tap the basket to collect your first mushrooms.',
     3: 'Someone is knocking. Tap the door and give them what they ask for.',
-    4: 'Dig one more tunnel (any glowing soil) to make room for new friends.'
+    4: 'Dig one more tunnel (any glowing soil) to make room for new friends.',
+    5: 'Goals give rewards, tap here.'
   };
   /** the tutorial line for right now; while a free dig is under way it counts the taps instead */
   function hintText() {
@@ -336,11 +340,25 @@
     return HINTS[st.tut];
   }
   function introOpen() { return !$('intro').classList.contains('hidden'); }
+  function showHintText(h, ht, act) {
+    h.classList.remove('hidden', 'soft');
+    if (act) h.setAttribute('data-act', act); else h.removeAttribute('data-act');
+    if (h.textContent !== ht) {
+      h.textContent = ht; delete h.dataset.html;
+      h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
+    }
+  }
   function updateHint() {
-    var h = $('hint');
-    if (st.tut < 5 && !sheet && !introOpen()) { h.classList.remove('hidden', 'soft'); h.removeAttribute('data-act'); var ht = hintText(); if (h.textContent !== ht) h.textContent = ht; }
-    else if (st.tut >= 5 && !sheet && !introOpen()) { var tl = teaserLine(now()); if (tl) { h.classList.remove('hidden'); h.classList.add('soft'); h.setAttribute('data-act', 'open-door'); if (h.dataset.html !== tl) { h.dataset.html = tl; h.innerHTML = tl; } } else h.classList.add('hidden'); }
-    else { h.classList.add('hidden'); if (st.tut < 5) h.textContent = ''; }   // never leave a stale tutorial line behind a sheet
+    var h = $('hint'), gc = $('goal-chip');
+    if (gc) gc.classList.toggle('tut-point', !!(st && st.tut >= 5 && !st.settings.goalHintSeen && !sheet && !introOpen()));
+    if (st.tut < 5 && !sheet && !introOpen()) { showHintText(h, hintText()); }
+    else if (st.tut >= 5 && !st.settings.goalHintSeen && !sheet && !introOpen()) { showHintText(h, HINTS[5], 'goal-hint-ok'); }
+    else if (st.tut >= 5 && !sheet && !introOpen()) { var tl = teaserLine(now()); if (tl) { h.classList.remove('hidden'); h.classList.add('soft'); h.classList.remove('pop'); h.setAttribute('data-act', 'open-door'); if (h.dataset.html !== tl) { h.dataset.html = tl; h.innerHTML = tl; } } else { h.classList.add('hidden'); h.classList.remove('pop'); } }
+    else { h.classList.add('hidden'); h.classList.remove('pop'); if (st.tut < 5 || !st.settings.goalHintSeen) h.textContent = ''; }   // never leave a stale tutorial line behind a sheet
+  }
+  function dismissGoalHint() {
+    if (!st || st.tut < 5 || st.settings.goalHintSeen) return;
+    st.settings.goalHintSeen = true; dirtyUp(); updateHint(); refreshForage();
   }
   function updateTutorialArrow() {
     tutArrow = null; if (st.tut >= 5 || sheet || introOpen()) return;
@@ -348,13 +366,18 @@
     if (st.tut === 0 || st.tut === 4) {
       var pend = st.digs[0]; if (pend) { /* a dig is under way: the tap counter says it all, no arrow on top of it */ }
       else { var best = null; for (var y = 0; y < ROWS && !best; y++) for (var x = 0; x < COLS; x++) if (S.canDigCell(st, x, y) && D.stratumForRow(y).level <= S.level(st)) { best = [x, y]; break; } if (best) { tx = cellX(best[0]) + CW / 2; ty = cellY(best[1]) + 34; } }
-    } else if (st.tut === 1) { var e = null; for (var k in st.cells) { var cc = st.cells[k]; if (cc.dug && !cc.foyer && !cc.room) { var p = k.split(','); e = [+p[0], +p[1]]; } } if (e) { tx = cellX(e[0]) + CW / 2; ty = cellY(e[1]) + 40; } }
+    } else if (st.tut === 1) { var e = null; for (var k in st.cells) { var cc = st.cells[k]; if (cc.dug && !cc.foyer && !cc.room) { var p = k.split(','); e = [+p[0], +p[1]]; } } if (e) { tx = cellX(e[0]) + CW / 2; ty = cellY(e[1]) + 32; } }
     else if (st.tut === 2) { var f = S.findRoom(st, 'farm'); if (f) { tx = cellX(f.x) + CW - 44; ty = cellY(f.y) + 21; side = true; } }
     else if (st.tut === 3) { tx = DOOR_X + 40; ty = GROUND - 62; }
     if (tx != null) { tutArrow = { x: tx, y: ty, side: side }; var key = st.tut + ':' + ty; if (view.followed !== key) { view.followed = key; scrollTo(ty - 40); } }
   }
   function tutorialFinale() {
-    openSheet({ title: 'See you soon! 🌙', html: '<p>Your burrow keeps working while you are away. Baskets fill up (they hold a few hours) and friends knock at the door a few times a day.</p>' + (function () { var t = now(), ups = S.nextUps(st, t).filter(function (u) { return u.kind !== 'gift'; }).slice(0, 3); return ups.length ? '<div class="card col"><b>Come back around:</b>' + ups.map(function (u) { return '<div class="row sp up"><span>' + (UP_ICON[u.kind] || '') + ' ' + esc(u.text) + '</span><b>' + whenLabel(u.at, t) + '</b></div>'; }).join('') + '</div>' : ''; })() + '<p class="mut">Crumb is waiting for a Bakery, and tomorrow brings a visit gift. The 🍃 Forage button is always free and refills every few minutes. There is never a rush: nothing is lost if you take a day off.</p>' + (P.Notify.supported ? '<div class="row"><button class="btn gold" data-act="notif-on">Remind me gently</button><button class="btn plain" data-act="close">Not now</button></div>' : '<button class="btn" data-act="close">Cosy!</button>'), kind: 'finale' });
+    // Never open a goodbye modal while the game is in the foreground, and never during the tutorial.
+    // The away summary is maybeWelcome(), and only after a real absence (hidden >= 10 minutes).
+    if (!st || st.tut < 5 || introOpen() || (doc && doc.hidden)) return;
+    if (sheet && sheet.kind === 'finale') closeSheet(true);
+    dirtyUp(); updateHint(); refreshHud();
+    toast('Your burrow is ready. Goals give rewards — tap the chip!');
   }
   function levelUp(L) {
     snd('levelup'); dirtyUp(); if (cloud) setTimeout(function () { save(); cloud.flush(); }, 0); var unlocked = D.ROOMS.filter(function (r) { return r.unlock === L; }); var strata = D.GRID.strata.filter(function (s) { return s.level === L; });
@@ -539,17 +562,18 @@
       }, done);
     },
     'legal': function (el) { snd('tap'); openSheet(legalSheet(el.dataset.page)); },
-    'open-door': function () { snd('tap'); setTab('door'); openSheet(doorSheet()); },
+    'open-door': function () { snd('tap'); dismissGoalHint(); setTab('door'); openSheet(doorSheet()); },
     close: function () { snd('tap'); closeSheet(); },
     forage: function () {
       var r = S.forage(st, now());
       if (!r.ok) { snd('tap'); toast('Nothing to find just now. More leaves in <b>' + mmss(r.nextAt - now()) + '</b>.'); return; }
-      snd('collect'); hudBump('acorn'); floatText($('btn-forage'), '+' + r.acorns + ' 🌰'); dirtyUp(); refreshHud();
+      snd('collect'); hudBump('acorn'); floatText($('btn-forage'), '+' + r.acorns + ' 🌰'); dismissGoalHint(); dirtyUp(); refreshHud();
     },
+    'goal-hint-ok': function () { snd('tap'); dismissGoalHint(); },
     'quest-claim': function () {
       var r = S.claimQuest(st); if (!r.ok) return; var rw = r.reward; snd('gift'); hudBump('acorn');
       toast('🎯 Goal done! +' + rw.acorns + ' 🌰' + (rw.berries ? ' +' + rw.berries + ' 🫐' : '') + (r.next ? '<br><span style="opacity:.85">Next: ' + esc(r.next.q.text) + '</span>' : '<br><span style="opacity:.85">That was the last goal. Lovely.</span>'));
-      if (!calm()) fx('fly', DOOR_X, GROUND - 40, { n: 5 }); dirtyUp(); checkLevel(); refreshHud(); if (sheet) renderSheet();
+      dismissGoalHint(); if (!calm()) fx('fly', DOOR_X, GROUND - 40, { n: 5 }); dirtyUp(); checkLevel(); refreshHud(); if (sheet) renderSheet();
     },
     collect: function (el) { doCollect(+el.dataset.x, +el.dataset.y); },
     gift: function (el) {
@@ -563,7 +587,7 @@
       dirtyUp(); refreshHud(); if (sheet && sheet.live) renderSheet();
     },
     upgrade: function (el) { var r = S.upgradeRoom(st, +el.dataset.x, +el.dataset.y, now()); if (!r.ok) { snd('error'); return; } snd('build'); bump(+el.dataset.x, +el.dataset.y); fx('burst', cellX(+el.dataset.x) + 45, cellY(+el.dataset.y) + 40, { n: 20 }); toast('Level ' + r.level + '! Cosier already.'); afterMoves(r.moved); dirtyUp(); checkLevel(); renderSheet(); },
-    build: function (el) { var x = +el.dataset.x, y = +el.dataset.y, r = S.buildRoom(st, x, y, el.dataset.room, now()); if (!r.ok) { snd('error'); return; } snd('build'); bump(x, y); shake = .8; fx('burst', cellX(x) + 45, cellY(y) + 44, { n: 22 }); closeSheet(); afterMoves(r.moved); dirtyUp(); handleEvents(S.tutorialAdvance(st, now())); checkLevel(); save(); },
+    build: function (el) { var x = +el.dataset.x, y = +el.dataset.y, r = S.buildRoom(st, x, y, el.dataset.room, now()); if (!r.ok) { snd('error'); return; } snd('build'); bump(x, y); shake = .8; fx('burst', cellX(x) + 45, cellY(y) + 44, { n: 22 }); closeSheet(); afterMoves(r.moved); dirtyUp(); handleEvents(S.tutorialAdvance(st, now())); checkLevel(); var qi = S.questInfo(st); if (qi && qi.ready && qi.q.kind === 'room' && qi.q.room === el.dataset.room) toast(qi.q.icon + ' Built ✓ · Claim your reward'); refreshHud(); save(); },
     dig: function (el) { var r = S.startDig(st, +el.dataset.x, +el.dataset.y, now()); if (!r.ok) { snd('error'); return; } snd('dig'); closeSheet(); toast('⛏ Digging started. It finishes by itself.'); dirtyUp(); save(); },
     'skip-dig': function (el) { var r = S.skipDigWithBerries(st, +el.dataset.x, +el.dataset.y, now()); if (!r.ok) { snd('error'); return; } handleEvents(r.events); dirtyUp(); closeSheet(); },
     'ad-dig': function () { watchAd('dig', function () { var r = S.adReward(st, 'dig', now()); if (r.ok) { toast('Half the time left.'); dirtyUp(); } renderSheet(); }); },
@@ -954,6 +978,7 @@
   }
 
   function maybeWelcome(before) {
+    // Welcome-back summary only after a real absence, never on a blur or a brief tab switch, and never during the tutorial.
     var gap = now() - before; if (gap < 10 * 60000 || st.tut < 5) return;
     var sum = S.awaySummary(st, now(), []); if (!sum.goods && !sum.visitors && !sum.gifts) return;
     openSheet({ title: 'Welcome back!', kind: 'welcome', live: false, render: function () {

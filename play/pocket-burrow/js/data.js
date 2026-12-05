@@ -53,12 +53,14 @@
   var FARM_UPGRADE_BASE = 60;
 
   // ---------- free actions: foraging and the starter goals (QA round 1: nobody is ever stuck with nothing to do) ----------
-  // Up to `max` forage charges are kept (also while away); one comes back every `everyMin` minutes. Reward grows a little with Burrow level.
-  var FORAGE = { max: 3, everyMin: 5, base: 6, perLevel: 2 };
+  // Up to `max` forage charges are kept (also while away); one comes back every `everyMin` minutes.
+  // The first `earlyRefills` refills use `earlyEveryMin` so the opening session stays busy; later refills stay at everyMin (late-game pacing unchanged). Reward grows a little with Burrow level.
+  var FORAGE = { max: 3, everyMin: 5, earlyEveryMin: 1.5, earlyRefills: 4, base: 6, perLevel: 2 };
   // A short chain of cozy goals, one at a time, never expiring. kind: forages | room | album | upgrade | digs | gifts
   var QUESTS = [
     { id: 'forage',  icon: '🍃', text: 'Forage 3 times',                kind: 'forages', target: 3, reward: { acorns: 20 } },
     { id: 'bakery',  icon: '🥖', text: 'Build the Bakery',              kind: 'room', room: 'bakery',  target: 1, reward: { acorns: 40, berries: 1 } },
+    { id: 'freshloaf', icon: '🍞', text: 'Collect from the Bakery',     kind: 'collectRoom', room: 'bakery', target: 1, reward: { acorns: 70 } },
     { id: 'friends', icon: '🐾', text: 'Meet 4 friends',                kind: 'album', target: 4, reward: { acorns: 40 } },
     { id: 'upgrade', icon: '⬆️', text: 'Upgrade a room to level 2',     kind: 'upgrade', target: 1, reward: { acorns: 60, berries: 1 } },
     { id: 'digs',    icon: '⛏', text: 'Dig 6 tunnels',                  kind: 'digs', target: 6, reward: { acorns: 80 } },
@@ -129,7 +131,7 @@
   var DIG = {
     freeTapDigs: 3, tapsPerFreeDig: 3,
     costBase: 15, costGrowth: 1.28,
-    times: [30, 120, 300, 900, 1800, 3600, 7200, 10800, 14400],   // seconds, indexed by dugCount - freeTapDigs, last repeats
+    times: [8, 10, 300, 900, 1800, 3600, 7200, 10800, 14400],   // seconds, indexed by dugCount - freeTapDigs, last repeats. First two timed digs are short (first session only); from 5 min onward the curve is unchanged.
     berrySkipMinutesPerBerry: 20
   };
   function digCost(dugCount) { return Math.round(DIG.costBase * Math.pow(DIG.costGrowth, dugCount)); }
@@ -219,6 +221,6 @@
     RARITY: RARITY, CRITTERS: CRITTERS, CRITTER_BY_ID: CRITTER_BY_ID,
     GRID: GRID, stratumForRow: stratumForRow, DIG: DIG, digCost: digCost, digSeconds: digSeconds,
     COZY: COZY, VISITORS: VISITORS, GIFTS: GIFTS, FRIENDSHIP: FRIENDSHIP, STORIES: STORIES, DAILY: DAILY, ALBUM_REWARDS: ALBUM_REWARDS, ADS: ADS, DECOR: DECOR, seasonOf: seasonOf, PRODUCTS: PRODUCTS,
-    START: { acorns: 120, berries: 3, starterBasket: 40 }, FORAGE: FORAGE, QUESTS: QUESTS
+    START: { acorns: 120, berries: 3, starterBasket: 40, bakeryBasket: 10 }, FORAGE: FORAGE, QUESTS: QUESTS
   };
 });

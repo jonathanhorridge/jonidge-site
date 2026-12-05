@@ -165,14 +165,19 @@ html,body{background:#1d1524}
 .forage .pips i{width:7px;height:7px;border-radius:50%;background:rgba(42,27,46,.2)}
 .forage .pips i.on{background:#5fb84a}
 .forage.empty{background:#e6d6b6}
-.forage-cd{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);padding:2px 7px;border-radius:999px;background:var(--paper-ink);color:var(--paper-cream);font:700 10px "Fredoka",sans-serif;letter-spacing:.02em;white-space:nowrap;line-height:1.2;pointer-events:none;box-shadow:1px 1px 0 rgba(16,6,20,.35)}
+.forage{overflow:visible}
+.forage-cd{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);padding:3px 9px;border-radius:999px;background:var(--paper-cream);color:var(--paper-ink);border:1.5px solid var(--paper-ink);font:700 11px "Fredoka",sans-serif;letter-spacing:.02em;white-space:nowrap;line-height:1.2;pointer-events:none;box-shadow:2px 2px 0 rgba(16,6,20,.4);z-index:6}
 .goal-chip{position:absolute;left:10px;top:calc(var(--safe-t) + 60px);z-index:5;max-width:calc(100% - 96px);min-height:44px;padding:6px 12px;border-radius:12px 16px 12px 14px;background:var(--paper-cream);border:1.5px solid var(--paper-ink);box-shadow:2px 3px 0 rgba(16,6,20,.45);color:var(--paper-ink);font:600 13px "Fredoka",sans-serif;line-height:1.15;text-align:left;cursor:pointer}
+.goal-chip.tut-point{outline:2px dashed #d9962a;outline-offset:3px;animation:pulse 1.6s infinite}
+.goal-chip.tut-point::after{content:'▼';position:absolute;left:16px;top:100%;margin-top:2px;font-size:14px;color:#d9962a;line-height:1;text-shadow:0 1px 0 #fff3b0;animation:hintbob .7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes hintbob{from{transform:translateY(0)}to{transform:translateY(5px)}}
+.hint.pop{animation:rise .4s ease}
 .goal-chip.ready{background:#ffe6a8;animation:pulse 2.4s infinite}
 .card.goal.ready{background:#fff0bd;border-color:#e2b85a}
 .ffloat{position:absolute;z-index:25;pointer-events:none;font:700 17px "Fredoka",sans-serif;color:#ffe58a;text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 2px #000;transform:translateX(-50%);animation:ffl 1s ease-out forwards}
 @keyframes ffl{from{opacity:1}to{opacity:0;transform:translate(-50%,-44px)}}
 /* Reduce motion (More > Reduce motion) also stills the interface */
-.calm .badge,.calm .fab,.calm .day.today,.calm .chip.bump,.calm .goal-chip,.calm .sheet-fade span{animation:none}
+.calm .badge,.calm .fab,.calm .day.today,.calm .chip.bump,.calm .goal-chip,.calm .sheet-fade span,.calm .goal-chip.tut-point::after{animation:none}
 .calm .sheet,.calm .scrim,.calm .toast{animation-duration:.01s}
 .calm .ffloat{animation:ffl-calm 1s linear forwards}
 @keyframes ffl-calm{to{opacity:0}}

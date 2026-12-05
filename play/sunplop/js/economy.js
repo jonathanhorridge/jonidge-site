@@ -5,13 +5,17 @@
     currency: 'Rays',
     welcomeGift: 50,
     daily: { base: 40, speedBonus: 20, par: 150 },   // Daily Sun (6x6): +20 if under 2:30 with no hints
-    level: { perStar: 2 },                           // levels pay 2 Rays per star, replays pay only for NEW stars
+    // Level reward for 3 stars by grid size (1 star = 1/3, 2 stars = 2/3, rounded): 4x4-5x5 8 (3/5/8), 6x6-7x7 10 (3/7/10),
+    // 8x8-9x9 12 (4/8/12). Replays pay only the difference for NEW stars. See levelRays().
+    level: { threeStarRays: { 4: 8, 5: 8, 6: 10, 7: 10, 8: 12, 9: 12 } },
     chapterClear: 50,                                // first time every level of a chapter is done (10 in chapter 1, 25 after)
-    stars: { twoStarMaxHints: 1, twoStarParFactor: 2 }, // 3★ = no hints & time <= par; 2★ = <=1 hint & time <= 2x par; else 1★
+    // 3★ = no hints & time <= star target; 2★ = <=1 hint & time <= 2x target; else 1★. The star target is the level's frozen
+    // par (levels-data.js, never edited) times a grid-size factor, so small grids are less of a sprint. See starPar().
+    stars: { twoStarMaxHints: 1, twoStarParFactor: 2, parScale: { 4: 1.75, 5: 1.5, 6: 1.3, 7: 1.2, 8: 1.1, 9: 1.1 } },
     streakMilestones: { 3: 25, 7: 75, 14: 120, 30: 300, 60: 400, 100: 600 }, // then +300 every 30 days after 100
     adReward: 15, adsPerDay: 5,
     interstitial: { everyLevels: 3, fromLevel: 11, minSeconds: 120 },  // placeholder interstitial after every 3rd completed level from level 11 (= after the 10-level 4x4 chapter); never in daily
-    costs: { hint: 20, skip: 50, joker: 150 },
+    costs: { hint: 15, skip: 50, joker: 150 },
     jokerMaxMissedDays: 1,   // restore offered the day after a single missed day (until midnight)
     jokerMinStreak: 2
   };
@@ -117,6 +121,14 @@
     return { amount: amount, currency: cur, tier: cfg[0], text: text };
   }
 
-  root.Economy = { ECONOMY: ECONOMY, PRODUCTS: PRODUCTS, PRICE_TABLE: PRICE_TABLE, COUNTRY: COUNTRY,
+  /** 3-star time target in seconds for a level with frozen par `par` on an n x n grid. */
+  function starPar(par, n) { var f = ECONOMY.stars.parScale[n] || 1; return Math.round(par * f); }
+  /** Rays paid for reaching `stars` (0-3) on an n x n level. */
+  function levelRays(stars, n) {
+    var max = ECONOMY.level.threeStarRays[n] || ECONOMY.level.threeStarRays[n < 4 ? 4 : 9];
+    return stars <= 0 ? 0 : Math.round(max * Math.min(3, stars) / 3);
+  }
+
+  root.Economy = { ECONOMY: ECONOMY, starPar: starPar, levelRays: levelRays, PRODUCTS: PRODUCTS, PRICE_TABLE: PRICE_TABLE, COUNTRY: COUNTRY,
     detectCountry: detectCountry, priceFor: priceFor };
 })(typeof self !== 'undefined' ? self : this);

@@ -87,6 +87,10 @@ SunplopStore.whenReady(function () {
   function save() { if (deleting) return; try { SunplopStore.write(STORE_KEY, JSON.stringify(db)); } catch (e) {} }
   I18N.setLang(db.settings.lang || I18N.detect());
   var COUNTRY = Economy.detectCountry();
+  // Invite a friend (js/referrals.js + js/referrals-ui.js). Off unless SUNPLOP_CONFIG.referrals.enabled: then nothing is
+  // shown, stored or sent. No backend yet (Firebase not created): the stub keeps everything queued on the device.
+  var RCFG = SUNPLOP_CONFIG.referrals, RefUI = (RCFG && RCFG.enabled && window.Referrals && window.ReferralsUI) ? window.ReferralsUI : null;
+  if (RefUI) Referrals.init({ config: RCFG, state: db.ref || (db.ref = {}), persist: function () { save(); }, backend: Referrals.stubBackend });
 
   // ---------- puzzles ----------
   var pcache = {};
@@ -133,18 +137,30 @@ SunplopStore.whenReady(function () {
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
   // ---------- UI helpers ----------
-  function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 1900); }
+  function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 1900); }
+  // Every popup goes through modal(). Closable popups (not sticky) get an X button (44 px) and close on Escape, Back or a
+  // backdrop tap. Sticky popups (rewards, purchase/consent steps, intros) need their own button. While any popup is open
+  // the puzzle clock is paused (syncClock). On close the overlay stops taking pointer events at once and is removed, so
+  // the very next tap reaches the board.
   function modal(html, onMount, opts) {
-    var root = $('#modal-root'), wrap = document.createElement('div');
-    wrap.className = 'backdrop' + (opts && opts.cls ? ' ' + opts.cls : ''); wrap.innerHTML = '<div class="sheet">' + html + '</div>';
+    var root = $('#modal-root'), wrap = document.createElement('div'), sticky = !!(opts && opts.sticky);
+    var xBtn = sticky || (opts && opts.noX) ? '' : '<button class="sheet-x" data-sheet-x aria-label="' + T('close') + '">✕</button>';
+    wrap.className = 'backdrop' + (opts && opts.cls ? ' ' + opts.cls : ''); wrap.innerHTML = '<div class="sheet">' + xBtn + html + '</div>';
     root.appendChild(wrap); Ads.bannerPause(true);
     var closed = false;
-    var close = function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); if (!closed) { closed = true; Ads.bannerPause(false); } };
-    wrap._close = close; if (opts && opts.sticky) wrap.dataset.sticky = '1';
-    if (!(opts && opts.sticky)) wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    var close = function () {
+      wrap.style.pointerEvents = 'none';
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      if (!closed) { closed = true; Ads.bannerPause(false); syncClock(); }
+    };
+    wrap._close = close; if (sticky) wrap.dataset.sticky = '1';
+    if (!sticky) wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    var x = wrap.querySelector('[data-sheet-x]'); if (x) x.onclick = close;
+    syncClock();
     if (onMount) onMount(wrap.firstChild, close);
     return close;
   }
+  function topModal() { var tops = document.querySelectorAll('#modal-root > .backdrop'); return tops[tops.length - 1] || null; }
   function updateChips(bump) {
     var c = $('#chip-coins'); c.innerHTML = ICON.coin + '<span>' + db.wallet + '</span>';
     $('#chip-streak').innerHTML = ICON.flame + '<span>' + currentStreak() + '</span>';
@@ -155,18 +171,21 @@ SunplopStore.whenReady(function () {
   function confetti() {
     var cv = $('#fx'), ctx = cv.getContext('2d'), W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
     var cols = ['#FFC83D', '#FF9F1C', '#FF7A3D', '#3FB57A', '#8FD3FF', '#ffffff'], parts = [];
-    for (var i = 0; i < 140; i++) parts.push({ x: W / 2, y: H * 0.45, vx: (Math.random() - 0.5) * 26 * devicePixelRatio, vy: (-Math.random() * 22 - 6) * devicePixelRatio,
+    for (var i = 0; i < 140; i++) parts.push({ x: W * (0.1 + Math.random() * 0.8), y: -20 * devicePixelRatio - Math.random() * H * 0.3, vx: (Math.random() - 0.5) * 8 * devicePixelRatio, vy: (Math.random() * 4 + 2) * devicePixelRatio,
       r: (Math.random() * 5 + 3) * devicePixelRatio, c: cols[i % cols.length], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, sq: Math.random() < 0.5 });
-    var t0 = performance.now();
+    var t0 = performance.now(), bd = document.getElementById('board'), br = bd && bd.getBoundingClientRect(), dpr = devicePixelRatio;
+    if (br && br.width) {   // never draw over the puzzle board: its clue numbers stay readable
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(br.left * dpr, br.top * dpr, br.width * dpr, br.height * dpr); ctx.clip('evenodd');
+    }
     (function frame(t) {
       ctx.clearRect(0, 0, W, H);
       parts.forEach(function (p) {
-        p.vy += 0.6 * devicePixelRatio; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        p.vy += 0.25 * devicePixelRatio; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
         if (p.sq) ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill(); }
         ctx.restore();
       });
-      if (t - t0 < 2600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+      if (t - t0 < 3000) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
     })(t0);
   }
 
@@ -222,7 +241,8 @@ SunplopStore.whenReady(function () {
       '<div class="stat" style="text-align:left"><b>' + currentStreak() + '</b><span>' + T('streak') + '</span></div></div>' +
       '<div class="stat"><b>' + Math.max(db.best, currentStreak()) + '</b><span>' + T('best') + '</span></div>' +
       '<div class="stat"><b>' + totalStars() + '</b><span>★</span></div>' +
-      '<div class="stat"><b>' + db.jokers + '</b><span>🃏</span></div></div>';
+      '<div class="stat"><b>' + db.jokers + '</b><span>🃏</span></div></div>' +
+      '<button class="btn white block stats-btn" data-act="stats">📊 ' + T('stats') + '</button>';
     $('#view').innerHTML = h;
   }
 
@@ -290,6 +310,7 @@ SunplopStore.whenReady(function () {
       T('starter_desc', { coins: 500 }) + '</small></div>' + buyBtn('starter') + '</div>';
     h += '<div class="section-t">' + T('shop_free') + '</div><div class="card item"><div class="ic" style="background:#E9F6FF">▶️</div><div class="txt"><b>' + T('shop_ad') + '</b><small>' +
       T('shop_ad_left', { n: adsLeft() }) + '</small></div><button class="btn green sm" data-ad="coins"' + (adsLeft() <= 0 ? ' disabled' : '') + '>' + coinSvg(18) + '+' + EC.adReward + '</button></div>';
+    if (RefUI) h += RefUI.shopCard();
     h += '<div class="section-t">' + T('shop_packs') + '</div><div class="grid2">';
     P.filter(function (p) { return p.kind === 'pack'; }).forEach(function (p, i) {
       var art = ''; for (var j = 0; j < i + 1; j++) art += ICON.coin;
@@ -407,7 +428,8 @@ SunplopStore.whenReady(function () {
           el.querySelector('[data-x]').onclick = function () { clearInterval(iv); close(); res(false); };
         }, { sticky: true });
       });
-    }, function () { toast(T('ad_unavailable')); });
+    }, function (reason) { toast(T(reason === 'att' ? 'ad_wait_att' : 'ad_unavailable'), reason === 'att' ? 5000 : 1900); },
+      function () { toast(T('ad_loading'), 8000); });
   }
   /** Interstitial placeholder (levels only). Resolves when closed. */
   function showInterstitial() {
@@ -470,7 +492,6 @@ SunplopStore.whenReady(function () {
     if (!G || G.mode !== 'level' || G.solved) return;
     var g = G, p = g.p, kinds = pendingIntros(p);
     if (!kinds.length) return;
-    pauseClock(); stopTimer();
     var many = kinds.length > 1;
     var secs = kinds.map(function (k) {
       return '<div class="intro-sec" data-intro="' + k + '">' + (many ? '<h3>' : '<h2>') + T('intro_' + k + '_title', { n: p.n }) + (many ? '</h3>' : '</h2>') +
@@ -480,7 +501,7 @@ SunplopStore.whenReady(function () {
       '<div class="actions"><button class="btn block" data-ok>' + T('intro_ok') + '</button></div>', function (el, close) {
       el.dataset.introLevel = g.L;
       snd('chapter_unlock');
-      el.querySelector('[data-ok]').onclick = function () { markIntros(p, kinds); close(); if (G === g) { G.start = performance.now(); startTimer(); } };
+      el.querySelector('[data-ok]').onclick = function () { markIntros(p, kinds); close(); };
     }, { sticky: true });
   }
 
@@ -500,19 +521,30 @@ SunplopStore.whenReady(function () {
     if (solvedView) board = p.solution.map(function (v) { return v ? 1 : 0; });
     G = { id: id, p: p, mode: isDaily ? 'daily' : 'level', date: isDaily ? parts[1] : null, L: isDaily ? null : +parts[1],
       board: board, hist: [], elapsed: (prog && !solvedView && prog.elapsed) || 0, hints: (prog && !solvedView && prog.hints) || 0,
-      hinted: (prog && !solvedView && prog.hinted) || [], solved: !!solvedView, start: performance.now() };
+      hinted: ((prog && !solvedView && prog.hinted) || []).slice(), solved: !!solvedView, start: performance.now(), running: false };
     if (solvedView) G.elapsed = rec.time;
     tab = isDaily ? 'today' : 'levels';
-    render(); startTimer();
+    render(); startTimer(); syncClock();
   }
   function leaveGame() { if (!G) return; persist(); stopTimer(); G = null; }
-  function elapsed() { return G.solved ? G.elapsed : G.elapsed + (performance.now() - G.start) / 1000; }
+  // Puzzle clock: counts only while the puzzle is really in front of the player. It stops while any popup is open
+  // (skip, hint, shop, settings, help, intro…), while the tab/app is hidden (visibilitychange, Capacitor pause) and
+  // while a rewarded ad plays. Saved progress stores the counted seconds only, so time across a reload or an app restart
+  // is never counted. Clear does NOT reset the clock (it only empties your own marks).
+  var appPaused = false;
+  function clockShouldRun() { return !!G && !G.solved && !document.hidden && !appPaused && !G.adHold && !topModal(); }
+  function syncClock() {
+    if (!G || G.solved) return;
+    var run = clockShouldRun();
+    if (run !== !!G.running) { if (run) { G.start = performance.now(); G.running = true; } else { G.elapsed = elapsed(); G.running = false; } }
+    var el = $('#timer'); if (el) { el.classList.toggle('paused', !run); el.textContent = fmtTime(elapsed()); }
+  }
+  function elapsed() { return G.solved || !G.running ? G.elapsed : G.elapsed + (performance.now() - G.start) / 1000; }
   function startTimer() { stopTimer(); timerInt = setInterval(function () { var el = $('#timer'); if (el && G) el.textContent = fmtTime(elapsed()); }, 250); }
   function stopTimer() { clearInterval(timerInt); timerInt = null; }
-  function pauseClock() { if (G && !G.solved) { G.elapsed = elapsed(); G.start = performance.now(); persist(); } }
   function persist() {
     if (!G || G.solved) return;
-    G.elapsed = elapsed(); G.start = performance.now();
+    G.elapsed = elapsed(); if (G.running) G.start = performance.now();
     var snap = { board: G.board, elapsed: G.elapsed, hints: G.hints, hinted: G.hinted };
     if (G.mode === 'daily') db.daily[G.date] = Object.assign(db.daily[G.date] || {}, snap);
     else db.progress[G.id] = snap;
@@ -524,8 +556,8 @@ SunplopStore.whenReady(function () {
   }
   function renderGame() {
     var p = G.p, n = p.n;
-    var h = '<div class="game-head"><button class="back" data-act="back">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer" id="timer">' + fmtTime(elapsed()) + '</div></div>';
-    if (G.mode === 'level') h += '<div class="par-hint">' + T('par_hint', { t: fmtTime(p.par) }) + '</div>';
+    var h = '<div class="game-head"><button class="back" data-act="back">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div></div>';
+    h += '<div class="par-hint">' + (G.mode === 'level' ? T('par_hint', { t: fmtTime(starTarget(p)) }) : T('daily_target', { t: fmtTime(EC.daily.par) })) + '</div>';
     h += '<div class="board-wrap"><div class="board n' + n + '" id="board" style="grid-template-columns:repeat(' + n + ',1fr) 12px">';
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
@@ -539,7 +571,7 @@ SunplopStore.whenReady(function () {
     h += '<div class="controls' + (G.mode === 'level' ? ' four' : '') + '"><button class="ctrl" data-act="undo">' + ICON.undo + T('undo') + '</button><button class="ctrl" data-act="clear">' + ICON.clear + T('clear') +
       '</button><button class="ctrl" data-act="hint">' + ICON.bulb + T('hint') + '</button>' +
       (G.mode === 'level' ? '<button class="ctrl" data-act="skip">' + ICON.skip + T('skip') + '</button>' : '') + '</div>';
-    h += '<div class="legend"><span>' + ICON.sun + '×1</span><span><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#CDBFAE"></i>×2</span><span>∅×3</span></div>';
+    h += '<div class="legend"><span>' + ICON.sun + '×1</span><span><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7E6E60"></i>×2</span><span>∅×3</span></div>';
     $('#view').innerHTML = h;
     paintBoard();
   }
@@ -561,7 +593,7 @@ SunplopStore.whenReady(function () {
       if (el.dataset.s !== want) { el.dataset.s = want; el.innerHTML = want === 'sun' ? ICON.sun : want === 'dot' ? '<i class="dot"></i>' : ''; }
       var r = Math.floor(i / n), c = i % n;
       el.classList.toggle('err', b[i] === 1 && (rowS[r] > k || colS[c] > k));
-      el.classList.toggle('hinted', G.hinted.indexOf(i) >= 0);
+      var hn = G.hinted.indexOf(i) >= 0; el.classList.toggle('hinted', hn); if (hn) el.setAttribute('aria-label', T('hint_locked')); else el.removeAttribute('aria-label');
     });
     var pips = function (cnt) { var s = ''; for (var q = 0; q < k; q++) s += '<i class="pip' + (q < cnt ? ' f' : '') + '"></i>'; return s; };
     document.querySelectorAll('.pips-r').forEach(function (el) { var c = rowS[+el.dataset.row]; el.innerHTML = pips(c); el.className = 'pips-r' + (c === k ? ' ok' : c > k ? ' over' : ''); });
@@ -571,8 +603,10 @@ SunplopStore.whenReady(function () {
     if (record !== false) G.hist.push([i, G.board[i]]);
     G.board[i] = v; paintBoard(); persist(); checkSolved();
   }
+  function isHinted(i) { return G.hinted.indexOf(i) >= 0; }
   function tapCell(i) {
     if (G.solved || G.p.types[i]) return;
+    if (isHinted(i)) { toast(T('hint_locked')); return; }
     var nv = (G.board[i] + 1) % 3;
     if (nv === 1) { snd('tap_sun'); buzz(8); } else snd('tap_dot', { vol: nv === 2 ? 1 : 0.6 });
     setCell(i, nv);
@@ -592,6 +626,7 @@ SunplopStore.whenReady(function () {
     if (broken) { snd('error', { delay: 0.05 }); buzz([12, 40, 12]); }
     else if (rs === k || cs === k) snd('line_complete', { delay: 0.06 });
   }
+  function starTarget(p) { return Economy.starPar(p.par, p.n); }   // 3-star time: frozen par scaled by grid size (economy.js)
   function starsFor(time, hints, par) {
     if (!hints && time <= par) return 3;
     if (hints <= EC.stars.twoStarMaxHints && time <= par * EC.stars.twoStarParFactor) return 2;
@@ -599,15 +634,15 @@ SunplopStore.whenReady(function () {
   }
   function checkSolved() {
     var p = G.p;
-    for (var i = 0; i < p.n * p.n; i++) if ((G.board[i] === 1) !== (p.solution[i] === 1)) return;
+    if (!E.isValidSolution(p, G.board)) return;   // any board that follows every rule wins (shipped puzzles are unique anyway)
     G.elapsed = elapsed(); G.solved = true; stopTimer();
     $('#timer').textContent = fmtTime(G.elapsed);
     for (var j = 0; j < G.board.length; j++) if (G.board[j] === 2) G.board[j] = 0;
     paintBoard();
     var res = G.mode === 'daily' ? recordDaily() : recordLevel(false);
     setTimeout(function () { $('#board') && $('#board').classList.add('win'); snd(G.mode === 'daily' ? 'daily_solved' : 'level_solved'); buzz([20, 40, 20]); }, 120);
-    setTimeout(function () { confetti(); }, 450);
-    setTimeout(function () { G.mode === 'daily' ? showDailyReward(res) : showLevelReward(res); }, 1200);
+    // confetti starts with the reward sheet (backdrop over the board), so it never hides the clue numbers of the finished board
+    setTimeout(function () { G.mode === 'daily' ? showDailyReward(res) : showLevelReward(res); confetti(); }, 1200);
   }
   function recordDaily() {
     db.daily[G.date] = { solved: true, time: Math.round(G.elapsed), hints: G.hints, onDay: true, at: Date.now() };
@@ -618,16 +653,17 @@ SunplopStore.whenReady(function () {
     if (m && !db.milestones[G.date]) { db.milestones[G.date] = s; lines.push([T('reward_streak', { n: s }), m]); }
     var total = lines.reduce(function (a, l) { return a + l[1]; }, 0);
     db.wallet += total; save(); syncReminders();
+    if (RefUI) RefUI.recordPlayUnit();   // play unit: a solved Daily Sun
     return { lines: lines, total: total, streak: s };
   }
   function recordLevel(skipped) {
     var L = G.L, prev = db.levels[L] || {}, prevStars = prev.stars || 0;
-    var stars = skipped ? 0 : starsFor(G.elapsed, G.hints, G.p.par);
+    var stars = skipped ? 0 : starsFor(G.elapsed, G.hints, starTarget(G.p));
     var rec = { stars: Math.max(prevStars, stars), best: prev.best ? Math.min(prev.best, Math.round(G.elapsed)) : (skipped ? null : Math.round(G.elapsed)), skipped: !!(prev.skipped || skipped) };
     db.levels[L] = rec; delete db.progress[G.id];
     if (L + 1 > db.unlockedTo) db.unlockedTo = Math.min(L + 1, E.TOTAL_LEVELS);
     var lines = [], newStars = Math.max(0, stars - prevStars);
-    if (newStars) lines.push([prevStars ? T('reward_new_stars', { n: newStars }) : T('reward_stars', { n: newStars }), newStars * EC.level.perStar]);
+    if (newStars) lines.push([prevStars ? T('reward_new_stars', { n: newStars }) : T('reward_stars', { n: newStars }), Economy.levelRays(stars, G.p.n) - Economy.levelRays(prevStars, G.p.n)]);
     var ch = E.chapterOf(L);
     if (!db.chapterBonus[ch] && chapterStats(ch).done === E.chapterSize(ch)) { db.chapterBonus[ch] = true; lines.push([T('reward_chapter', { n: ch }), EC.chapterClear]); }
     var total = lines.reduce(function (a, l) { return a + l[1]; }, 0);
@@ -639,6 +675,7 @@ SunplopStore.whenReady(function () {
       if (db.sinceAd >= EC.interstitial.everyLevels && Date.now() - (db.lastAdAt || 0) >= EC.interstitial.minSeconds * 1000) { db.sinceAd = 0; db.lastAdAt = Date.now(); adDue = true; }
     }
     save();
+    if (RefUI) RefUI.recordPlayUnit();   // play unit: a completed or (paid) skipped level
     return { lines: lines, total: total, stars: stars, adDue: adDue };
   }
   function shareText() {
@@ -685,7 +722,7 @@ SunplopStore.whenReady(function () {
     var L = G.L, h = '<h2>' + T('level_complete') + '</h2><div class="big-stars">';
     for (var i = 0; i < 3; i++) h += '<i class="' + (i < res.stars ? 'on' : '') + '" style="animation-delay:' + (0.15 + i * 0.22) + 's">' + ICON.star + '</i>';
     h += '</div><div class="stats3"><div class="stat"><b>' + fmtTime(G.elapsed) + '</b><span>' + T('time') + '</span></div><div class="stat"><b>' + G.hints + '</b><span>' + T('hints_used') +
-      '</span></div><div class="stat"><b>' + fmtTime(G.p.par) + '</b><span>★★★</span></div></div>' + rewardLinesHtml(res);
+      '</span></div><div class="stat"><b>' + fmtTime(starTarget(G.p)) + '</b><span>★★★</span></div></div>' + rewardLinesHtml(res);
     var hasNext = L < E.TOTAL_LEVELS;
     h += '<div class="actions">' + (hasNext ? '<button class="btn block" data-next>' + T('next_level') + ' →</button>' : '') +
       '<div class="grid2"><button class="btn white" data-replay>↻ ' + T('replay') + '</button><button class="btn ghost" data-map>' + T('map') + '</button></div></div>';
@@ -698,20 +735,37 @@ SunplopStore.whenReady(function () {
       el.querySelector('[data-map]').onclick = function () { close(); adGate(function () { openCh = E.chapterOf(currentLevel()); go('levels'); }); };
     }, { sticky: true });
   }
-  function undo() { var h = G.hist.pop(); if (h && !G.solved) { snd('undo'); setCell(h[0], h[1], false); } }
-  function clearBoard() { if (G.solved) return; snd('clear'); G.board = G.board.map(function () { return 0; }); G.hist = []; G.hinted = []; paintBoard(); persist(); }
+  // Undo never touches hint cells. Clear removes the player's own suns and dots but keeps hint cells (they were paid
+  // for, so they are locked); because nothing paid is lost and Clear can be undone, it needs no confirmation popup.
+  // Clear does not reset the timer.
+  function undo() {
+    if (G.solved) return;
+    var h = G.hist.pop(); if (!h) return;
+    snd('undo');
+    if (h[0] === 'clear') { var keep = G.board; G.board = h[1].map(function (v, i) { return isHinted(i) ? keep[i] : v; }); paintBoard(); persist(); return checkSolved(); }
+    if (isHinted(h[0])) return undo();
+    setCell(h[0], h[1], false);
+  }
+  function clearBoard() {
+    if (G.solved) return;
+    snd('clear');
+    var before = G.board.slice(), any = before.some(function (v, i) { return v && !isHinted(i); });
+    if (any) G.hist.push(['clear', before]);
+    G.board = G.board.map(function (v, i) { return isHinted(i) ? v : 0; }); paintBoard(); persist();
+  }
   function applyHint() {
     var h = E.nextHint(G.p, G.board, Math.random());
     if (!h) return;
-    G.hints++; G.hinted.push(h.i); snd('hint');
-    setCell(h.i, h.v);
+    G.hints++; if (!isHinted(h.i)) G.hinted.push(h.i); snd('hint');
+    G.hist = G.hist.filter(function (e) { return e[0] !== h.i; });   // older moves on this cell can't undo the paid hint
+    setCell(h.i, h.v, false);
   }
   function askHint() {
     if (G.solved) return;
     modal('<div style="font-size:52px;text-align:center">💡</div><h2>' + T('hint_title') + '</h2><p>' + T('hint_body') + '</p><div class="actions">' +
       '<button class="btn green block" data-ad>▶️ ' + T('hint_ad') + '</button><button class="btn block" data-pay>' + coinSvg(20) +
       T('hint_pay', { n: EC.costs.hint }) + approxTag(EC.costs.hint) + '</button><button class="btn ghost block" data-x>' + T('cancel') + '</button></div>', function (el, close) {
-      el.querySelector('[data-ad]').onclick = function () { close(); pauseClock(); watchAd('hint').then(function (ok) { if (G) G.start = performance.now(); if (ok) applyHint(); }); };
+      el.querySelector('[data-ad]').onclick = function () { close(); var g = G; if (g) { g.adHold = true; syncClock(); } watchAd('hint').then(function (ok) { if (g) { g.adHold = false; syncClock(); } if (ok && G === g) applyHint(); }); };
       el.querySelector('[data-pay]').onclick = function () { close(); if (spend(EC.costs.hint)) applyHint(); };
       el.querySelector('[data-x]').onclick = close;
     });
@@ -744,7 +798,7 @@ SunplopStore.whenReady(function () {
     var h = '<h2>' + T('help_title') + '</h2>' +
       '<div class="help-step" style="flex-direction:column;align-items:flex-start"><div class="ill">' + illGrid(6, ['', 's', '', '', 's', '']) + '</div><div class="t">' + T('help_1') + '</div></div>' +
       '<div class="help-step"><div class="ill">' + illGrid(3, ['s', '', '', '', 2, '', '', '', 's']) + '</div><div class="t">' + T('help_2') + '</div></div>' +
-      '<div class="help-step"><div class="ill ill-cycle">' + illGrid(1, ['']) + '→' + illGrid(1, ['s']) + '→<i style="width:8px;height:8px;border-radius:50%;background:#CDBFAE;display:inline-block;margin:0 6px"></i>→' + illGrid(1, ['']) + '</div><div class="t">' + T('help_3') + '</div></div>' +
+      '<div class="help-step"><div class="ill ill-cycle">' + illGrid(1, ['']) + '→' + illGrid(1, ['s']) + '→<i style="width:8px;height:8px;border-radius:50%;background:#7E6E60;display:inline-block;margin:0 6px"></i>→' + illGrid(1, ['']) + '</div><div class="t">' + T('help_3') + '</div></div>' +
       (first ? '<p class="notice">' + T('first_notice', { terms: linkBtn('terms'), privacy: linkBtn('privacy') }) + '</p>' : '') +
       '<div class="actions"><button class="btn block" data-go>' + T('help_go') + '</button></div>';
     modal(h, function (el, close) {
@@ -752,6 +806,7 @@ SunplopStore.whenReady(function () {
         close(); db.settings.seenHelp = true;
         if (!db.welcomed) { db.welcomed = true; db.wallet += EC.welcomeGift; toast(T('welcome_gift', { n: EC.welcomeGift })); snd('coins'); }
         save(); updateChips(true);
+        if (first && RefUI) RefUI.maybeFirstLaunch();   // optional, skippable "Have a friend's code?"
       };
     }, { sticky: !!first });
   }
@@ -763,7 +818,7 @@ SunplopStore.whenReady(function () {
     };
     modal('<h2>' + T('settings') + '</h2><div class="set-row"><span>🌐 ' + T('language') + '</span><select id="lang">' + opts + '</select></div>' +
       row('snd', '🔊', 'sound', st.sound, st.sfxVol) + row('mus', '🎵', 'music', st.music, st.musicVol) +
-      reminderRows() + privacyRows() + (MOCK ? '<div class="region">' + T('region', { r: COUNTRY }) + '</div>' : ''), function (el, close) {
+      reminderRows() + (RefUI ? RefUI.settingsRows() : '') + '<div class="set-list"><button class="set-link" data-set="stats"><span>📊 ' + T('stats') + '</span><span class="chev">›</span></button></div>' + privacyRows() + (MOCK ? '<div class="region">' + T('region', { r: COUNTRY }) + '</div>' : ''), function (el, close) {
       el.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () { settingsAction(b.dataset.set, close); }; });
       var apply = function () { save(); Snd.configure(db.settings); };
       el.querySelector('#lang').onchange = function (e) { db.settings.lang = e.target.value; I18N.setLang(e.target.value); save(); close(); render(); syncReminders(); };
@@ -846,17 +901,18 @@ SunplopStore.whenReady(function () {
   }
 
   // ---------- legal / privacy (B1, B2, B4) ----------
-  function policyFile(kind) {
-    if (kind === 'terms') return 'terms.html';   // Terms exist in English only for now (B14)
-    return I18N.lang === 'en' ? 'privacy.html' : 'privacy-' + I18N.lang + '.html';
+  function policyFile(kind, hosted) {
+    // Terms exist in English only for now (B14). Hosted jonidge.com pages are slashless; bundled copies stay .html.
+    var name = (kind === 'terms' || kind === 'support') ? kind : (I18N.lang === 'en' ? 'privacy' : 'privacy-' + I18N.lang);
+    return hosted ? name : name + '.html';
   }
   function openPolicy(kind) {
     var base = SUNPLOP_CONFIG.policyBase;
-    if (base) return Platform.openUrl(base.replace(/\/?$/, '/') + policyFile(kind));
+    if (base) return Platform.openUrl(base.replace(/\/?$/, '/') + policyFile(kind, true));
     modal('<div class="policy-head"><b>' + T(kind) + '</b><button class="btn ghost sm" data-x>' + T('close') + '</button></div>' +
-      '<iframe class="policy-frame" src="legal/' + policyFile(kind) + '" title="' + T(kind) + '"></iframe>', function (el, close) {
+      '<iframe class="policy-frame" src="legal/' + policyFile(kind, false) + '" title="' + T(kind) + '"></iframe>', function (el, close) {
       el.querySelector('[data-x]').onclick = close;
-    }, { cls: 'policy' });
+    }, { cls: 'policy', noX: true });
   }
   function supportMail() {
     var C = SUNPLOP_CONFIG, body = 'App version ' + C.version + ', platform ' + Platform.os + (IAP.appUserId ? ', ' + T('support_id') + ' ' + IAP.appUserId : '') + '\n\n';
@@ -887,13 +943,31 @@ SunplopStore.whenReady(function () {
     if (Ads.privacyRequired && (COUNTRY === 'US' || /^US/.test(IAP.storefront || ''))) rows.push(['dns', '🚫']);
     rows.push(['restore', '♻️']);
     if (IAP.needsWithdrawalWaiver(COUNTRY)) rows.push(['withdraw', '↩️']);
-    rows.push(['delete_data', '🗑️'], ['contact', '✉️'], ['about', 'ℹ️']);
+    rows.push(['delete_data', '🗑️'], ['support', '❓'], ['contact', '✉️'], ['about', 'ℹ️']);
     return '<div class="section-t">' + T('privacy_ads') + '</div><div class="set-list">' + rows.map(function (r) {
       return '<button class="set-link" data-set="' + r[0] + '"><span>' + r[1] + ' ' + T(r[0]) + '</span><span class="chev">›</span></button>';
     }).join('') + '</div>';
   }
+  // ---------- stats ----------
+  // Derived from the save itself (works for existing players too): played = daily puzzles started + levels started or
+  // finished; solved = daily puzzles solved + levels solved (skipped levels don't count).
+  function playerStats() {
+    var dk = Object.keys(db.daily), lk = Object.keys(db.levels), pk = Object.keys(db.progress).filter(function (k) { return /^level:/.test(k) && !db.levels[k.slice(6)]; });
+    var dSolved = dk.filter(function (k) { return db.daily[k].solved; }).length, lSolved = lk.filter(function (k) { return db.levels[k].stars > 0; }).length;
+    var cur = currentStreak();
+    return { played: dk.length + lk.length + pk.length, solved: dSolved + lSolved, dailySolved: dSolved, levelsSolved: lSolved,
+      streak: cur, bestStreak: Math.max(db.best || 0, cur), threeStars: lk.filter(function (k) { return db.levels[k].stars === 3; }).length, stars: totalStars() };
+  }
+  function openStats() {
+    var s = playerStats(), cell = function (v, k) { return '<div class="stat"><b>' + v + '</b><span>' + T(k) + '</span></div>'; };
+    modal('<h2>📊 ' + T('stats') + '</h2><div class="stats-grid" data-stats>' + cell(s.played, 'stats_played') + cell(s.solved, 'stats_solved') + cell(s.streak, 'stats_streak') +
+      cell(s.bestStreak, 'stats_best_streak') + cell(s.threeStars, 'stats_three_star') + cell(s.dailySolved, 'stats_daily') + '</div>' +
+      '<div class="actions"><button class="btn ghost block" data-x>' + T('close') + '</button></div>', function (el, close) { el.querySelector('[data-x]').onclick = close; });
+  }
   function settingsAction(k, close) {
-    if (k === 'privacy' || k === 'terms') return openPolicy(k);
+    if (RefUI && RefUI.settingsAction(k)) return;
+    if (k === 'stats') return openStats();
+    if (k === 'privacy' || k === 'terms' || k === 'support') return openPolicy(k);
     if (k === 'manage_privacy' || k === 'dns') { close(); return Ads.showPrivacyOptions(); }
     if (k === 'restore') return restorePurchases();
     if (k === 'withdraw') return openWithdraw();
@@ -914,11 +988,13 @@ SunplopStore.whenReady(function () {
   }
 
   // ---------- events ----------
+  var downCell = null;   // cell under the last pointerdown: a tap that shrinks the cell (:active) and ends in the gap still counts
   document.addEventListener('click', function (e) {
     var t = e.target, pl = t.closest('[data-policy]');
     if (pl) { e.preventDefault(); return openPolicy(pl.dataset.policy); }
     if (t.closest('#modal-root')) return;
-    var cell = t.closest('#board .cell'); if (cell && G) return tapCell(+cell.dataset.i);
+    var cell = t.closest('#board .cell') || (t.closest('#board') && downCell); downCell = null;
+    if (cell && G) return tapCell(+cell.dataset.i);
     var el;
     if ((el = t.closest('[data-tab]'))) return go(el.dataset.tab);
     if ((el = t.closest('[data-ch]'))) { var ch = +el.dataset.ch; if (E.chapterStart(ch) <= currentLevel()) { openCh = openCh === ch ? -1 : ch; renderLevels(); } return; }
@@ -932,9 +1008,15 @@ SunplopStore.whenReady(function () {
       if (a === 'back') return leaveToMap();
       if (a === 'undo') return undo(); if (a === 'clear') return clearBoard(); if (a === 'hint') return askHint(); if (a === 'skip') return askSkip();
       if (a === 'joker') return openJoker();
+      if (a === 'stats') return openStats();
     }
   });
-  document.addEventListener('contextmenu', function (e) { var cell = e.target.closest('#board .cell'); if (cell && G && !G.solved && !G.p.types[+cell.dataset.i]) { e.preventDefault(); snd('tap_dot'); setCell(+cell.dataset.i, G.board[+cell.dataset.i] === 2 ? 0 : 2); } });
+  document.addEventListener('contextmenu', function (e) {
+    var cell = e.target.closest('#board .cell'); if (!(cell && G && !G.solved && !G.p.types[+cell.dataset.i])) return;
+    e.preventDefault(); var i = +cell.dataset.i;
+    if (isHinted(i)) return toast(T('hint_locked'));
+    snd('tap_dot'); setCell(i, G.board[i] === 2 ? 0 : 2);
+  });
   $('#chip-coins').onclick = function () { go('shop'); };
   $('#chip-streak').onclick = function () { go('today'); };
   $('#logo').onclick = function () { go('today'); };
@@ -942,30 +1024,36 @@ SunplopStore.whenReady(function () {
   $('#btn-settings').innerHTML = ICON.gear; $('#btn-settings').onclick = openSettings;
   // first gesture unlocks WebAudio (autoplay rules) and starts music if it is on; soft click on general UI buttons
   document.addEventListener('pointerdown', function (e) {
+    downCell = e.target.closest && e.target.closest('#board .cell');
     Snd.unlock();
     var b = e.target.closest('button, .lvl, [data-tab], [data-ch], select');
     if (b && !b.closest('#board') && !b.matches('[data-act="undo"], [data-act="clear"], [data-act="hint"], #snd')) snd('ui_click');
   }, true);
-  document.addEventListener('visibilitychange', function () { Snd.setHidden(document.hidden); if (!G || G.solved) return; if (document.hidden) pauseClock(); else G.start = performance.now(); });
+  document.addEventListener('visibilitychange', function () { Snd.setHidden(document.hidden); syncClock(); if (document.hidden) persist(); });
+  // Escape closes the top closable popup (same rule as Back: sticky popups need their own button)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    var top = topModal(); if (top && !top.dataset.sticky && top._close) { e.preventDefault(); top._close(); }
+  });
   window.addEventListener('pagehide', function () { if (!deleting) persist(); });
 
   // test hooks (automated tests / screenshots only)
   window.__sunplop = { audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
     solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { G.board[i] = cnt >= left ? 1 : 0; cnt++; } else G.board[i] = 2; } paintBoard(); persist(); },
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
-    setElapsed: function (s) { G.elapsed = s; G.start = performance.now(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
+    setElapsed: function (s) { G.elapsed = s; G.start = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
 
   // Midnight rollover: a new local day refreshes Today (new daily, streak/Joker state) unless a puzzle is open.
   var shownDay = todayKey();
-  function checkDay() { var k = todayKey(); if (k === shownDay) return; shownDay = k; syncReminders(); if (!G && !document.querySelector('#modal-root > .backdrop')) { render(); if (brokenStreak()) openJoker(); } }
+  function checkDay() { var k = todayKey(); if (k === shownDay) return; shownDay = k; syncReminders(); if (RefUI) RefUI.recordDayOpen(k); if (!G && !document.querySelector('#modal-root > .backdrop')) { render(); if (brokenStreak()) openJoker(); } }
   setInterval(checkDay, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
 
   try { history.replaceState({ sunplopRoot: 1 }, ''); } catch (e) {} armBack();
   if (Platform.native && Platform.N.App) {
     Platform.N.App.addListener('backButton', function () { if (!handleBack()) Platform.N.App.exitApp(); });   // Android back: same rules as the browser Back
-    Platform.N.App.addListener('pause', function () { persist(); });
-    Platform.N.App.addListener('resume', function () { checkDay(); syncReminders(); });   // re-plan: solved today? new day? streak?
+    Platform.N.App.addListener('pause', function () { appPaused = true; syncClock(); persist(); });   // the puzzle clock stops in the background
+    Platform.N.App.addListener('resume', function () { appPaused = false; syncClock(); checkDay(); syncReminders(); });   // re-plan: solved today? new day? streak?
   }
   R.onTap(openTodayFromReminder);
   Platform.Age.check().then(function () { syncReminders(); });   // also on every launch (age flag decides the wording)
@@ -973,6 +1061,16 @@ SunplopStore.whenReady(function () {
   // store + ads start in the background; the game is playable right away (consent pending = no ads yet)
   IAP.init(Economy.PRODUCTS).then(function () { if (tab === 'shop' && !G && !document.querySelector('#modal-root > .backdrop')) render(); });
   Ads.start().then(function () { updateChips(); });
+  if (RefUI) {
+    RefUI.start({ modal: modal, toast: toast, share: copy, celebrate: confetti, isChild: function () { return Platform.Age.flag === 'child'; },
+      grant: function (n) { addCoins(n); snd('coins'); },
+      copyText: function (text) {
+        var done = function () { toast(I18N.lang && RefUI.STRINGS[I18N.lang] ? RefUI.STRINGS[I18N.lang].copied : 'Copied'); };
+        var fb = function () { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done(); };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fb); else fb();
+      } });
+    RefUI.recordDayOpen(todayKey());
+  }
   render();
   if (!db.settings.seenHelp) openHelp(true);
   else if (brokenStreak() && !G) setTimeout(openJoker, 400);

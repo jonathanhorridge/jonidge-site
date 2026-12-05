@@ -1,16 +1,16 @@
-/* Build/runtime configuration. The iOS RevenueCat public SDK key is live; the Android key stays a placeholder until
- * that app is added. AdMob uses the real app/unit IDs; official Google TEST units are substituted automatically
+/* Build/runtime configuration. The iOS and Android RevenueCat public SDK keys are live.
+ * AdMob uses the real app/unit IDs; official Google TEST units are substituted automatically
  * in web and native debug builds so we never request live ads while testing. */
 (function (root) {
   'use strict';
   var TEST_UNITS = { android: {}, ios: {} };
   root.SUNPLOP_CONFIG = {
-    version: '1.0.0',                              // keep in sync with android versionName / iOS MARKETING_VERSION
+    version: '1.0.1',                              // keep in sync with android versionName / iOS MARKETING_VERSION
     brand: 'Sunplop',
     copyrightYear: 2026,
     supportEmail: 'jonidge@yahoo.com',
-    // Hosted policy pages (legal/site/public). null = show the copies bundled in www/legal/ (work offline).
-    policyBase: 'https://jonathanhorridge.github.io/sunplop/',
+    // Hosted policy pages on jonidge.com. Bundled copies in www/legal/ are used when policyBase is null (offline).
+    policyBase: 'https://jonidge.com/sunplop/',
     purchases: {
       // 'auto': RevenueCat when this platform has a real public key. If the key is still a placeholder: simulated
       // test mode in web / native debug only; native release shows the shop as unavailable (never free grants).
@@ -29,6 +29,22 @@
       maxAdContentRating: 'General',
       consentDebugGeography: null,                 // 'EEA' or 'US' to test the UMP forms (debug builds only), null = real location
       testDeviceIds: []
+    },
+    // Invite a friend (shared Jonidge spec /workspace/referrals/SPEC.md). OFF: no UI, nothing stored, no network.
+    // Turn on only after Jonathan has created the free Firebase Spark project (no card, no Blaze) and the Firestore rules
+    // are published, the invite pages are live on jonidge.com, and the store privacy labels / Data safety are updated.
+    // With enabled: true and firebase: null the feature runs local-only (code shown, everything queued, no network).
+    referrals: {
+      enabled: false,
+      firebase: null,                              // Firebase web config (apiKey, projectId, appId) from jonidge-referrals; not a secret
+      gameId: 'sunplop', slug: 'sunplop', linkBase: 'https://jonidge.com/i/',
+      packageName: 'com.sunplop.game', iosAppStoreId: '6837958710', currencyName: 'Rays',
+      rewardA: 50,                                 // Rays to the inviter when the friend qualifies (= welcome gift)
+      rewardB: 150,                                // Rays to the inviter at the bonus milestone (= one Streak Joker)
+      cap: 10,                                     // friends who can earn the inviter rewards
+      qualifyUnits: 3, qualifyDays: 2,             // qualify: 3 solved dailies / levels, or a 2nd local calendar day
+      bonusUnits: 10, bonusDays: 3,                // bonus: 10 play units, or 3 distinct days
+      maxAttemptsPerDay: 8
     }
   };
 })(typeof self !== 'undefined' ? self : this);

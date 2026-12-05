@@ -270,13 +270,14 @@
     withdraw_body: 'Rays, the Starter offer and No ads are delivered immediately. If you agreed to that, the 14-day right of withdrawal no longer applies. To withdraw from a purchase that was not delivered yet, or to ask for a refund: Apple: reportaproblem.apple.com · Google Play: the refund page in your Play account · or email us with your order ID.',
     delete_data: 'Delete game data', delete_body: 'This erases your progress, Rays, Jokers and settings on this device. It cannot be undone. Store purchases like No ads can be restored afterwards.',
     delete_confirm: 'Delete everything', deleted: 'Game data deleted',
-    contact: 'Contact support', about: 'About & licences', version: 'Version {v}', close: 'Close',
+    support: 'Help & support', contact: 'Contact support', about: 'About & licences', version: 'Version {v}', close: 'Close',
     about_licences: 'Open-source licences: Capacitor (MIT), RevenueCat Purchases SDK (MIT), capacitor-community AdMob plugin (MIT). Google Mobile Ads SDK and User Messaging Platform: Google terms. Sounds and music made with ElevenLabs.',
     first_notice: 'By playing you agree to the {terms}. See how we handle data in the {privacy}.',
     waiver_title: 'Before you buy', waiver_text: 'I want the item delivered immediately and understand that I lose my 14-day right of withdrawal once it is delivered.',
     buy: 'Buy', unavailable: 'Not available', store_unavailable: 'The store is not available right now.',
     purchase_pending: 'Payment pending. Your item arrives as soon as the payment is complete.', purchase_failed: 'The purchase did not go through. You were not charged.',
-    already_owned: 'You already own this. Tap Restore purchases in Settings.', ad_unavailable: 'No video available right now. Please try again later.',
+    already_owned: 'You already own this. Tap Restore purchases in Settings.', ad_unavailable: 'No video available right now. Please try again later.', ad_loading: 'Loading…',
+    ad_wait_att: 'Reward videos are available after you finish your first campaign level and answer the iOS tracking question. You can say no — the game stays the same.',
     att_title: 'About ads', att_body: 'Sunplop is free thanks to ads. On the next screen iOS asks whether apps may use your device’s advertising identifier. You can say no: the game and its rewards stay exactly the same.', att_continue: 'Continue',
     approx: '≈ {v}', support_id: 'Support ID', refunded: 'A refunded purchase was removed.'
   });
@@ -291,13 +292,14 @@
     withdraw_body: 'Strahlen, das Startangebot und „Keine Werbung“ werden sofort geliefert. Wenn du dem zugestimmt hast, gilt das 14-tägige Widerrufsrecht nicht mehr. Für einen Widerruf eines noch nicht gelieferten Kaufs oder eine Erstattung: Apple: reportaproblem.apple.com · Google Play: Erstattungsseite in deinem Play-Konto · oder schreib uns mit deiner Bestellnummer.',
     delete_data: 'Spieldaten löschen', delete_body: 'Das löscht deinen Fortschritt, deine Strahlen, Joker und Einstellungen auf diesem Gerät. Das kann nicht rückgängig gemacht werden. Store-Käufe wie „Keine Werbung“ lassen sich danach wiederherstellen.',
     delete_confirm: 'Alles löschen', deleted: 'Spieldaten gelöscht',
-    contact: 'Support kontaktieren', about: 'Info & Lizenzen', version: 'Version {v}', close: 'Schließen',
+    support: 'Hilfe & Support', contact: 'Support kontaktieren', about: 'Info & Lizenzen', version: 'Version {v}', close: 'Schließen',
     about_licences: 'Open-Source-Lizenzen: Capacitor (MIT), RevenueCat Purchases SDK (MIT), capacitor-community AdMob-Plugin (MIT). Google Mobile Ads SDK und User Messaging Platform: Google-Bedingungen. Sounds und Musik mit ElevenLabs erstellt.',
     first_notice: 'Mit dem Spielen stimmst du den {terms} zu. Wie wir mit Daten umgehen, steht in der {privacy}.',
     waiver_title: 'Vor dem Kauf', waiver_text: 'Ich möchte, dass der Artikel sofort geliefert wird, und weiß, dass ich mein 14-tägiges Widerrufsrecht mit der Lieferung verliere.',
     buy: 'Kaufen', unavailable: 'Nicht verfügbar', store_unavailable: 'Der Store ist gerade nicht verfügbar.',
     purchase_pending: 'Zahlung ausstehend. Dein Artikel kommt, sobald die Zahlung abgeschlossen ist.', purchase_failed: 'Der Kauf hat nicht geklappt. Es wurde nichts abgebucht.',
-    already_owned: 'Das besitzt du schon. Tippe in den Einstellungen auf „Käufe wiederherstellen“.', ad_unavailable: 'Gerade ist kein Video verfügbar. Bitte später erneut versuchen.',
+    already_owned: 'Das besitzt du schon. Tippe in den Einstellungen auf „Käufe wiederherstellen“.', ad_unavailable: 'Gerade ist kein Video verfügbar. Bitte später erneut versuchen.', ad_loading: 'Wird geladen…',
+    ad_wait_att: 'Belohnungsvideos sind verfügbar, nachdem du dein erstes Kampagnen-Level beendet und die iOS-Tracking-Frage beantwortet hast. Du kannst ablehnen — das Spiel bleibt gleich.',
     att_title: 'Zur Werbung', att_body: 'Sunplop ist dank Werbung kostenlos. Auf dem nächsten Bildschirm fragt iOS, ob Apps die Werbe-ID deines Geräts nutzen dürfen. Du kannst ablehnen: Spiel und Belohnungen bleiben genau gleich.', att_continue: 'Weiter',
     approx: '≈ {v}', support_id: 'Support-ID', refunded: 'Ein erstatteter Kauf wurde entfernt.'
   });
@@ -312,13 +314,14 @@
     withdraw_body: 'Les Rayons, l’offre de départ et « Sans pub » sont livrés immédiatement. Si tu l’as accepté, le droit de rétractation de 14 jours ne s’applique plus. Pour te rétracter d’un achat pas encore livré ou demander un remboursement : Apple : reportaproblem.apple.com · Google Play : page de remboursement de ton compte Play · ou écris-nous avec ton numéro de commande.',
     delete_data: 'Effacer les données du jeu', delete_body: 'Cela efface ta progression, tes Rayons, Jokers et réglages sur cet appareil. C’est irréversible. Les achats comme « Sans pub » peuvent être restaurés ensuite.',
     delete_confirm: 'Tout effacer', deleted: 'Données du jeu effacées',
-    contact: 'Contacter le support', about: 'À propos et licences', version: 'Version {v}', close: 'Fermer',
+    support: 'Aide et support', contact: 'Contacter le support', about: 'À propos et licences', version: 'Version {v}', close: 'Fermer',
     about_licences: 'Licences open source : Capacitor (MIT), RevenueCat Purchases SDK (MIT), plugin AdMob capacitor-community (MIT). Google Mobile Ads SDK et User Messaging Platform : conditions Google. Sons et musique créés avec ElevenLabs.',
     first_notice: 'En jouant, tu acceptes les {terms}. Découvre comment nous traitons les données dans la {privacy}.',
     waiver_title: 'Avant d’acheter', waiver_text: 'Je veux que l’article soit livré immédiatement et je comprends que je perds mon droit de rétractation de 14 jours une fois livré.',
     buy: 'Acheter', unavailable: 'Indisponible', store_unavailable: 'La boutique n’est pas disponible pour le moment.',
     purchase_pending: 'Paiement en attente. Ton article arrive dès que le paiement est terminé.', purchase_failed: 'L’achat n’a pas abouti. Rien n’a été débité.',
-    already_owned: 'Tu possèdes déjà cet article. Touche « Restaurer les achats » dans les réglages.', ad_unavailable: 'Aucune vidéo disponible pour le moment. Réessaie plus tard.',
+    already_owned: 'Tu possèdes déjà cet article. Touche « Restaurer les achats » dans les réglages.', ad_unavailable: 'Aucune vidéo disponible pour le moment. Réessaie plus tard.', ad_loading: 'Chargement…',
+    ad_wait_att: 'Les vidéos récompensées sont disponibles après le premier niveau de campagne et la question de suivi d’iOS. Tu peux refuser : le jeu reste le même.',
     att_title: 'À propos des pubs', att_body: 'Sunplop est gratuit grâce aux pubs. Sur l’écran suivant, iOS demande si les apps peuvent utiliser l’identifiant publicitaire de ton appareil. Tu peux refuser : le jeu et les récompenses restent identiques.', att_continue: 'Continuer',
     approx: '≈ {v}', support_id: 'ID support', refunded: 'Un achat remboursé a été retiré.'
   });
@@ -333,13 +336,14 @@
     withdraw_body: 'Los Rayos, la oferta inicial y «Sin anuncios» se entregan al instante. Si lo aceptaste, el derecho de desistimiento de 14 días ya no se aplica. Para desistir de una compra aún no entregada o pedir un reembolso: Apple: reportaproblem.apple.com · Google Play: página de reembolsos de tu cuenta de Play · o escríbenos con tu número de pedido.',
     delete_data: 'Borrar datos del juego', delete_body: 'Esto borra tu progreso, Rayos, Comodines y ajustes en este dispositivo. No se puede deshacer. Las compras como «Sin anuncios» se pueden restaurar después.',
     delete_confirm: 'Borrar todo', deleted: 'Datos del juego borrados',
-    contact: 'Contactar con soporte', about: 'Acerca de y licencias', version: 'Versión {v}', close: 'Cerrar',
+    support: 'Ayuda y soporte', contact: 'Contactar con soporte', about: 'Acerca de y licencias', version: 'Versión {v}', close: 'Cerrar',
     about_licences: 'Licencias de código abierto: Capacitor (MIT), RevenueCat Purchases SDK (MIT), plugin AdMob de capacitor-community (MIT). Google Mobile Ads SDK y User Messaging Platform: condiciones de Google. Sonidos y música creados con ElevenLabs.',
     first_notice: 'Al jugar aceptas las {terms}. Consulta cómo tratamos los datos en la {privacy}.',
     waiver_title: 'Antes de comprar', waiver_text: 'Quiero que el artículo se entregue de inmediato y entiendo que pierdo mi derecho de desistimiento de 14 días una vez entregado.',
     buy: 'Comprar', unavailable: 'No disponible', store_unavailable: 'La tienda no está disponible ahora mismo.',
     purchase_pending: 'Pago pendiente. Tu artículo llegará en cuanto se complete el pago.', purchase_failed: 'La compra no se completó. No se te ha cobrado nada.',
-    already_owned: 'Ya tienes esto. Toca «Restaurar compras» en Ajustes.', ad_unavailable: 'No hay vídeos disponibles ahora mismo. Inténtalo más tarde.',
+    already_owned: 'Ya tienes esto. Toca «Restaurar compras» en Ajustes.', ad_unavailable: 'No hay vídeos disponibles ahora mismo. Inténtalo más tarde.', ad_loading: 'Cargando…',
+    ad_wait_att: 'Los vídeos con recompensa están disponibles cuando termines el primer nivel de la campaña y respondas a la pregunta de seguimiento de iOS. Puedes decir que no: el juego no cambia.',
     att_title: 'Sobre los anuncios', att_body: 'Sunplop es gratis gracias a los anuncios. En la siguiente pantalla, iOS pregunta si las apps pueden usar el identificador publicitario de tu dispositivo. Puedes decir que no: el juego y las recompensas siguen igual.', att_continue: 'Continuar',
     approx: '≈ {v}', support_id: 'ID de soporte', refunded: 'Se retiró una compra reembolsada.'
   });
@@ -354,13 +358,14 @@
     withdraw_body: 'Raios, a oferta inicial e “Sem anúncios” são entregues na hora. Se você concordou com isso, o direito de arrependimento de 14 dias não se aplica mais. Para desistir de uma compra ainda não entregue ou pedir reembolso: Apple: reportaproblem.apple.com · Google Play: página de reembolso da sua conta Play · ou escreva para nós com o número do pedido.',
     delete_data: 'Apagar dados do jogo', delete_body: 'Isso apaga seu progresso, Raios, Coringas e configurações neste aparelho. Não dá para desfazer. Compras como “Sem anúncios” podem ser restauradas depois.',
     delete_confirm: 'Apagar tudo', deleted: 'Dados do jogo apagados',
-    contact: 'Falar com o suporte', about: 'Sobre e licenças', version: 'Versão {v}', close: 'Fechar',
+    support: 'Ajuda e suporte', contact: 'Falar com o suporte', about: 'Sobre e licenças', version: 'Versão {v}', close: 'Fechar',
     about_licences: 'Licenças de código aberto: Capacitor (MIT), RevenueCat Purchases SDK (MIT), plugin AdMob do capacitor-community (MIT). Google Mobile Ads SDK e User Messaging Platform: termos do Google. Sons e música criados com ElevenLabs.',
     first_notice: 'Ao jogar, você aceita os {terms}. Veja como tratamos os dados na {privacy}.',
     waiver_title: 'Antes de comprar', waiver_text: 'Quero que o item seja entregue imediatamente e entendo que perco meu direito de arrependimento de 14 dias quando ele for entregue.',
     buy: 'Comprar', unavailable: 'Indisponível', store_unavailable: 'A loja não está disponível agora.',
     purchase_pending: 'Pagamento pendente. Seu item chega assim que o pagamento for concluído.', purchase_failed: 'A compra não foi concluída. Nada foi cobrado.',
-    already_owned: 'Você já tem isso. Toque em “Restaurar compras” nas configurações.', ad_unavailable: 'Nenhum vídeo disponível agora. Tente mais tarde.',
+    already_owned: 'Você já tem isso. Toque em “Restaurar compras” nas configurações.', ad_unavailable: 'Nenhum vídeo disponível agora. Tente mais tarde.', ad_loading: 'Carregando…',
+    ad_wait_att: 'Os vídeos premiados ficam disponíveis depois que você terminar o primeiro nível da campanha e responder à pergunta de rastreamento do iOS. Você pode recusar: o jogo continua o mesmo.',
     att_title: 'Sobre os anúncios', att_body: 'O Sunplop é grátis graças aos anúncios. Na próxima tela, o iOS pergunta se os apps podem usar o identificador de publicidade do seu aparelho. Você pode recusar: o jogo e as recompensas continuam iguais.', att_continue: 'Continuar',
     approx: '≈ {v}', support_id: 'ID de suporte', refunded: 'Uma compra reembolsada foi removida.'
   });
@@ -420,6 +425,33 @@
    'practice_new', 'reward_archive', 'diff_easy', 'diff_medium', 'diff_hard'].forEach(function (k) { Object.keys(S).forEach(function (l) { delete S[l][k]; }); });
 
   var current = 'en';
+  // ---- v1.0.x QA round 1: locked hint cells, daily target, stats ----
+  Object.assign(S.en, {
+    hint_locked: 'Hint cell: locked', daily_target: 'No stars on the Daily Sun · speed bonus: no hints, under {t}',
+    stats: 'Stats', stats_played: 'Played', stats_solved: 'Solved', stats_streak: 'Current streak', stats_best_streak: 'Best streak',
+    stats_three_star: '3-star levels', stats_daily: 'Daily Suns solved'
+  });
+  Object.assign(S.de, {
+    hint_locked: 'Tipp-Feld: gesperrt', daily_target: 'Keine Sterne bei der Tagessonne · Tempobonus: ohne Tipps, unter {t}',
+    stats: 'Statistik', stats_played: 'Gespielt', stats_solved: 'Gelöst', stats_streak: 'Aktuelle Serie', stats_best_streak: 'Beste Serie',
+    stats_three_star: '3-Sterne-Level', stats_daily: 'Tagessonnen gelöst'
+  });
+  Object.assign(S.fr, {
+    hint_locked: 'Case d’indice : verrouillée', daily_target: 'Pas d’étoiles sur le Soleil du jour · bonus vitesse : sans indice, en moins de {t}',
+    stats: 'Statistiques', stats_played: 'Joués', stats_solved: 'Résolus', stats_streak: 'Série actuelle', stats_best_streak: 'Meilleure série',
+    stats_three_star: 'Niveaux 3 étoiles', stats_daily: 'Soleils du jour résolus'
+  });
+  Object.assign(S.es, {
+    hint_locked: 'Casilla de pista: bloqueada', daily_target: 'Sin estrellas en el Sol del día · bonus de velocidad: sin pistas, en menos de {t}',
+    stats: 'Estadísticas', stats_played: 'Jugados', stats_solved: 'Resueltos', stats_streak: 'Racha actual', stats_best_streak: 'Mejor racha',
+    stats_three_star: 'Niveles con 3 estrellas', stats_daily: 'Soles del día resueltos'
+  });
+  Object.assign(S.pt, {
+    hint_locked: 'Casa de dica: bloqueada', daily_target: 'Sem estrelas no Sol do dia · bônus de rapidez: sem dicas, em menos de {t}',
+    stats: 'Estatísticas', stats_played: 'Jogados', stats_solved: 'Resolvidos', stats_streak: 'Sequência atual', stats_best_streak: 'Melhor sequência',
+    stats_three_star: 'Níveis com 3 estrelas', stats_daily: 'Sóis do dia resolvidos'
+  });
+
   function detect() {
     var langs = (typeof navigator !== 'undefined' && (navigator.languages || [navigator.language])) || ['en'];
     for (var i = 0; i < langs.length; i++) {

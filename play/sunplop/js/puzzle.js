@@ -368,6 +368,20 @@
     return { i: pick, v: 1 };
   }
   function isSolvedBoard(p, board) { for (var i = 0; i < p.n * p.n; i++) if ((board[i] === 1) !== (p.solution[i] === 1)) return false; return true; }
+  /** Rule check, independent of the stored solution: k suns in every row and column, no sun on a clue or cloud, and every
+   *  clue sees exactly its number of suns. Every shipped puzzle has exactly one solution (tests/verify-levels.test.js), so this
+   *  equals isSolvedBoard there; the app accepts any board that passes it, so a non-unique puzzle could never block a player. */
+  function isValidSolution(p, board) {
+    var n = p.n, k = p.k || 2, g = geometry(n), rows = new Array(n).fill(0), cols = new Array(n).fill(0), i;
+    for (i = 0; i < n * n; i++) if (board[i] === 1) { if (p.types[i]) return false; rows[Math.floor(i / n)]++; cols[i % n]++; }
+    for (i = 0; i < n; i++) if (rows[i] !== k || cols[i] !== k) return false;
+    for (i = 0; i < n * n; i++) {
+      if (p.types[i] !== 1 && p.types[i] !== 2) continue;
+      var v = 0; (p.types[i] === 2 ? g.nb4[i] : g.nb[i]).forEach(function (j) { if (board[j] === 1) v++; });
+      if (v !== p.vals[i]) return false;
+    }
+    return true;
+  }
 
   // ---------- frozen sets (www/js/levels-data.js) ----------
   var FROZEN = (typeof self !== 'undefined' && self.SUNPLOP_DATA) || null;
@@ -387,7 +401,7 @@
   }
 
   return {
-    getLevel: getLevel, getDaily: getDaily, encode: encode, decode: decode, verifyPuzzle: verifyPuzzle, nextHint: nextHint, isSolvedBoard: isSolvedBoard,
+    getLevel: getLevel, getDaily: getDaily, encode: encode, decode: decode, verifyPuzzle: verifyPuzzle, nextHint: nextHint, isSolvedBoard: isSolvedBoard, isValidSolution: isValidSolution,
     frozenLevelCount: frozenLevelCount, FROZEN: FROZEN, makePuzzle: makePuzzle, generateWith: generateWith, rngFrom2: rngFrom,
     generateDaily: generateDaily, generateLevel: generateLevel, levelConfig: levelConfig, chapterOf: chapterOf, chapterInfo: chapterInfo,
     logicSolve: logicSolve, countSolutions: countSolutions, geometry: geometry, rngFrom: rngFrom,

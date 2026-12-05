@@ -20,9 +20,10 @@
     adsEnabled: false,
     iapEnabled: false,
     useTestIds: true,
-    /* Invite-a-friend (SPEC.md). Off until Jonathan's Firebase project exists. */
+    /* Invite-a-friend (SPEC.md). Keep off until there is a go-ahead to turn it on.
+     * Web config lives in www/js/firebase-config.js (not a secret). Tests never hit the live project. */
     referralsEnabled: false,
-    firebase: null  // { apiKey, projectId, appId } when the Spark project is ready
+    firebase: null
   };
 
   /* Google's official sample / test IDs — safe to ship in a debug build. */
@@ -56,7 +57,7 @@
     testIds: TEST_IDS,
     prodIds: PROD_IDS,
     revenueCat: REVENUECAT,
-    interstitial: { firstAfterLevel: 3, everyNthLevelEnd: 2, minSecondsBetween: 120 },
+    interstitial: { firstAfterLevel: 4, minLevelIndex: 3, everyNthLevelEnd: 2, minSecondsBetween: 120 },
     rewardedLimits: {
       daily_pearls: { perDay: 5, cooldownSec: 60, amount: 10 },
       free_flies: { perDay: 5, cooldownSec: 60, amount: 40 }
@@ -236,9 +237,10 @@
       if (Ads.removed) return Promise.resolve(false);
       return adsLive() ? showNativeInterstitial(placement) : stubInterstitial(placement);
     },
-    shouldShowInterstitial: function (stats, nowSec) {
+    shouldShowInterstitial: function (stats, nowSec, levelIndex) {
       var c = CONFIG.interstitial;
       if (Ads.removed) return false;
+      if (levelIndex != null && levelIndex < (c.minLevelIndex != null ? c.minLevelIndex : 3)) return false;
       if ((stats.levelEnds || 0) < c.firstAfterLevel) return false;
       if ((stats.levelEnds || 0) % c.everyNthLevelEnd !== 0) return false;
       return nowSec - (stats.lastInterstitial || 0) >= c.minSecondsBetween;

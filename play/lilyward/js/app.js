@@ -22,6 +22,11 @@
     gift: '<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2" fill="#FF5FA2"/><rect x="3" y="7" width="18" height="4" rx="1.5" fill="#FF8FC8"/><rect x="11" y="7" width="2" height="13" fill="#FFE14D"/><path d="M12 7c-2-4-6-3-5 0zM12 7c2-4 6-3 5 0z" fill="#FFE14D"/></svg>'
   };
   function ic(n, cls) { return '<span class="ic ' + (cls || '') + '">' + ICON[n] + '</span>'; }
+  function versionLabel() {
+    var v = window.LILYWARD_VERSION || '1.0.1', b = window.LILYWARD_BUILD;
+    return b ? 'Lilyward ' + v + ' \u00B7 ' + b : 'Lilyward ' + v;
+  }
+
 
   // ---------- save ----------
   var defaults = { v: 1, ads: {}, stars: [], flies: 0, pearls: 0, up: { coins: 0, lives: 0, power: 0, chorus: 0 }, hats: { none: 1 }, hat: 'none', removeAds: false, starter: false, muted: false, stats: { levelEnds: 0, lastInterstitial: 0, plays: 0 }, daily: '', tut: false, seen: {} };
@@ -40,7 +45,7 @@
   var Ref = window.ReferralsModule && window.ReferralsModule.create({
     cfg: {
       referralsEnabled: flags.referralsEnabled === true,
-      firebase: flags.firebase || null,
+      firebase: flags.firebase || (typeof window !== 'undefined' && window.LILYWARD_FIREBASE_CONFIG) || null,
       gameId: 'lilyward', slug: 'lilyward', name: 'Lilyward',
       packageName: 'com.jonidge.lilyward', currencyName: 'pearls', playUnitName: 'finished level',
       rewardA: 20, rewardB: 60
@@ -98,8 +103,8 @@
       (stt.redeemed ? '' : '<button class="btn blue" data-a="have">Have a friend\u2019s code?</button>') +
       '<p class="invite-prog">' + (capped ? cap + ' of ' + cap + ' invites used' : n + ' of ' + cap + ' invites used') + '</p>' +
       '<ol class="invite-how"><li>Your friend opens Lilyward and enters your code (or uses your link).</li>' +
-      '<li>When they have finished a few levels, you earn 20 pearls.</li>' +
-      '<li>If they keep playing, you earn 60 more pearls. Up to 10 friends.</li></ol>' +
+      '<li>When they have finished at least one level, and either a few levels or come back another day, you earn 20 pearls.</li>' +
+      '<li>If they keep playing (more levels, or three different days), you earn 60 more pearls. Up to 10 friends.</li></ol>' +
       '<p class="invite-note">' + (stt.queued ? 'We\u2019ll add your invite reward when you\u2019re back online.' : 'You never need to invite anyone, or enter a code, to play.') + '</p>' +
       '<button class="btn blue" data-a="close">Close</button>');
     m.onclick = function (ev) {
@@ -143,7 +148,7 @@
   var G = null, speed = 1, sel = null, paused = false, lastT = 0, acc = 0;
   function meta() { return save.up; }
   function startLevel(i) {
-    G = E.create(i, meta()); R.reset(); sel = null; speed = 1; paused = false; acc = 0;
+    G = E.create(i, meta()); G.winHandled = false; R.reset(); sel = null; speed = 1; paused = false; acc = 0;
     save.stats.plays++; persist();
     closeModal(); show('game'); closeSheet(); updateHud(true);
     var L = D.LEVELS[i], news = [];
@@ -161,6 +166,12 @@
     clearTimeout(coachT); if (ms) coachT = setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.hidden = true; }, 300); }, ms);
   }
   function hideCoach() { clearTimeout(coachT); var el = $('#coach'); el.classList.add('out'); el.hidden = true; }
+  document.addEventListener('pointerdown', function (ev) {
+    var el = $('#coach');
+    if (!el || el.hidden) return;
+    if (ev.target && ev.target.closest && ev.target.closest('#modal-root, #ad')) return;
+    hideCoach();
+  }, true);
 
   function frame(t) {
     requestAnimationFrame(frame);
@@ -192,7 +203,7 @@
     if (force) hudCache = {};
     setText('#h-lives', String(G.lives)); setText('#h-coins', String(G.coins));
     setText('#h-wave', 'Wave ' + Math.max(1, G.wave) + '/' + G.waves.length);
-    setText('#h-speed', speed + '\u00D7');
+    setText('#h-speed', speed + 'x');
     var ch = $('#chorus'), pct = Math.round(G.chorus * 100);
     if (hudCache.ch !== pct) {
       hudCache.ch = pct; ch.style.setProperty('--p', pct + '%'); ch.classList.toggle('ready', G.chorus >= 1);
@@ -209,7 +220,7 @@
 
   // ---------- input ----------
   cv.addEventListener('pointerdown', function (ev) {
-    if (!G || screen !== 'game' || modalOpen) return;
+    if (!G || screen !== 'game' || modalOpen || adShowing()) return;
     Sfx.unlock();
     var p = R.toTile(ev.clientX, ev.clientY);
     var pi = -1, bd = 0.5 * 0.5;
@@ -269,6 +280,7 @@
     $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });
   }
   $('#sheet').addEventListener('click', function (ev) {
+    if (adShowing()) return;
     var b = ev.target.closest('button'); if (!b || !G) return;
     if (b.dataset.act === 'close') return closeSheet();
     if (b.dataset.build) {
@@ -289,18 +301,20 @@
   });
 
   $('#send').addEventListener('click', function () {
+    if (adShowing()) return;
     Sfx.unlock();
     if (E.sendWave(G)) {
       if (tutStep === 'start') { tutStep = null; hideCoach(); }
       else if (tutStep !== 'place') hideCoach();
     }
   });
-  $('#chorus').addEventListener('click', function () { if (E.chorus(G)) { coach('<b>CROAK!</b> The whole pond sings!', 1500); } else toast('Chorus charges as you squash bugs'); });
-  $('#h-speed').addEventListener('click', function () { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; updateHud(); });
-  $('#h-pause').addEventListener('click', function () { openPause(); });
+  $('#chorus').addEventListener('click', function () { if (adShowing()) return; if (E.chorus(G)) { coach('<b>CROAK!</b> The whole pond sings!', 1500); } else toast('Chorus charges as you squash bugs'); });
+  $('#h-speed').addEventListener('click', function () { if (adShowing()) return; speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; updateHud(); });
+  $('#h-pause').addEventListener('click', function () { if (adShowing()) return; openPause(); });
 
   // ---------- modals ----------
-  var modalOpen = false;
+  var modalOpen = false, adOpen = false;
+  function adShowing() { return adOpen || ($('#ad') && !$('#ad').hidden); }
   function modal(html, cls) {
     modalOpen = true; var m = $('#modal'); m.className = 'modal ' + (cls || ''); m.innerHTML = '<div class="panel">' + html + '</div>'; $('#modal-root').hidden = false;
     return m;
@@ -308,7 +322,7 @@
   function closeModal() { modalOpen = false; $('#modal-root').hidden = true; $('#modal').innerHTML = ''; }
   function openPause() {
     paused = true;
-    var m = modal('<h2>Paused</h2><button class="btn green big" data-a="resume">' + ic('play') + 'Resume</button><button class="btn blue" data-a="restart">Restart level</button><button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button><button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button><button class="btn red" data-a="quit">Quit to map</button>' + legalLinks());
+    var m = modal('<h2>Paused</h2><button class="btn green big" data-a="resume">' + ic('play') + 'Resume</button><button class="btn blue" data-a="restart">Restart level</button><button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button><button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button><button class="btn red" data-a="quit">Quit to map</button>' + legalLinks() + '<p class="build-ver" id="build-ver">' + versionLabel() + '</p>');
     m.onclick = function (ev) {
       var a = ev.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
       if (a === 'resume') { closeModal(); paused = false; }
@@ -319,13 +333,7 @@
     };
   }
   function fliesFor(level, stars, first) { var b = 20 + 8 * level + stars * 6; if (first) return Math.max(30, b); return Math.ceil(b / 2); }
-  function onWin() {
-    var lv = G.level, prev = save.stars[lv] || 0, stars = G.stars, first = prev === 0, flies = fliesFor(lv, stars, first), pearls = 0;
-    if (stars === 3 && prev < 3) pearls += 5;
-    if (first && D.LEVELS[lv].boss) pearls += 20;
-    save.stars[lv] = Math.max(prev, stars); save.flies += flies; save.pearls += pearls; save.stats.levelEnds++; persist();
-    recordFinishedLevel();
-    Sfx.play('win'); R.spawnParticles(W / 2, H * 0.35, 80, '#FFE14D', 400, 5, { up: 200, g: 500 });
+  function showVictory(lv, flies, pearls, stars) {
     var st = ''; for (var i = 0; i < 3; i++) st += '<span class="bigstar ' + (i < stars ? 'on' : '') + '" style="animation-delay:' + (0.15 + i * 0.25) + 's">' + (i < stars ? ICON.star : ICON.starOff) + '</span>';
     var last = lv >= D.LEVELS.length - 1;
     var m = modal('<h2 class="win">' + (last ? 'Pond saved!' : 'Victory!') + '</h2><div class="stars">' + st + '</div>' +
@@ -334,11 +342,30 @@
       (last ? '<p class="small">World 1 complete! World 2 \u201cMisty Marsh\u201d coming soon.</p>' : '<button class="btn green big" data-a="next">Next level</button>') +
       '<button class="btn blue" data-a="map">Map</button>', 'win');
     m.onclick = function (ev) {
+      if (adShowing()) return;
       var a = ev.target.closest('[data-a]'); if (!a) return; var k = a.dataset.a;
       if (k === 'double') { a.disabled = true; Ads.showRewarded('double_flies').then(function (ok) { if (ok) { save.flies += flies; persist(); $('#w-flies').textContent = '+' + flies * 2; a.textContent = 'Doubled!'; Sfx.play('coin'); } else a.disabled = false; }); }
       if (k === 'next') afterLevel(function () { startLevel(lv + 1); });
       if (k === 'map') afterLevel(showMap);
     };
+  }
+  function onWin() {
+    if (!G || G.winHandled) return;
+    G.winHandled = true;
+    var lv = G.level, prev = save.stars[lv] || 0, stars = G.stars, first = prev === 0, flies = fliesFor(lv, stars, first), pearls = 0;
+    if (stars === 3 && prev < 3) pearls += 5;
+    if (first && D.LEVELS[lv].boss) pearls += 20;
+    save.stars[lv] = Math.max(prev, stars); save.flies += flies; save.pearls += pearls; save.stats.levelEnds++; persist();
+    recordFinishedLevel();
+    Sfx.play('win'); R.spawnParticles(W / 2, H * 0.35, 80, '#FFE14D', 400, 5, { up: 200, g: 500 });
+    showVictory(lv, flies, pearls, stars);
+    var now = Date.now() / 1000;
+    if (Ads.shouldShowInterstitial(save.stats, now, lv)) {
+      save.stats.lastInterstitial = now; persist();
+      Ads.showInterstitial('level_end').then(function () {
+        if (G && G.status === 'won' && !modalOpen) showVictory(lv, flies, pearls, stars);
+      });
+    }
   }
   function onDead() {
     Sfx.play('lose');
@@ -356,31 +383,33 @@
   }
   function afterLevel(next) {
     closeModal();
-    var now = Date.now() / 1000;
-    if (Ads.shouldShowInterstitial(save.stats, now)) {
-      save.stats.lastInterstitial = now; persist();
-      Ads.showInterstitial('level_end').then(next);
-    } else next();
+    next();
   }
 
   // mock ad / purchase UI (browser + test mode only)
   Ads.setMockUi(function (kind, info) {
     if (kind !== 'purchase') Sfx.duck(true);
     return new Promise(function (resolve) {
-      var root = $('#ad'), fast = window.__FAST_ADS;
+      var root = $('#ad'), fast = window.__FAST_ADS, settled = false;
+      adOpen = true;
+      function finish(v) {
+        if (settled) return;
+        settled = true; adOpen = false; root.hidden = true; root.onclick = null; Sfx.duck(false); resolve(v);
+      }
       if (kind === 'purchase') {
         root.innerHTML = '<div class="adbox"><div class="adtag">TEST MODE \u00B7 no real payment</div><h3>' + info.name + '</h3><p>' + info.desc + '</p><p class="price">' + info.price + '</p><button class="btn green" data-r="1">Buy (simulated)</button><button class="btn blue" data-r="0">Cancel</button></div>';
         root.hidden = false;
-        root.onclick = function (ev) { var b = ev.target.closest('[data-r]'); if (!b) return; root.hidden = true; resolve(b.dataset.r === '1'); };
+        root.onclick = function (ev) { ev.stopPropagation(); var b = ev.target.closest('[data-r]'); if (!b) return; finish(b.dataset.r === '1'); };
         return;
       }
-      var secs = fast ? 0.2 : kind === 'rewarded' ? 3 : 2;
+      var secs = window.__AD_SECS != null ? window.__AD_SECS : (fast ? 0.2 : kind === 'rewarded' ? 3 : 2);
       root.innerHTML = '<div class="adbox fake"><div class="adtag">Test ad \u00B7 ' + (kind === 'rewarded' ? 'reward after video' : 'interstitial') + '</div><div class="adart"><canvas class="ficon big" data-type="tongue"></canvas></div><h3>Your ad here</h3><p>Real ads (AdMob) appear in the store build.</p><div class="adcount" id="adcount">' + Math.ceil(secs) + '</div></div>';
-      root.hidden = false; root.onclick = null;
+      root.hidden = false;
+      root.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
       var c = root.querySelector('canvas'); c.width = 160; c.height = 160; R.drawFrogIcon(c, 'tongue', 'crown');
       var left = secs, iv = setInterval(function () {
         left -= 0.1; var el = $('#adcount'); if (el) el.textContent = Math.max(0, Math.ceil(left));
-        if (left <= 0) { clearInterval(iv); root.hidden = true; Sfx.duck(false); resolve(true); }
+        if (left <= 0) { clearInterval(iv); finish(true); }
       }, fast ? 20 : 100);
     });
   });
@@ -418,13 +447,30 @@
     }
     return html + '</nav>';
   }
+  function openSettings(from) {
+    var src = from || screen;
+    var m = modal('<h2>Settings</h2>' +
+      '<button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button>' +
+      '<button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button>' +
+      legalLinks() +
+      '<p class="build-ver" id="build-ver">' + versionLabel() + '</p>' +
+      '<button class="btn green" data-a="close">Done</button>');
+    m.onclick = function (ev) {
+      var a = ev.target.closest('[data-a]'); if (!a) return;
+      var k = a.dataset.a;
+      if (k === 'sound') { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); a.textContent = save.muted ? 'Sound: off' : 'Sound: on'; }
+      else if (k === 'music') { save.music = save.music === false; Sfx.setMusic(save.music !== false); persist(); a.textContent = save.music === false ? 'Music: off' : 'Music: on'; }
+      else if (k === 'close') { closeModal(); if (src === 'title') showTitle(); else if (src === 'game') updateHud(true); }
+    };
+  }
   function showTitle() {
     var today = new Date().toISOString().slice(0, 10), daily = save.daily !== today;
     $('#scr-title').innerHTML = '<div class="logo"><h1>Lily<span>ward</span></h1><p class="tag">Frog Pond Defense</p></div>' +
       '<div class="menu"><button class="btn green huge" data-go="map">' + ic('play') + 'Play</button>' +
       '<div class="row"><button class="btn blue" data-go="upgrades">Upgrades</button><button class="btn pink" data-go="shop">Shop</button></div>' +
       (daily ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>' : '') +
-      (refOn() ? '<button class="btn blue" data-go="invite">Invite a friend</button>' : '') + '</div>' +
+      (refOn() ? '<button class="btn blue" data-go="invite">Invite a friend</button>' : '') +
+      '<button class="btn blue" data-go="settings">Settings</button></div>' +
       '<div class="foot"><button class="iconbtn" data-go="sound" aria-label="Sound">' + (save.muted ? ICON.mute : ICON.sound) + '</button><button class="iconbtn' + (save.music === false ? ' off' : '') + '" data-go="music" aria-label="Music">' + (save.music === false ? ICON.noteOff : ICON.note) + '</button><span>\u00A9 2026 Jonidge \u00B7 jonidge@yahoo.com</span></div>' +
       legalLinks();
     show('title'); drawIcons('#scr-title');
@@ -515,6 +561,7 @@
   var backTo = 'map';
   document.body.addEventListener('click', function (ev) {
     Sfx.unlock();
+    if (adShowing() && !ev.target.closest('#ad')) return;
     var link = ev.target.closest('[data-url]');
     if (link) { ev.preventDefault(); openExternal(link.getAttribute('data-url')); return; }
     var consent = ev.target.closest('[data-consent]');
@@ -528,6 +575,7 @@
     else if (go === 'upgrades') { backTo = screen; showUpgrades(); }
     else if (go === 'shop') { backTo = screen; showShop(); }
     else if (go === 'invite') openInvite();
+    else if (go === 'settings') openSettings('title');
     else if (go === 'back') { if (backTo === 'title') showTitle(); else showMap(); }
     else if (go === 'sound') { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); showTitle(); }
     else if (go === 'music') { save.music = save.music === false; Sfx.setMusic(save.music); persist(); showTitle(); }

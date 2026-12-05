@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   var D = root.GameData, TAU = Math.PI * 2;
-  var R = { particles: [], texts: [], shake: 0, flash: 0, rings: [], bg: null, bgKey: '', view: { ox: 0, oy: 0, ts: 40 }, t: 0, hat: 'none', imgs: {} };
+  var R = { particles: [], texts: [], shake: 0, flash: 0, flashRgb: '255,70,70', rings: [], bg: null, bgKey: '', view: { ox: 0, oy: 0, ts: 40 }, t: 0, hat: 'none', imgs: {} };
+  function reduceMotion() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
 
   // background paintings (generated original art), loaded once
   ['pond-day', 'pond-dusk', 'pond-night'].forEach(function (k) {
@@ -465,7 +466,11 @@
         case 'hop': R.spawnParticles(px, py, 5, '#8FBFB0', ts * 1.6, ts * 0.05); S.play('pop'); break;
         case 'pinch': R.shake = Math.max(R.shake, 7); R.ring(px, py, e.r * ts, 'rgba(255,160,100,0.9)'); R.spawnParticles(px, py, 14, '#C45A32', ts * 3, ts * 0.08); S.play('stomp'); break;
         case 'screech': R.shake = 16; R.flash = Math.max(R.flash, 0.45); R.ring(px, py, ts * 4, 'rgba(240,220,160,0.9)'); S.play('boss'); break;
-        case 'chorus': R.shake = 18; R.flash = Math.max(R.flash, 0.7); R.ring(v.W / 2, v.H / 2, v.H * 0.85, 'rgba(160,255,120,1)'); R.ring(v.W / 2, v.H / 2, v.H * 0.5, 'rgba(255,255,200,1)'); R.text(v.W / 2, v.H * 0.42, 'CROAK!', '#C8FF7A', true); S.play('croak'); break;
+        case 'chorus':
+          R.flashRgb = '180,255,140'; R.flash = Math.max(R.flash, reduceMotion() ? 0.35 : 0.9);
+          if (!reduceMotion()) { R.shake = 28; R.ring(v.W / 2, v.H / 2, v.H * 0.35, 'rgba(255,255,220,1)'); R.ring(v.W / 2, v.H / 2, v.H * 0.6, 'rgba(160,255,120,1)'); R.ring(v.W / 2, v.H / 2, v.H * 0.95, 'rgba(120,220,90,.9)'); }
+          else { R.ring(v.W / 2, v.H / 2, v.H * 0.6, 'rgba(160,255,120,1)'); }
+          R.text(v.W / 2, v.H * 0.42, 'CROAK!', '#C8FF7A', true); S.play('croak'); break;
         case 'swat': R.spawnParticles(px, py, 6, '#FFFFFF', ts * 2, ts * 0.06); R.ring(px, py, ts * 0.4, '#FFFFFF'); S.play('swat'); break;
         case 'wave': S.play(e.boss ? 'boss' : 'wave'); if (e.bonus) R.text(v.W / 2, v.oy + ts * 2, 'Early bonus +' + e.bonus, '#FFE14D', true); break;
       }
@@ -478,7 +483,7 @@
     var im = R.imgs[themeOf(s) === 'night' ? 'pond-night' : (dusk(s) ? 'pond-dusk' : 'pond-day')];
     if (R.bgKey !== s.level + ':' + v.W + 'x' + v.H + ':' + (im && im.complete ? 1 : 0)) buildBg(s, dpr);
     c.save();
-    if (R.shake > 0) { c.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake); R.shake = Math.max(0, R.shake - dt * 40); }
+    if (R.shake > 0) { if (!reduceMotion()) c.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake); R.shake = Math.max(0, R.shake - dt * 36); }
     c.drawImage(R.bg, 0, 0, v.W, v.H);
     // moving sparkles on water
     c.fillStyle = 'rgba(255,255,255,0.12)';
@@ -542,9 +547,9 @@
     });
     c.restore();
     if (s.chorusStun > 0) { c.fillStyle = 'rgba(170,255,140,' + (s.chorusStun / 2.5 * 0.15) + ')'; c.fillRect(0, 0, v.W, v.H); }
-    if (R.flash > 0) { c.fillStyle = 'rgba(255,70,70,' + R.flash * 0.35 + ')'; c.fillRect(0, 0, v.W, v.H); R.flash = Math.max(0, R.flash - dt * 1.5); }
+    if (R.flash > 0) { c.fillStyle = 'rgba(' + (R.flashRgb || '255,70,70') + ',' + R.flash * 0.4 + ')'; c.fillRect(0, 0, v.W, v.H); R.flash = Math.max(0, R.flash - dt * 1.5); if (R.flash <= 0) R.flashRgb = '255,70,70'; }
   };
-  R.reset = function () { R.particles = []; R.texts = []; R.rings = []; R.shake = 0; R.flash = 0; R.bgKey = ''; };
+  R.reset = function () { R.particles = []; R.texts = []; R.rings = []; R.shake = 0; R.flash = 0; R.flashRgb = '255,70,70'; R.bgKey = ''; };
   R.drawFrogIcon = function (cv, type, hat) {
     var c = cv.getContext('2d'), dpr = cv.width / cv.clientWidth || 2, ts = cv.width / dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, ts, ts);

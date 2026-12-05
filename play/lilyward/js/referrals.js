@@ -30,6 +30,8 @@
     rewardB: 60,
     qualifyUnits: 3, qualifyDays: 2,
     bonusUnits: 10, bonusDays: 3,
+    minPlayUnits: 1,   // published rules: both rewards need playUnits >= 1 (days alone are not enough)
+    minGapMs: 60000,   // 60s between redeem→qualify and qualify→bonus
     cap: 10,
     attemptsPerDay: 8,
     backend: 'auto',   // 'auto' = firebase when config present, else stub
@@ -153,12 +155,39 @@
     return new Proxy(db, { get: function (t, k) { return t[k]; }, set: function (t, k, v) { t[k] = v; try { storage.setItem(key, JSON.stringify(t)); } catch (e) {} return true; } });
   }
 
-  /* ---------------- Firebase backend (only when a config is present) ----------------
-   * Anonymous Auth + Firestore on the Spark plan, no Cloud Functions. Shapes follow SPEC.md.
-   * UNTESTED against a live project: the Firebase project does not exist yet. */
+  /* ---------------- Firebase backend (only when a config is present AND live use is allowed) ----------------
+   * Anonymous Auth + Firestore on the Spark plan, no Cloud Functions. Writes follow the published firestore.rules
+   * (playUnits >= 1 for both rewards; 60s gaps; inbox item shape). Tests / headless / localhost never boot this. */
+  function isTestOrHeadlessEnv() {
+    try {
+      if (typeof process !== 'undefined' && process && process.env) {
+        if (process.env.LILYWARD_ALLOW_LIVE_FIREBASE === '1') return false;
+        return true; // Node (unit tests, screenshot scripts) always stays on the stub
+      }
+    } catch (e) {}
+    try {
+      if (typeof window !== 'undefined') {
+        if (window.__LILYWARD_ALLOW_LIVE_FIREBASE) return false;
+        if (window.__LILYWARD_REFERRALS_STUB || window.__FAST_ADS) return true;
+        if (window.navigator && window.navigator.webdriver) return true;
+        var loc = window.location;
+        if (loc && /^(localhost|127\.0\.0\.1)$/.test(loc.hostname || '')) return true;
+      }
+    } catch (e2) {}
+    return false;
+  }
+  function canUseLiveFirebase(cfg, deps) {
+    if (isTestOrHeadlessEnv() && !(cfg && cfg.allowLiveFirebase === true)) return false;
+    if (deps && (deps.backend || deps.stubDb)) return false;
+    if (cfg && cfg.backend === 'stub') return false;
+    return !!(cfg && (cfg.backend === 'firebase' || cfg.backend === 'auto' || !cfg.backend) && cfg.firebase && cfg.firebase.projectId && cfg.firebase.apiKey);
+  }
   function createFirebaseBackend(cfg, id) {
     var V = '10.14.1', base = 'https://www.gstatic.com/firebasejs/' + V + '/', ready = null, G = cfg.gameId;
     function boot() {
+      if (isTestOrHeadlessEnv() && cfg.allowLiveFirebase !== true) {
+        return Promise.reject(new Error('live Firebase is blocked in tests and headless runs'));
+      }
       if (ready) return ready;
       ready = (function () {
         return Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]).then(function (m) {
@@ -171,37 +200,46 @@
     }
     function d(fb, col, key) { return fb.fs.doc(fb.db, col, G + '_' + key); }
     function now(fb) { return fb.fs.serverTimestamp(); }
+    function itemRef(fb, inviterUid, redId, kind) { return fb.fs.doc(fb.db, 'inboxes', G + '_' + inviterUid, 'items', redId + '_' + kind); }
+    function getMaybe(fb, ref) {
+      return fb.fs.getDoc(ref).then(function (s) { return s.exists() ? s.data() : null; }, function (e) {
+        if (e && (e.code === 'permission-denied' || e.code === 'permission-denied')) return null;
+        throw e;
+      });
+    }
     return {
       kind: 'firebase',
       registerCode: function (code, deviceHash) {
         return boot().then(function (fb) {
-          return fb.fs.runTransaction(fb.db, function (tx) {
-            var cref = d(fb, 'codes', code), pref = d(fb, 'players', fb.uid);
-            return tx.get(cref).then(function (cs) {
-              if (cs.exists() && cs.data().ownerUid !== fb.uid) return { ok: false, reason: 'clash' };
-              if (!cs.exists()) tx.set(cref, { gameId: G, code: code, ownerUid: fb.uid, createdAt: now(fb), successCount: 0, bonusCount: 0 });
-              return tx.get(pref).then(function (ps) {
-                if (!ps.exists()) tx.set(pref, { gameId: G, uid: fb.uid, code: code, deviceHash: deviceHash, createdAt: now(fb), inviteSuccessCount: 0 });
-                return { ok: true };
-              });
+          var b = fb.fs.writeBatch(fb.db);
+          b.set(d(fb, 'devices', deviceHash), { gameId: G, deviceHash: deviceHash, uid: id.uid, redeemedCode: null, createdAt: now(fb) });
+          b.set(d(fb, 'codes', code), { gameId: G, code: code, ownerUid: id.uid, createdAt: now(fb), successCount: 0, bonusCount: 0, lastQualifiedDeviceHash: null, lastBonusedDeviceHash: null });
+          b.set(d(fb, 'players', id.uid), { gameId: G, uid: id.uid, code: code, deviceHash: deviceHash, createdAt: now(fb), inviteSuccessCount: 0, redeemedCode: null });
+          return b.commit().then(function () { return { ok: true }; }, function (e) {
+            return getMaybe(fb, d(fb, 'codes', code)).then(function (c) {
+              if (c && c.ownerUid === id.uid) return { ok: true };
+              if (c) return { ok: false, reason: 'clash' };
+              throw e;
             });
           });
         });
       },
       redeem: function (o) {
         return boot().then(function (fb) {
-          return fb.fs.runTransaction(fb.db, function (tx) {
-            var cref = d(fb, 'codes', o.code), rref = d(fb, 'redemptions', o.deviceHash), dref = d(fb, 'devices', o.deviceHash);
-            return Promise.all([tx.get(cref), tx.get(rref), tx.get(dref)]).then(function (s) {
-              if (!s[0].exists()) return { ok: false, reason: 'invalid' };
-              var owner = s[0].data().ownerUid;
-              if (owner === fb.uid) return { ok: false, reason: 'self' };
-              if (s[1].exists() || s[2].exists()) return { ok: false, reason: 'device-used' };
-              return tx.get(d(fb, 'players', owner)).then(function (ps) {
-                var capped = ps.exists() && ps.data().inviteSuccessCount >= cfg.cap;
-                tx.set(dref, { gameId: G, deviceHash: o.deviceHash, uid: fb.uid, redeemedCode: o.code, createdAt: now(fb) });
-                tx.set(rref, { gameId: G, code: o.code, inviteeUid: fb.uid, inviteeDeviceHash: o.deviceHash, inviterUid: owner, state: 'pending', createdAt: now(fb) });
-                return { ok: true, paid: !capped };
+          return Promise.all([getMaybe(fb, d(fb, 'codes', o.code)), getMaybe(fb, d(fb, 'players', id.uid)), getMaybe(fb, d(fb, 'redemptions', o.deviceHash))]).then(function (rows) {
+            var c = rows[0], me = rows[1], mine = rows[2];
+            if (mine) return { ok: mine.code === o.code, reason: mine.code === o.code ? undefined : 'device-used' };
+            if (!c) return { ok: false, reason: 'invalid' };
+            if (c.ownerUid === id.uid || (me && me.code === o.code)) return { ok: false, reason: 'self' };
+            if ((c.successCount || 0) >= (cfg.cap || 10)) return { ok: false, reason: 'cap', paid: false };
+            var b = fb.fs.writeBatch(fb.db);
+            b.update(d(fb, 'players', id.uid), { redeemedCode: o.code });
+            b.update(d(fb, 'devices', o.deviceHash), { redeemedCode: o.code });
+            b.set(d(fb, 'redemptions', o.deviceHash), { gameId: G, code: o.code, inviteeUid: id.uid, inviteeDeviceHash: o.deviceHash, inviterUid: c.ownerUid, state: 'pending', createdAt: now(fb), qualifiedAt: null, bonusedAt: null, playUnits: 0, dayCount: 0 });
+            return b.commit().then(function () { return { ok: true }; }, function (e) {
+              return getMaybe(fb, d(fb, 'redemptions', o.deviceHash)).then(function (m) {
+                if (m) return { ok: m.code === o.code, reason: m.code === o.code ? undefined : 'device-used' };
+                throw e;
               });
             });
           });
@@ -209,30 +247,41 @@
       },
       advance: function (kind, o) {
         return boot().then(function (fb) {
-          return fb.fs.runTransaction(fb.db, function (tx) {
-            var rref = d(fb, 'redemptions', o.deviceHash);
-            return tx.get(rref).then(function (rs) {
-              if (!rs.exists()) return { ok: false, reason: 'missing' };
-              var r = rs.data(), want = kind === 'qualify' ? 'pending' : 'qualified';
-              if (r.state !== want) return { ok: true, paid: false };
-              var pref = d(fb, 'players', r.inviterUid), cref = d(fb, 'codes', r.code);
-              return Promise.all([tx.get(pref), tx.get(cref)]).then(function (s) {
-                var count = s[0].exists() ? s[0].data().inviteSuccessCount : 0;
-                var item = fb.fs.doc(fb.db, 'inboxes', G + '_' + r.inviterUid, 'items', rs.id + '_' + (kind === 'qualify' ? 'A' : 'B'));
-                if (kind === 'qualify') {
-                  if (count >= cfg.cap) { tx.update(rref, { state: 'qualified', qualifiedAt: now(fb) }); return { ok: true, paid: false, reason: 'cap' }; }
-                  tx.update(rref, { state: 'qualified', qualifiedAt: now(fb) });
-                  tx.update(pref, { inviteSuccessCount: count + 1 });
-                  tx.update(cref, { successCount: (s[1].data().successCount || 0) + 1 });
-                  tx.set(item, { kind: 'A', amount: cfg.rewardA, currency: cfg.currencyName, fromCode: r.code, createdAt: now(fb), claimed: false });
-                  return { ok: true, paid: true };
-                }
-                tx.update(rref, { state: 'bonused', bonusedAt: now(fb) });
-                tx.update(cref, { bonusCount: (s[1].data().bonusCount || 0) + 1 });
-                tx.set(item, { kind: 'B', amount: cfg.rewardB, currency: cfg.currencyName, fromCode: r.code, createdAt: now(fb), claimed: false });
-                return { ok: true, paid: true };
+          return getMaybe(fb, d(fb, 'redemptions', o.deviceHash)).then(function (r) {
+            if (!r) return { ok: false, reason: 'missing' };
+            var u = Math.max(r.playUnits || 0, o.playUnits || 0), days = Math.max(r.dayCount || 0, o.dayCount || 0);
+            var rref = d(fb, 'redemptions', o.deviceHash), redId = G + '_' + o.deviceHash;
+            var minU = cfg.minPlayUnits == null ? 1 : cfg.minPlayUnits;
+            if (kind === 'qualify') {
+              if (r.state !== 'pending') return { ok: true, paid: false };
+              if (u < minU || !(u >= (cfg.qualifyUnits || 3) || days >= (cfg.qualifyDays || 2))) {
+                return fb.fs.updateDoc(rref, { playUnits: u, dayCount: days }).then(function () { return { ok: true, paid: false }; });
+              }
+              return getMaybe(fb, d(fb, 'codes', r.code)).then(function (c) {
+                if (!c) return { ok: false, reason: 'missing' };
+                if ((c.successCount || 0) >= (cfg.cap || 10)) return { ok: true, paid: false, reason: 'cap' };
+                var b = fb.fs.writeBatch(fb.db);
+                b.update(rref, { state: 'qualified', qualifiedAt: now(fb), playUnits: u, dayCount: days });
+                b.update(d(fb, 'codes', r.code), { successCount: (c.successCount || 0) + 1, lastQualifiedDeviceHash: o.deviceHash });
+                b.set(itemRef(fb, r.inviterUid, redId, 'A'), { gameId: G, inviterUid: r.inviterUid, inviteeUid: id.uid, redemptionId: redId, kind: 'A', amount: cfg.rewardA, currency: cfg.currencyName, fromCode: r.code, createdAt: now(fb), claimed: false });
+                return b.commit().then(function () { return { ok: true, paid: true }; });
               });
-            });
+            }
+            if (kind === 'bonus') {
+              if (r.state !== 'qualified') return { ok: true, paid: false };
+              if (u < minU || !(u >= (cfg.bonusUnits || 10) || days >= (cfg.bonusDays || 3))) {
+                return { ok: true, paid: false };
+              }
+              return getMaybe(fb, d(fb, 'codes', r.code)).then(function (c) {
+                if (!c) return { ok: false, reason: 'missing' };
+                var b = fb.fs.writeBatch(fb.db);
+                b.update(rref, { state: 'bonused', bonusedAt: now(fb), playUnits: u, dayCount: days });
+                b.update(d(fb, 'codes', r.code), { bonusCount: (c.bonusCount || 0) + 1, lastBonusedDeviceHash: o.deviceHash });
+                b.set(itemRef(fb, r.inviterUid, redId, 'B'), { gameId: G, inviterUid: r.inviterUid, inviteeUid: id.uid, redemptionId: redId, kind: 'B', amount: cfg.rewardB, currency: cfg.currencyName, fromCode: r.code, createdAt: now(fb), claimed: false });
+                return b.commit().then(function () { return { ok: true, paid: true }; });
+              });
+            }
+            return { ok: false, reason: 'kind' };
           });
         });
       },
@@ -278,7 +327,7 @@
     function backend() {
       if (backendObj) return backendObj;
       if (deps.backend) backendObj = deps.backend;
-      else if (cfg.backend !== 'stub' && cfg.firebase && cfg.firebase.projectId && cfg.firebase.apiKey) backendObj = createFirebaseBackend(cfg, id);
+      else if (canUseLiveFirebase(cfg, deps)) backendObj = createFirebaseBackend(cfg, id);
       else backendObj = createStubBackend(deps.stubDb || newStubDb(), id, cfg);
       return backendObj;
     }
@@ -363,7 +412,7 @@
       s.attempts.n++;
       s.pendingCode = code;
       s.prefill = null;
-      s.redeemed = { code: code, state: 'pending', since: d, units: 0, days: [d], sent: false, reason: null };
+      s.redeemed = { code: code, state: 'pending', since: d, units: 0, days: [d], sent: false, reason: null, redeemedAt: nowFn().getTime(), qualifiedAt: 0 };
       s.queue.push({ op: 'redeem', code: code });
       save();
       flush();
@@ -373,10 +422,13 @@
     function evaluate(s) {
       var r = s.redeemed;
       if (!r || r.state === 'rejected' || r.state === 'bonused') return;
-      if (r.state === 'pending' && (r.units >= cfg.qualifyUnits || r.days.length >= cfg.qualifyDays)) {
-        r.state = 'qualified'; s.queue.push({ op: 'qualify' });
+      var minU = cfg.minPlayUnits == null ? 1 : cfg.minPlayUnits;
+      var gap = cfg.minGapMs == null ? 60000 : cfg.minGapMs;
+      var now = nowFn().getTime();
+      if (r.state === 'pending' && r.units >= minU && (r.units >= cfg.qualifyUnits || r.days.length >= cfg.qualifyDays) && now - (r.redeemedAt || 0) >= gap) {
+        r.state = 'qualified'; r.qualifiedAt = now; s.queue.push({ op: 'qualify' });
       }
-      if (r.state === 'qualified' && !r.bonusQueued && (r.units >= cfg.bonusUnits || r.days.length >= cfg.bonusDays)) {
+      if (r.state === 'qualified' && !r.bonusQueued && r.units >= minU && (r.units >= cfg.bonusUnits || r.days.length >= cfg.bonusDays) && now - (r.qualifiedAt || 0) >= gap) {
         r.state = 'bonused'; r.bonusQueued = true; s.queue.push({ op: 'bonus' });
       }
     }
@@ -402,13 +454,14 @@
           else { s.pendingCode = null; s.redeemed = { code: op.code, state: 'rejected', reason: res.reason }; s.queue = s.queue.filter(function (q) { return q.op === 'redeem'; }); }
         });
       }
-      return b.advance(op.op, { deviceHash: dh }).then(function () {});
+      return b.advance(op.op, { deviceHash: dh, playUnits: r && r.units, dayCount: r && r.days && r.days.length }).then(function () {});
     }
     function flush() {
       if (!on()) return Promise.resolve();
       if (flushing) return flushing;
       if (!onlineFn()) return Promise.resolve();
       var s = st(), failed = false;
+      evaluate(s); save();
       flushing = deviceHash().then(function (dh) {
         var b = backend(), tries = 0;
         var regP = Promise.resolve();
@@ -481,6 +534,7 @@
 
   return {
     ALPHABET: ALPHABET, DEFAULTS: DEFAULTS, create: create, normalizeCode: normalizeCode, validCode: validCode, makeCode: makeCode,
-    newStubDb: newStubDb, persistentStubDb: persistentStubDb, createStubBackend: createStubBackend, createFirebaseBackend: createFirebaseBackend
+    newStubDb: newStubDb, persistentStubDb: persistentStubDb, createStubBackend: createStubBackend, createFirebaseBackend: createFirebaseBackend,
+    isTestOrHeadlessEnv: isTestOrHeadlessEnv, canUseLiveFirebase: canUseLiveFirebase
   };
 });

@@ -146,13 +146,14 @@
   }
 
   function towerStats(t) { return D.TOWERS[t.type].lv[t.lvl]; }
-  // Crowding: each copy of the same frog already on the pond makes the next one 15% (of base) pricier,
-  // so spamming one frog type gets expensive and mixed defenses stay the efficient choice.
-  var CROWD = 0.15;
+  // Crowding: extra copies of the same frog cost more, with a gentler early bump (about +10% for the first two extras)
+  // and a steeper tax after that so single-type spam still falls behind a mixed pond.
   function countType(s, type) { var n = 0; for (var i = 0; i < s.towers.length; i++) if (s.towers[i].type === type) n++; return n; }
   function buildCost(s, type) {
     var base = D.TOWERS[type].cost, n = countType(s, type);
-    return n ? Math.round(base * (1 + CROWD * n) / 5) * 5 : base;
+    if (!n) return base;
+    var rate = n <= 2 ? 0.10 : n <= 3 ? 0.111 : 0.18;
+    return Math.round(base * (1 + rate * n) / 5) * 5;
   }
   function build(s, padIdx, type) {
     var pad = s.pads[padIdx], cost = buildCost(s, type);

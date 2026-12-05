@@ -33,6 +33,14 @@
     // Public legal pages (hosted by App boss, 2026-11-28). Extensionless paths; .html and trailing-slash forms also work.
     // In-app / web bundled copies under legal/*.html stay as an offline fallback (see openLegal in app.js).
     legal: { base: 'https://jonidge.com/kite-sprint', privacy: 'privacy', terms: 'terms', support: 'support', deletion: 'data-deletion' },
+    // Invite-a-friend referrals (spec: /workspace/referrals/SPEC.md). Client side only; the Firebase backend does not exist yet.
+    //  mode: 'off' (default: module inert, all invite UI hidden) | 'mock' (browser test only, ?referrals=mock, fake server in localStorage) | 'firebase' (needs the firebase block below; without it the module runs local-only: shows the code, queues, no network)
+    //  Rewards go to the INVITER only, in Breeze (the earned soft currency), after the friend finished 3 runs, or 1 run plus a 2nd-day open (A), and 10 runs, or 1 run plus 3 days (B); the published Firestore rules require >= 1 play unit for both. Cap 10 rewarded invites.
+    referrals: {
+      mode: 'off', gameId: 'kite-sprint', slug: 'kite-sprint', packageName: 'com.jonidge.kitesprint', iosAppStoreId: '', linkBase: 'https://jonidge.com/i/',
+      currencyName: 'Breeze', rewardA: 50, rewardB: 150, playUnitName: 'finished run', qualifyUnits: 3, bonusUnits: 10, cap: 10,
+      firebase: { apiKey: 'AIzaSyDhsU47fsRBVTf8qocTm0C7rzMjHBHPRW0', authDomain: 'jonidge-referrals.firebaseapp.com', projectId: 'jonidge-referrals', storageBucket: 'jonidge-referrals.firebasestorage.app', messagingSenderId: '1016224533613', appId: '1:1016224533613:web:343735acda0f1bf2a10364', sdkVersion: '13.4.0' }   // public web client config of the shared jonidge-referrals project (not a secret; copy in firebase/web-config.json). Inert while mode is 'off'. Tests never use it.
+    },
     backend: { mode: 'local', url: '' }   // online ghosts/leaderboard stay OFF until mode='worker' AND url is the deployed kite-sprint-api Worker (server/README.md)
   };
 })(this);

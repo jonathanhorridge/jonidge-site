@@ -45,9 +45,11 @@
   /* Look-ahead: the visible width follows airspeed so you always see about 2 s of course ahead of the kite
    * (portrait phones are narrow, so the world is zoomed out; extra sky/ground above and below is just scenery). */
   Game.prototype._layout = function () {
-    var vw = this.zoomW, cw = this.c.width, ch = this.c.height;
-    this.scale = Math.min(cw / vw, ch / (W.H + 40));
-    this.viewW = cw / this.scale; this.viewH = ch / this.scale; this.oy = Math.max(0, (this.viewH - W.H) / 2);
+    var vw = this.zoomW, cw = this.c.width, ch = this.c.height, d = Math.min(root.devicePixelRatio || 1, 2);
+    // The top ~100 px (timer, progress / HP bar, rings) belong to the HUD: the playfield is fitted below it so the kite never flies under the HUD.
+    var rsv = this.opts.hud === false ? 0 : (104 + (this.opts.safeTop || 0)) * d;
+    this.scale = Math.min(cw / vw, (ch - rsv) / (W.H + 40));
+    this.viewW = cw / this.scale; this.viewH = ch / this.scale; this.oy = Math.max(0, (this.viewH - W.H) / 2) + rsv / (2 * this.scale);
   };
 
   Game.prototype._newStreak = function (anywhere) {
@@ -63,11 +65,15 @@
     function frame(now) {
       if (!self.running) return;
       var dt = Math.min(0.1, (now - self.last) / 1000) * (self.opts.timeScale || 1); self.last = now;
+      if (self.paused) dt = 0;
       self.update(dt); self.draw();
       self.raf = requestAnimationFrame(frame);
     }
     this.raf = requestAnimationFrame(frame);
   };
+  /** Pause for the quit confirmation: the sim and the clock stand still, the picture stays. */
+  Game.prototype.pause = function () { this.paused = true; this.hold = false; };
+  Game.prototype.resume = function () { this.paused = false; this.last = performance.now(); this.acc = 0; };
   Game.prototype.stop = function () { this.running = false; cancelAnimationFrame(this.raf); this._sfx.wind(0, false); this._sfx.ambience && this._sfx.ambience(null, 1); };
 
   Game.prototype.update = function (dt) {
@@ -95,6 +101,9 @@
       }
     }
     this._theme(dt);
+    if (dt > 0 && this.countdown <= 0 && !this.breaking && !s.finished) { this._groundFx(dt); this._nearMiss(); }
+    this._wreckStep(dt);
+    if (this.opts.onTick && this.countdown <= 0 && !this.paused) this.opts.onTick(this, dt);
     // camera: kite sits ~28% from left, leads with speed
     var wantW = S.clamp(2.6 * s.vx, 700, 1000);
     this.zoomW = lerp(this.zoomW, wantW, 1 - Math.pow(0.05, dt)); this._layout();
@@ -106,6 +115,41 @@
     if (this.s.maxHp) this.hpShown += (this.s.hp - this.hpShown) * (1 - Math.pow(0.002, dt));
     this._updateFx(dt);
     this._sfx.wind(S.clamp((s.vx - 150) / 600, 0, 1), this.countdown <= 0 && !s.finished && !this.breaking);
+  };
+
+  /* One ground rule in every mode: touching the ground or the sea scrapes. The kite skids (loses speed) and throws sparks. Endless also wears the
+   * kite (a 'scrape' event; see sim.js). Visual and audio feedback only here; the physics lives in the sim. */
+  var HINTED = {};
+  Game.prototype._hintOnce = function (key, text, col) { if (HINTED[key] || this.opts.silent) return; HINTED[key] = 1; this._toast(text, col); };
+  Game.prototype._groundFx = function (dt) {
+    var s = this.s; if (!s.ground) { this._scrapeT = 0; return; }
+    this._scrapeT = (this._scrapeT || 0) + dt; this._sparkT = (this._sparkT || 0) - dt;
+    var sea = this.th && this.th.ground === 'sea';
+    if (this._sparkT <= 0) {
+      this._sparkT = this.reduced ? 0.12 : 0.045;
+      this._burst(s.x - 14, W.GROUND + 4, 2, sea ? ['#FFFFFF', '#BEE9FF'] : ['#FFE08A', '#FFFFFF', '#FFB347'], 230, 0.4, sea ? 'dot' : 'spark');
+    }
+    if (!this.reduced) this.shake = Math.max(this.shake, 2.5);
+    if (this._scrapeT > 0.25 && (this._skidSnd = (this._skidSnd || 0) - dt) <= 0) { this._skidSnd = 0.32; this._sfx.play('skid', 0.35, 0.8); }
+    if (this._scrapeT > 0.45) this._hintOnce(this.endless ? 'low-e' : 'low', this.endless ? 'Too low! Pull up, scraping hurts' : 'Skimming the ground slows you down', '#FFB347');
+  };
+  /* Close call: the kite's picture overlapped a hazard, but the hitbox (a smaller core) did not touch. Tells the player what counts as a hit. */
+  Game.prototype._nearMiss = function () {
+    var s = this.s, F = this.course.features, near = this._near || (this._near = {});
+    for (var i = s.cursor; i < F.length; i++) {
+      var f = F[i]; if (f.x0 > s.x + 200) break;
+      if (f.type !== 'bird' && f.type !== 'storm') continue;
+      var b = f.type === 'bird' ? S.birdPos(f, s.t) : f, dx = s.x - b.x, dy = s.y - b.y, d2 = dx * dx + dy * dy;
+      var hr = f.type === 'bird' ? f.r + W.KITE_R - 6 : f.r * 0.8 + W.KITE_R;
+      if (d2 > hr * hr && d2 < (hr + 46) * (hr + 46)) { if (!near[f.id] && s.invuln <= 0) { near[f.id] = 1; this._toast('Close call!', '#FFFFFF'); this._sfx.play('whoosh', 0.35, 1.2); } }
+      else if (d2 > (hr + 120) * (hr + 120)) near[f.id] = 0;
+    }
+  };
+  /* the broken kite tumbles, crumples and fades (instead of vanishing) */
+  Game.prototype._wreckStep = function (dt) {
+    var w = this.wreck; if (!w) return;
+    w.t += dt; w.vy += 1500 * dt; w.vx *= (1 - 1.2 * dt); w.x += w.vx * dt; w.y = Math.min(W.GROUND + 4, w.y + w.vy * dt); w.rot += w.vr * dt;
+    if (w.y >= W.GROUND + 4 && !w.bounced) { w.bounced = true; w.vy = -w.vy * 0.28; w.vr *= 0.4; this._burst(w.x, W.GROUND, 6, ['#9AA0B5', '#C9CDDA'], 140, 0.6, 'smoke'); }
   };
 
   /* autopilot (menu kite, tests): the classic bot on daily courses, the look-ahead bot on region and endless courses */
@@ -136,10 +180,12 @@
     this.shake = this.reduced ? 0 : 28; this.flash = this.reduced ? 0 : 0.9; this.hitStop = 0; this.dmgFlash = 1;
     this._burst(s.x, s.y, 18, [k.a, k.b, '#FFFFFF'], 520, 1.5, 'shard'); this._burst(s.x, s.y, 12, ['#6B6F85', '#9AA0B5', '#C9CDDA'], 160, 1.2, 'smoke'); this._burst(s.x, s.y, 14, ['#FFE08A', '#FFFFFF'], 420, 0.7, 'spark');
     this._sfx.play('crash', 1); if (this.haptics) this.opts.onHaptic && this.opts.onHaptic('break');
+    this.wreck = { x: s.x, y: s.y, vx: s.vx * 0.45, vy: Math.min(s.vy, 0) - 180, rot: this.kAng + 0.25, vr: 7 + Math.random() * 3, t: 0 };
+    this._toast('Kite broken!', '#FF8A9B');
   };
   /** Second chance (after an ad): back in the air with some HP and a moment of invulnerability. */
   Game.prototype.revive = function (frac, inv) {
-    var s = this.s; S.revive(s, frac == null ? 0.4 : frac, inv == null ? 2.5 : inv); this.revivedAd = true; this.breaking = false; this.awaiting = false; this.hitStop = 0; this.acc = 0;
+    var s = this.s; S.revive(s, frac == null ? 0.4 : frac, inv == null ? 2.5 : inv); this.revivedAd = true; this.breaking = false; this.awaiting = false; this.hitStop = 0; this.acc = 0; this.wreck = null;
     s.vx = Math.max(s.vx, 280); s.vy = Math.min(s.vy, -220); this.hpShown = s.hp; this.last = performance.now(); this._events();
   };
   Game.prototype.endRun = function () {
@@ -156,6 +202,8 @@
         this.shake = this.reduced ? 0 : 14; this.hitStop = this.reduced ? 0 : 0.07; this.flash = this.reduced ? 0 : (e.kind === 'zap' ? 1 : 0.5);
         this._burst(s.x, s.y, e.kind === 'bird' ? 16 : 22, e.kind === 'bird' ? ['#FFFFFF', '#D8E2F0', '#9AA8BC'] : ['#FFF59D', '#FFFFFF', '#B39DDB'], 340, 0.8, e.kind === 'bird' ? 'feather' : 'spark');
         if (e.dmg) this.dmgFlash = 1;
+        this._hitToast(e);
+        this.hitRing = { t: 0, x: s.x, y: s.y };
         this._sfx.play(e.kind === 'zap' || e.kind === 'storm' ? 'zap' : e.kind === 'blast' ? 'boom' : 'hit', 0.9);
         if (this.haptics) this.opts.onHaptic && this.opts.onHaptic('hit');
       }
@@ -172,9 +220,19 @@
       else if (e.e === 'gust') this._sfx.play('gust', 0.6);
       else if (e.e === 'head') this._sfx.play('gust', 0.45, 0.7);
       else if (e.e === 'updraft') this._sfx.play('updraft', 0.55);
+      else if (e.e === 'scrape') { if (!this.reduced) this.dmgFlash = Math.max(this.dmgFlash, e.hard ? 0.9 : 0.55); this._sfx.play('hit', e.hard ? 0.5 : 0.25, 0.55); if (this.haptics && e.hard) this.opts.onHaptic && this.opts.onHaptic('hit'); }
       else if (e.e === 'skid') { this._sfx.play('skid', 0.5); if (!this.reduced) this.shake = Math.max(this.shake, 4); this._burst(s.x, W.GROUND + 10, 8, ['#7CC77F', '#A8E6A1'], 160, 0.5); }
     }
     ev.length = 0;
+  };
+
+  var HIT_NAME = { bird: 'Bird', storm: 'Storm cloud', zap: 'Lightning', blast: 'Firework', crash: 'Rock' };
+  /* What a hit means in each mode, shown the moment it happens */
+  Game.prototype._hitToast = function (e) {
+    var s = this.s, nm = HIT_NAME[e.kind] || 'Hit', goal = this.course.goal;
+    if (this.endless) this._toast(nm + '! −' + Math.round(e.dmg) + ' HP', '#FF8A9B');
+    else if (goal) this._toast(s.hits > goal.maxHits ? nm + '! ★★★ lost' : nm + '! −1 star risk (' + s.hits + '/' + goal.maxHits + ' allowed for ★★★)', s.hits > goal.maxHits ? '#FF8A9B' : '#FFE08A');
+    else this._toast(nm + '! You lose speed', '#FFE08A');
   };
 
   Game.prototype._finish = function () {
@@ -253,7 +311,7 @@
     if (region) Sc.ground(this, th, cx); else this._ground(cx);
     // world layer
     g.save(); g.translate(-cx, 0);
-    this._features(cx, VW);
+    this._features(cx, VW, 'back');
     this._finishLine();
     // ghost
     if (this.ghost && this.countdown <= 0) {
@@ -274,7 +332,7 @@
     }
     // kite line: bridle point -> off-screen flyer ahead (right) and far below, so the kite is towed from the right
     var ang = this.kAng, T = this.lineT, ay2 = W.H + this.oy + 60, reach = Math.max(380, 1.05 * (ay2 - s.y)) + 140 * T;   // never steeper than ~45 deg, so it reads as coming from the right
-    var kb = root.KCCos.drawLine(g, s.x, s.y, ang, 1, s.x + reach, ay2, T, 1, this.time);
+    var kb = s.dead ? null : root.KCCos.drawLine(g, s.x, s.y, ang, 1, s.x + reach, ay2, T, 1, this.time);
     // trail, tail, kite (cosmetics)
     var i, tr = []; for (i = 0; i < this.trail.length; i++) tr.push({ x: this.trail[i].x - 22, y: this.trail[i].y + 6 });
     root.KCCos.drawTrail(g, tr, this.cosR, 1, this.time);
@@ -290,6 +348,15 @@
       if (fx && fx.shield > 0) { g.strokeStyle = 'rgba(111,177,255,0.9)'; g.fillStyle = 'rgba(111,177,255,0.18)'; g.lineWidth = 5; g.beginPath(); g.arc(s.x, s.y, 56 + Math.sin(this.time * 5) * 2, 0, TAU); g.fill(); g.stroke(); }
       if (s.maxHp && s.hp / s.maxHp < 0.3 && !this.reduced) { this.smokeT -= 1 / 60; if (this.smokeT <= 0) { this.smokeT = 0.07; this.parts.push({ x: s.x - 10, y: s.y + 6, vx: -120 - Math.random() * 60, vy: -30 + Math.random() * 20, life: 0.8, max: 0.8, c: 'rgba(90,96,120,0.7)', kind: 'smoke', r: 6 + Math.random() * 4, rot: 0 }); } }
     }
+    // broken kite: tumbling, crumpling wreck that fades out
+    if (this.wreck && this.breaking) {
+      var wk = this.wreck, wa = S.clamp(1 - (wk.t - 0.35) / 0.7, 0, 1), wsq = 1 - 0.55 * S.clamp(wk.t / 0.6, 0, 1);
+      if (wa > 0) { g.save(); g.translate(wk.x, wk.y); g.rotate(wk.rot); g.scale(wsq, 1 - 0.35 * S.clamp(wk.t / 0.6, 0, 1)); g.globalAlpha = wa; root.KCCos.drawKite(g, 0, 0, 0, this.cosK, 1, 1); g.restore(); g.globalAlpha = 1; }
+    }
+    // hazards over the kite
+    this._features(cx, VW, 'front');
+    // hit ring: a quick expanding red ring where the kite was hit
+    if (this.hitRing) { var hr = this.hitRing; hr.t += 1 / 60; if (hr.t > 0.45) this.hitRing = null; else { g.strokeStyle = 'rgba(255,70,90,' + (1 - hr.t / 0.45).toFixed(2) + ')'; g.lineWidth = 8; g.beginPath(); g.arc(s.x, s.y, 40 + hr.t * 150, 0, TAU); g.stroke(); } }
     // particles
     for (i = 0; i < this.parts.length; i++) {
       var p = this.parts[i], al = Math.max(0, p.life / p.max);
@@ -362,10 +429,12 @@
     }
   };
 
-  Game.prototype._features = function (cx, VW) {
+  var FRONT = { bird: 1, storm: 1, block: 1, bolt: 1, blast: 1 };   // hazards are drawn after (over) the kite so they are never hidden behind it
+  Game.prototype._features = function (cx, VW, pass) {
     var g = this.g, F = this.course.features, t = this.s.t, s = this.s;
     for (var i = 0; i < F.length; i++) {
       var f = F[i]; if (f.x1 < cx - 100) continue; if (f.x0 > cx + VW + 100) break;
+      if ((pass === 'front') !== !!FRONT[f.type]) continue;
       if (f.type === 'vwind' || f.type === 'devil' || f.type === 'block' || f.type === 'bolt' || f.type === 'blast' || f.type === 'perk') { root.KCScenery.feature(this, f, this.th); continue; }
       if (f.type === 'gust') {
         var tail = f.power > 0;
@@ -438,6 +507,7 @@
     var w = Wc / d, top = 14 + (this.opts.safeTop || 0);
     // progress bar
     var bx = 70, bw = w - 140, by = top + 50, p = S.clamp(s.x / this.course.length, 0, 1), EN = this.endless;
+    g.fillStyle = 'rgba(43,45,66,0.30)'; roundRect(g, 56, top - 6, w - 112, 72, 18); g.fill();   // HUD plate: keeps the timer and bars readable over any sky or kite
     if (!EN) {
     g.fillStyle = 'rgba(255,255,255,0.55)'; roundRect(g, bx, by, bw, 8, 4); g.fill();
     g.fillStyle = '#FF5D73'; roundRect(g, bx, by, Math.max(8, bw * p), 8, 4); g.fill();
@@ -459,7 +529,9 @@
     }
     // speed gauge
     var sp = S.clamp((s.vx - 150) / 630, 0, 1);
+    g.fillStyle = 'rgba(43,45,66,0.30)'; roundRect(g, 7, top + 6, 24, 120, 12); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.5)'; roundRect(g, 14, top + 12, 10, 90, 5); g.fill();
+    g.textAlign = 'center'; g.font = '800 9px Fredoka, system-ui, sans-serif'; g.fillStyle = '#FFFFFF'; g.fillText('SPEED', 19, top + 118);
     g.fillStyle = sp > 0.6 ? '#06D6A0' : '#4CC9F0'; roundRect(g, 14, top + 12 + 90 * (1 - sp), 10, 90 * sp, 5); g.fill();
     // incoming bird warnings at right edge
     var F = this.course.features, edge = this.camX + this.viewW;
@@ -477,7 +549,7 @@
       g.font = '800 ' + Math.round(90 + 40 * fr) + 'px Fredoka, system-ui, sans-serif'; g.fillStyle = '#FFFFFF'; g.strokeStyle = 'rgba(43,45,66,0.3)'; g.lineWidth = 8;
       g.strokeText(String(n), w / 2, this.c.height / d * 0.42); g.fillText(String(n), w / 2, this.c.height / d * 0.42);
     }
-    if (s.t < 4 && !this.opts.autopilot) {
+    if (s.t < 4 && !this.opts.autopilot && !this.opts.tutorial) {
       g.font = '700 18px Fredoka, system-ui, sans-serif'; g.fillStyle = 'rgba(43,45,66,0.75)';
       g.fillText('Hold to rise · release to dive', w / 2, this.c.height / d - 40 - (this.opts.safeBottom || 0));
     }
@@ -486,10 +558,22 @@
   /* rings counter, durability bar, active perks, toasts and the biome banner */
   Game.prototype._hudExtras = function (g, s, w, top, EN) {
     var i, y;
-    // rings
-    g.textAlign = 'right'; g.font = '800 22px Fredoka, system-ui, sans-serif'; g.lineWidth = 5; g.strokeStyle = 'rgba(43,45,66,0.35)'; g.strokeText(String(s.rings), w - 18, top + 74); g.fillStyle = '#FFE066'; g.fillText(String(s.rings), w - 18, top + 74);
-    var tw = g.measureText(String(s.rings)).width; g.strokeStyle = '#F4A300'; g.lineWidth = 4; g.beginPath(); g.ellipse(w - 18 - tw - 12, top + 67, 5, 9, 0, 0, TAU); g.stroke();
-    if (this.course.goal && !EN) { g.textAlign = 'right'; g.font = '700 13px Fredoka, system-ui, sans-serif'; g.fillStyle = s.rings >= this.course.goal.rings ? '#D9FFF1' : 'rgba(255,255,255,0.85)'; g.fillText('★★ ' + this.course.goal.rings, w - 18, top + 92); }
+    // rings: icon + collected / total, and what the second star needs (same wording as the result card: "Rings 18/29")
+    if (this.totalRings == null) this.totalRings = this.course.features ? this.course.features.filter(function (f) { return f.type === 'ring'; }).length : 0;
+    var goal = this.course.goal, tot = EN ? 0 : this.totalRings, txt = String(s.rings), sub = tot ? ' / ' + tot : '';
+    g.font = '800 24px Fredoka, system-ui, sans-serif'; var w1 = g.measureText(txt).width; g.font = '700 16px Fredoka, system-ui, sans-serif'; var w2 = sub ? g.measureText(sub).width : 0;
+    var pw = 44 + w1 + w2, px = w - 12 - pw, py = top + 72;
+    g.fillStyle = 'rgba(43,45,66,0.38)'; roundRect(g, px, py, pw, 34, 17); g.fill();
+    var icx = px + 19, icy = py + 17;   // round gold ring (not an oval, so it never reads as a zero)
+    g.strokeStyle = '#F4A300'; g.lineWidth = 6; g.beginPath(); g.arc(icx, icy, 8, 0, TAU); g.stroke(); g.strokeStyle = '#FFE066'; g.lineWidth = 3; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(icx, icy, 8, -2.6, -1.7); g.stroke();
+    g.textAlign = 'left'; g.font = '800 24px Fredoka, system-ui, sans-serif'; g.fillStyle = '#FFFFFF'; g.fillText(txt, px + 34, py + 26);
+    if (sub) { g.font = '700 16px Fredoka, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillText(sub, px + 34 + w1, py + 26); }
+    if (goal && !EN) {
+      var okG = s.rings >= goal.rings; g.textAlign = 'right'; g.font = '700 14px Fredoka, system-ui, sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(43,45,66,0.45)';
+      var gt = (okG ? '★★ reached' : '★★ needs ' + goal.rings) + ' · ★★★ ≤ ' + goal.maxHits + ' hit' + (goal.maxHits === 1 ? '' : 's') + (s.hits > goal.maxHits ? ' (lost)' : ' (' + s.hits + ')');
+      g.strokeText(gt, w - 12, py + 52); g.fillStyle = okG ? '#D9FFF1' : '#FFFFFF'; g.fillText(gt, w - 12, py + 52);
+    }
     if (s.maxHp) {
       var bw = Math.min(260, w - 150), bx = (w - bw) / 2, by = top + 50, f = S.clamp(this.hpShown / s.maxHp, 0, 1), low = f < 0.3, sh = this.dmgFlash > 0.1 ? (Math.random() - 0.5) * 6 * this.dmgFlash : 0;
       g.fillStyle = 'rgba(43,45,66,0.4)'; roundRect(g, bx + sh - 2, by - 2, bw + 4, 18, 9); g.fill();
@@ -502,7 +586,7 @@
       for (i = 0; i < chips.length; i++) { var cx = w / 2 - (chips.length - 1) * 19 + i * 38, cy = by + 50 + (s.straining ? 14 : 0); g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(cx, cy, 15, 0, TAU); g.fill(); g.fillStyle = chips[i][1]; g.font = '800 16px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(chips[i][0], cx, cy + 6); if (chips[i][2]) { g.strokeStyle = chips[i][1]; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 19, -Math.PI / 2, -Math.PI / 2 + TAU * S.clamp(chips[i][2] / 15, 0, 1)); g.stroke(); } }
     }
     // toasts
-    for (i = 0; i < this.toasts.length; i++) { var T = this.toasts[i], a = S.clamp(T.life / 0.4, 0, 1) * S.clamp((T.max - T.life) / 0.12, 0, 1); y = this.c.height / (Math.min(root.devicePixelRatio || 1, 2)) * 0.34 + i * 30 - (T.max - T.life) * 22; g.globalAlpha = a; g.textAlign = 'center'; g.font = '800 22px Fredoka, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(43,45,66,0.4)'; g.strokeText(T.text, w / 2, y); g.fillStyle = T.col; g.fillText(T.text, w / 2, y); g.globalAlpha = 1; }
+    for (i = 0; i < this.toasts.length; i++) { var T = this.toasts[i], a = S.clamp(T.life / 0.4, 0, 1) * S.clamp((T.max - T.life) / 0.12, 0, 1); y = this.c.height / (Math.min(root.devicePixelRatio || 1, 2)) * 0.34 + i * 30 - (T.max - T.life) * 22; g.globalAlpha = a; g.textAlign = 'center'; var fs = 22; g.font = '800 22px Fredoka, system-ui, sans-serif'; var tw0 = g.measureText(T.text).width; if (tw0 > w - 28) { fs = Math.max(13, Math.floor(22 * (w - 28) / tw0)); g.font = '800 ' + fs + 'px Fredoka, system-ui, sans-serif'; } g.lineWidth = 6; g.strokeStyle = 'rgba(43,45,66,0.4)'; g.strokeText(T.text, w / 2, y); g.fillStyle = T.col; g.fillText(T.text, w / 2, y); g.globalAlpha = 1; }
     if (EN && this.bannerT > 0) { var ba = S.clamp(this.bannerT / 0.6, 0, 1) * S.clamp((3.2 - this.bannerT) / 0.4, 0, 1); g.globalAlpha = ba; g.textAlign = 'center'; g.font = '800 30px Fredoka, system-ui, sans-serif'; g.lineWidth = 7; g.strokeStyle = 'rgba(43,45,66,0.4)'; g.strokeText(this.bannerName, w / 2, this.c.height / (Math.min(root.devicePixelRatio || 1, 2)) * 0.22); g.fillStyle = '#FFFFFF'; g.fillText(this.bannerName, w / 2, this.c.height / (Math.min(root.devicePixelRatio || 1, 2)) * 0.22); g.globalAlpha = 1; }
   };
 

@@ -56,10 +56,14 @@
       '<div class="modes"><button class="btn mode world" id="b-world"><span>🗺️</span><b>World</b><small>6 regions</small></button><button class="btn mode endless" id="b-endless"><span>♾️</span><b>Endless</b><small>how far?</small></button><button class="btn mode shop" id="b-shop"><span>🛠</span><b>Workshop</b><small>kites &amp; upgrades</small></button></div>' +
       '<div class="card quests"><div class="qhead"><b>Daily quests</b><span class="breeze">🌬️ ' + D.breeze + '</span></div><div id="quests">' + questsHtml() + '</div></div>' +
       '<div class="row2"><button class="btn" id="b-practice">Practice</button><button class="btn" id="b-locker">🪁 Locker</button></div>' +
+      '<div class="row2"><button class="btn mini howto" id="b-howto">▶ How to play (20 s)</button></div>' +
+      root.KCReferralsUI.homeHtml() +
       '<footer>' + C.brand + ' · prototype v' + C.version + '</footer>';
     $('b-daily').onclick = function () { tap(); mode = 'daily'; play(seed); };
     $('b-practice').onclick = function () { tap(); mode = 'practice'; play('practice-' + Math.floor(Math.random() * 1e9)); };
     $('b-settings').onclick = function () { tap(); settings(); };
+    $('b-howto').onclick = function () { tap(); startTutorial(); };
+    root.KCReferralsUI.wireHome();
     $('b-world').onclick = function () { tap(); root.KCModes.world(); };
     $('b-endless').onclick = function () { tap(); root.KCModes.endless(); };
     $('b-shop').onclick = function () { tap(); root.KCModes.workshop(); };
@@ -69,6 +73,45 @@
       var r = Store.claimQuest(id); if (r) { Sfx.unlock(); Sfx.play('ring', 0.8); home(); }
     };
     tickNext();
+    if (!Store.tutorialDone() && !welcomed && params.get('tut') !== '0' && params.get('autopilot') !== '1') { welcomed = true; welcome(); }
+  }
+
+  // ---------- guided first flight (about 20 s, skippable, replayable from Home and Settings) ----------
+  var welcomed = false;
+  function welcome() {
+    var m = document.createElement('div'); m.className = 'modal welcome'; m.id = 'welcome';
+    m.innerHTML = '<div class="card"><div class="big">🪁</div><h2>Welcome to ' + C.title + '!</h2><p class="fine">Learn to fly in 20 seconds: a short guided flight shows you how to climb, dive, grab rings and ride the wind.</p>' +
+      '<button class="btn primary" id="w-go">Show me (20 s)</button><button class="btn" id="w-skip">Skip, I know how</button></div>';
+    document.body.appendChild(m);
+    $('w-go').onclick = function () { tap(); m.remove(); startTutorial(); };
+    $('w-skip').onclick = function () { Sfx.play('click', 0.5); Store.markTutorial(); m.remove(); };
+  }
+  function startTutorial() {
+    stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
+    var st = document.getElementById('settings'); if (st) st.remove(); var wl = document.getElementById('welcome'); if (wl) wl.remove();
+    mode = 'tutorial';
+    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Skip tutorial">✕</button><div id="tutbox"></div>';
+    function skip() { Store.markTutorial(); home(); }
+    var coach = new root.KCTutorial.Coach($('tutbox'), skip);
+    $('b-home').onclick = function (e) { e.stopPropagation(); skip(); };
+    applyAudio();
+    game = new root.KCGame(canvas, {
+      course: root.KCTutorial.course(), hudExtras: true, tutorial: true, timeScale: (+params.get('ts') || 1) * 0.85, reduced: reduced(), haptics: cfg().haptics, onHaptic: haptic, loadout: Store.loadout(),
+      onTick: function (g, dt) { coach.update(g, dt); },
+      onCount: function (n) { Sfx.play(n ? 'count' : 'go', 0.7); },
+      onFinish: function (r) { Store.markTutorial(); tutorialResults(r); }
+    });
+    root.KC.game = game; game.start();
+  }
+  function tutorialResults(r) {
+    var tot = root.KCTutorial.course().features.filter(function (f) { return f.type === 'ring'; }).length;
+    ui.className = 'screen results';
+    ui.innerHTML = '<div class="card"><div class="medal">🎓</div><h2>You\u2019re ready!</h2><div class="sub">You caught ' + r.rings + ' of ' + tot + ' rings in ' + fmt(r.time) + '.</div>' +
+      '<div class="sub">The tutorial is practice only: it earns no rings and doesn\u2019t count for your streak.</div>' +
+      '<button class="btn primary" id="t-daily">Fly today\u2019s course</button><div class="row2"><button class="btn" id="t-again">Replay tutorial</button><button class="btn" id="t-home">Home</button></div></div>';
+    $('t-daily').onclick = function () { tap(); mode = 'daily'; seed = todaySeed(); course = S.generate(seed); play(seed); };
+    $('t-again').onclick = function () { tap(); startTutorial(); };
+    $('t-home').onclick = function () { tap(); home(); };
   }
   function tickNext() {
     var el = $('next'); if (!el) return;
@@ -94,13 +137,16 @@
       row('haptics', 'Haptics (vibration)', cfg().haptics) + row('reduced', 'Reduced motion (no shake or flashes)', reduced()) +
       '<p class="fine"><a href="' + legalLive(C.legal && C.legal.privacy || 'privacy') + '" data-legal="privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="' + legalLive(C.legal && C.legal.terms || 'terms') + '" data-legal="terms" target="_blank" rel="noopener">Terms</a> · <a href="' + legalLive(C.legal && C.legal.deletion || 'data-deletion') + '" data-legal="data-deletion" target="_blank" rel="noopener">Delete data</a> · <a href="' + legalLive(C.legal && C.legal.support || 'support') + '" data-legal="support" target="_blank" rel="noopener">Support</a></p>' +
       (root.KCOnline && root.KCOnline.enabled() ? '<button class="btn mini" id="b-delonline">Delete my online data</button>' : '') +
+      root.KCReferralsUI.settingsHtml() +
       (Ads.mode === 'live' && Ads.privacyRequired ? '<button class="btn mini" id="b-privopts">Ad privacy choices</button>' : '') +
-      '<p class="fine">Contact: ' + C.supportEmail + '</p><button class="btn primary" id="b-close">Done</button></div>';
+      '<button class="btn" id="b-howto2">▶ How to play: guided flight (20 s)</button><p class="fine">Contact: ' + C.supportEmail + '</p><button class="btn primary" id="b-close">Done</button></div>';
     document.body.appendChild(m);
     m.addEventListener('change', function (e) { var k = e.target.getAttribute('data-k'); if (!k) return; Store.set(k, e.target.checked); applyAudio(); if (k === 'haptics' && e.target.checked) haptic('hit'); });
     var del = $('b-delonline'); if (del) del.onclick = function () { root.KCOnline.deleteAccount().then(function () { del.textContent = 'Online data deleted'; del.disabled = true; }).catch(function () { del.textContent = 'Could not reach the server, try again later'; }); };
     m.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-legal]'); if (a) openLegal(a.getAttribute('data-legal'), e); });
+    root.KCReferralsUI.wireSettings(m);
     var po = $('b-privopts'); if (po) po.onclick = function () { Ads.showPrivacyOptions(); };
+    $('b-howto2').onclick = function () { tap(); startTutorial(); };
     $('b-close').onclick = function () { m.remove(); Sfx.play('click', 0.5); };
   }
 
@@ -108,11 +154,11 @@
     stopGame();
     var c = sd === seed ? course : S.generate(sd);
     ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Home">✕</button>';
-    $('b-home').onclick = function (e) { e.stopPropagation(); home(); };
+    $('b-home').onclick = function (e) { e.stopPropagation(); confirmQuit(game, { title: 'Leave this run?', text: mode === 'daily' ? 'Your progress on today\u2019s course will be lost.' : 'Your progress on this practice course will be lost.', yes: 'Leave run' }, home); };
     applyAudio();
     Store.ghostsFor(sd).then(function (gs) {
       game = new root.KCGame(canvas, {
-        course: c, ghost: gs[0] || null, autopilot: params.get('autopilot') === '1', timeScale: +params.get('ts') || 1,
+        course: c, ghost: gs[0] || null, hudExtras: true, autopilot: params.get('autopilot') === '1', timeScale: +params.get('ts') || 1,
         reduced: reduced(), haptics: cfg().haptics, onHaptic: haptic, loadout: Store.loadout(),
         onCount: function (n) { Sfx.play(n ? 'count' : 'go', 0.7); },
         onFinish: function (r) { results(c, r); }
@@ -125,6 +171,7 @@
   function results(c, r) {
     var daily = mode === 'daily', p = parFor(c), m = medal(r.time, p);
     var res = Store.submit(c.seed, r, daily, { par: p });
+    if (daily) root.KCReferralsUI.playUnit();   // invite-a-friend: a finished daily is one play unit (no effect on the run, the course or ghosts)
     var earned = 10 + r.rings + (m.id === 'master' ? 25 : m.id === 'gold' ? 15 : m.id === 'silver' ? 8 : 3) + (res.improved && res.prev ? 10 : 0);
     Store.addBreeze(earned);
     if (res.improved && res.prev) Sfx.play('best', 0.8);
@@ -137,8 +184,8 @@
         '<div class="big">' + fmt(r.time) + '</div>' +
         (delta == null ? '<div class="sub">First flight on this course: your ghost is saved</div>' :
           '<div class="sub ' + (delta < 0 ? 'good' : 'bad') + '">' + (delta < 0 ? 'New best! −' : '+') + Math.abs(delta).toFixed(2) + 's vs best</div>') +
-        '<div class="stats"><div><b>' + r.rings + '</b><small>rings</small></div><div><b>' + r.hits + '</b><small>hits</small></div><div><b>' + fmt(p) + '</b><small>par</small></div></div>' +
-        '<div class="earn">+' + earned + ' 🌬️ Breeze · +' + r.rings + ' ' + root.KCModes.ringIco() + ' rings</div>' +
+        '<div class="stats"><div><b>' + r.rings + '/' + c.features.filter(function (f) { return f.type === 'ring'; }).length + '</b><small>rings</small></div><div><b>' + r.hits + '</b><small>hits</small></div><div><b>' + fmt(p) + '</b><small>par</small></div></div>' +
+        '<div class="earn">+' + earned + ' 🌬️ Breeze · +' + res.ringsEarned + ' ' + root.KCModes.ringIco() + ' rings <small>(' + r.rings + ' collected × ' + root.KCWorld.ECON.ring + (daily ? ' + ' + root.KCWorld.ECON.finish + ' finish bonus' : '') + ')</small></div>' +
         (res.freezeUsed ? '<div class="sub good">❄️ Streak freeze saved your streak!</div>' : '') +
         (res.freezeGained ? '<div class="sub good">❄️ You earned a streak freeze (7-day streak)</div>' : '') +
         (daily ? '<div class="sub">🔥 ' + Store.data.streak + '-day streak</div>' : '<div class="sub">Practice runs don\u2019t count for the daily streak</div>') +
@@ -222,7 +269,17 @@
     render(); draw();
   }
 
-  function stopGame() { if (game) { game.stop(); game = null; } }
+  function stopGame() { var q = document.getElementById('quit'); if (q) q.remove(); if (game) { game.stop(); game = null; } }
+  /** Quit confirmation for runs that have started: the game pauses behind it. Runs that haven't started or are already over leave straight away. */
+  function confirmQuit(g, o, onYes) {
+    if (!g || g.countdown > 0 || g.ended || g.breaking || (g.s && g.s.finished)) { onYes(); return; }
+    if (document.getElementById('quit')) return;
+    g.pause(); var m = document.createElement('div'); m.className = 'modal quit'; m.id = 'quit';
+    m.innerHTML = '<div class="card"><h2>' + o.title + '</h2><p class="fine">' + o.text + '</p><button class="btn primary" id="q-stay">Keep flying</button><button class="btn" id="q-leave">' + o.yes + '</button></div>';
+    document.body.appendChild(m);
+    $('q-stay').onclick = function () { m.remove(); Sfx.play('click', 0.5); g.resume(); };
+    $('q-leave').onclick = function () { m.remove(); Sfx.play('click', 0.5); g.resume(); onYes(); };
+  }
 
   // input
   function down(e) { if (!game) return; if (e.target.closest && e.target.closest('button')) return; Sfx.unlock(); game.setHold(true); if (e.cancelable) e.preventDefault(); }
@@ -238,15 +295,15 @@
 
   // idle background: an autopilot kite flies behind the home screen
   function idle() {
-    var bg = new root.KCGame(canvas, { course: S.generate(todaySeed()), autopilot: true, silent: true, reduced: reduced(), loadout: Store.loadout(), onFinish: function () {} });
+    var bg = new root.KCGame(canvas, { course: S.generate(todaySeed()), autopilot: true, silent: true, hud: false, reduced: reduced(), loadout: Store.loadout(), onFinish: function () {} });
     bg.countdown = 0; bg._hud = function () {}; root.KC.bg = bg; bg.start();
   }
   root.KC = { home: home, play: play, store: Store, sim: S };
   root.KCModes.install({ ui: ui, $: $, canvas: canvas, params: params, tap: tap, haptic: haptic, esc: esc, fmt: fmt, applyAudio: applyAudio, reduced: reduced, cfg: cfg, fakeAd: fakeAd,
-    home: function () { root.KC.home(); }, stopGame: stopGame, setGame: function (g) { game = g; } });
+    home: function () { root.KC.home(); }, confirmQuit: confirmQuit, stopGame: stopGame, setGame: function (g) { game = g; } });
   var _home = home; home = function () { stopGame(); if (root.KC.bg) root.KC.bg.stop(); _home(); idle(); };
   var _play = play; play = function (sd) { if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; } _play(sd); };
   root.KC.home = home; root.KC.play = play;
   // durable storage first (native Preferences -> localStorage mirror), then start
-  KCPlatform.whenReady(function () { Store.hydrate(); applyAudio(); Ads.start(); IAP.onOwned = function (sku) { var pk = IAP.PACKS.filter(function (x) { return x.sku === sku; })[0]; if (pk && !Store.data.packs[sku]) Store.grantItems(pk.items, pk.sku); }; IAP.init(); home(); });
+  KCPlatform.whenReady(function () { Store.hydrate(); applyAudio(); Ads.start(); root.KCReferralsUI.start(); IAP.onOwned = function (sku) { var pk = IAP.PACKS.filter(function (x) { return x.sku === sku; })[0]; if (pk && !Store.data.packs[sku]) Store.grantItems(pk.items, pk.sku); }; IAP.init(); home(); });
 })(this);

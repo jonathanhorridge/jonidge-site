@@ -151,16 +151,16 @@
   var STATS = [['lift', 'Lift'], ['dive', 'Dive speed'], ['dur', 'Durability'], ['gust', 'Gust handling'], ['magnet', 'Ring magnet']];
   var KITES = [
     { id: 'breeze', name: 'Breeze', price: 0, region: null, base: { lift: 3, dive: 3, dur: 3, gust: 3, magnet: 2 }, look: { shape: 'diamond', a: '#FF5D73', b: '#FFD166' }, blurb: 'Balanced starter.' },
-    { id: 'sprinter', name: 'Sprinter', price: 180, region: null, base: { lift: 4, dive: 4, dur: 3, gust: 3, magnet: 3 }, look: { shape: 'delta', a: '#FF7A59', b: '#FFC857' }, blurb: 'A little quicker everywhere.' },
-    { id: 'skipper', name: 'Gull Skipper', price: 420, region: 'coast', base: { lift: 6, dive: 3, dur: 3, gust: 4, magnet: 2 }, look: { shape: 'delta', a: '#3A86FF', b: '#E8F6FF' }, blurb: 'Floaty. Loves cliff lift.' },
-    { id: 'dune', name: 'Dune Glider', price: 560, region: 'desert', base: { lift: 4, dive: 3, dur: 4, gust: 6, magnet: 3 }, look: { shape: 'swallow', a: '#F4A261', b: '#FFE8B0' }, blurb: 'Thermals and gusts are its friends.' },
-    { id: 'hawk', name: 'Summit Hawk', price: 720, region: 'alps', base: { lift: 4, dive: 6, dur: 5, gust: 3, magnet: 2 }, look: { shape: 'swallow', a: '#5D7DB3', b: '#EAF2FF' }, blurb: 'Heavy and sturdy, dives hard.' },
-    { id: 'tempest', name: 'Tempest', price: 900, region: 'storm', base: { lift: 5, dive: 4, dur: 6, gust: 5, magnet: 2 }, look: { shape: 'hex', a: '#6C5CE7', b: '#FFE66D' }, blurb: 'Tough kite for rough air.' },
-    { id: 'lantern', name: 'Lantern Fly', price: 1100, region: 'city', base: { lift: 5, dive: 5, dur: 4, gust: 4, magnet: 6 }, look: { shape: 'leaf', a: '#FF5D8F', b: '#FFD36B' }, blurb: 'Pulls rings in from afar.' },
-    { id: 'aurorawing', name: 'Aurora Wing', price: 1500, region: 'arctic', base: { lift: 6, dive: 6, dur: 6, gust: 6, magnet: 4 }, look: { shape: 'hex', a: '#00E5FF', b: '#7B2FF7' }, blurb: 'The best all-rounder.' }
+    { id: 'sprinter', name: 'Sprinter', price: 120, region: null, base: { lift: 4, dive: 4, dur: 3, gust: 3, magnet: 3 }, look: { shape: 'delta', a: '#FF7A59', b: '#FFC857' }, blurb: 'A little quicker everywhere.' },
+    { id: 'skipper', name: 'Gull Skipper', price: 300, region: 'coast', base: { lift: 6, dive: 3, dur: 3, gust: 4, magnet: 2 }, look: { shape: 'delta', a: '#3A86FF', b: '#E8F6FF' }, blurb: 'Floaty. Loves cliff lift.' },
+    { id: 'dune', name: 'Dune Glider', price: 400, region: 'desert', base: { lift: 4, dive: 3, dur: 4, gust: 6, magnet: 3 }, look: { shape: 'swallow', a: '#F4A261', b: '#FFE8B0' }, blurb: 'Thermals and gusts are its friends.' },
+    { id: 'hawk', name: 'Summit Hawk', price: 520, region: 'alps', base: { lift: 4, dive: 6, dur: 5, gust: 3, magnet: 2 }, look: { shape: 'swallow', a: '#5D7DB3', b: '#EAF2FF' }, blurb: 'Heavy and sturdy, dives hard.' },
+    { id: 'tempest', name: 'Tempest', price: 650, region: 'storm', base: { lift: 5, dive: 4, dur: 6, gust: 5, magnet: 2 }, look: { shape: 'hex', a: '#6C5CE7', b: '#FFE66D' }, blurb: 'Tough kite for rough air.' },
+    { id: 'lantern', name: 'Lantern Fly', price: 800, region: 'city', base: { lift: 5, dive: 5, dur: 4, gust: 4, magnet: 6 }, look: { shape: 'leaf', a: '#FF5D8F', b: '#FFD36B' }, blurb: 'Pulls rings in from afar.' },
+    { id: 'aurorawing', name: 'Aurora Wing', price: 1000, region: 'arctic', base: { lift: 6, dive: 6, dur: 6, gust: 6, magnet: 4 }, look: { shape: 'hex', a: '#00E5FF', b: '#7B2FF7' }, blurb: 'The best all-rounder.' }
   ];
   var KITE_BY = {}; KITES.forEach(function (k) { KITE_BY[k.id] = k; });
-  var TIER_COST = [60, 120, 220], MAX_TIER = 3, MAX_LEVEL = 10;
+  var TIER_COST = [30, 70, 140], MAX_TIER = 3, MAX_LEVEL = 10;
   function level(kiteId, tiers, stat) { var k = KITE_BY[kiteId]; return Math.min(MAX_LEVEL, k.base[stat] + ((tiers && tiers[kiteId] && tiers[kiteId][stat]) || 0)); }
   function levels(kiteId, tiers) { var o = {}; STATS.forEach(function (s) { o[s[0]] = level(kiteId, tiers, s[0]); }); return o; }
   /** Stat levels -> sim modifiers. Level 3 on every stat (except magnet 2) is exactly neutral (1.0). */
@@ -174,11 +174,11 @@
 
   // ---------- endless perks (bought before a run with rings, or picked up during it) ----------
   var PERKS = [
-    { id: 'x2', name: 'Ring Doubler', price: 60, icon: '✖2', desc: 'Every ring counts double for this run.' },
-    { id: 'fix', name: 'Kite Fix', price: 80, icon: '🔧', desc: 'Auto-repairs 45% once when your HP gets low.' },
-    { id: 'second', name: 'Second Chance', price: 150, icon: '♥', desc: 'If the kite breaks, it comes back once at 50% HP.' },
-    { id: 'shield', name: 'Shield', price: 70, icon: '🛡', desc: 'Absorbs your first 2 hits.' },
-    { id: 'magnet', name: 'Magnet', price: 50, icon: '🧲', desc: 'Strong ring magnet for the first 40 seconds.' }
+    { id: 'x2', name: 'Ring Doubler', price: 40, icon: '✖2', desc: 'Every ring counts double for this run.' },
+    { id: 'fix', name: 'Kite Fix', price: 50, icon: '🔧', desc: 'Auto-repairs 45% once when your HP gets low.' },
+    { id: 'second', name: 'Second Chance', price: 100, icon: '♥', desc: 'If the kite breaks, it comes back once at 50% HP.' },
+    { id: 'shield', name: 'Shield', price: 45, icon: '🛡', desc: 'Absorbs your first 2 hits.' },
+    { id: 'magnet', name: 'Magnet', price: 30, icon: '🧲', desc: 'Strong ring magnet for the first 40 seconds.' }
   ];
   var PERK_BY = {}; PERKS.forEach(function (p) { PERK_BY[p.id] = p; });
   var PICKUPS = { repair: { name: 'Repair patch', icon: '🔧' }, x2: { name: 'Ring Doubler (20 s)', icon: '✖2' }, shield: { name: 'Shield', icon: '🛡' }, magnet: { name: 'Magnet (15 s)', icon: '🧲' } };
@@ -215,7 +215,11 @@
     return course;
   }
   function metres(x) { return Math.max(0, Math.floor(x / 10)); }
-  function endlessBank(rings, x) { return rings + Math.floor(metres(x) / 250); }
+  function endlessBank(rings, x) { return rings * ECON.ring + Math.floor(metres(x) / ECON.metresPerRing); }
+  /** Ring payouts (v3 economy). Every collected ring is worth 2 wallet rings in every mode. */
+  var ECON = { ring: 2, finish: 10, star: 25, metresPerRing: 40 };
+  /** Wallet rings for one finished region course: collected x2, +10 for finishing, +25 per NEW star. */
+  function courseBank(rings, newStars) { return rings * ECON.ring + ECON.finish + newStars * ECON.star; }
 
   // ---------- lookahead bot (tests, autopilot demos): rolls the sim forward for a few candidate inputs ----------
   function cloneState(s) { var c = Object.assign({}, s); c.taken = Object.assign({}, s.taken); c.events = []; if (s.fx) c.fx = Object.assign({}, s.fx); return c; }
@@ -251,6 +255,6 @@
   return { REGIONS: REGIONS, REGION_BY: REGION_BY, COURSES_PER_REGION: COURSES_PER_REGION, UNLOCK_NEED: UNLOCK_NEED, courseFor: courseFor, courseId: courseId, starsFor: starsFor,
     regionStats: regionStats, regionUnlocked: regionUnlocked, courseUnlocked: courseUnlocked, totalStars: totalStars,
     STATS: STATS, KITES: KITES, KITE_BY: KITE_BY, TIER_COST: TIER_COST, MAX_TIER: MAX_TIER, level: level, levels: levels, modsFor: modsFor, maxHp: maxHp, tierCost: tierCost, kiteUnlocked: kiteUnlocked,
-    PERKS: PERKS, PERK_BY: PERK_BY, PICKUPS: PICKUPS, fxFromPerks: fxFromPerks, BIOME_LEN: BIOME_LEN, biomeAt: biomeAt, endlessCourse: endlessCourse, metres: metres, endlessBank: endlessBank,
+    PERKS: PERKS, PERK_BY: PERK_BY, PICKUPS: PICKUPS, fxFromPerks: fxFromPerks, BIOME_LEN: BIOME_LEN, biomeAt: biomeAt, endlessCourse: endlessCourse, metres: metres, endlessBank: endlessBank, ECON: ECON, courseBank: courseBank, ECON: ECON, courseBank: courseBank,
     planHold: planHold, botFly: botFly };
 });

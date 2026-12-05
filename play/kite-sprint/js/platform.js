@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   var N = root.KiteNative || null, NATIVE = !!(N && N.isNative && N.Preferences);
-  var KEYS = [(root.KC_CONFIG && root.KC_CONFIG.storageKey) || 'kitesprint:v1'].concat((root.KC_CONFIG && root.KC_CONFIG.legacyStorageKeys) || []);   // legacy keys are only read (migrated by store.js)
+  var KEYS = [(root.KC_CONFIG && root.KC_CONFIG.storageKey) || 'kitesprint:v1'].concat((root.KC_CONFIG && root.KC_CONFIG.legacyStorageKeys) || []).concat(['kitesprint:referrals']);   // legacy keys are only read (migrated by store.js)
   var chain = Promise.resolve();
   var Platform = {
     native: NATIVE, os: NATIVE ? N.platform : 'web', migrated: null,

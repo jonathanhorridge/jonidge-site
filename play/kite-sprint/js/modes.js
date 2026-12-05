@@ -19,7 +19,11 @@
     A.stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
     ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Leave">✕</button>';
     var g = null;
-    $('b-home').onclick = function (e) { e.stopPropagation(); if (g && g.endless && !g.ended && g.countdown <= 0) { var d = $('revive'); if (d) d.remove(); g.endRun(); } else back(); };
+    $('b-home').onclick = function (e) {
+      e.stopPropagation();
+      if (g && g.endless && !g.ended && g.countdown <= 0) A.confirmQuit(g, { title: 'End this flight?', text: 'Your distance so far counts and you keep the rings you collected.', yes: 'End flight' }, function () { var d = $('revive'); if (d) d.remove(); g.endRun(); });
+      else A.confirmQuit(g, { title: 'Leave this course?', text: 'Rings and stars from this attempt are lost.', yes: 'Leave course' }, back);
+    };
     A.applyAudio();
     g = new root.KCGame(A.canvas, Object.assign({
       autopilot: A.params.get('autopilot') === '1', timeScale: +A.params.get('ts') || 1, reduced: A.reduced(), haptics: A.cfg().haptics, onHaptic: A.haptic, loadout: Store.loadout(), hudExtras: true,
@@ -63,8 +67,8 @@
     m.innerHTML = '<div class="card region" style="--rc:' + r.theme.hill[1] + ';--rs:' + r.theme.sky[0] + '"><div class="rhead"><span class="ricon">' + ICON[id] + '</span><div><h2>' + r.name + '</h2><small>' + r.tag + '</small></div></div>' +
       '<p class="blurb">' + r.blurb + '</p>' +
       (un ? '<div class="cgrid">' + grid + '</div>' +
-        '<p class="goals"><span>★ Finish</span><span>★★ Collect ' + Math.round(100 * 0.6) + '% of the rings</span><span>★★★ …with at most 1 hit</span></p>' +
-        '<p class="fine">' + st.cleared + '/' + Wd.COURSES_PER_REGION + ' cleared · ' + st.stars + ' ★ · +15 rings for every new star' + (kite ? '<br>Clear all ' + Wd.COURSES_PER_REGION + ' to unlock the <b>' + kite.name + '</b> kite in the Workshop' + (Wd.kiteUnlocked(W, kite.id) ? ' (unlocked ✓)' : '') : '') + '</p>'
+        '<p class="goals"><span>★ Finish the course</span><span>★★ Collect 60% of its rings</span><span>★★★ …and take at most 1 hit</span></p>' +
+        '<p class="fine">' + st.cleared + '/' + Wd.COURSES_PER_REGION + ' cleared · ' + st.stars + ' ★ · +' + Wd.ECON.star + ' rings for every new star, +' + Wd.ECON.finish + ' for finishing' + (kite ? '<br>Clear all ' + Wd.COURSES_PER_REGION + ' to unlock the <b>' + kite.name + '</b> kite in the Workshop' + (Wd.kiteUnlocked(W, kite.id) ? ' (unlocked ✓)' : '') : '') + '</p>'
         : '<div class="lockmsg">🔒 Clear ' + Wd.UNLOCK_NEED + ' courses in <b>' + (prev ? prev.name : '') + '</b> to open this region.</div>') +
       '<button class="btn primary" id="r-close">Close</button></div>';
     ui.appendChild(m);
@@ -88,8 +92,8 @@
     ui.innerHTML = '<div class="card"><div class="rtag">' + ICON[c.region] + ' ' + reg.name + ' · course ' + (c.n + 1) + '</div>' +
       '<div class="starrow">' + stars(out.stars, 3) + '</div>' +
       '<div class="big">' + A.fmt(r.time) + '</div>' +
-      '<ul class="goalist"><li class="ok">★ Finished</li><li class="' + (g2 ? 'ok' : 'no') + '">★★ ' + r.rings + ' / ' + c.goal.rings + ' rings</li><li class="' + (g3 ? 'ok' : 'no') + '">★★★ ' + r.hits + ' hit' + (r.hits === 1 ? '' : 's') + ' (max ' + c.goal.maxHits + ')</li></ul>' +
-      '<div class="earn">+' + (r.rings + out.bonus) + ' ' + ringIco() + ' rings' + (out.bonus ? ' <small>(' + r.rings + ' collected + ' + out.bonus + ' star bonus)</small>' : '') + '</div>' +
+      '<ul class="goalist"><li class="ok">★ Finished</li><li class="' + (g2 ? 'ok' : 'no') + '">★★ Rings ' + r.rings + '/' + c.totalRings + ' <small>(need ' + c.goal.rings + ' = 60%)</small></li><li class="' + (g3 ? 'ok' : 'no') + '">★★★ Hits ' + r.hits + ' <small>(max ' + c.goal.maxHits + ')</small></li></ul>' +
+      '<div class="earn">+' + out.pay + ' ' + ringIco() + ' rings <small>(' + r.rings + ' collected × ' + Wd.ECON.ring + ' + ' + Wd.ECON.finish + ' finish' + (out.bonus ? ' + ' + out.bonus + ' star bonus' : '') + ')</small></div>' +
       '<div class="sub">+' + br + ' 🌬️ Breeze</div>' +
       (out.newRegion ? '<div class="sub good">🗺️ New province unlocked!</div>' : '') +
       (out.newKite ? '<div class="sub good">🪁 ' + out.newKite.name + ' unlocked in the Workshop!</div>' : '') +
@@ -110,7 +114,7 @@
     ui.innerHTML = '<div class="topbar"><button class="btn icon back" id="e-back" aria-label="Back">‹</button><h2>Endless</h2>' + wallet() + '</div>' +
       '<div class="card best"><div class="bigm">' + E.best.toLocaleString('en-US') + ' m</div><small>your best distance · ' + E.runs + ' run' + (E.runs === 1 ? '' : 's') + '</small></div>' +
       '<div class="card rules"><p>Fly as far as you can. The course never ends and gets harder. The biome changes every 800 m.</p>' +
-      '<p><b>Your kite takes damage</b> from birds, storms, lightning, fireworks, rock, scraping the ground and from holding top speed too long. At 0 HP it breaks.</p>' +
+      '<p><b>Your kite takes damage</b> from birds, storms, lightning, fireworks, rock, scraping the ground (0.3 s is free, then it wears) and from holding top speed too long. At 0 HP it breaks.</p>' +
       '<p>Grab patches in the air: 🔧 repair · ×2 rings · 🛡 shield · 🧲 magnet.</p></div>' +
       '<div class="card flying"><div><small>Flying</small><b>' + G.kite.name + '</b></div><div><small>HP</small><b>' + G.hp + '</b></div><button class="btn mini" id="e-shop">Workshop</button></div>' +
       '<div class="card perks"><div class="qhead"><b>Run perks</b><small>buy with rings, then arm for the next run</small></div>' +
@@ -161,6 +165,7 @@
 
   function endlessResults(info) {
     var out = Store.endlessSubmit(info), br = 10 + Math.floor(out.metres / 200), reg = Wd.biomeAt(info.x);
+    if (out.metres >= 100) root.KCReferralsUI.playUnit();   // invite-a-friend: a finished Endless run (not an instant quit) is one play unit
     Store.addBreeze(br);
     if (out.newBest) root.Sfx.play('best', 0.9);
     ui.className = 'screen results endless-res';
@@ -168,7 +173,7 @@
       '<div class="big">' + out.metres.toLocaleString('en-US') + ' m</div>' +
       '<div class="sub">' + (CAUSE[info.cause] ? 'Broken by ' + CAUSE[info.cause] + ' in ' + reg.name : 'Flight over') + '</div>' +
       '<div class="stats"><div><b>' + out.best.toLocaleString('en-US') + '</b><small>best (m)</small></div><div><b>' + info.rings + '</b><small>rings</small></div><div><b>' + info.hits + '</b><small>hits</small></div><div><b>' + (info.revives || 0) + '</b><small>revives</small></div></div>' +
-      '<div class="earn">+' + out.bank + ' ' + ringIco() + ' rings <small>(' + info.rings + ' collected + ' + (out.bank - info.rings) + ' distance bonus)</small></div>' +
+      '<div class="earn">+' + out.bank + ' ' + ringIco() + ' rings <small>(' + info.rings + ' collected × ' + Wd.ECON.ring + ' + ' + (out.bank - info.rings * Wd.ECON.ring) + ' for distance, 1 per ' + Wd.ECON.metresPerRing + ' m)</small></div>' +
       '<div class="sub">+' + br + ' 🌬️ Breeze</div>' +
       '<button class="btn primary" id="er-again">Fly again</button>' +
       '<div class="row2"><button class="btn" id="er-shop">🛠 Workshop</button><button class="btn" id="er-home">Home</button></div></div>';

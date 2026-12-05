@@ -236,10 +236,15 @@
     s.vx += (ax + s.vy * P.K) * dt;
     s.y += s.vy * dt;
     if (s.y >= W.GROUND) {
-      s.y = W.GROUND; if (s.vy > 200) { s.events.push({ e: 'skid' }); if (s.maxHp && s.invuln <= 0) chip(s, Math.min(14, (s.vy - 200) / 45), 'scrape'); }
+      // Ground / sea contact, same rule in every mode: the kite skids (loses speed). Endless adds gentle wear: a hard landing costs up to 8 HP,
+      // and after 0.3 s of continuous scraping the kite loses 4.5 HP per second (the 'scrape' event drives the sparks / HP flash / hint).
+      s.y = W.GROUND; if (s.vy > 200) { s.events.push({ e: 'skid' }); if (s.maxHp && s.invuln <= 0) { chip(s, Math.min(8, (s.vy - 200) / 80), 'scrape'); s.events.push({ e: 'scrape', hard: 1 }); } }
       s.vy = Math.min(s.vy, 0); s.vx -= P.SKID * dt; s.ground = true;
-      if (s.maxHp && s.invuln <= 0) chip(s, 9 * dt, 'scrape');
-    } else s.ground = false;
+      if (s.maxHp) {
+        s.gT = (s.gT || 0) + dt;
+        if (s.gT > 0.3 && s.invuln <= 0) { chip(s, 4.5 * dt, 'scrape'); s.gA = (s.gA || 0) + dt; if (s.gA >= 0.25) { s.gA = 0; s.events.push({ e: 'scrape' }); } }
+      }
+    } else { s.ground = false; if (s.maxHp) { s.gT = 0; s.gA = 0; } }
     if (s.y <= W.CEIL) { s.y = W.CEIL; s.vy = Math.max(s.vy, 0); }
     s.vx = clamp(s.vx, P.VMIN, P.VMAX);
     if (s.maxHp) {   // overstressed line: flying at the speed limit for more than ~1 s wears the kite

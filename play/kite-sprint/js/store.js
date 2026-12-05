@@ -27,6 +27,7 @@
     data.equip = Object.assign(Cos ? Cos.defaults() : {}, data.equip || {});
     data.packs = data.packs || {};
     // v2 (world / endless / workshop). Every field is additive with a default, so old saves load unchanged and nothing is lost.
+    data.tutDone = data.tutDone != null ? !!data.tutDone : (data.runs > 0);   // players who already flew before the tutorial existed are not nagged
     data.v = 2; data.rings = data.rings || 0;
     data.world = Object.assign({ stars: {}, best: {} }, data.world || {}); data.world.stars = data.world.stars || {}; data.world.best = data.world.best || {};
     data.gear = Object.assign({ owned: ['breeze'], equipped: 'breeze', tiers: {} }, data.gear || {}); data.gear.tiers = data.gear.tiers || {};
@@ -89,9 +90,12 @@
     _applyDaily: applyDaily, _questsFor: questsFor, hydrate: hydrate, data: data, save: save, questState: questState, streakShown: streakShown, online: onlineOn,
     best: function (seed) { var b = data.best[seed]; return b && b.ghost && b.ghost.v === root.KCSim.VERSION ? b : null; }, // ghosts from older physics versions are ignored
     set: function (k, v) { data.settings[k] = v; save(); },
+    tutorialDone: function () { return !!data.tutDone; },
+    markTutorial: function () { data.tutDone = true; save(); },
     submit: function (seed, run, daily, ctx) {
       ctx = ctx || {};
-      data.runs++; rollQuests(); data.rings += run.rings || 0;   // rings from every mode go to the Workshop wallet
+      var Wd0 = root.KCWorld, ringsEarned = Wd0 ? (run.rings || 0) * Wd0.ECON.ring + (daily ? Wd0.ECON.finish : 0) : (run.rings || 0);
+      data.runs++; rollQuests(); data.rings += ringsEarned;   // rings from every mode go to the Workshop wallet (each collected ring is worth 2; +10 for finishing the daily course)
       var prev = Store.best(seed), improved = !prev || run.time < prev.time, info = {};
       if (improved) {
         data.best[seed] = { time: run.time, ghost: run.ghost };
@@ -104,7 +108,7 @@
       if (ctx.par && run.time <= ctx.par * 1.08) bump('nearPar', 1);
       save();
       if (onlineOn() && daily && dailyDay(seed)) root.KCOnline.submitRun(dailyDay(seed), run.ghost).catch(function () {}); // best-effort; queued for retry when offline
-      return { improved: improved, prev: prev, freezeUsed: info.freezeUsed, freezeGained: info.freezeGained };
+      return { improved: improved, prev: prev, freezeUsed: info.freezeUsed, freezeGained: info.freezeGained, ringsEarned: ringsEarned };
     },
     claimQuest: function (id) {
       var q = questState().filter(function (x) { return x.id === id; })[0];
@@ -123,10 +127,10 @@
       var beforeK = Wd.KITES.filter(function (k) { return Wd.kiteUnlocked(data.world, k.id); }).length, beforeR = Wd.REGIONS.filter(function (r) { return Wd.regionUnlocked(data.world, r.id); }).length;
       if (st > prev) data.world.stars[id] = st;
       var b = data.world.best[id]; if (!b || res.time < b.time) data.world.best[id] = { time: res.time, rings: res.rings };
-      var bonus = gained * 15; data.runs++; data.rings += res.rings + bonus; Store.quests(res);
+      var bonus = gained * Wd.ECON.star, pay = Wd.courseBank(res.rings, gained); data.runs++; data.rings += pay; Store.quests(res);
       var newKites = Wd.KITES.filter(function (k) { return Wd.kiteUnlocked(data.world, k.id); }).length - beforeK, newRegions = Wd.REGIONS.filter(function (r) { return Wd.regionUnlocked(data.world, r.id); }).length - beforeR;
       var kiteNow = null; if (newKites > 0) kiteNow = Wd.KITES.filter(function (k) { return k.region === course.region && Wd.kiteUnlocked(data.world, k.id); })[0] || null;
-      save(); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings };
+      save(); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings, pay: pay };
     },
     // ---- workshop: kites with stats, upgrade tiers (rings) ----
     ownsKite: function (id) { return data.gear.owned.indexOf(id) >= 0; },

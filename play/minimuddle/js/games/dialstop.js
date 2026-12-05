@@ -3,8 +3,15 @@
 (function () {
   'use strict';
   var U = MG_U, TAU = Math.PI * 2;
+  var TOL = 4 * Math.PI / 180;   // a few degrees of grace so the edge of the drawn gold always counts
   var L = MG.logic.dial = {
-    inZone: function (a, z, w) { var d = ((a - z) % TAU + TAU * 1.5) % TAU - Math.PI; return Math.abs(d) <= w / 2; }
+    TOL: TOL,
+    /** signed shortest angle from zone centre z to needle a, in [-PI, PI) (handles any number of turns either way) */
+    diff: function (a, z) { var d = ((a - z) % TAU + TAU) % TAU; return d >= Math.PI ? d - TAU : d; },
+    /** same geometry as the drawing: gold arc spans z - w/2 .. z + w/2 */
+    inZone: function (a, z, w, tol) { return Math.abs(L.diff(a, z)) <= w / 2 + (tol == null ? TOL : tol); },
+    /** degrees outside the gold edge (0 when inside) */
+    missBy: function (a, z, w) { return Math.max(0, (Math.abs(L.diff(a, z)) - w / 2) * 180 / Math.PI); }
   };
   MG.register({
     id: 'dial', name: 'Dial Stop', color: '#C9A227', duo: 'split', solo: 'score', soloNote: '3 lives', lockCost: 150,
@@ -13,28 +20,39 @@
     icon: function (g, s) { g.fillStyle = '#FFF6E9'; U.circle(g, s / 2, s / 2, s * .32); g.fill(); g.strokeStyle = '#FFC94A'; g.lineWidth = s * .08; g.beginPath(); g.arc(s / 2, s / 2, s * .25, -1.2, -.4); g.stroke(); g.strokeStyle = '#2B2350'; g.lineWidth = s * .035; g.lineCap = 'round'; g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + Math.cos(-.8) * s * .27, s / 2 + Math.sin(-.8) * s * .27); g.stroke(); g.fillStyle = '#2B2350'; U.circle(g, s / 2, s / 2, s * .04); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, seed = Math.floor(api.rng() * 1e9), GOAL = 6;
-      var ps = (duo ? [1, 2] : [1]).map(function (p) { var r = U.rng(seed); return { p: p, r: r, a: -Math.PI / 2, dir: 1, sp: 2.6, z: r() * TAU, w: .95, hits: 0, miss: 0, stun: 0, flash: 0, ok: 0 }; });
+      var ps = (duo ? [1, 2] : [1]).map(function (p) { var r = U.rng(seed); return { p: p, r: r, a: -Math.PI / 2, shown: -Math.PI / 2, dir: 1, sp: 2.6, z: r() * TAU, w: .95, hits: 0, miss: 0, stun: 0, flash: 0, ok: 0, hold: 0, mark: null }; });
       var over = false;
       function shot(P) {
-        if (over || P.stun > 0) return;
-        if (L.inZone(P.a, P.z, P.w)) { P.hits++; P.ok = .5; api.sfx('perfect'); api.buzz(12); P.dir *= -1; P.sp = Math.min(6.2, P.sp + .3); P.w = Math.max(.3, P.w * .88); var nz; do { nz = P.r() * TAU; } while (L.inZone(P.a, nz, 1.6)); P.z = nz;
+        if (over || P.stun > 0 || P.hold > 0) return;
+        // judge on exactly the angle that was last drawn, then freeze the needle there
+        var a = P.shown; P.a = a;
+        if (L.inZone(a, P.z, P.w, P.tol)) { P.hits++; P.ok = .5; P.hold = .12; P.mark = null; api.sfx('perfect'); api.buzz(12); P.dir *= -1; P.sp = Math.min(6.2, P.sp + .3); P.w = Math.max(.3, P.w * .88); var nz; do { nz = P.r() * TAU; } while (L.inZone(a, nz, 1.6, 0)); P.z = nz;
           if (duo && P.hits >= GOAL) { over = true; api.celebrate(W / 2, P.p === 1 ? H * .75 : H * .25, P.p === 1 ? U.P1 : U.P2); api.end({ winner: P.p, detail: ps[0].hits + ' – ' + ps[1].hits + ' hits' }); } }
-        else { P.miss++; P.flash = .6; P.stun = duo ? .8 : .5; api.sfx('miss'); api.buzz(30);
-          if (!duo && P.miss >= 3) { over = true; api.end({ score: P.hits, title: P.hits + ' hits', detail: P.hits >= 15 ? 'Golden timing!' : 'Wait for the gold, then tap.', coins: U.clamp(P.hits * 2 + 4, 5, 45) }); } }
+        else { P.miss++; P.flash = .9; P.hold = .9; P.stun = duo ? .9 : .9; P.mark = { a: a, z: P.z, w: P.w, by: Math.round(L.missBy(a, P.z, P.w)), early: L.diff(a, P.z) * P.dir < 0, t: 1.2 }; api.sfx('miss'); api.buzz(30);
+          if (!duo && P.miss >= 3) { over = true; api.end({ score: P.hits, title: P.hits + ' hits', detail: P.hits >= 15 ? 'Golden timing!' : 'Wait for the gold, then tap.', coins: U.clamp(P.hits * 2 + 4, 5, 45), delay: 1400 }); } }
       }
       function dial(g, P, x, y, r) {
         var t = api.theme, c = P.p === 1 ? U.P1 : U.P2;
         g.fillStyle = 'rgba(0,0,0,.22)'; U.circle(g, x + 3, y + 6, r + 10); g.fill();
         g.fillStyle = c; U.circle(g, x, y, r + 10); g.fill(); g.fillStyle = '#FFF6E9'; U.circle(g, x, y, r); g.fill();
         g.strokeStyle = 'rgba(43,35,80,.25)'; g.lineWidth = 2; for (var i = 0; i < 24; i++) { var a = i / 24 * TAU; g.beginPath(); g.moveTo(x + Math.cos(a) * r * .86, y + Math.sin(a) * r * .86); g.lineTo(x + Math.cos(a) * r * .95, y + Math.sin(a) * r * .95); g.stroke(); }
-        g.strokeStyle = P.ok > 0 ? '#fff' : '#FFC94A'; g.lineWidth = r * .2; g.beginPath(); g.arc(x, y, r * .74, P.z - P.w / 2, P.z + P.w / 2); g.stroke();
-        g.strokeStyle = P.stun > 0 ? '#E0565B' : '#2B2350'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(P.a) * r * .9, y + Math.sin(P.a) * r * .9); g.stroke();
+        P.shown = P.a;   // the exact angle on screen; taps are judged on this value
+        P.tol = Math.max(TOL, (3.5 + 2) / (r * .74));   // grace: half the 7px needle + its edge, as an angle at the gold radius
+        var zz = P.mark ? P.mark.z : P.z, ww = P.mark ? P.mark.w : P.w;
+        g.strokeStyle = P.ok > 0 ? '#fff' : '#FFC94A'; g.lineWidth = r * .2; g.beginPath(); g.arc(x, y, r * .74, zz - ww / 2, zz + ww / 2); g.stroke();
+        if (P.mark) { // miss indicator: where the needle stopped vs the gold
+          g.strokeStyle = '#E0565B'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + Math.cos(P.mark.a) * r * .6, y + Math.sin(P.mark.a) * r * .6); g.lineTo(x + Math.cos(P.mark.a) * r * 1.02, y + Math.sin(P.mark.a) * r * 1.02); g.stroke();
+          var d = L.diff(P.mark.a, zz), a0 = d < 0 ? P.mark.a : zz + ww / 2, a1 = d < 0 ? zz - ww / 2 : P.mark.a;
+          g.strokeStyle = 'rgba(224,86,91,.55)'; g.lineWidth = 4; g.setLineDash([5, 5]); g.beginPath(); g.arc(x, y, r * .96, a0, a1); g.stroke(); g.setLineDash([]);
+        }
+        g.strokeStyle = P.mark ? '#E0565B' : '#2B2350'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(P.a) * r * .9, y + Math.sin(P.a) * r * .9); g.stroke();
         g.fillStyle = '#2B2350'; U.circle(g, x, y, 11); g.fill();
         if (P.flash > 0) { g.globalAlpha = P.flash; g.strokeStyle = '#E0565B'; g.lineWidth = 6; U.circle(g, x, y, r + 14); g.stroke(); g.globalAlpha = 1; }
       }
       return {
+        debug: function () { return { ps: ps }; },   // read-only test hook (headless checks)
         update: function (dt) {
-          ps.forEach(function (P) { P.stun = Math.max(0, P.stun - dt); P.flash = Math.max(0, P.flash - dt); P.ok = Math.max(0, P.ok - dt); if (!over) P.a += P.dir * P.sp * dt * (P.stun > 0 ? .3 : 1); });
+          ps.forEach(function (P) { P.stun = Math.max(0, P.stun - dt); P.flash = Math.max(0, P.flash - dt); P.ok = Math.max(0, P.ok - dt); if (P.mark && !over) { P.mark.t -= dt; if (P.mark.t <= 0) P.mark = null; } if (P.hold > 0) { P.hold -= dt; return; } if (!over) P.a += P.dir * P.sp * dt; });
         },
         down: function (id, x, y) { var P = duo ? ps[y < H / 2 ? 1 : 0] : ps[0]; shot(P); },
         draw: function (g) {
@@ -44,14 +62,14 @@
               g.fillStyle = c; g.globalAlpha = .08; g.fillRect(0, 0, W, hh); g.globalAlpha = 1;
               dial(g, P, W / 2, hh * .5, Math.min(W * .3, hh * .32));
               for (var i = 0; i < GOAL; i++) { U.circle(g, W / 2 + (i - (GOAL - 1) / 2) * 24, hh * .9, 8); g.fillStyle = i < P.hits ? c : 'rgba(255,255,255,.18)'; g.fill(); }
-              U.text(g, P.stun > 0 ? 'Missed!' : 'Player ' + P.p, W / 2, hh * .09 + 8, 16, P.stun > 0 ? '#E0565B' : t.soft, 'center', 900);
+              U.text(g, P.mark ? 'Missed by ' + P.mark.by + '° (' + (P.mark.early ? 'early' : 'late') + ')' : 'Player ' + P.p, W / 2, hh * .09 + 8, 16, P.mark ? '#E0565B' : t.soft, 'center', 900);
               U.half.end(g); });
             U.divider(g, W, H, t);
           } else {
             var P = ps[0]; dial(g, P, W / 2, H * .52, Math.min(W * .36, H * .22));
             U.text(g, P.hits, W / 2, api.safeTop + 64, 56, t.ink, 'center', 900);
             for (var k = 0; k < 3; k++) { U.path(g, 'heart', W / 2 + (k - 1) * 34, api.safeTop + 112, 11); g.fillStyle = k < 3 - P.miss ? '#FF6F91' : 'rgba(255,255,255,.18)'; g.fill(); }
-            U.text(g, 'Tap anywhere when the needle is in the gold', W / 2, H - api.safeBottom - 44, 15, t.soft, 'center', 700);
+            U.text(g, P.mark ? 'Missed by ' + P.mark.by + '° (' + (P.mark.early ? 'too early' : 'too late') + ')' : 'Tap anywhere when the needle is in the gold', W / 2, H - api.safeBottom - 44, P.mark ? 18 : 15, P.mark ? '#E0565B' : t.soft, 'center', P.mark ? 900 : 700);
           }
         }
       };

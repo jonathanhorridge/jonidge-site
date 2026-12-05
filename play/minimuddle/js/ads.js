@@ -33,8 +33,8 @@
       Policy.roll(a, now);
       if (noAds) return false;
       if (now - sessionStart < (CAPS.sessionGraceSec || 180) * 1000) return false;
-      if ((a.roundsSinceInter || 0) < (CAPS.interstitialEveryRounds || 3)) return false;
-      if (a.lastInterAt && now - a.lastInterAt < (CAPS.interstitialMinGapSec || 150) * 1000) return false;
+      if ((a.roundsSinceInter || 0) < (CAPS.interstitialEveryRounds || 5)) return false;
+      if (a.lastInterAt && now - a.lastInterAt < (CAPS.interstitialMinGapSec || 180) * 1000) return false;
       if (a.lastRewardAt && now - a.lastRewardAt < (CAPS.afterRewardedGapSec || 90) * 1000) return false;
       return (a.interToday || 0) < (CAPS.interstitialMaxPerDay || 6);
     },

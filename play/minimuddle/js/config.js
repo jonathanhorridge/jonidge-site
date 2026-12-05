@@ -37,8 +37,8 @@
       loadTimeoutMs: 8000,
       caps: {                               // see MONETIZATION.md
         rewardedPerDay: 10,
-        interstitialEveryRounds: 3,         // at most 1 interstitial per 3 finished rounds
-        interstitialMinGapSec: 150,
+        interstitialEveryRounds: 5,         // at most 1 interstitial per 5 finished rounds
+        interstitialMinGapSec: 180,         // AND at least 3 minutes apart
         interstitialMaxPerDay: 6,
         sessionGraceSec: 180,               // none in the first 3 minutes of a session
         afterRewardedGapSec: 90

@@ -68,7 +68,7 @@
       function cx(c) { return bx + cell * (c + .5); } function cy(r) { return by + bh - cell * (r + .5); }
       function play(c) {
         if (falling || over) return; var r = L.row(b, c); if (r < 0) { api.sfx('bad'); return; }
-        falling = { c: c, r: r, p: turn, y: by - cell * .6, v: 0, bounce: 0 }; api.sfx('drop');
+        falling = { c: c, r: r, p: turn, y: by - cell * .6, v: 200, bounce: 0 }; hoverC = -1; api.sfx('drop');
       }
       function land() {
         var f = falling; b[f.c][f.r] = f.p; falling = null; moves++; api.sfx('clack'); api.buzz(10);
@@ -79,26 +79,28 @@
         turn = 3 - turn; if (!duo && turn === 2) think = .55;
       }
       return {
+        debug: function () { return { b: b, falling: falling, turn: turn, cell: cell, bx: bx, by: by }; },   // read-only test hook (headless checks)
         update: function (dt) {
-          if (falling) { var f = falling; f.v += 2600 * dt; f.y += f.v * dt; var ty = cy(f.r); if (f.y >= ty) { if (f.bounce < 1 && f.v > 500) { f.y = ty; f.v = -f.v * .25; f.bounce++; } else { f.y = ty; land(); } } }
+          if (falling) { var f = falling, ty = cy(f.r); f.v = Math.min(f.v + 3200 * dt, 2400); f.y += f.v * dt; if (f.y >= ty) { if (f.bounce < 1 && f.v > 300) { f.y = ty; f.v = -f.v * .28; f.bounce++; api.sfx('clack'); } else { f.y = ty; land(); } } }
           if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.cpu(b, 2, api.diff || 'medium', rnd)); }
         },
-        down: function (id, x) { if (!duo && turn === 2) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
+        down: function (id, x) { if (falling || over || (!duo && turn === 2)) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
         move: function (id, x) { if (hoverC >= 0) hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
-        up: function (id, x) { if (hoverC < 0) return; var c = hoverC; hoverC = -1; if (!duo && turn === 2) return; play(c); },
+        up: function (id, x) { if (hoverC < 0) return; var c = hoverC; hoverC = -1; if (falling || (!duo && turn === 2)) return; play(c); },
         draw: function (g) {
           var t = api.theme, pc = turn === 1 ? U.P1 : U.P2;
           var label = over ? '' : duo ? 'Player ' + turn + "'s turn" : turn === 1 ? 'Your turn' : 'Computer is thinking…';
           if (label) { g.font = U.font(24, 900); var tw = g.measureText(label).width; U.piece(g, api.piece, W / 2 - tw / 2 - 6, api.safeTop + 52, 13, pc); U.text(g, label, W / 2 + 14, api.safeTop + 52, 24, pc, 'center', 900); }
           if (duo && !over) U.text(g, 'Pass the phone', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
           if (hoverC >= 0 && !falling) { g.fillStyle = 'rgba(255,255,255,.12)'; U.rr(g, bx + hoverC * cell + 3, by - cell * .9, cell - 6, bh + cell * .9, cell * .3); g.fill(); U.piece(g, api.piece, cx(hoverC), by - cell * .5, cell * .36, pc); }
-          if (falling) U.piece(g, api.piece, cx(falling.c), falling.y, cell * .4, falling.p === 1 ? U.P1 : U.P2);
           // rack
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - 8, by - 6, bw + 16, bh + 20, 22); g.fill();
           g.save(); g.fillStyle = '#2958A8'; U.rr(g, bx - 8, by - 10, bw + 16, bh + 16, 22); g.fill();
           for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r];
             if (p) U.piece(g, api.piece, cx(c), cy(r), cell * .4, p === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(10,20,50,.55)'; U.circle(g, cx(c), cy(r), cell * .38); g.fill(); } }
           g.restore();
+          // falling pebble drawn ON TOP of the rack so it stays visible all the way down the column
+          if (falling) { var fc = falling.p === 1 ? U.P1 : U.P2; g.fillStyle = 'rgba(0,0,0,.18)'; U.circle(g, cx(falling.c), Math.min(falling.y, cy(falling.r)) + 4, cell * .4); g.fill(); U.piece(g, api.piece, cx(falling.c), falling.y, cell * .4, fc); }
           g.fillStyle = '#1F468A'; g.fillRect(bx - 18, by + bh + 4, 12, 26); g.fillRect(bx + bw + 6, by + bh + 4, 12, 26);
           if (winner) { g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); var a = winner.cells[0], z = winner.cells[3]; g.moveTo(cx(a[0]), cy(a[1])); g.lineTo(cx(z[0]), cy(z[1])); g.stroke(); }
           if (!duo) U.text(g, 'You', bx + 30, by + bh + 50, 14, U.P1, 'center', 800), U.text(g, 'Computer', bx + bw - 40, by + bh + 50, 14, U.P2, 'center', 800);

@@ -20,7 +20,7 @@
   var DEFAULTS = {
     enabled: true, gameId: 'pocket-burrow', slug: 'pocket-burrow', gameName: 'Pocket Burrow', packageName: 'com.jonidge.pocketburrow', iosAppStoreId: '',
     currencyName: 'Glowberries', rewardA: 2, rewardB: 5, cap: 10,
-    qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, unitsPerDay: 1,   // Pocket Burrow: one play unit per local day (GAMES.md)
+    qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, unitsPerDay: 1, minPlayUnits: 1,   // published rules: playUnits >= 1 on both rewards (days alone are not enough)
     maxAttemptsPerDay: 8, notFoundTtlDays: 7, linkBase: 'https://jonidge.com/i/', storageKey: 'pocketburrow:ref:v1'
   };
 
@@ -151,8 +151,9 @@
 
     function target() {
       var r = S.redeem; if (!r) return null;
-      if (r.state === 'pending') return ((r.playUnits >= cfg.qualifyUnits || r.dayCount >= cfg.qualifyDays) && now() - r.redeemedAt >= GAP_MS) ? 'qualified' : 'pending';
-      if (r.state === 'qualified') return ((r.playUnits >= cfg.bonusUnits || r.dayCount >= cfg.bonusDays) && now() - r.qualifiedAt >= GAP_MS) ? 'bonused' : 'qualified';
+      var minU = cfg.minPlayUnits == null ? 1 : cfg.minPlayUnits;
+      if (r.state === 'pending') return (r.playUnits >= minU && (r.playUnits >= cfg.qualifyUnits || r.dayCount >= cfg.qualifyDays) && now() - r.redeemedAt >= GAP_MS) ? 'qualified' : 'pending';
+      if (r.state === 'qualified') return (r.playUnits >= minU && (r.playUnits >= cfg.bonusUnits || r.dayCount >= cfg.bonusDays) && now() - r.qualifiedAt >= GAP_MS) ? 'bonused' : 'qualified';
       return r.state;
     }
     function backoff(ms) { S.nextRetryAt = now() + ms; }
@@ -297,11 +298,11 @@
         r.playUnits = Math.max(r.playUnits, a.playUnits); r.dayCount = Math.max(r.dayCount, a.dayCount);
         var c = server.codes[a.gameId + '_' + r.code], inboxKey = a.gameId + '_' + r.inviterUid;
         var ib = function () { return server.inboxes[inboxKey] = server.inboxes[inboxKey] || {}; };
-        if (a.target === 'qualified' && r.state === 'pending' && server.now() - r.createdAt >= 60000 && (r.playUnits >= 3 || r.dayCount >= 2)) {
+        if (a.target === 'qualified' && r.state === 'pending' && server.now() - r.createdAt >= 60000 && r.playUnits >= 1 && (r.playUnits >= 3 || r.dayCount >= 2)) {
           if (c.successCount >= 10) return { state: 'rejected', reason: 'cap' };
           c.successCount++; r.state = 'qualified'; r.qualifiedAt = server.now();
           ib()[dk + '_A'] = { id: dk + '_A', kind: 'A', amount: a.rewardA, currency: a.currency, claimed: false, inviteeUid: a.uid };
-        } else if (a.target === 'bonused' && r.state === 'qualified' && server.now() - r.qualifiedAt >= 60000 && (r.playUnits >= 10 || r.dayCount >= 3)) {
+        } else if (a.target === 'bonused' && r.state === 'qualified' && server.now() - r.qualifiedAt >= 60000 && r.playUnits >= 1 && (r.playUnits >= 10 || r.dayCount >= 3)) {
           c.bonusCount++; r.state = 'bonused'; r.bonusedAt = server.now();
           ib()[dk + '_B'] = { id: dk + '_B', kind: 'B', amount: a.rewardB, currency: a.currency, claimed: false, inviteeUid: a.uid };
         }

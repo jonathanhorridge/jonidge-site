@@ -81,6 +81,7 @@
           if (!red || red.inviteeUid !== a.uid) return { state: 'rejected', reason: 'invalid' };
           var u = Math.max(red.playUnits, a.playUnits), d = Math.max(red.dayCount, a.dayCount), ref = P.red(a.gameId, a.deviceHash), rid = a.gameId + '_' + a.deviceHash;
           if (red.state === 'pending' && a.target === 'qualified') {
+            if (u < 1) return (u !== red.playUnits || d !== red.dayCount) ? ref.update({ playUnits: u, dayCount: d }).then(function () { return { state: 'pending' }; }) : Promise.resolve({ state: 'pending' });
             return getDoc(P.code(a.gameId, red.code)).then(function (c) {
               if (!c) return { state: 'pending' };
               if (c.successCount >= 10) return { state: 'rejected', reason: 'cap' };
@@ -92,6 +93,7 @@
             });
           }
           if (red.state === 'qualified' && a.target === 'bonused') {
+            if (u < 1) return Promise.resolve({ state: 'qualified' });
             return getDoc(P.code(a.gameId, red.code)).then(function (c) {
               if (!c) return { state: 'qualified' };
               var b = db.batch();

@@ -45,11 +45,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #hudName{font-size:18px;font-weight:800}
 .hud-meters{position:absolute;top:calc(56px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:center}
 .meter{flex:1;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
-.meter .bar{position:relative;flex:1;height:8px;border-radius:8px;background:rgba(220,240,255,.15);overflow:hidden}
+.meter .bar{position:relative;flex:1;height:8px;border-radius:8px;background:rgba(220,240,255,.15);overflow:visible}
 .meter .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffcf6e,#ff8a3d);border-radius:8px;transition:background .3s}
 .meter .fill.over{background:linear-gradient(90deg,#ff7a6b,#e2384d)}
 .meter .fill.water{background:linear-gradient(90deg,#8fe0ff,#3fa8ff)}
-.meter .par{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.8}
+.meter .par{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:#fff6c8;box-shadow:0 0 6px rgba(255,230,140,.9);border-radius:2px;z-index:1}
+.meter .par-lab{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-1px);font-size:9px;font-weight:800;letter-spacing:.04em;color:#fff6c8;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 2px #0e1b30}
 .mval{min-width:34px;text-align:right;opacity:.85}
 .mlabel{opacity:.8}
 #basinMeter{flex:1.2}
@@ -242,6 +243,19 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
 #invCard .inv-card{width:100%;max-width:360px}
 #invCard input{width:100%;box-sizing:border-box;margin:8px 0 14px}
 #invCard .kicker{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9cc7ef;font-weight:800}
+
+.title-gear{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:3}
+#settings .set-body{display:flex;flex-direction:column;gap:10px;overflow:auto;padding-bottom:8px}
+#settings .set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(220,240,255,.08);border:1px solid rgba(220,240,255,.12);font-weight:700}
+#settings .set-row input[type=checkbox]{width:22px;height:22px;accent-color:#7ad0ff}
+#settings .set-val{font-weight:800}
+#settings .set-links{display:flex;gap:16px;padding:6px 4px;flex-wrap:wrap}
+#settings .set-links a{color:#bfe8ff;font-weight:800;text-decoration:none;border-bottom:1px solid rgba(191,232,255,.4)}
+#settings .pill,#settings .cta{align-self:stretch}
+#settings .danger{border-color:rgba(226,87,76,.45);color:#ffd0cc}
+#settings .cta.danger{background:#8a2a28;color:#fff;border:none}
+#settings .set-warn{margin:0;padding:0 4px;color:#ffd0cc;font-weight:700;font-size:13px}
+#settings .set-foot{margin-top:auto;display:flex;justify-content:space-between;opacity:.7;font-weight:700;padding:8px 4px 0}
 </style>
 </head>
 <body>
@@ -256,6 +270,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
       <div class="chip" id="chipStreak" title="Daily streak">&#128293; <b id="streakCount">0</b></div>
       <button class="icon hidden" id="btnInvite" aria-label="Invite a friend">&#9993;</button>
       <button class="icon" id="btnGlobe" aria-label="World map">&#127757;</button>
+      <button class="icon" id="btnSettings" aria-label="Settings">&#9881;</button>
       <button class="icon" id="btnMapMute" aria-label="Sound">&#9834;</button>
     </div>
     <div class="region-name" id="regionName">Swiss Alps</div>
@@ -296,7 +311,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
       <button class="icon" id="btnMute" aria-label="Sound">&#9834;</button>
     </div>
     <div class="hud-meters">
-      <div class="meter" id="thermo" title="Lamp time"><span class="mlabel">&#127777;</span><div class="bar"><div class="fill" id="thermoFill"></div><div class="par" id="thermoPar"></div></div><span class="mval" id="thermoVal">0.0s</span></div>
+      <div class="meter" id="thermo" title="Lamp time"><span class="mlabel">&#127777;</span><div class="bar"><div class="fill" id="thermoFill"></div><div class="par" id="thermoPar"><span class="par-lab" id="thermoParLab">par</span></div></div><span class="mval" id="thermoVal">0.0s</span></div>
       <div class="meter hidden" id="basinMeter" title="Pond fill"><span class="mlabel drop" aria-hidden="true">&#128167;</span><div class="bar"><div class="fill water" id="basinFill"></div></div><span class="mval" id="basinVal">0%</span></div>
       <div class="flake-ico" id="flakeIco" title="Snowflake">&#10052;</div>
     </div>
@@ -319,11 +334,12 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
       </svg>
       <div class="tag">Melt the ice. Watch it flow.<br>Let it freeze into the path Puck needs.</div>
     </div>
+    <button class="icon title-gear" id="btnTitleSettings" aria-label="Settings">&#9881;</button>
     <div class="title-buttons">
       <button class="cta" id="btnPlay">Play</button>
       <button class="pill hidden" id="btnRestore">Restore purchase</button>
     </div>
-    <div class="foot">One finger. Hold the lantern where you want the heat; Glim the firefly tags along. Lift to stop.<br><span class="small" id="verLine">v0.3</span>
+    <div class="foot">One finger. Hold the lantern where you want the heat; Glim the firefly tags along. Lift to stop.<br><span class="small" id="verLine"></span>
       <div class="legal-links">
         <a href="https://jonidge.com/meltpup/privacy">Privacy</a>
         <a href="https://jonidge.com/meltpup/terms">Terms</a>
@@ -346,6 +362,28 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
     <div class="panel-head"><button class="icon" id="btnGoalsBack" aria-label="Back">&#8592;</button><div class="panel-title">Goals</div><div class="chip">&#10052; <b id="goalsFlakes">0</b></div></div>
     <div class="goal-summary" id="goalSummary"></div>
     <div class="ach" id="achList"></div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings" class="panel hidden">
+    <div class="panel-head"><button class="icon" id="btnSettingsBack" aria-label="Back">&#8592;</button><div class="panel-title">Settings</div></div>
+    <div class="set-body">
+      <label class="set-row"><span>Sound effects</span><input type="checkbox" id="setSfx" checked></label>
+      <label class="set-row"><span>Music</span><input type="checkbox" id="setMusic" checked></label>
+      <label class="set-row"><span>Haptics</span><input type="checkbox" id="setHaptics" checked></label>
+      <div class="set-row set-static"><span>Language</span><span class="set-val">English<span class="muted"> · more coming</span></span></div>
+      <div class="set-links">
+        <a href="https://jonidge.com/meltpup/privacy/" target="_blank" rel="noopener">Privacy</a>
+        <a href="https://jonidge.com/meltpup/terms/" target="_blank" rel="noopener">Terms</a>
+        <a href="https://jonidge.com/meltpup/support/" target="_blank" rel="noopener">Support</a>
+      </div>
+      <button class="pill hidden" id="setRestore">Restore purchases</button>
+      <button class="pill hidden" id="setInvite">Invite a friend</button>
+      <button class="pill danger" id="setReset">Reset progress</button>
+      <p class="set-warn hidden" id="setResetWarn">This cannot be undone. All stars, snowflakes and unlocks on this device will be cleared.</p>
+      <button class="cta danger hidden" id="setResetConfirm">Yes, reset everything</button>
+      <div class="set-foot"><span id="setVersion"></span><span>Jonidge</span></div>
+    </div>
   </div>
 
 
@@ -411,7 +449,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
  * (cordova-plugin-purchase) and to AdMob (Capacitor plugin, Google test ids until real ids are filled in ads-config.js).
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.6.2',
+  version: '0.6.3',
   name: 'Meltpup',
   monetisation: false,          // IAP (early region unlocks). Web must stay false.
   ads: false,                   // Rewarded + interstitial ads. Web must stay false.
@@ -1283,6 +1321,8 @@ var MELT_ADS = {
     this.sea = new Uint8Array(N); this.skyLock = new Uint8Array(N); this.tideLo = 0; this.tideHi = 0;
     this.goals = (lv.meta.goal || 'den').split('+');
     this.basinTarget = parseInt(lv.meta.basin || '0', 10);
+    this.puckHold = Math.max(0, Math.round((parseFloat(lv.meta.hold) || 0) * CFG.tickHz));
+    this._lampOn = false;
     this.basinOk = 0; this.state = 'play'; this.failReason = '';
     var self = this;
     function fillChar(cx, cy, fn) {
@@ -1326,6 +1366,7 @@ var MELT_ADS = {
     if (this.puck && this.den) this.spawnDir = this.den.x >= this.puck.x ? 1 : -1;
     else if (this.puck) this.spawnDir = this.puck.x * 2 + 3 > W ? -1 : 1; // no den: Puck is a spectator, face the middle
     if (this.puck) this.puck.dir = this.spawnDir;
+    if (this.puck && this.puckHold) this.puck.wait = 0;
     for (var pg = 0; pg < this.pengs.length; pg++) this.pengs[pg].dir = this.pengs[pg].x * 2 + 3 > W ? -1 : 1;
     this.waterTotal0 = this.countWaterAll();
     // tide range: low waterline is the lowest sea cell, high is the highest (smallest y)
@@ -1363,6 +1404,7 @@ var MELT_ADS = {
     var heated = null;
     // 1. lamp
     ev.absorbed = false; ev.geyser = ''; ev.gust = ''; ev.calve = ''; ev.slide = 0; ev.tide = '';
+    this._lampOn = !!(input && input.on);
     if (input && input.on) {
       this.lampTicks++;
       var lx = input.x | 0, ly = input.y | 0, R = 6;
@@ -1376,8 +1418,11 @@ var MELT_ADS = {
           if (d2 > CFG.lampRing2) continue;
           var i = y * W + x, tt = t[i], amt = d2 <= CFG.lampCore2 ? CFG.heatCore : CFG.heatRing;
           if (tt === ICE || tt === NEWICE || tt === THICK || tt === SNOW || tt === CALVE || tt === BERG) {
-            heat[i] += amt; stamp[i] = st;
             var th = tt === THICK || tt === CALVE ? CFG.meltThick : tt === SNOW ? CFG.meltSnow : CFG.melt;
+            // A short tap sets input.burst so the lantern core delivers a full cell of heat in one step
+            // (enough to melt a small ICE/NEWICE/SNOW block). Thick ice and calved faces stay hold-based.
+            if (input.burst && d2 <= CFG.lampCore2 && (tt === ICE || tt === NEWICE || tt === SNOW) && heat[i] < th) amt = Math.max(amt, th - heat[i]);
+            heat[i] += amt; stamp[i] = st;
             if (heat[i] >= th) { t[i] = WATER; heat[i] = CFG.waterHeatMax; chill[i] = 0; calm[i] = 0; ev.melt.push(i); if (this.skyLock) this.skyLock[i] = 0; }
           } else if (tt === WATER || tt === TIDE) {
             heat[i] = CFG.waterHeatMax; chill[i] = 0; stamp[i] = st; ev.sizzle++;
@@ -1695,6 +1740,8 @@ var MELT_ADS = {
       pk.fall = 0; pk.mode = 'walk'; ev.puck = 'land';
     }
     pk.fall = 0;
+    // Optional start hold (meta hold: seconds): stay put until the player acts, or the hold elapses.
+    if (this.puckHold > 0 && this.tick < this.puckHold && !this._lampOn) { pk.mode = 'wait'; return; }
     if (pk.mode !== 'home' && this._beltCarry(pk)) { if (!this._supported(pk.x, pk.y)) return; }
     if (pk.wait > 0) { pk.wait--; pk.mode = 'wait'; return; }
     if (!this.den) {
@@ -2077,7 +2124,7 @@ var LEVELS = [
 region: alps
 solve: 1.0-2.0 @ 8.3,15.5
 goal: den
-par: 2.0
+par: 3.0
 hint: Meet Glim! Hold your thumb on the glowing spot: the lantern sits under your finger and melts the ice.
 tap: 8.5, 15.5
 ---
@@ -2104,7 +2151,7 @@ tap: 8.5, 15.5
 `name: Icicles
 region: alps
 goal: den
-par: 3.2
+par: 4.0
 solve: 0.5-1.5 @ 5,15 | 1.6-2.6 @ 10,15
 hint: Two icicles hang in the way. Thaw them one at a time.
 ---
@@ -2133,7 +2180,7 @@ region: alps
 solve: 0.5-1.5 @ 2.0,11.0
 goal: basin
 basin: 72
-par: 2.4
+par: 3.2
 hint: Melt the ice. The water flows down and fills Puck's pond.
 tap: 2.0, 11.0
 ---
@@ -2161,7 +2208,7 @@ tap: 2.0, 11.0
 region: alps
 solve: 0.5-1.6 @ 5.5,11.5 | 1.6-1.8 @ 7,11.5
 goal: den
-par: 3.0
+par: 3.8
 hint: Water that settles in the blue cold zone freezes into new ice.
 ---
 ...............
@@ -2187,7 +2234,7 @@ hint: Water that settles in the blue cold zone freezes into new ice.
 `name: Plop
 region: alps
 goal: den
-par: 2.2
+par: 3.0
 solve: 0.5-1.5 @ 6.5,12.5
 hint: The ice hangs from the rock above the cold pit. Melt it and plop!
 ---
@@ -2299,6 +2346,7 @@ solve: 0.3-1.2 @ 8.5,12.5
 goal: den
 par: 2.2
 hint: Puck can hop up one block. Fill the tub before he walks in!
+hold: 1.6
 ---
 ...............
 ...............
@@ -9104,8 +9152,32 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
 /* Melt — tiny WebAudio sfx kit. No assets; everything synthesised. */
 (function (root) {
   var ctx = null, master = null, noiseBuf = null, sizzleGain = null, humGain = null, windGain = null;
-  var muted = false, lastMelt = 0, lastDrip = 0, lastFreeze = 0;
-  try { muted = localStorage.getItem('melt.muted') === '1'; } catch (e) {}
+  var muted = false, sfxOn = true, musicOn = true, lastMelt = 0, lastDrip = 0, lastFreeze = 0;
+  try {
+    var raw = localStorage.getItem('melt.settings.v1');
+    if (raw) {
+      var st = JSON.parse(raw);
+      if (st && typeof st === 'object') {
+        if (st.sfx === false) sfxOn = false;
+        if (st.music === false) musicOn = false;
+      }
+    } else {
+      muted = localStorage.getItem('melt.muted') === '1';
+      if (muted) { sfxOn = false; musicOn = false; }
+    }
+    muted = !sfxOn && !musicOn;
+  } catch (e) {}
+  function persistAudio() {
+    muted = !sfxOn && !musicOn;
+    try {
+      var cur = {};
+      try { cur = JSON.parse(localStorage.getItem('melt.settings.v1') || '{}') || {}; } catch (e2) { cur = {}; }
+      cur.sfx = sfxOn; cur.music = musicOn;
+      localStorage.setItem('melt.settings.v1', JSON.stringify(cur));
+      localStorage.setItem('melt.muted', muted ? '1' : '0');
+    } catch (e3) {}
+    if (master) master.gain.value = muted ? 0 : 0.8;
+  }
   var PENTA = [0, 2, 4, 7, 9];
   var hidden = false, unlocked = false;
   /* iOS Safari only starts audio inside a user gesture (touchend/click), and may put the context into
@@ -9141,12 +9213,14 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   if (root.document) ['touchend', 'click', 'keydown', 'pointerup'].forEach(function (ev) { root.document.addEventListener(ev, function () { if (ctx) init(); }, { passive: true }); });
   function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   function tone(freq, type, peak, dec, when, glideTo) {
+    if (!sfxOn) return;
     if (!ctx || hidden) return; var t = ctx.currentTime + (when || 0);
     var o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
     if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dec);
     var g = ctx.createGain(); env(g, t, 0.005, peak, dec); o.connect(g); g.connect(master); o.start(t); o.stop(t + dec + 0.05);
   }
   function noise(fType, freq, q, peak, dec, when) {
+    if (!sfxOn) return;
     if (!ctx || hidden) return; var t = ctx.currentTime + (when || 0);
     var s = ctx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = 0.8 + Math.random() * 0.4;
     var f = ctx.createBiquadFilter(); f.type = fType; f.frequency.value = freq; f.Q.value = q || 1;
@@ -9157,12 +9231,16 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   var A = {
     init: init,
     get muted() { return muted; },
-    toggleMute: function () { muted = !muted; try { localStorage.setItem('melt.muted', muted ? '1' : '0'); } catch (e) {} if (master) master.gain.value = muted ? 0 : 0.8; return muted; },
+    get sfx() { return sfxOn; },
+    get music() { return musicOn; },
+    setSfx: function (on) { sfxOn = !!on; persistAudio(); return sfxOn; },
+    setMusic: function (on) { musicOn = !!on; persistAudio(); return musicOn; },
+    toggleMute: function () { var on = muted; sfxOn = on; musicOn = on; persistAudio(); return muted; },
     melt: function (n) { if (!ctx) return; var now = ctx.currentTime; if (now - lastMelt < 0.06) return; lastMelt = now; noise('bandpass', 2200 + Math.random() * 2400, 3, Math.min(0.25, 0.06 + n * 0.01), 0.05); if (Math.random() < 0.5) noise('bandpass', 900, 6, 0.08, 0.04, 0.02); },
     drip: function (fx) { if (!ctx) return; var now = ctx.currentTime; if (now - lastDrip < 0.11) return; lastDrip = now; var step = Math.floor(fx * 9); var f = note(step, 523.25); tone(f, 'sine', 0.12, 0.22, 0, f * 1.02); tone(f * 2, 'sine', 0.03, 0.12); },
     freeze: function (n) { if (!ctx) return; var now = ctx.currentTime; if (now - lastFreeze < 0.07) return; lastFreeze = now; var f = 1800 + Math.random() * 900; tone(f, 'triangle', Math.min(0.12, 0.04 + n * 0.006), 0.18); tone(f * 1.5, 'sine', 0.04, 0.3, 0.03); },
-    sizzle: function (level) { if (!sizzleGain || hidden) return; sizzleGain.gain.setTargetAtTime(Math.min(0.09, level * 0.004), ctx.currentTime, 0.05); },
-    hum: function (on) { if (!humGain || hidden) return; humGain.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.06); },
+    sizzle: function (level) { if (!sfxOn || !sizzleGain || hidden) return; sizzleGain.gain.setTargetAtTime(Math.min(0.09, level * 0.004), ctx.currentTime, 0.05); },
+    hum: function (on) { if (!sfxOn || !humGain || hidden) return; humGain.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.06); },
     squeak: function () { tone(700, 'sine', 0.09, 0.12, 0, 1300); },
     hop: function () { tone(300, 'sine', 0.1, 0.16, 0, 640); },
     land: function () { noise('lowpass', 500, 1, 0.08, 0.06); },
@@ -9185,7 +9263,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     // tune: a scale, root note, tempo and timbre (setTune). The Alps keep the v2 pentatonic music box.
     setTune: function (t) { this._tune = t || null; },
     musicTick: function () {
-      if (!ctx || hidden || muted || ctx.state !== 'running') return;
+      if (!ctx || hidden || !musicOn || ctx.state !== 'running') return;
       var now = ctx.currentTime; if (!this._mt || this._mt < now - 1) this._mt = now + 0.1;
       var tu = this._tune, sc = tu && tu.scale || PENTA, base = tu ? 440 * Math.pow(2, (tu.root - 69) / 12) : 392, tempo = tu ? tu.tempo : 0.42, nS = sc.length;
       function nt(step, b) { var oct = Math.floor(step / nS), k = ((step % nS) + nS) % nS; return b * Math.pow(2, (sc[k] + 12 * oct) / 12); }
@@ -9823,8 +9901,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     this.stats.puckDrawn++; this.lastPuck = { x: this.board.x + px + w / 2, y: this.board.y + py + w / 2, w: w };
     var bub = null;
     if (mode === 'home') bub = '♥';
-    else if (this._puckTalk) {
-      if (mode === 'edge') bub = '?'; else if (mode === 'blocked') bub = '…';
+    else if (this._puckTalk && mode !== 'home' && mode !== 'dead' && mode !== 'cheer') {
+      bub = (mode === 'blocked') ? '…' : '?';
     }
     if (bub) {
       var bx = px + w * 0.5 + dir * w * 0.5, byy = py - w * 0.35 + Math.sin(t * 3) * 2;
@@ -10487,11 +10565,17 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     mid = Math.max(visTop, Math.min(visBot, mid));
     if (mid < y0 + 4 * k) mid = y0 + 8 * k;
     if (mid > y1 - 4 * k) mid = y1 - 8 * k;
-    g.fillText('❄ ' + R0.name + ' ❄', 50 * k, mid);
-    g.font = '700 ' + Math.round(3 * k) + 'px ui-rounded,system-ui,sans-serif';
-    var subY = mid + 5 * k;
-    if (subY > visBot) subY = mid - 5 * k;
-    if (subY < y1 && subY > y0) g.fillText('Frozen over: clear level ' + R0.from + ' to thaw it', 50 * k, subY);
+    // re-clamp after the band clamp so a frozen band near the top cannot push the title under the HUD chips
+    mid = Math.max(visTop, Math.min(visBot, mid));
+    var bandTop = Math.max(y0, visTop), bandBot = Math.min(y1, visBot);
+    if (bandBot - bandTop >= 10 * k) {
+      mid = Math.max(bandTop + 5 * k, Math.min(bandBot - 5 * k, mid));
+      g.fillText('❄ ' + R0.name + ' ❄', 50 * k, mid);
+      g.font = '700 ' + Math.round(3 * k) + 'px ui-rounded,system-ui,sans-serif';
+      var subY = mid + 5 * k;
+      if (subY > visBot || subY > bandBot) subY = mid - 5 * k;
+      if (subY <= visBot && subY >= visTop && subY < y1 && subY > y0) g.fillText('Frozen over: clear level ' + R0.from + ' to thaw it', 50 * k, subY);
+    }
     g.restore();
   };
   P.drawSpot = function (g, kind) {
@@ -10804,6 +10888,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     $('goals').classList.toggle('hidden', name !== 'goals');
     $('globeui').classList.toggle('hidden', name !== 'globe');
     if ($('invite')) $('invite').classList.toggle('hidden', name !== 'invite');
+    if ($('settings')) $('settings').classList.toggle('hidden', name !== 'settings');
     if (name !== 'map' && window.MELT_INVITE) MELT_INVITE.hidePrompt();
     if (name === 'invite' && window.MELT_INVITE) MELT_INVITE.paint();
     if (name !== 'map') closeCard();
@@ -10813,6 +10898,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (name === 'globe') { toast(null); S.sim = null; S.demo = null; globe.setSave(save, save.region); A.setTune(null); }
     if (name === 'shop') buildShop();
     if (name === 'goals') buildGoals();
+    if (name === 'settings') paintSettings();
   }
   function syncMapHud() {
     if (!map || !map.D) return;
@@ -10872,8 +10958,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     $('card').classList.remove('hidden'); A.click();
   }
   function closeCard() { $('card').classList.add('hidden'); S.card = -1; }
-  $('btnCardClose').onclick = function () { A.click(); closeCard(); };
-  $('btnCardPlay').onclick = function () { if (S.card < 0) return; A.init(); A.click(); var i = S.card, p = map.nodeScreen(i); closeCard(); transition(p.x, p.y, function () { startLevel(i); }); };
+  bindTap($('btnCardClose'), function () { A.click(); closeCard(); });
+  bindTap($('btnCardPlay'), function () { if (S.card < 0) return; A.init(); A.click(); var i = S.card, p = map.nodeScreen(i); closeCard(); transition(p.x, p.y, function () { startLevel(i); }); });
   function drawPreview(cv, text) {
     var lv = MeltSim.parseLevel(text), g = cv.getContext('2d'), top = 0;
     while (top < lv.ch - 1 && /^\.+$/.test(lv.map[top])) top++;
@@ -10899,6 +10985,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     S.snaps = []; S.acc = 0; S.ended = false; S.rewinding = false; $('btnRewind').classList.remove('on');
     S.basinSkate = null; clearTimeout(S.winT); S.winShow = null;
     S.input = { on: false, x: 0, y: 0 }; S.pointer = null; S.lamp = null; S.prevPuck = null; S.flakeState = ''; S.stuck = 0; S.stuckShown = false; S.idleTicks = 0; S.touched = false; S.hints = null; S.doubledFlakes = false;
+    S.lastInputAt = nowMs();
     var tm = text.match(/\ntap: *([\d.]+), *([\d.]+)/); S.tutorial = tm ? { x: parseFloat(tm[1]) * 3 + 1.5, y: parseFloat(tm[2]) * 3 + 1.5 } : null;
     R.cos = save.equip; R.family = !!S.family; R.setLevel(S.sim);
     show('play');
@@ -10909,8 +10996,9 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     $('flakeIco').className = 'flake-ico' + (S.sim.flake ? '' : ' hidden');
     var par = parseFloat(m.par || '3'); S.thermoMax = Math.max(par * 2, par + 2);
     $('thermoPar').style.left = (par / S.thermoMax * 100) + '%';
+    if ($('thermoParLab')) $('thermoParLab').textContent = 'par ' + par.toFixed(1);
     syncHintBtn();
-    if (S.tutorial && m.hint) toast(m.hint, 0); else toast(m.hint || '', 4200);
+    if ((S.tutorial || m.hold) && m.hint) toast(m.hint, 0); else toast(m.hint || '', 4200);
     snap();
   }
   function startLevel(i) {
@@ -10952,30 +11040,56 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var c = R.toSim(L.px, L.py); S.input.x = c.x; S.input.y = c.y;
   }
   function releaseInput() { S.pointer = null; S.input.on = false; if (S.lamp) S.lamp.on = false; A.hum(false); A.sizzle(0); if (map.drag) map.drag = null; rwEnd(); }
-  /* A short tap still applies a few heat ticks immediately (don't wait for the next rAF), with a visible pulse. */
-  function applyTapHeat(n) {
+  /* A short tap delivers a full cell of core heat immediately (enough to melt a small ice block) and a lantern pulse. */
+  function applyTapHeat() {
     if (S.screen !== 'play' || !S.sim || S.ended || S.rewinding || S.paused || S.trans) return;
     advanceLamp(0);
-    var sim = S.sim, ev, i, nTicks = n || 3;
-    for (i = 0; i < nTicks; i++) {
-      S.prevPuck = sim.puck ? { x: sim.puck.x, y: sim.puck.y } : null;
-      ev = sim.step(S.input);
-      juice(ev);
-      if (sim.tick % SNAP_EVERY === 0) snap();
-      if (sim.state === 'win') { onWin(); break; }
-      if (sim.state === 'fail') { onFail(); break; }
-    }
+    var sim = S.sim, ev;
+    S.input.burst = true;
+    S.prevPuck = sim.puck ? { x: sim.puck.x, y: sim.puck.y } : null;
+    ev = sim.step(S.input);
+    S.input.burst = false;
+    juice(ev);
+    if (sim.tick % SNAP_EVERY === 0) snap();
+    if (sim.state === 'win') onWin();
+    else if (sim.state === 'fail') onFail();
   }
-  /* Any tap anywhere (even on an overlay such as the fading title screen) skips a running screen transition or
-   * the first-visit fly-over. The tap that skips is swallowed so it cannot also press whatever is underneath. */
+  function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+  function isControl(el) {
+    return !!(el && el.closest && el.closest('button, a, input, select, textarea, label, .dock, .pill, .cta, .icon, .x, #mButtons, #modal'));
+  }
+  /* Fire once on pointerup (or click as a fallback) so the first tap on HUD / modal buttons always registers. */
+  function bindTap(el, fn) {
+    if (!el || el._meltTap) return;
+    el._meltTap = true;
+    var last = 0;
+    function go(e) {
+      if (nowMs() - last < 350) { if (e) { e.preventDefault(); e.stopPropagation(); } return; }
+      last = nowMs();
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      fn(e);
+    }
+    el.addEventListener('pointerup', function (e) { if (e.button && e.button !== 0) return; go(e); });
+    el.addEventListener('click', function (e) { go(e); });
+  }
+  /* A tap on the dimming canvas skips a running iris wipe or first-visit fly-over.
+   * Taps on real buttons are never swallowed, so Next / Map / the map icon always take the first press. */
   var eatClick = 0;
   document.addEventListener('pointerdown', function (e) {
+    if (isControl(e.target)) {
+      if (S.trans) skipTrans();
+      else if (S.screen === 'map' && S.flyT) { clearTimeout(S.flyT); S.flyT = null; var fp0 = map.posAt(map.puckS); map.focus(fp0[1], true); }
+      return;
+    }
     var hit = false;
     if (S.trans) { skipTrans(); hit = true; }
     else if (S.screen === 'map' && S.flyT) { clearTimeout(S.flyT); S.flyT = null; var fp0 = map.posAt(map.puckS); map.focus(fp0[1], true); hit = true; }
     if (hit) { eatClick = Date.now(); e.preventDefault(); e.stopPropagation(); }
   }, true);
-  document.addEventListener('click', function (e) { if (eatClick && Date.now() - eatClick < 800) { eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('click', function (e) {
+    if (isControl(e.target)) return;
+    if (eatClick && Date.now() - eatClick < 800) { eatClick = 0; e.preventDefault(); e.stopPropagation(); }
+  }, true);
   canvas.addEventListener('pointerdown', function (e) {
     A.init();
     if (S.trans) { skipTrans(); e.preventDefault(); return; }
@@ -10986,11 +11100,11 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (S.screen !== 'play' || S.ended || S.rewinding) return;
     if (S.pointer != null && S.pointer !== e.pointerId) return; // one finger only
     S.pointer = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (er2) {}
-    S.input.on = true; S.idleTicks = 0;
-    if (S.tutorial && S.coach) toast(null);
+    S.input.on = true; S.idleTicks = 0; S.lastInputAt = nowMs();
+    if (S.coach) toast(null);
     S.touched = true; setLampFromPointer(e); A.hum(true);
     if (S.lamp) S.lamp.pulse = 1;
-    applyTapHeat(3);
+    applyTapHeat();
     e.preventDefault();
   });
   canvas.addEventListener('pointermove', function (e) {
@@ -11024,19 +11138,83 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (window.Capacitor) { e.preventDefault(); window.open(url, '_system'); }
     });
   });
-    $('btnPlay').onclick = function () { A.init(); A.click(); transition(R.w / 2, R.h * 0.6, function () { goMap({ flyover: !save.seenIntro }); if (!save.seenIntro) { save.seenIntro = true; persist(); setTimeout(function () { toast("Puck's family went south for the winter. Help him travel home to Antarctica! Tap level 1 to start.", 4500); }, 900); } }); };
-  $('btnContinue').onclick = function () { A.init(); A.click(); var n = map.gi(map.nextNode()); map.snapTo(n); openCard(n); };
-  $('btnGlobe').onclick = function () { A.init(); A.click(); transition(R.w / 2, R.h / 2, function () { show('globe'); }); };
-  $('btnGlobeBack').onclick = function () { A.click(); globe.skip(); transition(R.w / 2, R.h / 2, function () { goMap(); }); };
-  $('btnDaily').onclick = function () { A.click(); openDaily(); };
-  $('btnShop').onclick = function () { A.click(); show('shop'); };
-  $('btnGoals').onclick = function () { A.click(); show('goals'); };
-  $('btnShopBack').onclick = function () { A.click(); goMap(); };
-  $('btnGoalsBack').onclick = function () { A.click(); goMap(); };
-  $('btnBack').onclick = function () { A.click(); var lv = S.level; transition(R.w / 2, R.h / 2, function () { goMap(); }); };
-  $('btnRestart').onclick = function () { A.click(); rwEnd(); restart(); };
+    bindTap($('btnPlay'), function () { A.init(); A.click(); transition(R.w / 2, R.h * 0.6, function () { goMap({ flyover: !save.seenIntro }); if (!save.seenIntro) { save.seenIntro = true; persist(); setTimeout(function () { toast("Puck's family went south for the winter. Help him travel home to Antarctica! Tap level 1 to start.", 4500); }, 900); } }); });
+  bindTap($('btnContinue'), function () { A.init(); A.click(); var n = map.gi(map.nextNode()); map.snapTo(n); openCard(n); });
+  bindTap($('btnGlobe'), function () { A.init(); A.click(); transition(R.w / 2, R.h / 2, function () { show('globe'); }); });
+  bindTap($('btnGlobeBack'), function () { A.click(); globe.skip(); transition(R.w / 2, R.h / 2, function () { goMap(); }); });
+  bindTap($('btnDaily'), function () { A.click(); openDaily(); });
+  bindTap($('btnShop'), function () { A.click(); show('shop'); });
+  bindTap($('btnGoals'), function () { A.click(); show('goals'); });
+  bindTap($('btnShopBack'), function () { A.click(); goMap(); });
+  bindTap($('btnGoalsBack'), function () { A.click(); goMap(); });
+  bindTap($('btnBack'), function () { A.click(); var lv = S.level; transition(R.w / 2, R.h / 2, function () { goMap(); }); });
+  bindTap($('btnRestart'), function () { A.click(); rwEnd(); restart(); });
+  function haptic(ms) {
+    if (!PREF.haptics || !navigator.vibrate) return;
+    try { navigator.vibrate(ms || 10); } catch (e) {}
+  }
+  var PREF = { haptics: true };
+  function loadPref() {
+    try {
+      var st = JSON.parse(localStorage.getItem('melt.settings.v1') || '{}') || {};
+      PREF.haptics = st.haptics !== false;
+    } catch (e) { PREF.haptics = true; }
+  }
+  function savePref() {
+    try {
+      var st = {};
+      try { st = JSON.parse(localStorage.getItem('melt.settings.v1') || '{}') || {}; } catch (e2) { st = {}; }
+      st.haptics = PREF.haptics;
+      st.sfx = A.sfx !== false;
+      st.music = A.music !== false;
+      localStorage.setItem('melt.settings.v1', JSON.stringify(st));
+    } catch (e) {}
+  }
+  function openSettings(from) { S.settingsFrom = from || S.screen || 'map'; A.init(); A.click(); show('settings'); }
+  function closeSettings() { A.click(); if (S.settingsFrom === 'title') show('title'); else goMap(); }
+  function paintSettings() {
+    if ($('setSfx')) $('setSfx').checked = A.sfx !== false;
+    if ($('setMusic')) $('setMusic').checked = A.music !== false;
+    if ($('setHaptics')) $('setHaptics').checked = !!PREF.haptics;
+    if ($('setVersion')) $('setVersion').textContent = 'v' + ((window.MELT_CONFIG && MELT_CONFIG.version) || '');
+    var inv = window.MELT_INVITE && MELT_INVITE.on && MELT_INVITE.on();
+    if ($('setInvite')) $('setInvite').classList.toggle('hidden', !inv);
+    if ($('setRestore')) $('setRestore').classList.toggle('hidden', !(MON && MON.iap));
+    resetSettingsConfirm(false);
+  }
+  function resetSettingsConfirm(on) {
+    if ($('setResetWarn')) $('setResetWarn').classList.toggle('hidden', !on);
+    if ($('setResetConfirm')) $('setResetConfirm').classList.toggle('hidden', !on);
+    if ($('setReset')) $('setReset').classList.toggle('hidden', on);
+    S.resetArmed = !!on;
+  }
+  function resetProgress() {
+    try {
+      localStorage.removeItem('melt.save.v3');
+      localStorage.removeItem('melt.save.v2');
+      localStorage.removeItem('melt.progress.v1');
+    } catch (e) {}
+    save = META.sanitize(null);
+    R.cos = save.equip;
+    persist();
+    resetSettingsConfirm(false);
+    toast('Progress reset.', 2000);
+    show('title');
+  }
   function syncMute() { var h = A.muted ? '&#128263;' : '&#9834;'; $('btnMute').innerHTML = h; $('btnMapMute').innerHTML = h; }
-  $('btnMute').onclick = $('btnMapMute').onclick = function () { A.init(); A.toggleMute(); syncMute(); }; syncMute();
+  bindTap($('btnMute'), function () { A.init(); A.toggleMute(); syncMute(); paintSettings(); }); bindTap($('btnMapMute'), function () { A.init(); A.toggleMute(); syncMute(); paintSettings(); });
+  loadPref();
+  syncMute();
+  bindTap($('btnSettings'), function () { openSettings('map'); });
+  bindTap($('btnTitleSettings'), function () { openSettings('title'); });
+  bindTap($('btnSettingsBack'), function () { closeSettings(); });
+  if ($('setSfx')) $('setSfx').addEventListener('change', function () { A.init(); A.setSfx($('setSfx').checked); syncMute(); });
+  if ($('setMusic')) $('setMusic').addEventListener('change', function () { A.init(); A.setMusic($('setMusic').checked); syncMute(); });
+  if ($('setHaptics')) $('setHaptics').addEventListener('change', function () { PREF.haptics = $('setHaptics').checked; savePref(); if (PREF.haptics) haptic(12); });
+  bindTap($('setRestore'), function () { A.click(); restorePurchases(); });
+  bindTap($('setInvite'), function () { if (window.MELT_INVITE) { A.click(); show('invite'); } });
+  bindTap($('setReset'), function () { A.click(); resetSettingsConfirm(true); });
+  bindTap($('setResetConfirm'), function () { A.click(); resetProgress(); });
   var rw = $('btnRewind');
   function rwStart(e) { e.preventDefault(); A.init(); if (S.screen !== 'play' || !S.sim) return; S.rewinding = true; rw.classList.add('on'); S.input.on = false; S.pointer = null; if (S.lamp) S.lamp.on = false; A.hum(false); A.sizzle(0); save.stats.rewinds++; if (S.ended) { S.ended = false; S.token++; hideModal(); } }
   function rwEnd() { if (!S.rewinding) return; S.rewinding = false; rw.classList.remove('on'); }
@@ -11059,7 +11237,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     save.stats.hints++; persist(); syncHintBtn(); hideModal();
     toast(S.hints.length > 1 ? 'Hold the lamp on each numbered spot, in order (times are from the start).' : 'Hold the lamp on the marked spot.', 4000);
   }
-  $('btnHint').onclick = function () {
+  bindTap($('btnHint'), function () {
     A.click(); if (S.screen !== 'play' || !S.sim) return;
     if (S.hints) { S.hints = null; syncHintBtn(); return; }
     if (!save.stats.hints) { showHints(); return; }
@@ -11068,7 +11246,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (MON.ads && !META.adsRemoved(save)) btns.push({ label: '&#9654; Watch ad', fn: function () { MON.rewarded('hint', function (ok) { if (ok) showHints(); else toast('Ad not available right now', 1800); }); } });
     btns.push({ label: 'Not now', fn: hideModal });
     modal('Need a hint?', null, can ? 'Show where to hold the lamp. You have ' + save.flakes + ' ❄.' : 'Hints cost ' + META.HINT_COST + ' ❄ and you have ' + save.flakes + '. Earn more by clearing levels, keeping snowflakes and playing the Daily Thaw.', btns);
-  };
+  });
 
   // ---------------- modal ----------------
   function hideModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('win-modal'); }
@@ -11082,7 +11260,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (starsN) for (var k = 0; k < starsN; k++) (function (k, tok) { var fn = function () { if (tok === S.token && spans[k].className !== 'on') { spans[k].className = 'on'; A.star(k); } }; S.starsLeft.push(fn); setTimeout(fn, 200 + k * 220); })(k, S.token);
     $('mBody').innerHTML = bodyHtml;
     var mb = $('mButtons'); mb.innerHTML = '';
-    buttons.forEach(function (b) { var el = document.createElement('button'); el.className = b.primary ? 'cta' : 'pill'; el.innerHTML = b.label; el.onclick = function () { A.click(); b.fn(); }; mb.appendChild(el); });
+    buttons.forEach(function (b) { var el = document.createElement('button'); el.className = b.primary ? 'cta' : 'pill'; el.innerHTML = b.label; bindTap(el, function () { A.click(); b.fn(); }); mb.appendChild(el); });
     $('modal').classList.remove('hidden');
   }
   function openDaily() {
@@ -11151,7 +11329,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     });
   }
   if (MON.onOwned) MON.onOwned(function (sku) { META.grantIap(save, sku); persist(); });
-  if (MON.iap && $('btnRestore')) { $('btnRestore').classList.remove('hidden'); $('btnRestore').onclick = function () { A.click(); restorePurchases(); }; }
+  if (MON.iap && $('btnRestore')) { $('btnRestore').classList.remove('hidden'); bindTap($('btnRestore'), function () { A.click(); restorePurchases(); }); }
   if (MON.iap && $('tabUnlock')) $('tabUnlock').classList.remove('hidden');
   function enterRegion(r, opts) {
     var R0 = REGIONS[r]; save.region = r; map.setRegion(R0); persist();
@@ -11355,9 +11533,9 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (ev.melt.length) {
       R.spawn(ev, sim); A.melt(ev.melt.length);
       var i = ev.melt[0]; A.drip((i % sim.W) / sim.W);
-      if (navigator.vibrate && ev.melt.length > 6) try { navigator.vibrate(4); } catch (e) {}
+      if (ev.melt.length > 6) haptic(4);
     } else if (ev.freeze.length) R.spawn(ev, sim);
-    if (ev.freeze.length) { A.freeze(ev.freeze.length); if (navigator.vibrate && ev.freeze.length > 8) try { navigator.vibrate(8); } catch (e2) {} }
+    if (ev.freeze.length) { A.freeze(ev.freeze.length); if (ev.freeze.length > 8) haptic(8); }
     if (ev.land > 0 && Math.random() < 0.25) A.drip(Math.random());
     if (ev.sizzle && S.lamp && Math.random() < 0.3) R.steamAt(S.lamp.px, S.lamp.py, 1);
     A.sizzle(ev.sizzle);
@@ -11376,6 +11554,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var lamp = sim.lampTicks / CFG.tickHz, par = parseFloat(sim.meta.par || '3');
     var f = $('thermoFill'); f.style.width = Math.min(100, lamp / S.thermoMax * 100) + '%'; f.classList.toggle('over', lamp > par);
     $('thermoVal').textContent = lamp.toFixed(1) + 's';
+    if ($('thermoParLab')) $('thermoParLab').textContent = 'par ' + par.toFixed(1);
     if (sim.goals.indexOf('basin') >= 0) {
       var pct = Math.min(100, Math.round(sim.basinCount() / sim.basinTarget * 100));
       $('basinFill').style.width = pct + '%';
@@ -11432,7 +11611,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
           var ev = sim.step(S.input);
           var why = sim.ensurePuck(); if (why) { S.guardHits++; S.prevPuck = null; console.warn('[melt] Puck guard: respawned (' + why + ') in ' + sim.meta.name); }
           juice(ev);
-          if (S.input.on) S.idleTicks = 0; else S.idleTicks = (S.idleTicks || 0) + 1;
+          if (S.input.on) { S.idleTicks = 0; S.lastInputAt = now; } else S.idleTicks = (S.idleTicks || 0) + 1;
           if (sim.puck && (sim.puck.mode === 'edge' || sim.puck.mode === 'blocked') && !S.input.on && !ev.melt.length && !ev.freeze.length) S.stuck++; else S.stuck = 0;
           if (S.stuck > 30 * 12 && !S.stuckShown) { S.stuckShown = true; toast('Puck is waiting for you. Melt more ice, hold ⏪ to rewind, or try 💡.', 3500); }
           if (sim.tick % SNAP_EVERY === 0) snap();
@@ -11448,7 +11627,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
         lerp = { x: sk.x0 + (sk.x1 - sk.x0) * u, y: sk.y0 + (sk.y1 - sk.y0) * u - Math.sin(u * Math.PI) * 0.35, mode: u >= 1 ? 'cheer' : 'walk', onIce: true, dir: sk.dir };
         if (u >= 1) sk.done = true;
       }
-      R.frame(sim, { lamp: S.lamp, puck: lerp, rewinding: S.rewinding, hints: S.hints, idleFly: true, puckTalk: (S.idleTicks || 0) >= 90, tutorial: (S.tutorial && !S.touched && !S.hints) ? S.tutorial : null }, dt);
+      R.frame(sim, { lamp: S.lamp, puck: lerp, rewinding: S.rewinding, hints: S.hints, idleFly: true, puckTalk: !S.ended && !S.input.on && (now - (S.lastInputAt || now)) >= 3000, tutorial: (S.tutorial && !S.touched && !S.hints) ? S.tutorial : null }, dt);
       if (S.lamp && S.lamp.pulse) S.lamp.pulse = Math.max(0, S.lamp.pulse - dt * 2.4);
       if (S.lamp && !S.lamp.on) { S.lamp.fade = (S.lamp.fade || 1) - dt * 2; if (S.lamp.fade <= 0) S.lamp = null; }
       hud();
@@ -11482,7 +11661,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   R.resize(); show('title'); requestAnimationFrame(frame);
 
   // test hooks (headless suite)
-  window.MELT = { regions: REGIONS, globe: globe, enterRegion: enterRegion, pickRegion: pickRegion, skipTrans: skipTrans, levelLabel: levelLabel, state: S, startLevel: startLevel, startDaily: startDaily, show: show, goMap: goMap, save: function () { return save; }, setSave: function (s) { save = META.sanitize(s); R.cos = save.equip; persist(); }, renderer: R, map: map, persist: persist, _tick: tick, transition: transition, openCard: openCard, openDaily: openDaily, invite: window.MELT_INVITE || null };
+  window.MELT = { regions: REGIONS, globe: globe, enterRegion: enterRegion, pickRegion: pickRegion, skipTrans: skipTrans, levelLabel: levelLabel, state: S, startLevel: startLevel, startDaily: startDaily, show: show, goMap: goMap, openSettings: function () { openSettings(S.screen); }, save: function () { return save; }, setSave: function (s) { save = META.sanitize(s); R.cos = save.equip; persist(); }, renderer: R, map: map, persist: persist, _tick: tick, transition: transition, openCard: openCard, openDaily: openDaily, invite: window.MELT_INVITE || null };
 })();
 
 </script>

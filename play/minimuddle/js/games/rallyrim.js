@@ -13,6 +13,7 @@
       var top = api.safeTop + 16, bot = H - api.safeBottom - 16, mid = (top + bot) / 2, BR = 10, PH = 16, base = Math.max(70, W * .26);
       var pads = [{ x: W / 2, y: bot - 36, w: base, grow: 0, tx: W / 2 }, { x: W / 2, y: top + 36, w: base, grow: 0, tx: W / 2 }];
       var ball = { x: W / 2, y: mid, vx: 0, vy: 0 }, speed0 = H * .55, score = [0, 0], wait = 1, owner = {}, last = 0, hits = 0, star = null, over = false, trail = [], flash = 0, flashP = 0, cpuErr = 0;
+      var D = api.diff || 'medium', cpuMx = D === 'easy' ? 180 : D === 'hard' ? 580 : 340, cpuErrN = D === 'easy' ? 1.15 : D === 'hard' ? .12 : .5, cpuHome = D === 'easy' ? .7 : D === 'hard' ? 2.4 : 1.5;
       function serve(toward) { ball.x = W / 2; ball.y = mid; var a = (R() - .5) * .8; ball.vx = Math.sin(a) * speed0; ball.vy = Math.cos(a) * speed0 * (toward === 1 ? 1 : -1); wait = .9; hits = 0; star = null; last = 0; }
       function point(p) {
         score[p - 1]++; flash = 1.1; flashP = p; api.sfx('score'); api.buzz(30); api.P.burst(ball.x, ball.y, p === 1 ? U.P1 : U.P2, 24, 220);
@@ -23,7 +24,7 @@
         start: function () { serve(R() < .5 ? 1 : 2); },
         update: function (dt) {
           if (over) return; flash = Math.max(0, flash - dt);
-          if (!duo) { var p2 = pads[1]; if (ball.vy < 0) { p2.tx = ball.x + cpuErr; } else p2.tx = U.lerp(p2.tx, W / 2, dt * 1.5); var mx = (340 + score[0] * 30) * dt; p2.x += U.clamp(p2.tx - p2.x, -mx, mx); }
+          if (!duo) { var p2 = pads[1]; if (ball.vy < 0) { var eta = D === 'hard' && ball.vy ? (p2.y - ball.y) / ball.vy : 0; p2.tx = ball.x + ball.vx * Math.max(0, eta) + cpuErr; } else p2.tx = U.lerp(p2.tx, W / 2, dt * cpuHome); var mx = (cpuMx + score[0] * (D === 'easy' ? 10 : 30)) * dt; p2.x += U.clamp(p2.tx - p2.x, -mx, mx); }
           pads.forEach(function (p, i) { if (duo || i === 0) p.x = U.lerp(p.x, p.tx, Math.min(1, dt * 22)); p.grow = Math.max(0, p.grow - dt); var tw = p.grow > 0 ? base * 1.5 : base; p.w = U.lerp(p.w, tw, dt * 8); p.x = U.clamp(p.x, p.w / 2 + 6, W - p.w / 2 - 6); });
           if (wait > 0) { wait -= dt; return; }
           var n = 3, h = dt / n;
@@ -38,7 +39,7 @@
                 var off = U.clamp((ball.x - p.x) / (p.w / 2), -1, 1), sp = Math.min(Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) * 1.05, H * 1.6), ang = off * 1.0;
                 ball.vx = Math.sin(ang) * sp; ball.vy = -dir * Math.cos(ang) * sp; ball.y = face - dir * (BR + 1);
                 last = i + 1; hits++; api.sfx('hit'); api.buzz(8); api.P.burst(ball.x, ball.y, i === 0 ? U.P1 : U.P2, 8, 120);
-                cpuErr = (R() - .5) * base * (0.5 + Math.min(.9, hits * .05));
+                cpuErr = (R() - .5) * base * (cpuErrN + Math.min(.9, hits * (D === 'hard' ? .02 : .05)));
                 if (hits % 4 === 0 && !star) star = { x: 50 + R() * (W - 100), y: mid + (R() - .5) * (bot - top) * .3, t: 0 };
               }
             }

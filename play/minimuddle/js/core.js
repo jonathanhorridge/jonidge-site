@@ -19,14 +19,14 @@
     return { v: 1, coins: WELCOME, owned: { theme: { dusk: 1 }, piece: { round: 1 }, effect: { dot: 1 }, hat: { none: 1 } },
       eq: { theme: 'dusk', piece: 'round', effect: 'dot', hat: 'none' }, unlocked: {}, best: {}, plays: {},
       settings: { sfx: true, music: true, haptics: true }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
-      noAds: false, created: Date.now() };
+      diff: {}, noAds: false, created: Date.now() };
   }
   function load() {
     if (Q.get('reset') === '1') PL.Store.clear();
     var raw = PL.Store.read(), s = null; try { s = raw && JSON.parse(raw); } catch (e) {}
     var f = fresh(); if (!s || s.v !== 1) return f;
     Object.keys(f).forEach(function (k) { if (s[k] == null) s[k] = f[k]; });
-    ['owned', 'eq', 'settings', 'ads'].forEach(function (k) { Object.keys(f[k]).forEach(function (j) { if (s[k][j] == null) s[k][j] = f[k][j]; }); });
+    ['owned', 'eq', 'settings', 'ads', 'diff'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = f[k]; Object.keys(f[k]).forEach(function (j) { if (s[k][j] == null) s[k][j] = f[k][j]; }); });
     return s;
   }
   function save() { PL.Store.write(JSON.stringify(S)); }
@@ -45,6 +45,13 @@
   function sfx(n, a) { A.play(n, a); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function isUnlocked(g) { return !g.lockCost || S.unlocked[g.id] || Q.get('unlockall') === '1'; }
+  var DIFFS = ['easy', 'medium', 'hard'], DIFF_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  function gameDiff(g) {
+    var q = Q.get('diff'); if (q && DIFFS.indexOf(q) >= 0) return q;
+    var d = (S.diff && S.diff[g.id]) || 'medium';
+    return DIFFS.indexOf(d) >= 0 ? d : 'medium';
+  }
+  function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; save(); }
 
   /* ---------- layered sheets ---------- */
   function openLayer(html, opt) {
@@ -121,12 +128,17 @@
     if (!isUnlocked(g)) return openUnlock(g);
     var best = S.best[g.id], plays = S.plays[g.id] || 0;
     var soloLabel = g.solo === 'cpu' ? '1 Player <small>vs computer</small>' : '1 Player <small>' + esc(g.soloNote || 'beat your best') + '</small>';
+    var curD = g.solo === 'cpu' ? gameDiff(g) : null;
+    var diffHtml = g.solo === 'cpu' ? '<p class="diff-label">Computer difficulty</p><div class="diffpick" role="radiogroup" aria-label="Computer difficulty">' +
+      DIFFS.map(function (d) { return '<button type="button" class="diffbtn' + (d === curD ? ' on' : '') + '" data-d="' + d + '" role="radio" aria-checked="' + (d === curD) + '">' + DIFF_LABEL[d] + '</button>'; }).join('') + '</div>' : '';
     var html = '<h2>' + esc(g.name) + '</h2><p class="sub">' + esc(g.tagline) + '</p><ul class="rules">' + g.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
       '<div class="best"><div>Best<b>' + (best != null ? esc(g.bestFmt ? g.bestFmt(best) : best) : '–') + '</b></div><div>Played<b>' + plays + '</b></div></div>' +
+      diffHtml +
       '<div class="row"><button class="btn p1" id="goSolo"><span class="stack">' + soloLabel + '</span></button>' +
       (g.duo ? '<button class="btn duo" id="goDuo"><span class="stack">2 Players <small>' + (g.duo === 'split' ? 'face to face' : 'take turns') + '</small></span></button>' : '') + '</div>' +
       (g.duo ? '<p class="mode-note">' + (g.duo === 'split' ? 'Lay the phone flat between you. Each player gets one half of the screen.' : 'Pass the phone back and forth, one move at a time.') + '</p>' : '');
     var v = openLayer(html);
+    v.querySelectorAll('.diffbtn').forEach(function (b) { b.onclick = function () { setGameDiff(g, b.dataset.d); curD = b.dataset.d; v.querySelectorAll('.diffbtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); sfx('soft'); }; });
     v.querySelector('#goSolo').onclick = function () { v.close(); start(g, 'solo'); };
     var d = v.querySelector('#goDuo'); if (d) d.onclick = function () { v.close(); start(g, 'duo'); };
   }
@@ -219,10 +231,12 @@
     $('#hub').classList.remove('on'); $('#play').classList.add('on');
     $('#pauseBtn').classList.toggle('mid', mode === 'duo' && g.duo === 'split');
     var sf = safe();
-    run = { g: g, mode: mode, W: innerWidth, H: innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles() };
+    var diff = (mode === 'solo' && g.solo === 'cpu') ? gameDiff(g) : null;
+    run = { g: g, mode: mode, diff: diff, W: innerWidth, H: innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles() };
     var seed = Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
     var api = {
-      W: run.W, H: run.H, mode: mode, duo: mode === 'duo', safeTop: Math.max(sf.top, 8), safeBottom: Math.max(sf.bottom, 8),
+      W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
+      safeTop: Math.max(sf.top, 8), safeBottom: Math.max(sf.bottom, 8),
       theme: theme(), piece: S.eq.piece, hat: S.eq.hat === 'none' ? null : S.eq.hat, effect: S.eq.effect,
       rng: U.rng(seed), sfx: sfx, buzz: buzz, P: run.P,
       celebrate: function (x, y, c) { run.P.burst(x, y, c || [U.P1, U.P2, '#FFC94A', '#9B8CFF', '#fff'], 36, 260, S.eq.effect === 'dot' ? 'dot' : S.eq.effect); },
@@ -285,6 +299,7 @@
     var newBest = false;
     if (res.score != null && solo) { var b = S.best[g.id], better = b == null || (g.lowerIsBetter ? res.score < b : res.score > b); if (better) { S.best[g.id] = res.score; newBest = b != null || res.score > 0; } }
     var coins = res.coins != null ? res.coins : solo ? (res.winner === 1 ? 30 : res.winner === 0 ? 15 : 10) : 20;
+    if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
     coins = Math.max(0, Math.min(60, Math.round(coins)));
     ADS.policy.noteRound(S.ads); save();
     if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) sfx('win'); else if (solo && res.winner === 2) sfx('lose');
@@ -317,7 +332,7 @@
     U: U, games: GAMES, logic: {},
     register: function (def) { if (def.batch === 2 && !(CFG.features.batch2 || /[?&]batch2=1/.test(location.search))) return; GAMES.push(def); BY[def.id] = def; },
     state: function () { return S; }, save: save, run: function () { return run; },
-    open: function (id, mode) { start(BY[id], mode || 'solo'); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
+    open: function (id, mode, d) { if (d) setGameDiff(BY[id], d); start(BY[id], mode || 'solo'); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
     boot: function () {
       PL.Store.whenReady(function () {
         S = load();

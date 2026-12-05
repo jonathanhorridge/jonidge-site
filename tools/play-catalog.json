@@ -102,10 +102,10 @@
     },
     {
       "name": "Minimuddle",
-      "slug": "minigames",
+      "slug": "minimuddle",
       "kind": "game",
       "blurb": "A box of tiny offline minigames for one or two players on one phone.",
-      "icon": "/play/minigames/assets/icon-192.png",
+      "icon": "/play/minimuddle/assets/icon-192.png",
       "notes": []
     }
   ]

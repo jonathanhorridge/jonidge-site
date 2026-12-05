@@ -24,6 +24,7 @@
       var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * .4, GOAL = 5;
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var owner = {}, score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
+      var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 980 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 70 : 40, cpuReach = D === 'easy' ? -30 : D === 'hard' ? 90 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);
@@ -36,11 +37,12 @@
       }
       function cpu(dt) {
         var p = pad[1], home = { x: W / 2 + (pk.x - W / 2) * .5, y: top + RD * 2.2 };
-        if (pk.y < mid + 20 && (pk.vy < 120 || pk.y < p.y + 30)) {
+        if (pk.y < mid + cpuReach && (pk.vy < 120 || pk.y < p.y + 30)) {
           if (pk.y < p.y) { p.tx = pk.x + (pk.x < W / 2 ? RD : -RD); p.ty = pk.y - RD * 2; }
           else { p.tx = pk.x + (pk.x - W / 2) * -.08; p.ty = pk.y - RD * .6; }
+          p.tx += (R() - .5) * cpuErr;
         } else { p.tx = home.x; p.ty = home.y; }
-        var sp = 620 + score[0] * 40, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.sqrt(dx * dx + dy * dy), m = Math.min(d, sp * dt);
+        var sp = cpuSp + score[0] * cpuRamp, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.sqrt(dx * dx + dy * dy), m = Math.min(d, sp * dt);
         if (d > 0) { p.tx = p.x + dx / d * m; p.ty = p.y + dy / d * m; }
       }
       return {

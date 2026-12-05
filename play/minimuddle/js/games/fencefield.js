@@ -18,14 +18,15 @@
     clone: function (s) { return JSON.parse(JSON.stringify(s)); },
     count: function (s) { var a = [0, 0, 0]; s.own.forEach(function (row) { row.forEach(function (o) { a[o]++; }); }); return a; },
     greedy: function (s, p) { var n = 0, go = true; while (go) { go = false; var f = L.free(s); for (var i = 0; i < f.length; i++) { var b = L.boxesOf(f[i]).some(function (x) { return L.sides(s, x[0], x[1]) === 3; }); if (b) { n += L.apply(s, f[i], p); go = true; break; } } } return n; },
-    ai: function (s, p, rnd) {
-      var f = L.free(s), r = rnd || Math.random;
+    ai: function (s, p, rnd, diff) {
+      var f = L.free(s), r = rnd || Math.random; diff = diff || 'medium';
       var take = f.filter(function (e) { return L.boxesOf(e).some(function (b) { return L.sides(s, b[0], b[1]) === 3; }); });
-      if (take.length) return take[Math.floor(r() * take.length)];
+      if (take.length && (diff !== 'easy' || r() > .4)) return take[Math.floor(r() * take.length)];
+      if (diff === 'easy' && r() < .5) return f[Math.floor(r() * f.length)];
       var safe = f.filter(function (e) { return L.boxesOf(e).every(function (b) { return L.sides(s, b[0], b[1]) < 2; }); });
-      if (safe.length) return safe[Math.floor(r() * safe.length)];
+      if (safe.length && (diff === 'hard' || r() > .12)) return safe[Math.floor(r() * safe.length)];
       var best = null, bv = 1e9; U.shuffle(f.slice(), r).forEach(function (e) { var c = L.clone(s); L.apply(c, e, p); var give = L.greedy(c, 3 - p); if (give < bv) { bv = give; best = e; } });
-      return best;
+      return best || f[0];
     }
   };
   MG.register({
@@ -54,7 +55,7 @@
         return best;
       }
       return {
-        update: function (dt) { pop.forEach(function (p) { p.t += dt; }); if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) move(L.ai(s, 2, rnd)); } },
+        update: function (dt) { pop.forEach(function (p) { p.t += dt; }); if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) move(L.ai(s, 2, rnd, api.diff || 'medium')); } },
         down: function (id, x, y) { if (!duo && turn === 2) return; var e = pick(x, y); if (e) move(e); },
         draw: function (g) {
           var t = api.theme, cnt = L.count(s);

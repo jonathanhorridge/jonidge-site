@@ -3,7 +3,7 @@
  * RENAMING: the display name lives ONLY in `brand` below (plus capacitor.config.json appName and the native string files,
  * which tools/rename.sh rewrites in one go). Working title until the studio owner picks: Minimuddle.
  *
- * BUNDLE ID: PLACEHOLDER `com.jonidge.minigames` (capacitor.config.json, android/app/build.gradle, iOS project).
+ * BUNDLE ID: PLACEHOLDER `com.jonidge.minimuddle` (capacitor.config.json, android/app/build.gradle, iOS project).
  * Change it to the final name BEFORE the first store upload (it is permanent after that): bash tools/rename.sh <Name> <bundleid>
  *
  * FEATURE FLAGS (native app only; the web build is always a clearly labelled, simulated test mode):
@@ -15,14 +15,14 @@
   'use strict';
   root.MG_CONFIG = {
     version: '0.1.0',
-    brand: 'Minimuddle',                    // <- the ONE display-name value (provisional)
+    brand: 'Minimuddle',                    // <- the ONE display-name value (locked)
     tagline: 'a muddle of tiny games',
-    slug: 'minigames',                      // web path jonidge.com/play/minigames/ and legal path jonidge.com/minigames/
-    bundleIdPlaceholder: 'com.jonidge.minigames',
+    slug: 'minimuddle',                     // web path jonidge.com/play/minimuddle/ and legal path jonidge.com/minimuddle/
+    bundleId: 'com.jonidge.minimuddle',
     publisher: 'Jonidge',
-    storageKey: 'minigames:v1',             // keep when renaming so web testers keep their coins
+    storageKey: 'minigames:v1',             // kept from the pre-lock builds so existing testers keep their coins
     supportEmail: 'jonidge@yahoo.com',
-    legalUrl: 'https://jonidge.com/minigames/',
+    legalUrl: 'https://jonidge.com/minimuddle/',
     features: { ads: false, purchases: false, batch2: false },   // batch2: preview games (Last Leaf, Pebble Paper Snip); test with ?batch2=1
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units

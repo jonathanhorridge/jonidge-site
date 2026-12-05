@@ -10,6 +10,7 @@
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
       var k = 0, vel = 0, time = 30, taps = [0, 0], lean = [0, 0], cpuT = 0.4, done = false, recent = [[], []], tAll = 0;
+      var D = api.diff || 'medium', rate0 = D === 'easy' ? 2.15 : D === 'hard' ? 6.9 : 4.6, ramp = D === 'easy' ? .04 : D === 'hard' ? .16 : .11, come = D === 'easy' ? .25 : D === 'hard' ? 2.2 : 1.4, jit = D === 'easy' ? 1.15 : D === 'hard' ? .28 : .6, miss = D === 'easy' ? .22 : D === 'hard' ? .02 : .08;
       var LINE = H * .32;
       function pull(p) { if (done) return; vel += (p === 1 ? 1 : -1) * 0.055; taps[p - 1]++; lean[p - 1] = 1; recent[p - 1].push(tAll); api.sfx('tick'); }
       function finish(w) { done = true; api.celebrate(W / 2, H / 2 + k * LINE, w === 1 ? U.P1 : U.P2); api.buzz(40);
@@ -17,7 +18,7 @@
       return {
         update: function (dt) {
           if (done) return; tAll += dt; time -= dt;
-          if (!duo) { cpuT -= dt; if (cpuT <= 0) { pull(2); var rate = 4.6 + Math.min(3.0, (30 - time) * .11) + (k > .45 ? 1.4 : 0); cpuT = (1 / rate) * (0.7 + R() * .6); } }
+          if (!duo) { cpuT -= dt; if (cpuT <= 0) { if (R() > miss) pull(2); var rate = rate0 + Math.min(3.0, (30 - time) * ramp) + (k > .45 ? come : 0); cpuT = (1 / rate) * (0.7 + R() * jit); } }
           k += vel * dt * 9; vel *= Math.pow(0.02, dt); k = U.clamp(k, -1.05, 1.05);
           lean[0] = Math.max(0, lean[0] - dt * 5); lean[1] = Math.max(0, lean[1] - dt * 5);
           for (var i = 0; i < 2; i++) while (recent[i].length && recent[i][0] < tAll - 1) recent[i].shift();

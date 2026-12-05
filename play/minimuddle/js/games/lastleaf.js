@@ -8,9 +8,11 @@
     xor: function (r) { return r.reduce(function (a, b) { return a ^ b; }, 0); },
     total: function (r) { return r.reduce(function (a, b) { return a + b; }, 0); },
     /** best misère move {row, take}; rnd adds occasional slips so the CPU is beatable */
-    ai: function (r, rnd) {
+    ai: function (r, rnd, diff) {
       var big = r.filter(function (n) { return n > 1; }).length, i, n;
-      if (rnd && rnd() < .22) { var opts = []; r.forEach(function (v, k) { if (v) opts.push(k); }); i = opts[Math.floor(rnd() * opts.length)]; return { row: i, take: 1 + Math.floor(rnd() * Math.min(r[i], 3)) }; }
+      diff = diff || (rnd ? 'medium' : 'hard');
+      var slip = diff === 'easy' ? .65 : diff === 'hard' ? 0 : .22;
+      if (rnd && slip && rnd() < slip) { var opts = []; r.forEach(function (v, k) { if (v) opts.push(k); }); i = opts[Math.floor(rnd() * opts.length)]; return { row: i, take: 1 + Math.floor(rnd() * r[i]) }; }
       if (big <= 1) { // endgame: leave an odd number of single leaves
         var bi = -1; r.forEach(function (v, k) { if (v > 1) bi = k; });
         var ones = r.filter(function (v) { return v === 1; }).length;
@@ -46,7 +48,7 @@
       return {
         update: function (dt) {
           fall.forEach(function (f) { f.t += dt; f.vy += 420 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 4; }); fall = fall.filter(function (f) { return f.t < 1.4; });
-          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) { var m = L.ai(rows, rnd); sel = m; think = 99; setTimeout(function () { if (!over && turn === 2) commit(m.row, m.take); }, 450); } }
+          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) { var m = L.ai(rows, rnd, api.diff || 'medium'); sel = m; think = 99; setTimeout(function () { if (!over && turn === 2) commit(m.row, m.take); }, 450); } }
         },
         down: function (id, x, y) {
           if (over || (!duo && turn === 2)) return;

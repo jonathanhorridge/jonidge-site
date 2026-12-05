@@ -39,6 +39,21 @@
       for (var i = 0; i < 7; i++) { var c = order[i], r = L.row(b, c); if (r < 0) continue; b[c][r] = p; var v = neg(b, 3 - p, depth - 1, -1e9, 1e9); b[c][r] = 0;
         if (v > bestV + 1e-9) { bestV = v; pick = [c]; } else if (Math.abs(v - bestV) < 1e-9) pick.push(c); }
       return pick[Math.floor((rnd || Math.random)() * pick.length)];
+    },
+    /** difficulty-aware CPU: Easy is beatable (misses wins, shallow look), Hard takes wins, blocks and searches deeper. */
+    cpu: function (b, p, diff, rnd) {
+      var r = rnd || Math.random, legal = [], c;
+      for (c = 0; c < C; c++) if (L.row(b, c) >= 0) legal.push(c);
+      function wins(who) { var out = []; for (var i = 0; i < legal.length; i++) { var col = legal[i], rr = L.row(b, col); b[col][rr] = who; if (L.win(b) && L.win(b).p === who) out.push(col); b[col][rr] = 0; } return out; }
+      var w = wins(p);
+      if (w.length && (diff === 'hard' || diff === 'medium' || r() > .45)) return w[Math.floor(r() * w.length)];
+      var bl = wins(3 - p);
+      if (diff === 'hard' && bl.length) return bl[0];
+      if (diff === 'medium' && bl.length && r() > .12) return bl[0];
+      if (diff === 'easy' && bl.length && r() > .6) return bl[0];
+      if (diff === 'easy' && r() < .45) return legal[Math.floor(r() * legal.length)];
+      if (diff === 'medium' && r() < .1) return legal[Math.floor(r() * legal.length)];
+      return L.best(b, p, diff === 'hard' ? 6 : diff === 'easy' ? 1 : 3, rnd);
     }
   };
   MG.register({
@@ -66,7 +81,7 @@
       return {
         update: function (dt) {
           if (falling) { var f = falling; f.v += 2600 * dt; f.y += f.v * dt; var ty = cy(f.r); if (f.y >= ty) { if (f.bounce < 1 && f.v > 500) { f.y = ty; f.v = -f.v * .25; f.bounce++; } else { f.y = ty; land(); } } }
-          if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.best(b, 2, 5, rnd)); }
+          if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.cpu(b, 2, api.diff || 'medium', rnd)); }
         },
         down: function (id, x) { if (!duo && turn === 2) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
         move: function (id, x) { if (hoverC >= 0) hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },

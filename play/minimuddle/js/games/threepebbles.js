@@ -12,15 +12,21 @@
     clone: function (s) { return { b: s.b.slice(), q: { 1: s.q[1].slice(), 2: s.q[2].slice() } }; },
     legal: function (s, p) { var out = [], old = s.q[p].length >= 3 ? s.q[p][0] : -1; for (var i = 0; i < 9; i++) if (!s.b[i] && i !== old) out.push(i); return out; },
     winsAt: function (s, p) { return L.legal(s, p).filter(function (i) { var c = L.clone(s); L.place(c, i, p); var w = L.win(c.b); return w && w.p === p; }); },
-    ai: function (s, p, rnd) {
-      var r = rnd || Math.random, mv = L.legal(s, p), o = 3 - p;
-      var w = L.winsAt(s, p); if (w.length) return w[0];
-      if (r() < .12) return mv[Math.floor(r() * mv.length)];
+    ai: function (s, p, rnd, diff) {
+      var r = rnd || Math.random, mv = L.legal(s, p), o = 3 - p; diff = diff || 'medium';
+      var w = L.winsAt(s, p);
+      if (w.length && (diff !== 'easy' || r() > .5)) return w[0];
+      if (diff === 'easy' && r() < .5) return mv[Math.floor(r() * mv.length)];
+      if (diff === 'medium' && r() < .12) return mv[Math.floor(r() * mv.length)];
+      var blocks = L.winsAt(s, o);
+      if (blocks.length && (diff === 'hard' || (diff === 'medium' && r() > .1) || (diff === 'easy' && r() > .65))) {
+        var b = blocks.filter(function (i) { return mv.indexOf(i) >= 0; }); if (b.length) return b[0];
+      }
       var safe = mv.filter(function (i) { var c = L.clone(s); L.place(c, i, p); return L.winsAt(c, o).length === 0; });
-      var pool = safe.length ? safe : mv;
-      if (pool.indexOf(4) >= 0 && r() < .7) return 4;
+      var pool = (diff === 'easy' ? mv : (safe.length ? safe : mv));
+      if (pool.indexOf(4) >= 0 && (diff === 'hard' || r() < .7)) return 4;
       var corners = pool.filter(function (i) { return i % 2 === 0; });
-      var arr = corners.length && r() < .6 ? corners : pool; return arr[Math.floor(r() * arr.length)];
+      var arr = corners.length && (diff === 'hard' || r() < .6) ? corners : pool; return arr[Math.floor(r() * arr.length)];
     }
   };
   MG.register({
@@ -50,7 +56,7 @@
         update: function (dt) {
           Object.keys(anim).forEach(function (k) { anim[k] += dt; }); if (ghost) { ghost.t += dt; if (ghost.t > .5) ghost = null; }
           if (roundEnd > 0) { roundEnd -= dt; if (roundEnd <= 0) newRound(); return; }
-          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) place(L.ai(s, 2, rnd)); }
+          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) place(L.ai(s, 2, rnd, api.diff || 'medium')); }
         },
         down: function (id, x, y) { if (!duo && turn === 2) return; var c = Math.floor((x - bx) / cell), r = Math.floor((y - by) / cell); if (c < 0 || c > 2 || r < 0 || r > 2) return; place(r * 3 + c); },
         draw: function (g) {

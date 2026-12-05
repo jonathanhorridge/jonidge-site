@@ -18,6 +18,29 @@
   var RBK = RBX.select(RC, { store: window.HHStore, devStub: devStubOn, enabled: liveOn, allowLive: liveOn, opts: { gameId: RC.gameId, cap: RC.cap, maxTriesPerDay: RC.maxTriesPerDay, rewardA: RC.rewardA, rewardB: RC.rewardB, currencyName: RC.currencyName } });
   var RF = RFX.create({ store: window.HHStore, backend: RBK }).init(Object.assign({}, RC, { enabled: CFG.flags.referrals === true || devStubOn }));
   var inviteSyncOffline = false;
+  /* ---- optional cloud save (js/cloudsave.js): the player's own iCloud / Play Games account. Off unless CLOUD_SAVE_ENABLED and native; ?cloudsave=stub on localhost = fake cloud for tests ---- */
+  var CSX = window.HHCloudSave, CCFG = CFG.cloudSave || {}, applyingCloud = false;
+  var csDev = new URLSearchParams(location.search).get('cloudsave') === 'stub' && CCFG.devStub === 'localhost' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var csBackend = csDev ? CSX.stubBackend(window.localStorage) : (CFG.flags.CLOUD_SAVE_ENABLED === true && PF.native ? CSX.nativeBackend(PF.cloudPlugin(), PF.os === 'ios' ? 'icloud' : 'playgames') : null);
+  var CS = CSX.create({
+    store: ST, backend: csBackend, config: { enabled: !!csBackend && (csDev || CFG.flags.CLOUD_SAVE_ENABLED === true), debounceMs: csDev && params.get('cloudms') ? +params.get('cloudms') : CCFG.debounceMs },
+    hooks: {
+      owned: function () { return IAP.owned; }, grantOwned: function (ids) { IAP.grantOwned(ids); },
+      settings: function () { return settings; },
+      applySettings: function (s) { SETTINGS_SYNC.forEach(function (k) { if (s && s[k] !== undefined) settings[k] = s[k]; }); },
+      canApply: function () { return screen !== 'game'; }, beforeApply: function () { applyingCloud = true; }, afterApply: function () { applyingCloud = false; },
+      onApplied: function () { settingsApplied(); },
+      onRestored: function () { toast('Progress restored'); }
+    }
+  });
+  var SETTINGS_SYNC = CSX.SETTINGS_KEYS;
+  var CLOUD_KEYS = { results: 1, best: 1, streak: 1, covered: 1, events: 1, villagers: 1, village: 1, tutorial: 1, 'iap.owned': 1, settings: 1 };
+  ST.onChange(function (k) { if (CS.enabled() && CLOUD_KEYS[k] && !applyingCloud) CS.schedule('change'); });   // debounced ~5 s: currency (streak freezes), decorations, settings
+  function settingsApplied() {                      // cloud data was merged in: refresh what the UI keeps in memory
+    applyingCloud = true; try { saveSettings(); PF.setHaptics(settings.haptics); AU.setSfx(settings.sfx); AU.setMusic(settings.music); applySkin(); } finally { applyingCloud = false; }
+    if (screen === 'home') renderHome();
+  }
+  function cloudPushNow(why) { if (CS.enabled()) CS.schedule(why, 0); }     // purchases, finished puzzles, app to background
 
   var screen = 'home', g = null, daily = null, preview = null, counted = false, svgEl = null, lastScoreShown = 0, busy = false, timers = [], gameDate = dateKey, focusReq = -1, hl = {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -210,9 +233,9 @@
   function privacyHtml() {
     var base = CFG.policyBase;
     return '<div class="card privacy" data-testid="privacy"><h2>Privacy &amp; data</h2>' +
-      '<p class="muted">Your progress is stored only on this device.' + (RF.enabled() ? ' Optional invites keep an anonymous id and a one-way device hash on our server.' : '') + ' <a href="' + base + 'privacy" target="_blank" rel="noopener">Privacy policy</a> · <a href="' + base + 'terms" target="_blank" rel="noopener">Terms</a> · <a href="' + base + 'support" target="_blank" rel="noopener">Support</a></p>' +
+      '<p class="muted">' + (CS.enabled() ? 'Your progress is stored on this device and backed up to your own ' + (PF.os === 'ios' ? 'iCloud' : 'Google Play Games') + ' account. Jonidge cannot see it.' : 'Your progress is stored only on this device.') + (RF.enabled() ? ' Optional invites keep an anonymous id and a one-way device hash on our server.' : '') + ' <a href="' + base + 'privacy" target="_blank" rel="noopener">Privacy policy</a> · <a href="' + base + 'terms" target="_blank" rel="noopener">Terms</a> · <a href="' + base + 'support" target="_blank" rel="noopener">Support</a></p>' +
       (adsOn() ? '<div class="srow"><span>Ad privacy choices</span><button class="btn small" id="adprivacy">Manage</button></div>' : '') +
-      (IAP.enabled() ? '<div class="srow"><span>Purchases</span><button class="btn small" id="restore" data-testid="restore">Restore purchases</button></div>' : '') +
+      (IAP.enabled() || csDev ? '<div class="srow"><span>Purchases' + (CS.enabled() ? ' &amp; progress' : '') + '</span><button class="btn small" id="restore" data-testid="restore">Restore purchases</button></div>' : '') +
       '<div class="srow"><span>Delete game data</span><button class="btn small danger" id="wipe" data-testid="wipe">Delete…</button></div></div>';
   }
   function wireSettings() {
@@ -223,10 +246,22 @@
     $('#rem').onchange = function (e) { setReminder(e.target.checked, true); };
     var bf = $('#bfreeze'); if (bf) bf.onclick = function () { watchOffer('freeze', function () { toast('+1 streak freeze'); renderHome(); }); };
     var ap = $('#adprivacy'); if (ap) ap.onclick = function () { AD.showPrivacyOptions().then(function (ok) { if (!ok) toast('No privacy options needed in your region'); }); };
-    var rb = $('#restore'); if (rb) rb.onclick = function () { IAP.restore().then(function (r) { toast(r.ok ? 'Purchases restored' : 'Could not reach the store'); applySkin(); if (screen === 'home') renderHome(); }); };
+    var rb = $('#restore'); if (rb) rb.onclick = function () {
+      rb.disabled = true;
+      var buying = IAP.enabled() ? IAP.restore() : Promise.resolve({ ok: true, owned: [] });
+      buying.then(function (r) {
+        var cloud = CS.enabled() ? CS.sync('restore') : Promise.resolve(null);
+        return cloud.then(function (c) {
+          var before = c && c.restored;
+          toast(!r.ok ? 'Could not reach the store' : before ? 'Progress restored' : c && c.changed ? 'Purchases and progress restored' : 'Purchases restored');
+          applySkin(); rb.disabled = false; if (screen === 'home') renderHome();
+        });
+      });
+    };
     $('#wipe').onclick = function () {
       if (!window.confirm('Delete all Hexglen data on this device (progress, streak, village, settings)? This cannot be undone.')) return;
-      ST.reset(); toast('All game data deleted'); setTimeout(function () { location.href = location.pathname; }, 500);
+      var go = function () { ST.reset(); toast('All game data deleted'); setTimeout(function () { location.href = location.pathname; }, 500); };
+      if (CS.enabled()) { toast('Deleting…'); Promise.race([CS.wipeCloud(), new Promise(function (r) { setTimeout(function () { r({ ok: false }); }, 4000); })]).then(go); } else go();   // also empties the cloud backup so it is not restored right back
     };
     $('#remtime').onchange = function (e) { settings.reminder.time = e.target.value; saveSettings(); syncReminders(); toast('Reminder set for ' + e.target.value); };
   }
@@ -600,7 +635,7 @@
         var v = M.VILLAGERS[e.villager];
         if (e.type === 'moved-in') { moments.push({ icon: '🏡', text: v.name + ' the ' + v.role + ' moved in! "' + v.line + '"' }); items.push(e.item); }
         else if (e.type === 'gift') { moments.push({ icon: '🎁', text: v.name + ' gave you a gift: ' + v.giftName + '!' }); items.push(e.item); }
-        else moments.push({ icon: '💬', text: v.name + ' thanks you. ' + (M.FRIEND_STEPS - (vr.state[v.id].done % M.FRIEND_STEPS)) + ' more request(s) for a gift.' });
+        else { var left = M.FRIEND_STEPS - (vr.state[v.id].done % M.FRIEND_STEPS); moments.push({ icon: '💬', text: v.name + ' thanks you. ' + left + ' more request' + (left === 1 ? '' : 's') + ' for a gift.' }); }
       });
       var th = M.weeklyTheme(dateKey), eo = M.eventOnComplete(eventState(), th, dateKey, sc.stats); ST.set('events', eo.state);
       if (eo.claimedNow) { items.push(th.reward); moments.push({ icon: th.icon, text: th.name + ' reward: ' + th.reward.name + ' for your village!' }); }
@@ -626,7 +661,7 @@
     if (!counted) ST.remove('game.practice');
     window.__hhLastResult = info;
     renderSummary(info, false);
-    if (counted) referralSync();
+    if (counted) { referralSync(); cloudPushNow('puzzle'); }
   }
 
   /* ---------------- SUMMARY + COME BACK TOMORROW ---------------- */
@@ -816,13 +851,14 @@
 
   /* ---------------- boot ---------------- */
   new MutationObserver(function () { window.scrollTo(0, 0); }).observe(view, { childList: true });
-  window.__hh = { RF: RF, RB: RBK, referralSync: referralSync, H: H, M: M, OF: OF, AD: AD, IAP: IAP, LB: LB, watchOffer: watchOffer, redraw: function () { if (screen === 'home') renderHome(); }, state: function () { return g; }, date: function () { return dateKey; }, screen: function () { return screen; }, settings: function () { return settings; } };
+  window.__hh = { CS: CS, CSX: CSX, RF: RF, RB: RBK, referralSync: referralSync, H: H, M: M, OF: OF, AD: AD, IAP: IAP, LB: LB, watchOffer: watchOffer, redraw: function () { if (screen === 'home') renderHome(); }, state: function () { return g; }, date: function () { return dateKey; }, screen: function () { return screen; }, settings: function () { return settings; } };
   PF.onBack(function () {
     if (screen === 'home') return false;
     if (screen === 'game') saveProgress();
     renderHome(); return true;
   });
-  PF.onResume(function () { syncReminders(); if (RF.enabled()) { RF.recordDayOpen(); referralSync(); } if (screen === 'home') renderHome(); });
+  PF.onPause(function () { cloudPushNow('background'); });
+  PF.onResume(function () { if (CS.enabled() && screen !== 'game') CS.sync('resume'); syncReminders(); if (RF.enabled()) { RF.recordDayOpen(); referralSync(); } if (screen === 'home') renderHome(); });
   NT.onTap(function () { if (screen !== 'game') renderHome(); });
   PF.Store.whenReady(function () {
     if (RF.enabled()) {                                                  // optional invites: pre-fill from a ?invite= link, an app link or the Play install referrer; never auto-submits
@@ -831,6 +867,10 @@
       PF.onUrlOpen(function (u) { if (RF.ingestLaunch({ url: u }).ok && screen === 'home') renderHome(); });
       if (RF.needsInstallReferrer()) PF.installReferrer().then(function (r) { if (RF.ingestLaunch({ playReferrer: r.referrer || '' }).ok && screen === 'home') renderHome(); });
       setTimeout(referralSync, 1500); setInterval(function () { if (screen !== 'game') referralSync(); }, 120000);
+    }
+    if (CS.enabled()) {                                                 // optional cloud save: restore silently on a fresh install, merge on launch / resume, push after purchases + puzzles + background
+      IAP.onChange(function () { cloudPushNow('purchase'); });
+      CS.sync('launch');
     }
     PF.setup(); PF.setHaptics(settings.haptics); AU.setSfx(settings.sfx); IAP.init().then(function () { applySkin(); }); applySkin(); syncReminders(); bootScreen();
     if (adsOn()) setTimeout(function () { AD.start(); }, 2500);       // consent/privacy check happens in the background; no ad is ever requested before a tap

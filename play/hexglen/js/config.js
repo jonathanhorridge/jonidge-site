@@ -14,7 +14,8 @@
     supportEmail: 'jonidge@yahoo.com',
     policyBase: 'https://jonidge.com/hexglen/',           // privacy, terms, support, data-deletion (legal-drop/hexglen)
     flags: { ads: 'native', iap: 'native', leaderboardRemote: false,
-             referrals: false },                           // optional invite-a-friend (see js/referrals.js). Firebase client config is wired; this flag stays OFF until Jonathan / App boss says to turn it on
+             referrals: false,                             // optional invite-a-friend (see js/referrals.js). Firebase client config is wired; this flag stays OFF until Jonathan / App boss says to turn it on
+             CLOUD_SAVE_ENABLED: false },                  // cloud save backup (js/cloudsave.js). OFF until Jonathan enables iCloud key-value storage / Play Games Services (docs/cloud-save.md)
     ads: {
       useTestAds: 'auto',                                  // 'auto' = test ids in web/debug builds and whenever no live id is set
       maxAdContentRating: 'General',
@@ -34,6 +35,7 @@
       // Product ids are the same on Google Play and the App Store (create them exactly like this in both consoles).
       noAdsEntitlement: 'hexglen_no_ads'
     },
+    cloudSave: { debounceMs: 5000, devStub: 'localhost' },    // ?cloudsave=stub on localhost uses a local fake cloud (tests, screenshots). Never a real cloud.
     leaderboard: { provider: 'local', remoteUrl: '' },     // remoteUrl stays empty until the backend/account choice is made
     /* Invite-a-friend, per /workspace/referrals/SPEC.md. Hexglen has no coins: Reward A = 1 and Reward B = 3 exclusive village DECORATIONS
        (cosmetic only; never touches the puzzle, score, seed or leaderboard). Only the inviter is rewarded, and only after the friend has played. */

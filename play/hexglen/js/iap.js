@@ -34,6 +34,8 @@
     if (ST) ST.set('iap.owned', next);
     if (changed) Iap._cb.forEach(function (f) { try { f(next); } catch (e) {} });
   }
+  /* ownership that came back from the player's own cloud save (same platform). The store re-checks on every start and on Restore. */
+  Iap.grantOwned = function (ids) { setOwned(Iap.owned.concat((ids || []).filter(function (i) { var p = O.product(i); return !!p; }))); };
   Iap.price = function (id) { return Iap.prices[id] || null; };
 
   /* device cache first (works offline), then the store */

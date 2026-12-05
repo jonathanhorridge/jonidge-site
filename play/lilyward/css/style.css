@@ -60,6 +60,9 @@ h1,h2,h3{font-family:"Lilita One","Fredoka",sans-serif;font-weight:400;margin:0;
 .iconbtn svg{width:24px;height:24px}
 .iconbtn.off{opacity:.45}
 .row{display:flex;gap:12px;width:100%}
+#sheet .row{flex-direction:column;gap:8px}
+#sheet .btn{width:100%;min-width:0}
+#sheet [data-act="sell"]{min-height:42px;font-size:16px}
 .small{font-size:14px;opacity:.85}.center{text-align:center}
 /* HUD */
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(var(--sat) + 10px) 10px 8px;display:flex;align-items:center;gap:7px;z-index:5;background:linear-gradient(rgba(6,40,48,.6),rgba(6,40,48,0))}
@@ -83,7 +86,7 @@ h1,h2,h3{font-family:"Lilita One","Fredoka",sans-serif;font-weight:400;margin:0;
 #coach.out{opacity:0;transition:opacity .3s}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 /* sheet */
-#sheet{position:fixed;z-index:7;width:min(200px,52vw);max-height:calc(100% - var(--sat) - 86px - 102px);overflow-y:auto;overflow-x:auto;background:linear-gradient(rgba(255,251,239,.78),rgba(255,241,208,.7));border:2px solid rgba(233,211,162,.7);color:var(--ink);border-radius:20px;padding:8px 8px 10px;bottom:calc(var(--sab) + 96px);top:auto;pointer-events:none;opacity:0;transition:transform .2s cubic-bezier(.2,1.2,.4,1),opacity .2s;box-shadow:0 8px 24px rgba(0,0,0,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#sheet{position:fixed;z-index:7;width:min(200px,52vw);max-width:calc(100vw - 16px);box-sizing:border-box;max-height:calc(100% - var(--sat) - 86px - 102px);overflow-y:auto;overflow-x:hidden;background:linear-gradient(rgba(255,251,239,.78),rgba(255,241,208,.7));border:2px solid rgba(233,211,162,.7);color:var(--ink);border-radius:20px;padding:8px 8px 10px;bottom:calc(var(--sab) + 96px);top:auto;pointer-events:none;opacity:0;transition:transform .2s cubic-bezier(.2,1.2,.4,1),opacity .2s;box-shadow:0 8px 24px rgba(0,0,0,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #sheet.side-left{left:8px;right:auto;transform:translateX(-120%)}
 #sheet.side-right{left:auto;right:8px;transform:translateX(120%)}
 #sheet.open{transform:none;opacity:1;pointer-events:auto}
@@ -128,6 +131,7 @@ canvas.ficon{width:44px;height:44px}canvas.ficon.sm{width:36px;height:36px}canva
 .node{width:250px;display:flex;align-items:center;gap:12px;background:rgba(8,50,58,.45);border-radius:40px;padding:5px 16px 5px 5px;text-align:left;animation:pop .4s backwards;animation-delay:calc(var(--i) * 50ms);align-self:flex-start;margin-left:4%}
 .node:nth-child(4n+2),.node:nth-child(4n+4){align-self:center;margin-left:0}.node:nth-child(4n+3){align-self:flex-end;margin-right:4%}
 .ntext{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.node.continue{outline:3px solid #FFE14D;outline-offset:2px;box-shadow:0 0 0 4px rgba(255,225,77,.35)}
 .node .num{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Lilita One";font-size:26px;background:radial-gradient(circle at 35% 30%,#8BE36B,#3F9B2C);box-shadow:0 4px 0 #2A6B20,inset 0 -4px 0 rgba(0,0,0,.15)}
 .node .num svg{width:26px;height:26px}
 .node .nstars{display:flex}.node .nstars svg{width:17px;height:17px}

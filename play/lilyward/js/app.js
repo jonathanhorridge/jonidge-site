@@ -44,7 +44,14 @@
   var defaults = { v: 1, ads: {}, stars: [], flies: 0, pearls: 0, up: { coins: 0, lives: 0, power: 0, chorus: 0 }, hats: { none: 1 }, hat: 'none', removeAds: false, starter: false, muted: false, stats: { levelEnds: 0, lastInterstitial: 0, plays: 0 }, daily: '', tut: false, seen: {}, lastWorld: null };
   var save = load();
   function load() { try { var s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1) return Object.assign({}, JSON.parse(JSON.stringify(defaults)), s); } catch (e) {} return JSON.parse(JSON.stringify(defaults)); }
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  function persist(opts) {
+    opts = opts || {};
+    if (!opts.fromCloud) save.updatedAt = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    if (!opts.fromCloud && window.CloudSaveRuntime && window.CloudSaveRuntime.schedulePush) {
+      window.CloudSaveRuntime.schedulePush(save);
+    }
+  }
   function unlockedLevels() { return Math.min(D.LEVELS.length, save.stars.filter(function (x) { return x > 0; }).length + 1); }
   Ads.removed = save.removeAds; if (Ads.init) Ads.init(); Sfx.setMuted(save.muted); Sfx.setMusic(save.music !== false); R.hat = save.hat;
 
@@ -65,6 +72,37 @@
     getState: function () { return refState; },
     persist: persistRef
   });
+  function applyCloudBlob(blob, meta) {
+    if (!blob || !window.CloudSave) return;
+    window.CloudSave.applyBlob(save, blob);
+    Ads.removed = save.removeAds;
+    Sfx.setMuted(save.muted);
+    Sfx.setMusic(save.music !== false);
+    R.hat = save.hat;
+    persist({ fromCloud: true });
+    if (screen === 'title') showTitle();
+    else if (screen === 'map') showMap();
+    else if (screen === 'shop') showShop();
+    else if (screen === 'upgrades') showUpgrades();
+  }
+  var CloudSaveRuntime = window.CloudSave && window.CloudSave.create({
+    enabled: flags.cloudSaveEnabled === true,
+    debounceMs: (window.CloudSave && window.CloudSave.DEBOUNCE_MS) || 5000
+  });
+  window.CloudSaveRuntime = CloudSaveRuntime;
+  if (CloudSaveRuntime) {
+    if (!save.deviceId) { save.deviceId = window.CloudSave.newDeviceId(); persist({ fromCloud: true }); }
+    CloudSaveRuntime.attach({
+      getSave: function () { return save; },
+      applySave: applyCloudBlob,
+      persist: persist,
+      toast: function (msg) { toast(msg); }
+    });
+    CloudSaveRuntime.sync(save);
+  }
+  function flushCloud(reason) {
+    if (CloudSaveRuntime && CloudSaveRuntime.flush) CloudSaveRuntime.flush(save);
+  }
   function refOn() { return !!(Ref && Ref.enabled && Ref.enabled()); }
   var REF_ERR = { self: 'That is your own code.', format: 'Please check the code and try again.', invalid: 'That code is not valid.', already: 'This device has already used a code.', limit: 'Please try again tomorrow.', 'device-used': 'This device has already used a code.' };
   function grantInviteReward(n, kind) {
@@ -285,10 +323,25 @@
     if (padIndex != null) s.dataset.pad = String(padIndex);
     s.classList.remove('side-left', 'side-right');
     var pad = G && padIndex != null ? G.pads[padIndex] : null;
+    s.style.left = ''; s.style.right = '';
     s.classList.add('open', pad && pad.x < D.COLS / 2 ? 'side-right' : 'side-left');
     if (G) G.holdWave = true;
     s.querySelectorAll('canvas.ficon').forEach(function (c) { c.width = c.clientWidth * 2 || 96; c.height = c.clientHeight * 2 || 96; R.drawFrogIcon(c, c.dataset.type, save.hat); });
     refreshSheetAfford();
+    requestAnimationFrame(function () { clampSheet(s); });
+  }
+  function clampSheet(s) {
+    if (!s || !s.classList.contains('open')) return;
+    var r = s.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, m = 8;
+    var left = r.left, top = r.top;
+    if (r.right > vw - m) left = Math.max(m, vw - r.width - m);
+    if (left < m) left = m;
+    if (Math.abs(left - r.left) > 0.5) { s.style.left = left + 'px'; s.style.right = 'auto'; }
+    r = s.getBoundingClientRect();
+    if (r.bottom > vh - m || r.top < m) {
+      var maxH = Math.max(80, vh - 2 * m);
+      if (r.height > maxH) s.style.maxHeight = maxH + 'px';
+    }
   }
   function refreshSheetAfford() {
     $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });
@@ -307,7 +360,8 @@
         if (tutStep === 'place' || !save.tut) { tutStep = 'start'; save.tut = true; persist(); coach('Great! Now tap <b>Start wave</b>', 0); }
       } else toast('Could not place that frog');
     } else if (b.dataset.act === 'upgrade') {
-      if (E.upgrade(G, sel.tower)) openTowerSheet(sel.tower); else { toast('Not enough coins'); }
+      if (E.upgrade(G, sel.tower)) { Sfx.play('upgrade'); closeSheet(); }
+      else toast('Not enough coins');
     } else if (b.dataset.act === 'sell') { E.sell(G, sel.tower); closeSheet(); }
   });
   $('#sheet').addEventListener('pointerover', function (ev) {
@@ -369,7 +423,7 @@
     var lv = G.level, prev = save.stars[lv] || 0, stars = G.stars, first = prev === 0, flies = fliesFor(lv, stars, first), pearls = 0;
     if (stars === 3 && prev < 3) pearls += 5;
     if (first && D.LEVELS[lv].boss) pearls += 20;
-    save.stars[lv] = Math.max(prev, stars); save.flies += flies; save.pearls += pearls; save.stats.levelEnds++; persist();
+    save.stars[lv] = Math.max(prev, stars); save.flies += flies; save.pearls += pearls; save.stats.levelEnds++; persist(); flushCloud('level');
     recordFinishedLevel();
     Sfx.play('win'); R.spawnParticles(W / 2, H * 0.35, 80, '#FFE14D', 400, 5, { up: 200, g: 500 });
     showVictory(lv, flies, pearls, stars);
@@ -475,9 +529,11 @@
   }
   function openSettings(from) {
     var src = from || screen;
+    var restoreBtn = isWebBuild() ? '' : '<button class="btn blue" data-a="restore">Restore purchases</button>';
     var m = modal('<h2>Settings</h2>' +
       '<button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button>' +
       '<button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button>' +
+      restoreBtn +
       legalLinks() +
       '<p class="build-ver" id="build-ver">' + versionLabel() + '</p>' +
       '<button class="btn green" data-a="close">Done</button>');
@@ -486,6 +542,7 @@
       var k = a.dataset.a;
       if (k === 'sound') { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); a.textContent = save.muted ? 'Sound: off' : 'Sound: on'; }
       else if (k === 'music') { save.music = save.music === false; Sfx.setMusic(save.music !== false); persist(); a.textContent = save.music === false ? 'Music: off' : 'Music: on'; }
+      else if (k === 'restore') { restorePurchases(); }
       else if (k === 'close') { closeModal(); if (src === 'title') showTitle(); else if (src === 'game') updateHud(true); }
     };
     if (isWebBuild()) {
@@ -523,21 +580,25 @@
     D.LEVELS.forEach(function (L, i) { if (first[L.world] == null) first[L.world] = i; });
     return first.map(function (start) { return un > start; });
   }
+  function continueLevelIndex() {
+    var un = unlockedLevels(), i, unbeaten = -1, under = -1;
+    for (i = 0; i < D.LEVELS.length && i < un; i++) {
+      var st = save.stars[i] || 0;
+      if (st <= 0 && unbeaten < 0) unbeaten = i;
+      if (st < 3 && under < 0) under = i;
+    }
+    if (unbeaten >= 0) return unbeaten;
+    if (under >= 0) return under;
+    return Math.max(0, Math.min(un, D.LEVELS.length) - 1);
+  }
   function showMap(worldIdx) {
     var un = unlockedLevels(), total = save.stars.reduce(function (a, b) { return a + (b || 0); }, 0);
     var open = worldUnlocks();
+    var continueAt = continueLevelIndex();
     if (worldIdx == null) {
-      if (save.lastWorld != null && open[save.lastWorld]) mapWorld = save.lastWorld;
-      else {
-        mapWorld = 0;
-        for (var si = 0; si < D.LEVELS.length; si++) {
-          if ((save.stars[si] || 0) < 3) { mapWorld = D.LEVELS[si].world || 0; break; }
-          mapWorld = D.LEVELS[si].world || 0;
-        }
-      }
+      mapWorld = (D.LEVELS[continueAt] && D.LEVELS[continueAt].world) || 0;
     } else mapWorld = worldIdx;
     if (!open[mapWorld]) mapWorld = open.lastIndexOf(true); if (mapWorld < 0) mapWorld = 0;
-    save.lastWorld = mapWorld; persist();
     var W = D.WORLDS[mapWorld] || { name: 'Willow Pond' };
     var tabs = '', nodes = '', ni = 0;
     (D.WORLDS || []).forEach(function (w, wi) {
@@ -550,7 +611,7 @@
       if ((L.world || 0) !== mapWorld) return;
       var locked = i >= un, s = save.stars[i] || 0, st = '', num = (L.stage != null ? L.stage : i) + 1;
       for (var k = 0; k < 3; k++) st += k < s ? ICON.star : ICON.starOff;
-      nodes += '<button class="node ' + (locked ? 'locked' : '') + (L.boss ? ' boss' : '') + (i === un - 1 && !s ? ' current' : '') + '" data-level="' + i + '" style="--i:' + (ni++) + '"' + (locked ? ' disabled' : '') + '>' +
+      nodes += '<button class="node ' + (locked ? 'locked' : '') + (L.boss ? ' boss' : '') + (i === un - 1 && !s ? ' current' : '') + (i === continueAt ? ' continue' : '') + '" data-level="' + i + '" style="--i:' + (ni++) + '"' + (locked ? ' disabled' : '') + '>' +
         '<span class="num">' + (locked ? ICON.lock : num) + '</span><span class="ntext"><span class="nname">' + L.name + '</span><span class="nstars">' + st + '</span></span></button>';
     });
     var dailyOpen = save.daily !== todayKey();
@@ -590,7 +651,8 @@
       var price = own ? (on ? 'Wearing' : 'Wear') : h.flies ? ic('fly') + h.flies : ic('pearl') + h.price;
       html += '<button class="hat ' + (on ? 'on' : '') + '" data-hat="' + k + '"><canvas class="ficon" data-type="tongue" data-hat="' + k + '"></canvas><span>' + h.name + '</span><em>' + price + '</em></button>';
     });
-    html += '</div><button class="btn blue small" data-shop="restore">Restore purchases</button><p class="small center">Prototype: test mode, no real payments or ads.</p>';
+    if (!isWebBuild()) html += '<button class="btn blue small" data-shop="restore">Restore purchases</button>';
+    html += '<p class="small center">Optional rewards and purchases. The campaign is fully playable without them.</p>';
     $('#scr-shop').innerHTML = html; show('shop'); drawIcons('#scr-shop');
   }
   function drawIcons(root) { document.querySelectorAll(root + ' canvas.ficon').forEach(function (c) { c.width = (c.clientWidth || 48) * 2; c.height = (c.clientHeight || 48) * 2; R.drawFrogIcon(c, c.dataset.type, c.dataset.hat || save.hat); }); }
@@ -648,7 +710,7 @@
         if (!r.ok) return; var p = IAP.find(r.sku);
         if (p.sku === 'remove_ads') { save.removeAds = true; Ads.removed = true; }
         if (p.sku === 'starter_pack') { save.starter = true; save.hats.crown = 1; }
-        save.pearls += p.pearls || 0; save.flies += p.flies || 0; persist(); toast('Thank you! ' + p.name + ' unlocked'); Sfx.play('win'); showShop();
+        save.pearls += p.pearls || 0; save.flies += p.flies || 0; persist(); flushCloud('purchase'); toast('Thank you! ' + p.name + ' unlocked'); Sfx.play('win'); showShop();
       });
     } else if (b.dataset.hat) {
       var hk = b.dataset.hat, h = D.HATS[hk];
@@ -668,14 +730,56 @@
         if (pl === 'daily_pearls') save.pearls += LIM.amount; else save.flies += LIM.amount;
         persist(); toast('+' + LIM.amount + (pl === 'daily_pearls' ? ' pearls!' : ' flies!')); Sfx.play('coin'); showShop();
       });
-    } else if (b.dataset.shop === 'restore') { IAP.restore().then(function () { toast('Purchases restored'); }); }
+    } else if (b.dataset.shop === 'restore') { restorePurchases(); }
   });
 
+  function grantRestored(skus) {
+    var names = [];
+    (skus || []).forEach(function (id) {
+      var p = IAP.find(id);
+      if (id === 'remove_ads') { save.removeAds = true; Ads.removed = true; names.push((p && p.name) || 'Remove Ads'); }
+      if (id === 'starter_pack' && !save.starter) {
+        save.starter = true; save.hats.crown = 1;
+        if (p) { save.pearls += p.pearls || 0; save.flies += p.flies || 0; }
+        names.push((p && p.name) || 'Starter Pond Pack');
+      }
+    });
+    persist();
+    flushCloud('restore');
+    if (screen === 'shop') showShop();
+    return names;
+  }
+  function restorePurchases() {
+    return IAP.restore().then(function (r) {
+      if (!r || !r.ok) { toast('Could not restore purchases'); return r; }
+      var names = grantRestored(r.restored || []);
+      if (names.length) toast('Restored: ' + names.join(', '));
+      else toast('No purchases to restore');
+      return r;
+    });
+  }
   var toastT = null;
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 1800); }
   // mobile-safe audio unlock: the first touch/click/key anywhere starts the audio context (and music)
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (evn) { document.addEventListener(evn, function () { Sfx.unlock(); }, { capture: true, passive: true }); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && G && screen === 'game' && !modalOpen) openPause(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (G && screen === 'game' && !modalOpen) openPause();
+      flushCloud('background');
+    } else if (CloudSaveRuntime && CloudSaveRuntime.sync) {
+      CloudSaveRuntime.sync(save);
+    }
+  });
+  try {
+    var CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (CapApp && CapApp.addListener) {
+      CapApp.addListener('appStateChange', function (state) {
+        if (state && state.isActive === false) flushCloud('background');
+        else if (state && state.isActive && CloudSaveRuntime && CloudSaveRuntime.sync) CloudSaveRuntime.sync(save);
+      });
+    }
+  } catch (eCap) {}
+
 
   function qaUnlockAll() {
     if (!isWebBuild()) return false;
@@ -722,7 +826,8 @@
   window.__ll = {
     get state() { return G; }, get save() { return save; }, get screen() { return screen; },
     step: function (n) { for (var i = 0; i < n && G && G.status === 'play'; i++) E.step(G, 1 / 60); },
-    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap, referrals: Ref,
+    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap, showShop: showShop,
+    showUpgrades: showUpgrades, onWin: onWin, referrals: Ref,
     qaUnlock: qaUnlockAll, isWebBuild: isWebBuild
   };
 })();

@@ -1,7 +1,7 @@
 /* Monetization. Same Promise API on web and native.
  *
- * Web, and native while FLAGS.adsEnabled / iapEnabled / referralsEnabled are false: stubs only.
- *   No ad or payment SDK is loaded, nothing is charged, no network calls.
+ * Web, and native while FLAGS.adsEnabled / iapEnabled / referralsEnabled / cloudSaveEnabled are false: stubs only.
+ *   No ad, payment, iCloud or Play Games SDK is contacted, nothing is charged, no network calls.
  *   app.js supplies a mock UI via Ads.setMockUi so the shop can be tested.
  *
  * Native, when a flag is turned on: uses Capacitor.Plugins (no bundler imports)
@@ -23,7 +23,10 @@
     /* Invite-a-friend (SPEC.md). Keep off until there is a go-ahead to turn it on.
      * Web config lives in www/js/firebase-config.js (not a secret). Tests never hit the live project. */
     referralsEnabled: false,
-    firebase: null
+    firebase: null,
+    /* Cloud save (SPEC.md). iCloud key-value on iOS, Play Games v2 Saved Games on Android.
+     * Keep off until Jonathan enables the iCloud capability and Play Games Services app. */
+    cloudSaveEnabled: false
   };
 
   /* Google's official sample / test IDs — safe to ship in a debug build. */
@@ -255,6 +258,8 @@
     purchase: function (sku) {
       return iapLive() ? nativePurchase(sku) : stubPurchase(sku);
     },
+    /** RevenueCat restore when iapEnabled is on and native. When iapEnabled is false, web, or tests: no-op, no SDK call. */
+    /** RevenueCat restore when iapEnabled is on and native. When iapEnabled is false, web, or tests: no-op, no SDK call. */
     restore: function () {
       return iapLive() ? nativeRestore() : Promise.resolve({ ok: true, restored: [] });
     }

@@ -65,6 +65,18 @@
     return pool;
   }
   var DECOS = ['flowers', 'bench', 'lantern', 'scarecrow', 'fountain'];
+  /* Invite thank-you decorations (optional invite feature, see referrals.js). Exclusive: never drawn by the daily reward, a villager gift or an
+     ad bonus, so they stay out of DECOS and cannot change any seeded reward. Purely cosmetic, never read by the puzzle, score or leaderboard. */
+  var INVITE_DECOS = [
+    { type: 'friendarch', name: 'Lantern arch' }, { type: 'friendwell', name: 'Friendship well' }, { type: 'picnic', name: 'Picnic blanket' },
+    { type: 'wishtree', name: 'Ribbon wish tree' }, { type: 'welcomepost', name: 'Welcome post' }
+  ];
+  function inviteDecoName(type) { var d = INVITE_DECOS.filter(function (x) { return x.type === type; })[0]; return d ? d.name : null; }
+  /* the next n invite decorations, given how many were already granted (cycles through the five, so the first five friends' rewards are all different) */
+  function inviteDecoItems(alreadyGranted, n) {
+    var out = []; for (var i = 0; i < n; i++) out.push({ kind: 'deco', type: INVITE_DECOS[(alreadyGranted + i) % INVITE_DECOS.length].type, src: 'invite' });
+    return out;
+  }
 
   /* New village reward for a finished daily. daysPlayed = AFTER counting today. Always 1 building (+ landmark when a milestone
      is crossed) + 1 decoration per star + 1 per completed request. Deterministic per date. */
@@ -183,7 +195,7 @@
 
   return {
     THEMES: THEMES, EVENT_DAYS_NEEDED: EVENT_DAYS_NEEDED, MILESTONES: MILESTONES, SKIN_UNLOCK: SKIN_UNLOCK, VILLAGERS: VILLAGERS, REQ_VILLAGER: REQ_VILLAGER,
-    FRIEND_STEPS: FRIEND_STEPS, DECOS: DECOS, STREAK_MILESTONES: STREAK_MILESTONES,
+    FRIEND_STEPS: FRIEND_STEPS, DECOS: DECOS, INVITE_DECOS: INVITE_DECOS, inviteDecoName: inviteDecoName, inviteDecoItems: inviteDecoItems, STREAK_MILESTONES: STREAK_MILESTONES,
     addDays: addDays, weekStart: weekStart, weeklyTheme: weeklyTheme, eventGoalMet: eventGoalMet, eventOnComplete: eventOnComplete,
     levelFor: levelFor, nextMilestone: nextMilestone, milestonesCrossed: milestonesCrossed, unlockedSkins: unlockedSkins, buildingPool: buildingPool,
     villageReward: villageReward, villagerFor: villagerFor, villagersOnComplete: villagersOnComplete,

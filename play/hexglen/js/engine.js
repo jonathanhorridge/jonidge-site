@@ -76,23 +76,23 @@
   var WEATHER = [
     { id: 'clear', icon: '☀️', name: 'Clear Skies', text: 'Windmills score 3 per field instead of 2.' },
     { id: 'rain', icon: '🌧️', name: 'Rainy Day', text: 'Every river tile scores +1 extra.' },
-    { id: 'harvest', icon: '🌕', name: 'Harvest Moon', text: 'Each field cluster scores +1 per tile extra.' },
+    { id: 'harvest', icon: '🌕', name: 'Amber Moon', text: 'Each field cluster scores +1 per tile extra.' },
     { id: 'leaves', icon: '🍂', name: 'Golden Leaves', text: 'Each forest cluster scores +1 per tile extra.' }
   ];
 
   // request templates: check(stats) -> boolean. stats come from analyse().
   var REQUESTS = {
     easy: [
-      { id: 'grove3', text: 'Grow a forest grove of 3 or more', ok: function (s) { return s.maxForest >= 3; } },
-      { id: 'pasture3', text: 'Grow a field pasture of 3 or more', ok: function (s) { return s.maxField >= 3; } },
-      { id: 'river3', text: 'Run a river that spans 3 hexes end to end', ok: function (s) { return s.maxRiverSpan >= 3; } },
+      { id: 'grove3', text: 'Grow a Forest grove of 3 or more connected tiles', ok: function (s) { return s.maxForest >= 3; } },
+      { id: 'pasture3', text: 'Grow a Field patch of 3 or more connected tiles', ok: function (s) { return s.maxField >= 3; } },
+      { id: 'river3', text: 'Run a river with its ends 3 hexes apart', ok: function (s) { return s.maxRiverSpan >= 3; } },
       { id: 'snug1', text: 'Build one Snug house (4+ different neighbours)', ok: function (s) { return s.snug >= 1; } },
       { id: 'watermill1', text: 'Build a Watermill (windmill by a river and a field)', ok: function (s) { return s.watermills >= 1; } }
     ],
     hard: [
-      { id: 'grove5', text: 'Grow a forest grove of 5 or more', ok: function (s) { return s.maxForest >= 5; } },
-      { id: 'pasture5', text: 'Grow a field pasture of 5 or more', ok: function (s) { return s.maxField >= 5; } },
-      { id: 'river5', text: 'Run a river that crosses the whole board (span 4)', ok: function (s) { return s.maxRiverSpan >= 4; } },
+      { id: 'grove5', text: 'Grow a Forest grove of 5 or more connected tiles', ok: function (s) { return s.maxForest >= 5; } },
+      { id: 'pasture5', text: 'Grow a Field patch of 5 or more connected tiles', ok: function (s) { return s.maxField >= 5; } },
+      { id: 'river5', text: 'Run a river clear across the board (ends 4 hexes apart)', ok: function (s) { return s.maxRiverSpan >= 4; } },
       { id: 'snug2', text: 'Build two Snug houses', ok: function (s) { return s.snug >= 2; } },
       { id: 'mill3', text: 'Give one windmill 3 neighbouring fields', ok: function (s) { return s.maxMillFields >= 3; } },
       { id: 'square3', text: 'Surround a market with 3 or more houses', ok: function (s) { return s.maxMarketHouses >= 3; } }
@@ -218,7 +218,26 @@
     var total = 0; Object.keys(P).forEach(function (k) { total += P[k]; });
     return { total: total, parts: P, requestsDone: done, notes: notes, stats: stats };
   }
-  var PART_LABEL = { grove: 'Groves', pasture: 'Pastures', river: 'Rivers', windmill: 'Windmills', house: 'Cosy houses', market: 'Markets', request: 'Villager requests' };
+  var PART_LABEL = { grove: 'Forests', pasture: 'Fields', river: 'Rivers', windmill: 'Windmills', house: 'Houses', market: 'Markets', request: 'Villager requests' };
+  var PART_TILE = { grove: 'forest', pasture: 'field', river: 'river', windmill: 'windmill', house: 'house', market: 'market' };
+  // how many tiles of each scoring part are on the board (shown next to the points on the results screen)
+  function partCounts(board) {
+    var c = { grove: 0, pasture: 0, river: 0, windmill: 0, house: 0, market: 0 };
+    Object.keys(board).forEach(function (k) { Object.keys(PART_TILE).forEach(function (p) { if (board[k] === PART_TILE[p]) c[p]++; }); });
+    return c;
+  }
+  // what each tile likes (tooltips, tutorial). weather id optional.
+  function tileTip(type, weather) {
+    var perField = weather === 'clear' ? 3 : 2;
+    return {
+      forest: 'Forest: connected Forests form a grove. 1, 3, 6, 10... points, so keep them together.' + (weather === 'leaves' ? ' Golden Leaves: +1 per tile.' : ''),
+      field: 'Field: connected Fields form a patch. 1, 3, 6, 10... points, so keep them together.' + (weather === 'harvest' ? ' Amber Moon: +1 per tile.' : ''),
+      river: 'River: 1 point per tile, plus +2 / +5 / +9 when the river spans 2 / 3 / 4+ hexes end to end.' + (weather === 'rain' ? ' Rainy Day: +1 per tile.' : ''),
+      house: 'House: +1 for every different kind of neighbour (not Houses), +3 more at 4 or more kinds.',
+      windmill: 'Windmill: +' + perField + ' for each touching Field, doubled when it also touches a River.',
+      market: 'Market: +2 for each touching House.'
+    }[type] || '';
+  }
   function diffParts(before, after) {
     var out = [];
     Object.keys(PART_LABEL).forEach(function (k) {
@@ -229,8 +248,10 @@
 
   /* ---------- game state ---------- */
   // state: { daily, board:{k:type}, queue:[types] (remaining incl. current), stash:null|type, history:[], undosLeft, stashUsed }
-  function newGame(daily) {
-    return { daily: daily, board: {}, queue: daily.tiles.slice(), stash: null, history: [], undosLeft: 1, placed: 0 };
+  var DAILY_UNDOS = 1, PRACTICE_UNDOS = 3;
+  function newGame(daily, opts) {
+    var undos = opts && opts.undos != null ? opts.undos : DAILY_UNDOS;
+    return { daily: daily, board: {}, queue: daily.tiles.slice(), stash: null, history: [], undosLeft: undos, undosMax: undos, placed: 0 };
   }
   function current(g) { return g.queue.length ? g.queue[0] : (g.stash || null); }
   function isOver(g) { return g.queue.length === 0 && g.stash === null; }
@@ -252,12 +273,42 @@
     if (!g.history.length || g.undosLeft <= 0) return false;
     var s = g.history.pop(); g.board = s.board; g.queue = s.queue; g.stash = s.stash; g.placed = s.placed; g.undosLeft--; return true;
   }
+  // Live progress toward one villager request, for the quest chips + hex highlight. Pure function of the board.
+  // -> { cur, goal, label, cells:[[q,r]..], done }
+  function questProgress(board, req) {
+    var id = req.id, st = analyse(board), out = { cur: 0, goal: 1, label: '', cells: [], done: false }, i, best;
+    function biggest(type) { var b = []; components(board, type).forEach(function (c) { if (c.length > b.length) b = c; }); return b; }
+    function widest() { var b = [], bs = -1; components(board, 'river').forEach(function (c) { var s = span(c); if (s > bs || (s === bs && c.length > b.length)) { bs = s; b = c; } }); return b; }
+    function houseKinds(q, r) { var d = {}; neighborTypes(board, q, r).forEach(function (x) { if (x !== 'house') d[x] = 1; }); return Object.keys(d).length; }
+    function pickBest(type, f) { var b = null, bv = -1; CELLS.forEach(function (c) { if (board[key(c[0], c[1])] !== type) return; var v = f(c); if (v > bv) { bv = v; b = c; } }); return b ? [b].concat(neighbors(b[0], b[1]).filter(function (n) { return !!board[key(n[0], n[1])]; })) : []; }
+    if (id === 'grove3' || id === 'grove5') { out.goal = id === 'grove3' ? 3 : 5; out.cur = st.maxForest; out.cells = biggest('forest'); out.label = 'Forest grove ' + Math.min(out.cur, out.goal) + '/' + out.goal; }
+    else if (id === 'pasture3' || id === 'pasture5') { out.goal = id === 'pasture3' ? 3 : 5; out.cur = st.maxField; out.cells = biggest('field'); out.label = 'Field patch ' + Math.min(out.cur, out.goal) + '/' + out.goal; }
+    else if (id === 'river3' || id === 'river5') { out.goal = id === 'river3' ? 3 : 4; out.cur = st.maxRiverSpan; out.cells = widest(); out.label = 'River reach ' + Math.min(out.cur, out.goal) + '/' + out.goal; }
+    else if (id === 'snug1' || id === 'snug2') {
+      out.goal = id === 'snug1' ? 1 : 2; out.cur = st.snug; best = 0;
+      CELLS.forEach(function (c) { if (board[key(c[0], c[1])] === 'house' && houseKinds(c[0], c[1]) < 4) best = Math.max(best, houseKinds(c[0], c[1])); });
+      out.cells = pickBest('house', function (c) { return houseKinds(c[0], c[1]) >= 4 ? -1 : houseKinds(c[0], c[1]); });
+      out.label = 'Snug houses ' + Math.min(out.cur, out.goal) + '/' + out.goal + (out.cur < out.goal && best ? ' (best house: ' + best + '/4 kinds)' : '');
+    }
+    else if (id === 'watermill1') {
+      out.goal = 1; out.cur = st.watermills;
+      function wm(c) { var nt = neighborTypes(board, c[0], c[1]); return (nt.indexOf('field') >= 0 ? 1 : 0) + (nt.indexOf('river') >= 0 ? 1 : 0); }
+      best = 0; CELLS.forEach(function (c) { if (board[key(c[0], c[1])] === 'windmill') best = Math.max(best, wm(c)); });
+      out.cells = pickBest('windmill', wm);
+      out.label = 'Watermill ' + out.cur + '/1' + (!out.cur ? ' (best windmill: ' + best + '/2 of Field + River)' : '');
+    }
+    else if (id === 'mill3') { out.goal = 3; out.cur = st.maxMillFields; out.cells = pickBest('windmill', function (c) { return neighborTypes(board, c[0], c[1]).filter(function (x) { return x === 'field'; }).length; }); out.label = 'Windmill fields ' + Math.min(out.cur, 3) + '/3'; }
+    else if (id === 'square3') { out.goal = 3; out.cur = st.maxMarketHouses; out.cells = pickBest('market', function (c) { return neighborTypes(board, c[0], c[1]).filter(function (x) { return x === 'house'; }).length; }); out.label = 'Houses by a Market ' + Math.min(out.cur, 3) + '/3'; }
+    out.done = out.cur >= out.goal;
+    out.cells = out.cells.map(function (c) { return [c[0], c[1]]; });
+    return out;
+  }
   function gameScore(g) { return score(g.board, { weather: g.daily.weather, requests: g.daily.requests }); }
 
   /* ---------- ranks, village rewards, share string ---------- */
-  var STAR_THRESHOLDS = [45, 58, 68];            // calibrated by tools/calibrate.js (see docs)
+  var STAR_THRESHOLDS = [30, 45, 60];            // calibrated by tools/calibrate.js (see docs/calibration.txt); lowered in round 2 so a decent first game earns a star
   function stars(total) { return STAR_THRESHOLDS.filter(function (t) { return total >= t; }).length; }
-  var RANKS = [[0, 'Seedling'], [25, 'Wanderer'], [35, 'Neighbour'], [45, 'Gardener'], [52, 'Villager'], [58, 'Harvester'], [64, 'Mayor'], [72, 'Hearthkeeper'], [82, 'Legend of the Glen']];
+  var RANKS = [[0, 'Seedling'], [25, 'Wanderer'], [35, 'Neighbour'], [45, 'Gardener'], [52, 'Villager'], [58, 'Harvester'], [64, 'Mayor'], [72, 'Glenkeeper'], [82, 'Legend of the Glen']];
   function rank(total) { var r = RANKS[0][1]; RANKS.forEach(function (x) { if (total >= x[0]) r = x[1]; }); return r; }
 
   // Score -> village reward: always one building; tiers add decoration; completed requests add decorations.
@@ -326,7 +377,8 @@
     key: key, dist: dist, inBoard: inBoard, neighbors: neighbors, makeRng: makeRng, randInt: randInt,
     utcDateKey: utcDateKey, validDateKey: validDateKey, dayNumber: dayNumber, puzzleNumber: puzzleNumber,
     seedString: seedString, generateDaily: generateDaily, weatherById: weatherById, requestDef: requestDef,
-    components: components, analyse: analyse, score: score, diffParts: diffParts,
+    components: components, analyse: analyse, score: score, diffParts: diffParts, partCounts: partCounts, tileTip: tileTip, questProgress: questProgress,
+    DAILY_UNDOS: DAILY_UNDOS, PRACTICE_UNDOS: PRACTICE_UNDOS,
     newGame: newGame, current: current, isOver: isOver, place: place, stash: stash, undo: undo, gameScore: gameScore,
     stars: stars, rank: rank, villageReward: villageReward, shareString: shareString,
     emptyStreak: emptyStreak, streakOnComplete: streakOnComplete, streakAlive: streakAlive

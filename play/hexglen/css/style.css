@@ -1,7 +1,8 @@
 :root{--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--cream:#fff4de;--peach:#f9d9b0;--ink:#5b3a29;--ink2:#8a6a54;--terra:#e07a5f;--terra-d:#b9543b;--sage:#81b29a;--sage-d:#5e9179;--butter:#f2cc8f;--card:#fffaf0;--line:#ecd9b6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#f3dcb4;color:var(--ink);font-family:"Avenir Next Rounded","Nunito","Trebuchet MS",ui-rounded,system-ui,sans-serif;overscroll-behavior:none}
-body{background:radial-gradient(1200px 500px at 50% -10%,#fff9ea 0%,transparent 60%),linear-gradient(180deg,#fdeccb 0%,#f6d8aa 100%);background-attachment:fixed}
+html,body{margin:0;height:100%;background:#f6d8aa;color:var(--ink);font-family:"Avenir Next Rounded","Nunito","Trebuchet MS",ui-rounded,system-ui,sans-serif;overscroll-behavior:none}
+body{background:none}
+body::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;z-index:-1;background:radial-gradient(1200px 500px at 50% -10%,#fff9ea 0%,transparent 60%),linear-gradient(180deg,#fdeccb 0%,#f6d8aa 100%)}   /* fixed layer: always covers the full viewport and scroll height, no seam */
 #app{max-width:480px;margin:0 auto;min-height:100%;position:relative}
 #view{min-height:100%}
 .screen{padding:calc(14px + var(--sat)) 14px calc(18px + var(--sab));display:flex;flex-direction:column;gap:12px;animation:fade .3s ease}
@@ -61,7 +62,7 @@ em{font-style:normal;background:var(--butter);color:var(--ink);font-size:11px;pa
 .hit{cursor:pointer}
 .drop{animation:drop .42s cubic-bezier(.3,1.5,.5,1)}
 @keyframes drop{from{opacity:0;transform:translateY(-34px)}60%{opacity:1}}
-.ghost{opacity:.62;animation:float 1.2s ease-in-out infinite}
+g.ghost{opacity:.62;animation:float 1.2s ease-in-out infinite}   /* board preview only: the class used to leak onto .btn.ghost buttons (dimmed + endlessly floating) */
 @keyframes float{50%{transform:translateY(-3px)}}
 .pbadge{animation:float 1.2s ease-in-out infinite;pointer-events:none}
 .pop{pointer-events:none;animation:popup 2.1s ease-out forwards}
@@ -149,3 +150,108 @@ pre{white-space:pre-wrap;margin:0 0 10px;font:inherit;font-size:17px;line-height
 .vitem{width:100%;height:auto}
 html.native body{user-select:none;-webkit-user-select:none}
 .reqs2 .rt{font-size:10px}
+
+/* ---- 0.3.0: bonuses, shop, privacy, local results ---- */
+.card.bonus{border:2px dashed #e6c9a0;background:#fffaf0}
+.card.assist{border-color:#e07a5f;background:#fff1ea}
+.lbrows{list-style:none;margin:6px 0;padding:0}
+.lbrows li{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0e0c4}
+.lbrows li span:first-child{flex:1;color:#8a6a4f;font-size:13px}
+.tag{display:inline-block;font-size:11px;font-weight:800;font-style:normal;padding:2px 8px;border-radius:99px;background:#efe1c3;color:#6b4a33}
+.btn.small.danger{background:#fff1ea;border-color:#e07a5f;color:#b04a33}
+.card.privacy a{color:#b04a33}
+.card.shop .srow,.card.privacy .srow,.card .srow small{line-height:1.3}
+/* rows used by bonuses / shop / privacy cards (outside the .settings card) */
+.card .srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-weight:800;font-size:15px}
+.card .srow:last-child{border-bottom:0}
+.card .srow>span{flex:1;min-width:0}
+.card .srow .btn.small{flex:none;white-space:nowrap}
+
+/* ---- 0.4.0: optional invite-a-friend (hidden unless config.flags.referrals) ---- */
+.invite.first{border-color:var(--sage);background:linear-gradient(180deg,#fffaf0,#f1f8ee)}
+.btn.quiet{background:transparent;box-shadow:none;border-style:dashed;margin-top:8px;font-size:15px}
+.invite .row,.invitescreen .row{margin:6px 0 0;flex-wrap:wrap}.invite .row .btn.small,.invitescreen .row .btn.small{flex:0 0 auto}.invite .row input,.invitescreen .row input{flex:1 1 120px;min-width:0;width:100%}
+.codeinline{font-size:17px;letter-spacing:2px;color:var(--terra-d);font-variant-numeric:tabular-nums}
+.invcode{text-align:center}
+.bigcode{font-size:44px;font-weight:900;letter-spacing:6px;color:var(--terra-d);margin:6px 0 10px;text-indent:6px;font-variant-numeric:tabular-nums;user-select:all}
+.linkline{word-break:break-all;margin-top:8px}
+.how{margin:0 0 6px;padding-left:20px;font-size:14px;font-weight:700;color:var(--ink)}.how li{margin:5px 0}
+.gotrow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.gotrow .got{width:52px;height:60px;background:#fff;border:2px solid var(--line);border-radius:14px;display:inline-flex;align-items:center;justify-content:center}.gotrow .got svg{width:44px;height:52px}
+.srow.col{flex-direction:column;align-items:stretch;gap:8px}
+.invitescreen .center{text-align:center}
+.card.dev{border-style:dashed;background:#fff9ea}
+
+/* ---- round 2 (GameTester findings): tutorial, quest progress, stable layout, readable buttons ---- */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+pre,input,textarea,select,[data-selectable]{-webkit-user-select:text;user-select:text}
+.btn,.icon{min-height:44px}.icon{width:44px;height:44px}
+.center{text-align:center}
+.game .gtitle{min-width:0}
+.rchip{align-items:flex-start;text-align:left;font:inherit;font-size:10.5px;font-weight:800;line-height:1.15;color:var(--ink);cursor:pointer;min-height:66px;padding:6px 8px;-webkit-appearance:none;appearance:none;min-width:0}
+.rchip .rp{flex:none;margin-top:1px}
+.rchip .rt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.rchip .rtx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:10.5px}
+.rprog{display:block;height:6px;background:#efe2c4;border-radius:4px;overflow:hidden;border:1px solid #e2cfa6}.rprog i{display:block;height:100%;background:var(--sage);border-radius:3px;transition:width .25s}
+.rlab{font-size:10px;font-weight:900;color:#3f6e58}
+.rchip.focus{outline:3px solid var(--butter);border-color:var(--terra)}
+.rchip.ok .rprog i{background:var(--sage-d)}
+.qhl{fill:rgba(242,204,143,.30);stroke:var(--terra);stroke-width:3;pointer-events:none}
+.hit.hot{fill:rgba(224,122,95,.28)!important}
+.boardnote{text-align:center;font-size:11px;font-weight:700;color:var(--ink2);min-height:15px;line-height:15px}
+.ticker{min-height:46px;display:flex;align-items:center;justify-content:center}
+.tip{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;line-height:1.25;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:14px;padding:4px 10px;width:100%;min-height:46px}
+.tipico{font-size:20px;flex:none}
+.tkin{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;background:#fffaf0;border:2px solid var(--terra);border-radius:14px;padding:4px 10px;width:100%;min-height:46px;animation:fade .25s ease}
+.tkbig{font-size:22px;color:var(--terra-d);font-weight:900}
+.tkp{font-size:11px;font-weight:800;background:#fff1e6;border-radius:9px;padding:2px 7px;color:#6b4a33}
+.pantry .bagi{font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.tray{min-height:156px}.cur{min-height:126px}.cdone{font-weight:900;color:var(--ink2);margin-top:34px;font-size:13px}
+.nx{min-height:64px}
+.stashbox.has{border-style:solid;border-color:var(--terra);background:#fff1e6;box-shadow:0 0 0 3px rgba(224,122,95,.25)}
+.stashed{display:flex;flex-direction:column;align-items:center}.stashed small{font-size:10px;font-weight:900;color:var(--terra-d)}
+.stashbox.flash{animation:flashbox .5s ease}@keyframes flashbox{40%{transform:scale(1.08)}}
+.gstars{line-height:1;margin-top:2px}.gstars .star{font-size:15px;margin-left:1px}
+.snext{font-size:10px;font-weight:800;color:var(--ink2);margin-top:2px;white-space:nowrap}
+.cur{touch-action:none;cursor:grab}.cur.dragging{opacity:.4}
+.dragghost{position:fixed;pointer-events:none;transform:translate(-50%,-75%);z-index:30;opacity:.92}
+.starleg{margin:2px 0 8px}.starnote{margin-top:4px}
+.homefoot{display:flex;gap:6px;justify-content:center;align-items:center;font-weight:800;font-size:13px;color:var(--ink2);padding:2px 0 14px}
+.homefoot a{color:#b04a33;padding:13px 8px;display:inline-block}
+/* results buttons: solid, high contrast */
+.btn.solid{border-style:solid;color:#fff;margin-top:0;box-shadow:0 4px 0 rgba(0,0,0,.22)}
+.btn.solid.home{background:#3f6e58;border-color:#2f5645}
+.btn.solid.replay{background:var(--terra-d);border-color:#8f3f2b}
+.btn.solid.different{background:#5b3a29;border-color:#3b2417}
+.summary .row{margin-top:2px}
+.summary *{animation-iteration-count:1!important}
+/* settings: 44px-high switches and rows */
+.settings .srow{min-height:48px}
+.settings input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:64px;height:44px;margin:0;border-radius:22px;border:2px solid #d7bd8c;background:#e9dcc0 radial-gradient(circle at 20px 50%,#fff 0 14px,transparent 15px);transition:background-color .15s;cursor:pointer}
+.settings input[type=checkbox]:checked{background:var(--sage-d) radial-gradient(circle at 44px 50%,#fff 0 14px,transparent 15px);border-color:#3f6e58}
+.settings input[type=checkbox]:disabled{opacity:.5;cursor:default}
+.settings select{min-height:44px}
+/* tutorial overlay */
+.tut{position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;background:rgba(59,42,33,.58);display:flex;align-items:center;justify-content:center;padding:14px;animation:fade .2s ease}
+.tutcard{background:var(--card);border:3px solid var(--line);border-radius:24px;padding:16px;max-width:440px;width:100%;max-height:92dvh;overflow:auto;box-shadow:0 8px 0 #ecd2a4;-webkit-user-select:none;user-select:none}
+.tutcard h2{font-size:21px;margin:2px 0 6px;color:var(--terra-d)}
+.tutstep{font-size:11px;font-weight:900;letter-spacing:1px;color:var(--ink2);text-transform:uppercase}
+.tutart{width:100%;max-height:112px;display:block;margin:4px 0}
+.tutlist{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13.5px;font-weight:700;line-height:1.3}
+.tutlist li{display:flex;gap:10px;align-items:flex-start;background:#fff;border:2px solid var(--line);border-radius:14px;padding:7px 10px}
+.tutlist.icons li{align-items:center;font-size:12.5px}.tico{flex:none;width:34px;display:flex;justify-content:center}
+.tutlead{font-size:13.5px;font-weight:700;margin:4px 0;color:var(--ink2)}
+.tutdots{display:flex;gap:6px;justify-content:center;margin:10px 0 8px}.tdot{width:10px;height:10px;border-radius:50%;background:#e3d3b2}.tdot.on{background:var(--terra)}
+.tutbtns{display:flex;gap:8px}.tutbtns .btn{width:auto;flex:1;min-height:48px;margin-top:0}.tutbtns .btn.quiet{flex:0 0 auto}
+/* desktop: a comfortable phone-like column */
+@media (min-width:700px){#app{max-width:520px}.game{height:min(100dvh,940px);max-height:940px}}
+@media (max-height:700px){.rchip{min-height:56px}.ticker{min-height:40px}.tip,.tkin{min-height:40px}.tray{min-height:156px}.nx{min-height:52px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* tile art never intercepts taps (the drop-in animation used to swallow a quick tap on the hex above) */
+#board .tile,#board .drop,#board .ghost,#board .qhl,#board .pbadge{pointer-events:none}
+/* fixed heights: the board must not move when the tray empties or the tip changes length */
+.ticker{height:50px;min-height:50px;overflow:hidden}
+.tip,.tkin{height:46px;min-height:46px;overflow:hidden}
+.tray{height:160px;min-height:160px;overflow:hidden}
+.nx{height:66px;min-height:66px}
+.pantry{height:30px;min-height:30px;overflow:hidden}
+@media (max-height:700px){.ticker{height:44px;min-height:44px}.tip,.tkin{height:40px;min-height:40px}}

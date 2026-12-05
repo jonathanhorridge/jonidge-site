@@ -47,11 +47,18 @@
     N.App.addListener('backButton', function () { if (!handler()) { try { N.App.exitApp(); } catch (e) {} } });
   }
   function onResume(fn) { if (NATIVE && N.App) N.App.addListener('appStateChange', function (s) { if (s && s.isActive) fn(); }); else if (root.document) root.document.addEventListener('visibilitychange', function () { if (!root.document.hidden) fn(); }); }
+  /* universal/app links and the Android install referrer feed the optional invite feature (js/referrals.js); both are no-ops in a browser */
+  function onUrlOpen(fn) { if (NATIVE && N.App) try { N.App.addListener('appUrlOpen', function (e) { if (e && e.url) fn(e.url); }); } catch (e) {} }
+  function getLaunchUrl() { if (NATIVE && N.App && N.App.getLaunchUrl) return N.App.getLaunchUrl().then(function (r) { return (r && r.url) || null; }).catch(function () { return null; }); return Promise.resolve(null); }
+  function installReferrer() {
+    if (NATIVE && OS === 'android' && N.InstallReferrer) return N.InstallReferrer.getReferrer().then(function (r) { return { ok: true, referrer: (r && r.referrer) || '' }; }).catch(function () { return { ok: false, referrer: '' }; });
+    return Promise.resolve({ ok: false, referrer: '' });
+  }
   function setup() {
     if (!NATIVE) return;
     try { N.StatusBar.setStyle({ style: N.Style.Light }); } catch (e) {}
     try { N.SplashScreen.hide(); } catch (e) {}
     root.document.documentElement.classList.add('native', 'os-' + OS);
   }
-  return { native: NATIVE, os: OS, N: N, Store: Store, haptic: haptic, setHaptics: function (on) { haptics = !!on; }, share: share, onBack: onBack, onResume: onResume, setup: setup };
+  return { native: NATIVE, os: OS, N: N, Store: Store, haptic: haptic, setHaptics: function (on) { haptics = !!on; }, share: share, onUrlOpen: onUrlOpen, getLaunchUrl: getLaunchUrl, installReferrer: installReferrer, onBack: onBack, onResume: onResume, setup: setup };
 });

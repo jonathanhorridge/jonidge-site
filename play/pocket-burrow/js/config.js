@@ -16,7 +16,7 @@
 (function (root) {
   'use strict';
   root.PB_CONFIG = {
-    version: '0.3.0',                       // keep in sync with android versionName / iOS MARKETING_VERSION
+    version: '0.4.0',                       // keep in sync with android versionName / iOS MARKETING_VERSION
     brand: 'Pocket Burrow',
     publisher: 'Jonidge',
     storageKey: 'pocketburrow:v1',

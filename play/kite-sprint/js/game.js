@@ -21,8 +21,10 @@
     this.rec = new S.Recorder();
     this.toasts = []; this.dmgFlash = 0; this.breaking = false; this.awaiting = false; this.ended = false; this.revivedAd = false; this.hpShown = this.s.maxHp || 0; this.smokeT = 0; this.bannerT = 0; this.bannerName = '';
     this.th = this.course.theme; this._thId = this.th && this.th.id;
-    this.hold = false; this.running = false; this.countdown = 3.2; this.acc = 0; this.last = 0;
+    this.hold = false; this.running = false; this.countdown = opts.countdown != null ? opts.countdown : 3.2; this.acc = 0; this.last = 0;
+    if (opts.startY) this.s.y = opts.startY;   // tutorial only: start already in the air
     this.shake = 0; this.hitStop = 0; this.flash = 0; this.time = 0;
+    this.combo = 0; this.comboT = 0; this.comboBest = 0; this.comboPop = 0; this.pops = []; this.wakeT = 0; this.finT = 0;   // presentation only: never read by the sim
     this.trail = []; this.parts = []; this.streaks = [];
     this.lineT = 0.5; this.kAng = 0.1;   // visual only: line tension (0 slack .. 1 taut) and the kite's drawn tilt
     this.tail = []; for (var i = 0; i < 14; i++) this.tail.push({ x: -10 * i, y: 430, px: -10 * i, py: 430 });
@@ -101,13 +103,17 @@
       }
     }
     this._theme(dt);
-    if (dt > 0 && this.countdown <= 0 && !this.breaking && !s.finished) { this._groundFx(dt); this._nearMiss(); }
+    if (dt > 0 && this.countdown <= 0 && !this.breaking && !s.finished) {
+      this._groundFx(dt); this._nearMiss();
+      if (this.hold) this._holdLong = (this._holdLong || 0) + dt; else this._holdLong = 0;
+      if (this._holdLong > 1.3 && s.vx < 340 && !this.opts.autopilot) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+    }
     this._wreckStep(dt);
-    if (this.opts.onTick && this.countdown <= 0 && !this.paused) this.opts.onTick(this, dt);
+    if (this.opts.onTick && !this.paused) this.opts.onTick(this, dt);
     // camera: kite sits ~28% from left, leads with speed
     var wantW = S.clamp(2.6 * s.vx, 700, 1000);
     this.zoomW = lerp(this.zoomW, wantW, 1 - Math.pow(0.05, dt)); this._layout();
-    var tx = s.x - this.viewW * 0.22;
+    var lead = 0.26 - 0.08 * S.clamp((s.vx - 200) / 560, 0, 1), tx = s.x - this.viewW * lead;   // look-ahead grows with speed
     this.camX = this.countdown > 0 ? tx : lerp(this.camX, tx, 1 - Math.pow(0.0001, dt));
     this.shake = Math.max(0, this.shake - dt * 30);
     this.flash = Math.max(0, this.flash - dt * 3); this.dmgFlash = Math.max(0, this.dmgFlash - dt * 2.2);
@@ -172,7 +178,7 @@
     this.bannerT = Math.max(0, this.bannerT - dt);
     this.th = th; this._skyGrad = null;
   };
-  Game.prototype._info = function () { var s = this.s; return { x: s.x, metres: this.Wd ? this.Wd.metres(s.x) : 0, rings: s.rings, hits: s.hits, ups: s.ups, time: s.t, dmg: s.dmg, revives: s.revives, cause: this.breakKind, canAd: !this.revivedAd, maxHp: s.maxHp }; };
+  Game.prototype._info = function () { var s = this.s; return { x: s.x, metres: this.Wd ? this.Wd.metres(s.x) : 0, rings: s.rings, hits: s.hits, ups: s.ups, time: s.t, dmg: s.dmg, scrapes: this.scrapes || 0, combo: this.comboBest, revives: s.revives, cause: this.breakKind, canAd: !this.revivedAd, maxHp: s.maxHp, hp: s.hp }; };
   Game.prototype._toast = function (text, col) { this.toasts.push({ text: text, col: col || '#FFFFFF', life: 1.6, max: 1.6 }); if (this.toasts.length > 3) this.toasts.shift(); };
   /* the kite breaks: shards, smoke, shake; then the app decides (second chance or end) */
   Game.prototype._break = function () {
@@ -197,7 +203,7 @@
     var s = this.s, ev = s.events, self = this;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.e === 'ring') { this._burst(e.x, e.y, 14, ['#FFD166', '#FFF3B0', '#FFFFFF'], 260, 0.5); this._sfx.play('ring', 0.7, 1 + (s.rings % 5) * 0.06); }
+      if (e.e === 'ring') this._ringCombo(e);
       else if (e.e === 'hit') {
         this.shake = this.reduced ? 0 : 14; this.hitStop = this.reduced ? 0 : 0.07; this.flash = this.reduced ? 0 : (e.kind === 'zap' ? 1 : 0.5);
         this._burst(s.x, s.y, e.kind === 'bird' ? 16 : 22, e.kind === 'bird' ? ['#FFFFFF', '#D8E2F0', '#9AA8BC'] : ['#FFF59D', '#FFFFFF', '#B39DDB'], 340, 0.8, e.kind === 'bird' ? 'feather' : 'spark');
@@ -219,11 +225,24 @@
       else if (e.e === 'devil') this._sfx.play('whoosh', 0.7, 0.8);
       else if (e.e === 'gust') this._sfx.play('gust', 0.6);
       else if (e.e === 'head') this._sfx.play('gust', 0.45, 0.7);
-      else if (e.e === 'updraft') this._sfx.play('updraft', 0.55);
-      else if (e.e === 'scrape') { if (!this.reduced) this.dmgFlash = Math.max(this.dmgFlash, e.hard ? 0.9 : 0.55); this._sfx.play('hit', e.hard ? 0.5 : 0.25, 0.55); if (this.haptics && e.hard) this.opts.onHaptic && this.opts.onHaptic('hit'); }
+      else if (e.e === 'updraft') { this._sfx.play('updraft', 0.55); if (!this.reduced) this._burst(s.x, s.y + 20, 12, ['#FFE08A', '#FFFFFF', '#FFC27A'], 220, 0.8, 'rise'); }
+      else if (e.e === 'scrape') { this.scrapes = (this.scrapes || 0) + 1; if (!this.reduced) this.dmgFlash = Math.max(this.dmgFlash, e.hard ? 0.9 : 0.55); this._sfx.play('hit', e.hard ? 0.5 : 0.25, 0.55); if (this.haptics && e.hard) this.opts.onHaptic && this.opts.onHaptic('hit'); }
       else if (e.e === 'skid') { this._sfx.play('skid', 0.5); if (!this.reduced) this.shake = Math.max(this.shake, 4); this._burst(s.x, W.GROUND + 10, 8, ['#7CC77F', '#A8E6A1'], 160, 0.5); }
     }
     ev.length = 0;
+  };
+
+  /* Ring combo (cosmetic): rings taken within 1.6 s of each other build a streak. Each link pops bigger and the pickup pitch climbs
+   * (about 1.0 -> 1.7). Purely presentational: it never touches the sim, the score or the payout. */
+  var COMBO_GAP = 1.6;
+  Game.prototype._ringCombo = function (e) {
+    this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = COMBO_GAP; if (this.combo > this.comboBest) this.comboBest = this.combo;
+    var c = this.combo, k = Math.min(c - 1, 9);
+    this._burst(e.x, e.y, 14 + Math.min(c, 8) * 2, ['#FFD166', '#FFF3B0', '#FFFFFF'], 260 + k * 14, 0.5);
+    this._sfx.play('ring', Math.min(0.95, 0.65 + k * 0.03), 1 + k * 0.075);
+    if (c >= 2) this._sfx.play('coin', 0.18 + k * 0.02, 1 + k * 0.06);
+    if (!this.reduced) { this.pops.push({ x: e.x, y: e.y, t: 0 }); this.comboPop = 1; }
+    if (c === 5 || c === 10 || c === 15 || c === 20) { this._toast('Combo \u00d7' + c + '!', '#FFD166'); this._sfx.play('star', 0.6, 1 + k * 0.03); if (this.haptics) this.opts.onHaptic && this.opts.onHaptic('ring'); }
   };
 
   var HIT_NAME = { bird: 'Bird', storm: 'Storm cloud', zap: 'Lightning', blast: 'Firework', crash: 'Rock' };
@@ -239,9 +258,9 @@
     var s = this.s;
     var g = this.rec.finish(this.course, s, { name: 'Your best', loadout: this.loadout });
     for (var i = 0; i < 60; i++) this._burst(this.course.length + 40, 150 + Math.random() * 600, 1, ['#FF5D73', '#FFD166', '#06D6A0', '#4CC9F0', '#B388FF'], 420, 1.6, 'confetti');
-    this._sfx.play('finish', 0.9);
+    this._sfx.play('finish', 0.9); this.finT = 1.2; if (!this.reduced) { this.flash = Math.max(this.flash, 0.35); this.shake = Math.max(this.shake, 6); }
     var self = this;
-    setTimeout(function () { self.opts.onFinish && self.opts.onFinish({ time: s.finishT, rings: s.rings, hits: s.hits, birdHits: s.birdHits, ups: s.ups, ghost: g }); }, 1100);
+    setTimeout(function () { self.opts.onFinish && self.opts.onFinish({ time: s.finishT, combo: self.comboBest, rings: s.rings, hits: s.hits, birdHits: s.birdHits, ups: s.ups, ghost: g }); }, 1100);
   };
 
   Game.prototype._burst = function (x, y, n, cols, sp, life, kind) {
@@ -257,7 +276,7 @@
     for (i = this.parts.length - 1; i >= 0; i--) {
       var p = this.parts[i]; p.life -= dt; if (p.life <= 0) { this.parts.splice(i, 1); continue; }
       var drag = p.kind === 'feather' || p.kind === 'confetti' ? 2.5 : 1.5;
-      p.vx -= p.vx * drag * dt; p.vy -= p.vy * drag * dt; p.vy += (p.kind === 'feather' ? 60 : p.kind === 'confetti' ? 180 : p.kind === 'shard' ? 520 : p.kind === 'smoke' ? -70 : 0) * dt;
+      p.vx -= p.vx * drag * dt; p.vy -= p.vy * drag * dt; p.vy += (p.kind === 'feather' ? 60 : p.kind === 'confetti' ? 180 : p.kind === 'shard' ? 520 : p.kind === 'smoke' ? -70 : p.kind === 'rise' ? -110 : 0) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 6;
     }
     // trail
@@ -284,6 +303,15 @@
     for (i = 0; i < this.streaks.length; i++) {
       var st = this.streaks[i]; st.x -= speed * st.sp * dt * (s.inGust > 0 ? 1.8 : 1);
       if (st.x < -0.2) this.streaks[i] = this._newStreak(false);
+    }
+    // combo timers, ring pops, finish banner, and a faint wake behind the kite when it is really moving
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    this.comboPop = Math.max(0, this.comboPop - dt * 4); if (this.finT > 0) this.finT -= dt;
+    for (i = this.pops.length - 1; i >= 0; i--) { this.pops[i].t += dt; if (this.pops[i].t > 0.4) this.pops.splice(i, 1); }
+    var spf = S.clamp((s.vx - 150) / 630, 0, 1);
+    if (!this.reduced && this.countdown <= 0 && !s.dead && !s.finished && spf > 0.55 && (this.wakeT -= dt) <= 0) {
+      this.wakeT = 0.05 + (1 - spf) * 0.2;
+      this.parts.push({ x: s.x - 26, y: s.y + 6 + (Math.random() - 0.5) * 20, vx: -40, vy: (Math.random() - 0.5) * 30, life: 0.45, max: 0.45, c: '#FFFFFF', kind: 'dot', r: 2 + Math.random() * 2, rot: 0 });
     }
   };
 
@@ -337,6 +365,9 @@
     var i, tr = []; for (i = 0; i < this.trail.length; i++) tr.push({ x: this.trail[i].x - 22, y: this.trail[i].y + 6 });
     root.KCCos.drawTrail(g, tr, this.cosR, 1, this.time);
     root.KCCos.drawTail(g, this.tail, this.cosT, this.cosK, 1, this.time);
+    // ring pops (expanding rings where a ring was taken) and a warm glow while riding an updraft
+    if (this.pops.length) { g.lineWidth = 5; for (i = 0; i < this.pops.length; i++) { var po = this.pops[i], pk = po.t / 0.4; g.globalAlpha = 1 - pk; g.strokeStyle = '#FFE066'; g.beginPath(); g.arc(po.x, po.y, 26 + 70 * pk, 0, TAU); g.stroke(); } g.globalAlpha = 1; }
+    if (s.inUp && !s.dead && !this.reduced) { g.globalAlpha = 0.22 + 0.08 * Math.sin(this.time * 9); g.fillStyle = '#FFD98A'; g.beginPath(); g.arc(s.x, s.y, 62, 0, TAU); g.fill(); g.globalAlpha = 1; }
     // kite (blink while invulnerable)
     if (!s.dead && !(s.invuln > 0 && Math.floor(this.time * 20) % 2)) {
       var fx = s.fx;
@@ -372,16 +403,30 @@
     g.setTransform(sc, 0, 0, sc, 0, this.oy * sc);
     // wind streaks (screen space)
     g.strokeStyle = '#FFFFFF'; g.lineCap = 'round';
-    var spd = S.clamp((s.vx - 200) / 500, 0, 1);
-    for (i = 0; i < this.streaks.length; i++) {
-      var st = this.streaks[i]; g.globalAlpha = st.a * (0.4 + spd) * (this.reduced ? 0.5 : 1); g.lineWidth = 3;
-      var len = st.len * (0.6 + spd * 1.4) * (s.inGust > 0 ? 1.6 : 1);
+    var spd = S.clamp((s.vx - 150) / 630, 0, 1), nShow = Math.ceil(this.streaks.length * (0.3 + 0.7 * spd));   // more and longer streaks as the SPEED gauge fills
+    for (i = 0; i < nShow; i++) {
+      var st = this.streaks[i]; g.globalAlpha = st.a * (0.35 + 1.1 * spd) * (this.reduced ? 0.5 : 1); g.lineWidth = 2 + 2.5 * spd;
+      var len = st.len * (0.5 + spd * 1.9) * (s.inGust > 0 ? 1.6 : 1);
       var sy2 = st.y * this.viewH - this.oy; g.beginPath(); g.moveTo(st.x * VW, sy2); g.lineTo(st.x * VW + len, sy2); g.stroke();
+    }
+    if (spd > 0.6 && !this.reduced) {   // soft rush at the screen edges, only when the gauge is nearly full
+      g.setTransform(1, 0, 0, 1, 0, 0); var ew = this.c.width, eh = this.c.height, ea = (spd - 0.6) * 0.5, eg = g.createLinearGradient(0, 0, ew * 0.18, 0);
+      eg.addColorStop(0, 'rgba(255,255,255,' + ea.toFixed(3) + ')'); eg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = eg; g.fillRect(0, 0, ew * 0.18, eh);
+      eg = g.createLinearGradient(ew, 0, ew * 0.82, 0); eg.addColorStop(0, 'rgba(255,255,255,' + ea.toFixed(3) + ')'); eg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = eg; g.fillRect(ew * 0.82, 0, ew * 0.18, eh);
+      g.setTransform(sc, 0, 0, sc, 0, this.oy * sc);
     }
     g.globalAlpha = 1;
     // damage vignette (endless) and low-HP pulse
     var lowHp = this.s.maxHp && !this.s.dead && this.s.hp / this.s.maxHp < 0.3, vg = Math.max(this.dmgFlash * 0.7, lowHp ? 0.18 + 0.12 * Math.sin(this.time * 6) : 0);
     if (vg > 0 && !this.reduced) { g.setTransform(1, 0, 0, 1, 0, 0); var cw = this.c.width, ch = this.c.height, rg = g.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.35, cw / 2, ch / 2, Math.max(cw, ch) * 0.75); rg.addColorStop(0, 'rgba(255,40,60,0)'); rg.addColorStop(1, 'rgba(255,40,60,' + vg.toFixed(3) + ')'); g.fillStyle = rg; g.fillRect(0, 0, cw, ch); }
+    // finish moment: a bold FINISH! banner with the time, scaling in over the confetti
+    if (this.finT > 0 && this.s.finished) {
+      var fa = S.clamp(this.finT / 0.3, 0, 1), fp = 1 - S.clamp((1.2 - this.finT) / 0.25, 0, 1), fs = this.reduced ? 1 : 1 + 0.5 * fp * fp;
+      var FW = this.c.width, F1 = Math.round(FW * 0.17 * fs), F2 = Math.round(FW * 0.085 * fs), ft = this.s.finishT, tx2 = Math.floor(ft / 60) + ':' + (ft % 60 < 10 ? '0' : '') + (ft % 60).toFixed(2);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.globalAlpha = fa; g.textAlign = 'center'; g.lineJoin = 'round';
+      g.font = '800 ' + F1 + 'px Fredoka, system-ui, sans-serif'; g.lineWidth = F1 * 0.2; g.strokeStyle = 'rgba(43,45,66,0.55)'; g.strokeText('FINISH!', FW / 2, this.c.height * 0.38); g.fillStyle = '#FFFFFF'; g.fillText('FINISH!', FW / 2, this.c.height * 0.38);
+      g.font = '800 ' + F2 + 'px Fredoka, system-ui, sans-serif'; g.lineWidth = F2 * 0.22; g.strokeText(tx2, FW / 2, this.c.height * 0.38 + F1 * 0.75); g.fillStyle = '#FFE066'; g.fillText(tx2, FW / 2, this.c.height * 0.38 + F1 * 0.75); g.restore();
+    }
     // flash
     if (this.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(255,255,255,' + (this.flash * 0.45).toFixed(3) + ')'; g.fillRect(0, 0, this.c.width, this.c.height); }
     this._hud();
@@ -448,16 +493,26 @@
           g.beginPath(); g.moveTo(x0, yy); g.lineTo(x0 + 44 * dir, yy); g.lineTo(x0 + 30 * dir, yy - 10); g.moveTo(x0 + 44 * dir, yy); g.lineTo(x0 + 30 * dir, yy + 10); g.stroke();
         }
       } else if (f.type === 'updraft') {
-        var gr = g.createLinearGradient(0, f.top, 0, W.GROUND);
-        gr.addColorStop(0, 'rgba(255,214,102,0)'); gr.addColorStop(0.4, 'rgba(255,214,102,0.22)'); gr.addColorStop(1, 'rgba(255,170,90,0.35)');
-        g.fillStyle = gr; roundRect(g, f.x0, f.top, f.x1 - f.x0, W.GROUND - f.top + 20, 50); g.fill();
-        g.fillStyle = 'rgba(255,255,255,0.85)';
-        for (var u = 0; u < 26; u++) {
-          var ux = f.x0 + 15 + hash01(u + f.id) * (f.x1 - f.x0 - 30), uy = W.GROUND - (((t * (220 + u * 9)) + hash01(u * 3 + f.id) * 900) % (W.GROUND - f.top));
-          g.beginPath(); g.arc(ux + Math.sin(t * 3 + u) * 6, uy, 3 + (u % 3), 0, TAU); g.fill();
+        // Warm gold column of rising chevrons — deliberately unlike the cool, downward rain of a storm.
+        var uw = f.x1 - f.x0, uh = W.GROUND - f.top + 20, gr = g.createLinearGradient(0, f.top, 0, W.GROUND);
+        gr.addColorStop(0, 'rgba(255,186,50,0)'); gr.addColorStop(0.25, 'rgba(255,196,64,0.28)'); gr.addColorStop(1, 'rgba(255,140,40,0.5)');
+        g.fillStyle = gr; roundRect(g, f.x0, f.top, uw, uh, 50); g.fill();
+        g.strokeStyle = 'rgba(255,220,80,0.55)'; g.lineWidth = 6; roundRect(g, f.x0, f.top, uw, uh, 50); g.stroke();
+        var mx = (f.x0 + f.x1) / 2, cols = 3, rows = 6, rise = ((t * 160) % 150);
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        for (var col = 0; col < cols; col++) {
+          var ax = f.x0 + uw * (0.22 + col * 0.28);
+          for (var row = 0; row < rows; row++) {
+            var ay = W.GROUND - 40 - (row * 150 + rise) % Math.max(180, W.GROUND - f.top - 20);
+            if (ay < f.top + 30) continue;
+            var aw = 16 + (col === 1 ? 8 : 0);
+            g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 7;
+            g.beginPath(); g.moveTo(ax - aw, ay + 16); g.lineTo(ax, ay); g.lineTo(ax + aw, ay + 16); g.stroke();
+            g.strokeStyle = '#FFB000'; g.lineWidth = 3.5; g.stroke();
+          }
         }
-        g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 4;
-        for (var ch = 0; ch < 3; ch++) { var cy = W.GROUND - 120 - ((t * 180 + ch * 140) % 420), mx = (f.x0 + f.x1) / 2; g.beginPath(); g.moveTo(mx - 18, cy + 12); g.lineTo(mx, cy); g.lineTo(mx + 18, cy + 12); g.stroke(); }
+        g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = '800 28px Fredoka, system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillText('▲', mx, f.top + 36);
       } else if (f.type === 'storm') {
         var st = S.stormStrike(f, t);
         // downdraft rain
@@ -568,11 +623,21 @@
     g.strokeStyle = '#F4A300'; g.lineWidth = 6; g.beginPath(); g.arc(icx, icy, 8, 0, TAU); g.stroke(); g.strokeStyle = '#FFE066'; g.lineWidth = 3; g.stroke();
     g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(icx, icy, 8, -2.6, -1.7); g.stroke();
     g.textAlign = 'left'; g.font = '800 24px Fredoka, system-ui, sans-serif'; g.fillStyle = '#FFFFFF'; g.fillText(txt, px + 34, py + 26);
+    // ring combo chip (x2 and up): pops when a link is added, drains as the 1.6 s window closes
+    if (this.combo >= 2 && this.comboT > 0) {
+      var cs = 1 + 0.28 * this.comboPop, cl = '\u00d7' + this.combo + ' combo', cw = 112, cxp = w - 12 - cw / 2, cyp = py + 56;
+      g.save(); g.translate(cxp, cyp); g.scale(cs, cs);
+      g.fillStyle = 'rgba(255,170,0,0.92)'; roundRect(g, -cw / 2, -14, cw, 28, 14); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.55)'; roundRect(g, -cw / 2 + 5, 9, (cw - 10) * S.clamp(this.comboT / COMBO_GAP, 0, 1), 3, 1.5); g.fill();
+      g.textAlign = 'center'; g.font = '800 19px Fredoka, system-ui, sans-serif'; g.fillStyle = '#FFFFFF'; g.fillText(cl, 0, 6); g.restore();
+    }
     if (sub) { g.font = '700 16px Fredoka, system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillText(sub, px + 34 + w1, py + 26); }
     if (goal && !EN) {
-      var okG = s.rings >= goal.rings; g.textAlign = 'right'; g.font = '700 14px Fredoka, system-ui, sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(43,45,66,0.45)';
-      var gt = (okG ? '★★ reached' : '★★ needs ' + goal.rings) + ' · ★★★ ≤ ' + goal.maxHits + ' hit' + (goal.maxHits === 1 ? '' : 's') + (s.hits > goal.maxHits ? ' (lost)' : ' (' + s.hits + ')');
-      g.strokeText(gt, w - 12, py + 52); g.fillStyle = okG ? '#D9FFF1' : '#FFFFFF'; g.fillText(gt, w - 12, py + 52);
+      var okG = s.rings >= goal.rings, gy = py + ((this.combo >= 2 && this.comboT > 0) ? 86 : 58);
+      g.textAlign = 'right'; g.font = '800 16px Fredoka, system-ui, sans-serif'; g.lineWidth = 5; g.strokeStyle = 'rgba(43,45,66,0.5)';
+      var g1 = okG ? '★★ reached' : '★★ needs ' + goal.rings + ' rings', g2 = '★★★ ≤ ' + goal.maxHits + ' hit' + (goal.maxHits === 1 ? '' : 's') + (s.hits > goal.maxHits ? ' (lost)' : ' (' + s.hits + ')');
+      g.strokeText(g1, w - 12, gy); g.fillStyle = okG ? '#D9FFF1' : '#FFFFFF'; g.fillText(g1, w - 12, gy);
+      g.strokeText(g2, w - 12, gy + 20); g.fillText(g2, w - 12, gy + 20);
     }
     if (s.maxHp) {
       var bw = Math.min(260, w - 150), bx = (w - bw) / 2, by = top + 50, f = S.clamp(this.hpShown / s.maxHp, 0, 1), low = f < 0.3, sh = this.dmgFlash > 0.1 ? (Math.random() - 0.5) * 6 * this.dmgFlash : 0;

@@ -67,7 +67,7 @@
     m.innerHTML = '<div class="card region" style="--rc:' + r.theme.hill[1] + ';--rs:' + r.theme.sky[0] + '"><div class="rhead"><span class="ricon">' + ICON[id] + '</span><div><h2>' + r.name + '</h2><small>' + r.tag + '</small></div></div>' +
       '<p class="blurb">' + r.blurb + '</p>' +
       (un ? '<div class="cgrid">' + grid + '</div>' +
-        '<p class="goals"><span>★ Finish the course</span><span>★★ Collect 60% of its rings</span><span>★★★ …and take at most 1 hit</span></p>' +
+        '<p class="goals"><span>★ Finish the course</span><span>★★ Collect ' + c0.goal.rings + '/' + c0.totalRings + ' rings (60%)</span><span>★★★ Take at most ' + c0.goal.maxHits + ' hit' + (c0.goal.maxHits === 1 ? '' : 's') + '</span></p>' +
         '<p class="fine">' + st.cleared + '/' + Wd.COURSES_PER_REGION + ' cleared · ' + st.stars + ' ★ · +' + Wd.ECON.star + ' rings for every new star, +' + Wd.ECON.finish + ' for finishing' + (kite ? '<br>Clear all ' + Wd.COURSES_PER_REGION + ' to unlock the <b>' + kite.name + '</b> kite in the Workshop' + (Wd.kiteUnlocked(W, kite.id) ? ' (unlocked ✓)' : '') : '') + '</p>'
         : '<div class="lockmsg">🔒 Clear ' + Wd.UNLOCK_NEED + ' courses in <b>' + (prev ? prev.name : '') + '</b> to open this region.</div>') +
       '<button class="btn primary" id="r-close">Close</button></div>';
@@ -93,12 +93,15 @@
       '<div class="starrow">' + stars(out.stars, 3) + '</div>' +
       '<div class="big">' + A.fmt(r.time) + '</div>' +
       '<ul class="goalist"><li class="ok">★ Finished</li><li class="' + (g2 ? 'ok' : 'no') + '">★★ Rings ' + r.rings + '/' + c.totalRings + ' <small>(need ' + c.goal.rings + ' = 60%)</small></li><li class="' + (g3 ? 'ok' : 'no') + '">★★★ Hits ' + r.hits + ' <small>(max ' + c.goal.maxHits + ')</small></li></ul>' +
-      '<div class="earn">+' + out.pay + ' ' + ringIco() + ' rings <small>(' + r.rings + ' collected × ' + Wd.ECON.ring + ' + ' + Wd.ECON.finish + ' finish' + (out.bonus ? ' + ' + out.bonus + ' star bonus' : '') + ')</small></div>' +
+      (out.boosted ? '<div class="sub good">Early-flyer bonus: +50% rings until your first upgrade</div>' : '') +
+      '<div class="earn">+' + A.cu(out.pay) + ' ' + ringIco() + ' rings <small>(' + r.rings + ' collected × ' + Wd.ECON.ring + ' + ' + Wd.ECON.finish + ' finish' + (out.bonus ? ' + ' + out.bonus + ' star bonus' : '') + ')</small></div>' +
       '<div class="sub">+' + br + ' 🌬️ Breeze</div>' +
+      '<div class="hooks">' + (out.stars >= 3 ? '<div class="hook">🌟 Perfect: all three stars!</div>' : !g2 ? '<div class="hook">🎯 Next star: ' + Math.max(1, c.goal.rings - r.rings) + ' more ring' + (c.goal.rings - r.rings > 1 ? 's' : '') + ' (need ' + c.goal.rings + ')</div>' : '<div class="hook">🎯 Next star: finish with at most ' + c.goal.maxHits + ' hit' + (c.goal.maxHits === 1 ? '' : 's') + ' (you had ' + r.hits + ')</div>') + (r.combo >= 3 ? '<div class="hook">✨ Best ring combo ×' + r.combo + '</div>' : '') + '</div>' +
       (out.newRegion ? '<div class="sub good">🗺️ New province unlocked!</div>' : '') +
       (out.newKite ? '<div class="sub good">🪁 ' + out.newKite.name + ' unlocked in the Workshop!</div>' : '') +
       (hasNext ? '<button class="btn primary" id="rr-next">Next course</button>' : '') +
       '<div class="row2"><button class="btn" id="rr-retry">Retry</button><button class="btn" id="rr-map">Map</button></div></div>';
+    A.countUps(ui);
     var starEls = ui.querySelectorAll('.starrow .st.on'); starEls.forEach(function (el, i) { el.style.animationDelay = (0.25 + i * 0.35) + 's'; setTimeout(function () { root.Sfx.play('star', 0.8, 1 + i * 0.12); A.haptic('tap'); }, 250 + i * 350); });
     if (out.gained) root.Sfx.play('coin', 0.6);
     if (hasNext) $('rr-next').onclick = function () { A.tap(); playRegion(c.region, c.n + 1); };
@@ -172,11 +175,14 @@
     ui.innerHTML = '<div class="card"><div class="rtag">♾️ Endless</div><div class="medal">' + (out.newBest ? '🏆' : '🪁') + '</div><h2>' + (out.newBest ? 'New best!' : 'Kite down') + '</h2>' +
       '<div class="big">' + out.metres.toLocaleString('en-US') + ' m</div>' +
       '<div class="sub">' + (CAUSE[info.cause] ? 'Broken by ' + CAUSE[info.cause] + ' in ' + reg.name : 'Flight over') + '</div>' +
-      '<div class="stats"><div><b>' + out.best.toLocaleString('en-US') + '</b><small>best (m)</small></div><div><b>' + info.rings + '</b><small>rings</small></div><div><b>' + info.hits + '</b><small>hits</small></div><div><b>' + (info.revives || 0) + '</b><small>revives</small></div></div>' +
-      '<div class="earn">+' + out.bank + ' ' + ringIco() + ' rings <small>(' + info.rings + ' collected × ' + Wd.ECON.ring + ' + ' + (out.bank - info.rings * Wd.ECON.ring) + ' for distance, 1 per ' + Wd.ECON.metresPerRing + ' m)</small></div>' +
+      '<div class="stats"><div><b>' + out.best.toLocaleString('en-US') + '</b><small>best (m)</small></div><div><b>' + info.rings + '</b><small>rings</small></div><div><b>' + info.hits + '</b><small>hits</small></div><div><b>' + Math.round(info.dmg || 0) + '</b><small>damage taken</small></div></div>' +
+      (out.boosted ? '<div class="sub good">Early-flyer bonus: +50% rings until your first upgrade</div>' : '') +
+      '<div class="earn">+' + A.cu(out.bank) + ' ' + ringIco() + ' rings <small>(' + info.rings + ' collected × ' + Wd.ECON.ring + ' + ' + (out.bank - info.rings * Wd.ECON.ring) + ' for distance, 1 per ' + Wd.ECON.metresPerRing + ' m)</small></div>' +
       '<div class="sub">+' + br + ' 🌬️ Breeze</div>' +
-      '<button class="btn primary" id="er-again">Fly again</button>' +
+      '<div class="hooks"><div class="hook">' + (out.newBest ? '🏆 A new record. How much further can you go?' : '🎯 ' + Math.max(1, out.best - out.metres).toLocaleString('en-US') + ' m to beat your best of ' + out.best.toLocaleString('en-US') + ' m') + '</div>' + (info.combo >= 3 ? '<div class="hook">✨ Best ring combo ×' + info.combo + '</div>' : '') + '</div>' +
+      '<button class="btn primary" id="er-again">One more run</button>' +
       '<div class="row2"><button class="btn" id="er-shop">🛠 Workshop</button><button class="btn" id="er-home">Home</button></div></div>';
+    A.countUps(ui);
     $('er-again').onclick = function () { A.tap(); endlessPre(); };
     $('er-shop').onclick = function () { A.tap(); workshop(endlessPre); };
     $('er-home').onclick = function () { A.tap(); A.home(); };
@@ -202,16 +208,17 @@
         !ks.unlocked ? '<button class="btn" disabled>🔒 Clear ' + reg.name + ' (' + rs.cleared + '/' + Wd.COURSES_PER_REGION + ')</button>' :
         '<button class="btn primary" id="k-buy"' + (D.rings < k.price ? ' disabled' : '') + '>Buy · ' + ringIco() + k.price + '</button>';
       var rows = Object.keys(STAT_NAMES).map(function (st) {
-        var base = k.base[st], tn = tiers[st] || 0, tot = lv[st], cost = Wd.tierCost(D.gear.tiers, sel, st), segs = '';
+        var base = k.base[st], tn = tiers[st] || 0, tot = lv[st], cost = Store.upgradeCost(sel, st), segs = '', list = Wd.tierCost(D.gear.tiers, sel, st);
         for (var i = 1; i <= 10; i++) segs += '<i class="' + (i <= base ? 'b' : i <= tot ? 't' : '') + '"></i>';
         var pips = ''; for (var j = 0; j < Wd.MAX_TIER; j++) pips += '<u class="' + (j < tn ? 'on' : '') + '"></u>';
         return '<div class="stat" data-stat="' + st + '"><div class="sl"><b>' + STAT_NAMES[st] + '</b><small>' + STAT_HINT[st] + '</small></div><div class="segs">' + segs + '</div><div class="pips">' + pips + '</div>' +
-          (ks.owned ? (cost == null ? '<span class="maxed">MAX</span>' : '<button class="btn mini up" data-up="' + st + '"' + (D.rings < cost || tot >= 10 ? ' disabled' : '') + '>▲ ' + ringIco() + cost + '</button>') : '<span class="maxed">·</span>') + '</div>';
+          (ks.owned ? (cost == null ? '<span class="maxed">MAX</span>' : '<button class="btn mini up" data-up="' + st + '"' + (D.rings < cost || tot >= 10 ? ' disabled' : '') + '>▲ ' + ringIco() + cost + (list != null && cost < list ? ' <em>first</em>' : '') + '</button>') : '<span class="maxed">·</span>') + '</div>';
       }).join('');
       ui.innerHTML = '<div class="topbar"><button class="btn icon back" id="s-back" aria-label="Back">‹</button><h2>Workshop</h2>' + wallet() + '</div>' +
         '<div class="kchips">' + Wd.KITES.map(function (x) { var s2 = Store.kiteState(x.id); return '<button class="kchip' + (x.id === sel ? ' on' : '') + (s2.equipped ? ' eq' : '') + '" data-kite="' + x.id + '"><canvas width="96" height="96" data-chip="' + x.id + '"></canvas><small>' + (s2.owned ? (s2.equipped ? '✓ ' : '') + x.name : s2.unlocked ? x.name : '🔒 ' + x.name) + '</small></button>'; }).join('') + '</div>' +
         '<div class="card kdetail"><canvas id="kprev" width="680" height="300"></canvas><div class="qhead"><h2>' + k.name + '</h2><span class="hp">♥ ' + Wd.maxHp(lv) + ' HP</span></div><p class="blurb">' + k.blurb + '</p>' +
         '<div class="stats-list">' + rows + '</div>' + action +
+        (Store.earlyBoost() && ks.owned ? '<p class="fine good">Your first upgrade is half price (15 rings). World and Endless runs also pay +50% rings until then.</p>' : '') +
         '<p class="fine">Upgrades work in the World and in Endless. The daily course and ghost races always use standard stats, so they stay fair for everyone.</p></div>';
       Array.prototype.forEach.call(ui.querySelectorAll('canvas[data-chip]'), function (cv) { var kk = Wd.KITE_BY[cv.getAttribute('data-chip')]; drawKitePrev(cv, kk, 0, 1.6); });
       $('s-back').onclick = function () { cancelAnimationFrame(raf); A.tap(); back(); };

@@ -16,7 +16,22 @@
     return { id: 'bronze', name: 'Bronze', em: '🥉' };
   }
   function cfg() { return Store.data.settings; }
+  /* Results polish (presentation only): numbers count up (skipped with reduced motion), and the "one more run" hooks never change any stored value. */
+  function countUps(scope) {
+    applyMotion(); var els = scope.querySelectorAll('.cu'); if (!els.length) return;
+    var rm = reduced(), t0 = performance.now(), DUR = 750;
+    if (rm) return;
+    els.forEach(function (el) { el.textContent = '0'; });
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3);
+      els.forEach(function (el) { el.textContent = String(Math.round(+el.getAttribute('data-to') * e)); });
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function cu(n) { return '<span class="cu" data-to="' + n + '">' + n + '</span>'; }
+  function lacking(t, p) { return t > p * 1.08 ? { id: 'Silver', d: t - p * 1.08 } : t > p ? { id: 'Gold', d: t - p } : t > p * 0.94 ? { id: 'Wind Master', d: t - p * 0.94 } : null; }
   function reduced() { var r = cfg().reduced; return r == null ? !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) : r; }
+  function applyMotion() { document.body.classList.toggle('rm', reduced()); }
   function applyAudio() { Sfx.configure(cfg().sfx, cfg().music); }
   function haptic(kind) {
     if (!cfg().haptics) return;
@@ -96,7 +111,7 @@
     $('b-home').onclick = function (e) { e.stopPropagation(); skip(); };
     applyAudio();
     game = new root.KCGame(canvas, {
-      course: root.KCTutorial.course(), hudExtras: true, tutorial: true, timeScale: (+params.get('ts') || 1) * 0.85, reduced: reduced(), haptics: cfg().haptics, onHaptic: haptic, loadout: Store.loadout(),
+      course: root.KCTutorial.course(), hudExtras: true, tutorial: true, timeScale: +params.get('ts') || 1, countdown: 0, startY: root.KCTutorial.START_Y, reduced: reduced(), haptics: cfg().haptics, onHaptic: haptic, loadout: Store.loadout(),
       onTick: function (g, dt) { coach.update(g, dt); },
       onCount: function (n) { Sfx.play(n ? 'count' : 'go', 0.7); },
       onFinish: function (r) { Store.markTutorial(); tutorialResults(r); }
@@ -175,7 +190,10 @@
     var earned = 10 + r.rings + (m.id === 'master' ? 25 : m.id === 'gold' ? 15 : m.id === 'silver' ? 8 : 3) + (res.improved && res.prev ? 10 : 0);
     Store.addBreeze(earned);
     if (res.improved && res.prev) Sfx.play('best', 0.8);
-    var delta = res.prev ? r.time - res.prev.time : null;
+    var delta = res.prev ? r.time - res.prev.time : null, nx = lacking(r.time, p), best = res.improved || !res.prev ? r.time : res.prev.time;
+    var hook = delta == null ? 'Race your new ghost and go faster!' : delta < 0 ? 'New best! Your old ghost is retired. Can you beat yourself again?' : delta < 0.5 ? 'So close: just ' + delta.toFixed(2) + 's off your best. Your ghost is waiting.' : 'Your best is ' + fmt(best) + '. Race your ghost!';
+    var hooks = '<div class="hooks"><div class="hook">👻 ' + hook + '</div>' + (nx ? '<div class="hook">🎯 Next medal: ' + nx.id + ', ' + nx.d.toFixed(2) + 's faster</div>' : '<div class="hook">🏆 Top medal! Aim for a new best time.</div>') +
+      (r.combo >= 3 ? '<div class="hook">✨ Best ring combo ×' + r.combo + '</div>' : '') + '</div>';
     var nDone = Store.questState().filter(function (q) { return q.done && !q.claimed; }).length;
     ui.className = 'screen results';
     ui.innerHTML =
@@ -185,16 +203,17 @@
         (delta == null ? '<div class="sub">First flight on this course: your ghost is saved</div>' :
           '<div class="sub ' + (delta < 0 ? 'good' : 'bad') + '">' + (delta < 0 ? 'New best! −' : '+') + Math.abs(delta).toFixed(2) + 's vs best</div>') +
         '<div class="stats"><div><b>' + r.rings + '/' + c.features.filter(function (f) { return f.type === 'ring'; }).length + '</b><small>rings</small></div><div><b>' + r.hits + '</b><small>hits</small></div><div><b>' + fmt(p) + '</b><small>par</small></div></div>' +
-        '<div class="earn">+' + earned + ' 🌬️ Breeze · +' + res.ringsEarned + ' ' + root.KCModes.ringIco() + ' rings <small>(' + r.rings + ' collected × ' + root.KCWorld.ECON.ring + (daily ? ' + ' + root.KCWorld.ECON.finish + ' finish bonus' : '') + ')</small></div>' +
+        '<div class="earn">+' + cu(earned) + ' 🌬️ Breeze · +' + cu(res.ringsEarned) + ' ' + root.KCModes.ringIco() + ' rings <small>(' + r.rings + ' collected × ' + root.KCWorld.ECON.ring + (daily ? ' + ' + root.KCWorld.ECON.finish + ' finish bonus' : '') + ')</small></div>' +
         (res.freezeUsed ? '<div class="sub good">❄️ Streak freeze saved your streak!</div>' : '') +
         (res.freezeGained ? '<div class="sub good">❄️ You earned a streak freeze (7-day streak)</div>' : '') +
         (daily ? '<div class="sub">🔥 ' + Store.data.streak + '-day streak</div>' : '<div class="sub">Practice runs don\u2019t count for the daily streak</div>') +
         (nDone ? '<div class="sub good">🎯 ' + nDone + ' quest' + (nDone > 1 ? 's' : '') + ' ready to claim on Home</div>' : '') +
-        '<button class="btn primary" id="b-again">Fly again</button>' +
+        hooks +
+        '<button class="btn primary" id="b-again">One more run</button>' +
         adButtonHtml(earned) +
         '<div class="row2"><button class="btn" id="b-share">Share</button><button class="btn" id="b-home2">Home</button></div>' +
       '</div>';
-    wireAd(earned);
+    wireAd(earned); countUps(ui);
     $('b-again').onclick = function () { tap(); play(c.seed); };
     $('b-home2').onclick = function () { tap(); home(); };
     $('b-share').onclick = function () {
@@ -299,7 +318,7 @@
     bg.countdown = 0; bg._hud = function () {}; root.KC.bg = bg; bg.start();
   }
   root.KC = { home: home, play: play, store: Store, sim: S };
-  root.KCModes.install({ ui: ui, $: $, canvas: canvas, params: params, tap: tap, haptic: haptic, esc: esc, fmt: fmt, applyAudio: applyAudio, reduced: reduced, cfg: cfg, fakeAd: fakeAd,
+  root.KCModes.install({ ui: ui, $: $, canvas: canvas, params: params, tap: tap, haptic: haptic, esc: esc, fmt: fmt, cu: cu, countUps: countUps, applyAudio: applyAudio, reduced: reduced, cfg: cfg, fakeAd: fakeAd,
     home: function () { root.KC.home(); }, confirmQuit: confirmQuit, stopGame: stopGame, setGame: function (g) { game = g; } });
   var _home = home; home = function () { stopGame(); if (root.KC.bg) root.KC.bg.stop(); _home(); idle(); };
   var _play = play; play = function (sd) { if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; } _play(sd); };

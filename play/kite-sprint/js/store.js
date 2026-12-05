@@ -127,10 +127,12 @@
       var beforeK = Wd.KITES.filter(function (k) { return Wd.kiteUnlocked(data.world, k.id); }).length, beforeR = Wd.REGIONS.filter(function (r) { return Wd.regionUnlocked(data.world, r.id); }).length;
       if (st > prev) data.world.stars[id] = st;
       var b = data.world.best[id]; if (!b || res.time < b.time) data.world.best[id] = { time: res.time, rings: res.rings };
-      var bonus = gained * Wd.ECON.star, pay = Wd.courseBank(res.rings, gained); data.runs++; data.rings += pay; Store.quests(res);
+      var bonus = gained * Wd.ECON.star, pay = Wd.courseBank(res.rings, gained), boosted = Store.earlyBoost();
+      if (boosted) pay = Math.round(pay * 1.5);
+      data.runs++; data.rings += pay; Store.quests(res);
       var newKites = Wd.KITES.filter(function (k) { return Wd.kiteUnlocked(data.world, k.id); }).length - beforeK, newRegions = Wd.REGIONS.filter(function (r) { return Wd.regionUnlocked(data.world, r.id); }).length - beforeR;
       var kiteNow = null; if (newKites > 0) kiteNow = Wd.KITES.filter(function (k) { return k.region === course.region && Wd.kiteUnlocked(data.world, k.id); })[0] || null;
-      save(); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings, pay: pay };
+      save(); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings, pay: pay, boosted: boosted };
     },
     // ---- workshop: kites with stats, upgrade tiers (rings) ----
     ownsKite: function (id) { return data.gear.owned.indexOf(id) >= 0; },
@@ -143,9 +145,23 @@
     },
     equipKite: function (id) { if (!Store.ownsKite(id)) return false; data.gear.equipped = id; save(); return true; },
     /** Upgrade one stat of an owned kite by a tier. 'ok' | 'max' | 'poor' | 'notowned'. */
+    hasUpgraded: function () {
+      var t = data.gear.tiers || {}, k;
+      for (k in t) if (t[k] && Object.keys(t[k]).some(function (s) { return t[k][s] > 0; })) return true;
+      return false;
+    },
+    /** First-ever upgrade is half price (15 instead of 30). Later tiers and later first-tiers are full price. */
+    upgradeCost: function (id, stat) {
+      var Wd = root.KCWorld, cost = Wd.tierCost(data.gear.tiers, id, stat);
+      if (cost == null) return null;
+      if (!Store.hasUpgraded() && cost === Wd.TIER_COST[0]) return Math.round(cost / 2);
+      return cost;
+    },
+    /** +50% Workshop rings from World and Endless until the first upgrade is bought. Daily / practice / ghosts stay standard. */
+    earlyBoost: function () { return !Store.hasUpgraded(); },
     upgrade: function (id, stat) {
       var Wd = root.KCWorld; if (!Store.ownsKite(id)) return 'notowned';
-      var cost = Wd.tierCost(data.gear.tiers, id, stat); if (cost == null) return 'max'; if (data.rings < cost) return 'poor';
+      var cost = Store.upgradeCost(id, stat); if (cost == null) return 'max'; if (data.rings < cost) return 'poor';
       data.rings -= cost; var t = data.gear.tiers[id] = data.gear.tiers[id] || {}; t[stat] = (t[stat] || 0) + 1; save(); return 'ok';
     },
     /** Stats of the equipped kite as sim modifiers. Used in region and endless runs only: the daily course and ghost races always use none. */
@@ -157,10 +173,11 @@
     /** Take the armed perks out of stock for this run and return their ids. */
     takeArmed: function () { var used = []; data.endless.armed.slice().forEach(function (id) { if (Store.perkCount(id) > 0) { data.endless.perks[id]--; used.push(id); } }); data.endless.armed = data.endless.armed.filter(function (id) { return Store.perkCount(id) > 0; }); save(); return used; },
     endlessSubmit: function (res) {
-      var Wd = root.KCWorld, m = Wd.metres(res.x), bank = Wd.endlessBank(res.rings, res.x), prev = data.endless.best, nb = m > prev;
+      var Wd = root.KCWorld, m = Wd.metres(res.x), bank = Wd.endlessBank(res.rings, res.x), prev = data.endless.best, nb = m > prev, boosted = Store.earlyBoost();
+      if (boosted) bank = Math.round(bank * 1.5);
       if (nb) { data.endless.best = m; data.endless.bestBiome = Wd.biomeAt(res.x).id; }
       data.endless.runs++; data.runs++; data.rings += bank; Store.quests(res); save();
-      return { metres: m, best: data.endless.best, newBest: nb, bank: bank, prevBest: prev };
+      return { metres: m, best: data.endless.best, newBest: nb, bank: bank, prevBest: prev, boosted: boosted };
     },
     /** Rewarded "double Breeze" uses left today (cap from config; resets at 00:00 UTC). */
     adsLeft: function () { var cap = ((C.ads || {}).maxRewardedPerDay) || 3, d = utcToday(); return data.adDay && data.adDay.day === d ? Math.max(0, cap - data.adDay.n) : cap; },

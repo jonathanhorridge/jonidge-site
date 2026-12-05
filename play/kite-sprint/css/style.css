@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#CDEBFF;font-family:"F
 .btn.icon{flex:0 0 58px}
 .btn.ghosty{background:transparent;box-shadow:none;border:2px dashed rgba(43,45,66,.25);font-size:15px;opacity:.7}
 .btn:disabled{cursor:default}
-.btn.pause{position:absolute;top:calc(14px + var(--safe-t));right:14px;width:44px;height:44px;padding:0;font-size:18px;opacity:.85}
+.btn.pause{position:absolute;top:calc(14px + var(--safe-t));right:14px;width:48px;height:48px;min-width:44px;min-height:44px;padding:0;font-size:20px;opacity:.85}
 .breeze{font-weight:700;background:rgba(255,255,255,.7);border-radius:99px;padding:6px 14px}
 footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity:.55;font-weight:600}
 .results .medal{font-size:64px;line-height:1;margin-top:-4px}
@@ -73,7 +73,7 @@ footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity
 .item{background:#fff;border-radius:16px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;border:3px solid transparent;font-size:14px}
 .item.eq{border-color:var(--mint)}
 .item canvas{width:100%;aspect-ratio:240/150;background:linear-gradient(#9fd6ff,#e6f5ff);border-radius:12px}
-.btn.mini{font-size:14px;padding:6px 12px;border-radius:12px;box-shadow:0 3px 0 rgba(43,45,66,.15)}
+.btn.mini{font-size:14px;padding:10px 14px;border-radius:12px;box-shadow:0 3px 0 rgba(43,45,66,.15);min-height:44px}
 .btn.mini.buy{background:var(--sun)}.btn.mini:disabled{opacity:.45}
 .tag.on{font-weight:700;color:#059669;font-size:14px;padding:6px 0}
 .pack{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(255,215,102,.3);border-radius:14px;padding:8px 10px;text-align:left}
@@ -101,8 +101,8 @@ footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity
 .wmap-svg .drift{animation:clouddrift 18s ease-in-out infinite alternate}
 @keyframes wavedrift{to{transform:translateX(7px)}}
 @keyframes clouddrift{to{transform:translateX(-26px)}}
-.pin{position:absolute;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:50%;border:4px solid #fff;background:linear-gradient(#FFF,#EAF3FF);font:inherit;color:var(--ink);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 rgba(30,70,130,.35),0 8px 14px rgba(20,50,100,.25)}
-.pin .pi{font-size:24px;line-height:1;animation:pinbob 2.6s ease-in-out infinite}
+.pin{position:absolute;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;border:4px solid #fff;background:linear-gradient(#FFF,#EAF3FF);font:inherit;color:var(--ink);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 rgba(30,70,130,.35),0 8px 14px rgba(20,50,100,.25)}
+.pin .pi{font-size:32px;line-height:1;animation:pinbob 2.6s ease-in-out infinite}
 .pin .bd{position:absolute;right:-12px;top:-9px;background:#2D5BC4;color:#fff;border:2px solid #fff;border-radius:99px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;white-space:nowrap}
 .pin .nm{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;font-style:normal;font-size:11px;font-weight:700;white-space:nowrap;color:#2B3A67;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 6px #fff;pointer-events:none}
 .pin.locked{background:linear-gradient(#E3E8F2,#BFC8DA);opacity:.92}.pin.locked .pi{animation:none;opacity:.8}
@@ -124,7 +124,7 @@ footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity
 .course b{font-size:22px;line-height:1.2}.course span{font-size:13px;letter-spacing:-1px;line-height:1}
 .course.cleared{background:#EFFFF8}.course.locked{opacity:.5;box-shadow:none}
 .st{color:rgba(43,45,66,.2)}.st.on{color:#FFB800;text-shadow:0 1px 0 #D78A00}
-.goals{display:flex;flex-direction:column;gap:1px;margin:0;font-size:12.5px;font-weight:600;opacity:.8}
+.goals{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:16px;font-weight:700;line-height:1.3;opacity:.95}.goals span{background:rgba(255,255,255,.7);border-radius:12px;padding:8px 12px}.pbtn .btn.mini{min-width:44px;min-height:44px}.btn.mini.up em{font-style:normal;font-size:11px;opacity:.85}
 .lockmsg{background:rgba(43,45,66,.08);border-radius:16px;padding:16px;font-weight:600;text-align:center}
 .card.region .fine{text-align:left;opacity:.7;margin:0}
 .starrow{font-size:60px;line-height:1;display:flex;justify-content:center;gap:6px;margin:2px 0}
@@ -187,7 +187,7 @@ footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity
 .tut-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.tut-top b{font-size:19px}
 #tut-dots{display:flex;gap:4px}#tut-dots i{width:7px;height:7px;border-radius:50%;background:rgba(43,45,66,.2)}#tut-dots i.on{background:#FF5D73;transform:scale(1.25)}#tut-dots i.done{background:#06D6A0}
 .tut p{margin:4px 0 2px;font-size:15px;line-height:1.3;font-weight:600;opacity:.85}
-.tut .btn.mini{pointer-events:auto;position:absolute;right:10px;bottom:8px;padding:4px 10px;font-size:13px}
+.tut .btn.mini{pointer-events:auto;position:absolute;right:8px;bottom:8px;padding:10px 16px;font-size:15px;min-width:44px;min-height:44px}
 .tut p{padding-right:64px}
 .tut-arrow{position:fixed;left:6px;top:calc(134px + var(--safe-t));z-index:4;background:#FF5D73;color:#fff;font-weight:800;font-size:13px;padding:4px 10px;border-radius:99px;pointer-events:none;animation:tutnudge .8s ease-in-out infinite alternate}
 @keyframes tutin{from{opacity:0;transform:translate(-50%,-8px)}}
@@ -195,3 +195,9 @@ footer{position:absolute;bottom:calc(8px + var(--safe-b));font-size:12px;opacity
 .modal.welcome .card{text-align:center}.modal.welcome .big{font-size:44px}
 .btn.mini.howto{align-self:center;margin-top:4px}
 @media (prefers-reduced-motion:reduce){.tut,.tut-arrow{animation:none}}
+
+/* QA polish: results hooks, big-number pop, reduced motion */
+.hooks{display:flex;flex-direction:column;gap:4px;margin:6px 0 2px}.hook{font-weight:600;font-size:14px;background:rgba(255,255,255,.55);border-radius:12px;padding:6px 10px;text-align:center}
+.results .big{animation:bigpop .55s cubic-bezier(.2,1.4,.4,1) both}@keyframes bigpop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+body.rm .results .big,body.rm .hook{animation:none}
+@media (prefers-reduced-motion:reduce){.results .big{animation:none}}

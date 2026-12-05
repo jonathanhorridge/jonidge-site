@@ -3,7 +3,7 @@
   'use strict';
   root.KC_CONFIG = {
     version: '0.1.0',
-    title: 'Kite Sprint',            // final name, chosen by Jonathan 2026-11-28 (see docs/NAME-CHECK.md). Internal seed namespace stays 'gustrally-' on purpose, see docs/DESIGN.md
+    title: 'Kite Sprint',            // final name, chosen by the studio 2026-11-28 (see docs/NAME-CHECK.md). Internal seed namespace stays 'gustrally-' on purpose, see docs/DESIGN.md
     appId: 'com.jonidge.kitesprint',
     brand: 'Jonidge',
     supportEmail: 'jonidge@yahoo.com',
@@ -14,7 +14,7 @@
     //  ads.mode:       'off' (default) | 'mock' (browser/debug test only, simulated ad, nothing requested) | 'live' (Google AdMob rewarded via @capacitor-community/admob + UMP consent)
     //  ads.useTestAds: 'auto' (default) = Google's official TEST ad units in web/debug builds AND in any release build that has no real unit id yet; true = always test; false = real units in release builds
     //  purchases.mode: 'off' (default) | 'mock' (browser/debug test only) | 'store' (RevenueCat; needs the public SDK keys + the product created in both stores)
-    // Real ids Jonathan must create are listed in launch/IDS-NEEDED.md. Only Google's public sample ids are in this file.
+    // Real ids the studio must create are listed in launch/IDS-NEEDED.md. Only Google's public sample ids are in this file.
     ads: {
       mode: 'off', useTestAds: 'auto', maxRewardedPerDay: 3, maxAdContentRating: 'General',
       treatAsUnderAge: false,        // true => child-directed + under-age-of-consent tags (use if the age rating/audience is ever changed to kids)

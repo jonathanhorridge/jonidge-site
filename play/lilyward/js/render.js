@@ -127,6 +127,7 @@
     c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, ts * 0.45, -1.1, TAU - 1.45); c.closePath();
     c.fillStyle = g; c.fill();
     c.lineWidth = 2; c.strokeStyle = sel ? '#FFF6B0' : '#2E6E22'; c.stroke();
+    if (sel) { c.beginPath(); c.arc(x, y, ts * 0.52, 0, TAU); c.strokeStyle = 'rgba(255,225,77,0.95)'; c.lineWidth = 3; c.stroke(); }
     c.strokeStyle = 'rgba(40,100,30,0.5)'; c.lineWidth = 1.3;
     for (var i = 0; i < 6; i++) { var an = -0.6 + i * 1.0; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(an) * ts * 0.36, Math.sin(an) * ts * 0.36); c.stroke(); }
     c.beginPath(); c.arc(0, 0, ts * 0.38, 3.6, 4.4); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2; c.stroke();
@@ -567,4 +568,14 @@
     R.view = save; R.hat = oh;
   };
   root.Render = R;
+
+  R.drawBugIcon = function (canvas, type) {
+    var En = D.ENEMIES[type]; if (!canvas || !En) return;
+    var c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, ts = Math.min(w, h) * 0.85;
+    c.clearRect(0, 0, w, h);
+    var saved = R.view;
+    R.view = { ox: w / 2, oy: h / 2, ts: ts, W: w, H: h };
+    drawEnemy(c, { type: type, E: En, x: 0, y: 0, dirx: 1, diry: 0, wob: 0.8, hitT: 0, hopT: 0, id: 1 }, ts, 0.4);
+    R.view = saved;
+  };
 })(typeof self !== 'undefined' ? self : this);

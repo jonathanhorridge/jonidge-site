@@ -18,17 +18,17 @@
   var TOWER_ORDER = ['tongue', 'bubble', 'toad', 'glow', 'newt', 'dart'];
 
   var ENEMIES = {
-    ant: { name: 'Marsh Ant', hp: 32, spd: 1.15, reward: 4, lives: 1, size: 0.27 },
-    gnat: { name: 'Gnat', hp: 15, spd: 2.0, reward: 2, lives: 1, size: 0.2 },
-    beetle: { name: 'Armorback Beetle', hp: 90, spd: 0.75, armor: 5, reward: 9, lives: 1, size: 0.36, tip: 'Armored: shrugs off weak hits.' },
-    fly: { name: 'Dragonfly', hp: 48, spd: 1.55, reward: 7, lives: 1, size: 0.34, air: true, tip: 'Flies over mud clods.' },
-    snail: { name: 'Boulder Snail', hp: 270, spd: 0.45, armor: 4, reward: 22, lives: 3, size: 0.44, tip: 'Slow and very tough.' },
-    skip: { name: 'Reed Skipper', hp: 26, spd: 1.85, reward: 5, lives: 1, size: 0.26, hop: { every: 3.0, dist: 0.75 }, tip: 'Skates the path, then hops forward.' },
-    pinch: { name: 'Pinchclaw', hp: 130, spd: 0.7, armor: 6, reward: 12, lives: 2, size: 0.4, pinch: { every: 6, radius: 1.4, stun: 1.1 }, tip: 'Pinches nearby frogs and dazes them.' },
-    moth: { name: 'Cattail Moth', hp: 62, spd: 1.4, reward: 8, lives: 1, size: 0.32, air: true, tip: 'A dusty night flyer. Mud clods miss it.' },
-    heron: { name: 'Old Stiltbeak', hp: 3200, spd: 0.3, armor: 3, reward: 250, lives: 20, size: 0.85, boss: true, stomp: { every: 6, radius: 1.9, stun: 2.2 }, tip: 'Boss heron! Stomps and dazes nearby frogs.' },
-    snap: { name: 'Old Snapjaw', hp: 3800, spd: 0.28, armor: 5, reward: 300, lives: 20, size: 0.9, boss: true, stomp: { every: 6.2, radius: 1.9, stun: 2.0 }, tip: 'Boss snapping turtle! Snaps at frogs around it.' },
-    bittern: { name: 'Pale Bittern', hp: 4800, spd: 0.26, armor: 4, reward: 400, lives: 25, size: 0.88, boss: true, screech: { every: 8.5, stun: 1.0, summon: { type: 'moth', n: 1 } }, tip: 'Boss night bird! A screech dazes every frog and calls moths.' }
+    ant: { name: 'Marsh Ant', hp: 32, spd: 1.15, reward: 4, lives: 1, size: 0.27, trait: 'A small swarm crawler.', counter: ['tongue', 'bubble'] },
+    gnat: { name: 'Gnat', hp: 15, spd: 2.0, reward: 2, lives: 1, size: 0.2, trait: 'Tiny and very fast.', counter: ['bubble', 'tongue'] },
+    beetle: { name: 'Armorback Beetle', hp: 90, spd: 0.75, armor: 5, reward: 9, lives: 1, size: 0.36, trait: 'Armored — resists small hits', counter: ['toad', 'dart', 'tongue'], tip: 'Armored: shrugs off weak hits.' },
+    fly: { name: 'Dragonfly', hp: 48, spd: 1.55, reward: 7, lives: 1, size: 0.34, air: true, trait: 'Flies — Mudlobber can\'t hit it', counter: ['tongue', 'newt'], tip: 'Flies over mud clods.' },
+    snail: { name: 'Boulder Snail', hp: 270, spd: 0.45, armor: 4, reward: 22, lives: 3, size: 0.44, trait: 'Slow, tanky, and costs 3 lives if it leaks', counter: ['dart', 'toad'], tip: 'Slow and very tough.' },
+    skip: { name: 'Reed Skipper', hp: 26, spd: 1.85, reward: 5, lives: 1, size: 0.26, hop: { every: 3.0, dist: 0.75 }, trait: 'Skates the path, then hops forward', counter: ['bubble', 'tongue'], tip: 'Skates the path, then hops forward.' },
+    pinch: { name: 'Pinchclaw', hp: 130, spd: 0.7, armor: 6, reward: 12, lives: 2, size: 0.4, pinch: { every: 6, radius: 1.4, stun: 1.1 }, trait: 'Pinches nearby frogs and dazes them', counter: ['dart', 'toad'], tip: 'Pinches nearby frogs and dazes them.' },
+    moth: { name: 'Cattail Moth', hp: 62, spd: 1.4, reward: 8, lives: 1, size: 0.32, air: true, trait: 'Flies — Mudlobber can\'t hit it', counter: ['newt', 'tongue'], tip: 'A dusty night flyer. Mud clods miss it.' },
+    heron: { name: 'Old Stiltbeak', hp: 3200, spd: 0.3, armor: 3, reward: 250, lives: 20, size: 0.85, boss: true, stomp: { every: 6, radius: 1.9, stun: 2.2 }, trait: 'Boss heron! Stomps and dazes nearby frogs', counter: ['newt', 'toad', 'tongue'], tip: 'Boss heron! Stomps and dazes nearby frogs.' },
+    snap: { name: 'Old Snapjaw', hp: 3800, spd: 0.28, armor: 5, reward: 300, lives: 20, size: 0.9, boss: true, stomp: { every: 6.2, radius: 1.9, stun: 2.0 }, trait: 'Boss snapping turtle! Snaps at frogs around it', counter: ['dart', 'newt', 'toad'], tip: 'Boss snapping turtle! Snaps at frogs around it.' },
+    bittern: { name: 'Pale Bittern', hp: 4800, spd: 0.26, armor: 4, reward: 400, lives: 25, size: 0.88, boss: true, screech: { every: 8.5, stun: 1.0, summon: { type: 'moth', n: 1 } }, trait: 'Boss night bird! A screech dazes every frog and calls moths', counter: ['newt', 'tongue'], tip: 'Boss night bird! A screech dazes every frog and calls moths.' }
   };
 
   var WORLDS = [
@@ -56,9 +56,9 @@
     { world: 0, stage: 7, name: 'Stiltbeak\u2019s Roost', hp: 0.9, theme: 'dusk', boss: true, path: [[4, -1], [4, 2], [1, 2], [1, 6], [7, 6], [7, 9], [1, 9], [1, 12], [4, 12], [4, 14]],
       waves: ['ant*20@0.45', 'beetle*12@0.7', 'fly*18@0.45', 'snail*7@1.4,gnat*20@0.25', 'beetle*16@0.6,fly*12@0.5', 'snail*10@1.1', 'gnat*45@0.16,ant*20@0.35', 'fly*26@0.3,beetle*16@0.5', 'snail*12@0.9,fly*16@0.4', 'heron*1@1,ant*20@0.6,beetle*10@1,fly*12@0.8'] },
     { world: 1, stage: 0, name: 'Creek Mouth', hp: 0.875, path: [[3, -1], [3, 5], [6, 5], [6, 10], [2, 10], [2, 14]],
-      waves: ['ant*10@0.85', 'skip*6@1.2', 'ant*10@0.7,gnat*8@0.5', 'fly*8@0.8,skip*8@0.85', 'beetle*5@1.3,skip*10@0.7,fly*8@0.7,snail*4@1.8', 'snail*5@1.6,beetle*8@0.9,fly*10@0.6,skip*10@0.55'] },
+      waves: ['ant*10@0.85', 'skip*6@1.2', 'ant*10@0.7,gnat*8@0.5', 'fly*5@1.15,skip*8@0.9', 'beetle*4@1.5,skip*8@0.85,fly*6@0.9,snail*3@2.1', 'snail*5@1.6,beetle*8@0.9,fly*10@0.6,skip*10@0.55'] },
     { world: 1, stage: 1, name: 'Strider Run', hp: 0.89, path: [[0, -1], [0, 3], [7, 3], [7, 7], [1, 7], [1, 11], [6, 11], [6, 14]],
-      waves: ['ant*12@0.7', 'skip*8@0.9', 'fly*8@0.85,ant*8@0.65', 'skip*10@0.7,beetle*5@1.4', 'fly*12@0.6,skip*10@0.65,snail*4@1.8,beetle*8@0.9', 'fly*14@0.5,skip*14@0.5,beetle*7@1,gnat*16@0.3,snail*4@1.8,beetle*8@0.9'] },
+      waves: ['ant*12@0.7', 'skip*8@0.9', 'fly*8@0.85,ant*8@0.65', 'skip*10@0.7,beetle*5@1.4', 'fly*8@0.8,skip*8@0.8,snail*3@2.1,beetle*6@1.15', 'fly*14@0.5,skip*14@0.5,beetle*7@1,gnat*16@0.3,snail*4@1.8,beetle*8@0.9'] },
     { world: 1, stage: 2, name: 'Pinch Bend', hp: 0.74, path: [[8, -1], [8, 4], [4, 4], [4, 8], [1, 8], [1, 12], [5, 12], [5, 14]],
       waves: ['ant*12@0.7', 'pinch*2@3.5,ant*8@0.75', 'skip*8@0.8,fly*8@0.85', 'pinch*3@2.8,beetle*5@1.3', 'snail*2@3.2,skip*10@0.7', 'pinch*3@2.4,fly*10@0.7,ant*12@0.55', 'pinch*4@2.1,beetle*7@1,skip*12@0.6,fly*8@0.7'] },
     { world: 1, stage: 3, name: 'Twin Reeds', hp: 1.04, path: [[2, -1], [2, 6], [6, 6], [6, 2], [8, 2], [8, 10], [3, 10], [3, 14]],

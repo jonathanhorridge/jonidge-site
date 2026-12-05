@@ -89,9 +89,9 @@
     if (s.breakT > 0) return Math.ceil(s.breakT);
     return 0;
   }
-  function sendWave(s) {
+  function sendWave(s, bonusSnap) {
     if (!canSendWave(s)) return false;
-    var bonus = waveSendBonus(s);
+    var bonus = (typeof bonusSnap === 'number' && bonusSnap === bonusSnap) ? Math.max(0, Math.round(bonusSnap)) : waveSendBonus(s);
     s.coins += bonus; s.breakT = 0;
     var w = s.waves[s.wave], wm = 1 + s.wave * 0.06;
     w.forEach(function (sp) { s.spawns.push({ type: sp.type, at: s.time + sp.t, hpm: wm }); });

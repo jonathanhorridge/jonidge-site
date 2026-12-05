@@ -203,9 +203,6 @@
     closeModal(); show('game'); closeSheet(); updateHud(true);
     var L = D.LEVELS[i], news = [];
     D.TOWER_ORDER.forEach(function (k) { if (D.TOWERS[k].unlock === i + 1 && i > 0) news.push('New frog: <b>' + D.TOWERS[k].name + '</b> \u2014 ' + D.TOWERS[k].desc); });
-    var types = {}; L.waves.forEach(function (w) { w.split(',').forEach(function (g) { types[g.split('*')[0]] = 1; }); });
-    Object.keys(types).forEach(function (k) { if (!save.seen[k] && D.ENEMIES[k].tip) news.push('Watch out: <b>' + D.ENEMIES[k].name + '</b> \u2014 ' + D.ENEMIES[k].tip); save.seen[k] = 1; });
-    persist();
     if (i === 0 && !save.tut) { tutStep = 'place'; coach('Tap a glowing <b>lily pad</b> to place a frog', 2500); }
     else if (news.length) coach(news[0], 2000);
     else coach('Level ' + (i + 1) + ': ' + L.name, 2000);
@@ -227,16 +224,17 @@
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
     if (!G || screen !== 'game') return;
-    if (!paused && !modalOpen && !adShowing()) {
+    maybeAutoWaveIntro();
+    if (!paused && !modalOpen && !adShowing() && !bugCardOpen()) {
       acc += dt * speed;
       var n = 0; while (acc >= 1 / 60 && n < 10) { E.step(G, 1 / 60); acc -= 1 / 60; n++; }
       if (n === 10) acc = 0;
     }
     R.consume(G);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    R.draw(ctx, G, paused ? 0 : dt * (modalOpen || adShowing() ? 1 : speed), selView(), dpr);
+    R.draw(ctx, G, paused || bugCardOpen() ? 0 : dt * (modalOpen || adShowing() ? 1 : speed), selView(), dpr);
     updateHud();
-    if (!adShowing()) {
+    if (!adShowing() && !bugCardOpen()) {
       if (G.status === 'won' && !modalOpen) onWin();
       else if (G.status === 'dead' && !modalOpen) onDead();
     }
@@ -291,6 +289,7 @@
   function closeSheet() {
     sel = null;
     var s = $('#sheet'); s.classList.remove('open', 'side-left', 'side-right'); s.dataset.kind = ''; s.dataset.pad = '';
+    hideSheetPointer();
     if (G) G.holdWave = false;
   }
   function openBuildSheet(pi) {
@@ -298,9 +297,11 @@
     var html = '<div class="sheet-title">Build a frog<button class="x" data-act="close">\u2715</button></div><div class="cards">';
     D.TOWER_ORDER.forEach(function (k) {
       var T = D.TOWERS[k], locked = T.unlock > unlockedLevels(), bc = E.buildCost(G, k);
+      var copies = G.towers.filter(function (tw) { return tw.type === k; }).length;
+      var costHtml = ic('coin') + bc + (copies ? '<i>copy ' + (copies + 1) + '</i>' : '');
       html += '<button class="card' + (locked ? ' locked' : '') + '" data-build="' + k + '" data-cost="' + bc + '"' + (locked ? ' disabled' : '') + '>' +
         (locked ? '<span class="lockic">' + ICON.lock + '</span><span class="cmeta"><span class="cname">Level ' + T.unlock + '</span></span>' :
-          '<canvas class="ficon sm" data-type="' + k + '"></canvas><span class="cmeta"><span class="cname">' + T.name + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + ic('coin') + bc + '</span></span>') + '</button>';
+          '<canvas class="ficon sm" data-type="' + k + '"></canvas><span class="cmeta"><span class="cname">' + T.name + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + costHtml + '</span></span>') + '</button>';
     });
     html += '</div><div class="sheet-hint">Each extra copy of the same frog costs a bit more — mix your frogs!</div>';
     showSheet('build', html, pi);
@@ -328,7 +329,7 @@
     if (G) G.holdWave = true;
     s.querySelectorAll('canvas.ficon').forEach(function (c) { c.width = c.clientWidth * 2 || 96; c.height = c.clientHeight * 2 || 96; R.drawFrogIcon(c, c.dataset.type, save.hat); });
     refreshSheetAfford();
-    requestAnimationFrame(function () { clampSheet(s); });
+    requestAnimationFrame(function () { clampSheet(s); placeSheetPointer(s, pad); });
   }
   function clampSheet(s) {
     if (!s || !s.classList.contains('open')) return;
@@ -342,6 +343,24 @@
       var maxH = Math.max(80, vh - 2 * m);
       if (r.height > maxH) s.style.maxHeight = maxH + 'px';
     }
+  }
+  function hideSheetPointer() {
+    var ptr = $('#sheet-ptr');
+    if (ptr) { ptr.hidden = true; ptr.className = ''; }
+  }
+  function placeSheetPointer(sheet, pad) {
+    var ptr = $('#sheet-ptr');
+    if (!ptr) return;
+    if (!sheet || !sheet.classList.contains('open') || !pad || !G) { hideSheetPointer(); return; }
+    var sr = sheet.getBoundingClientRect(), v = R.view;
+    var px = v.ox + pad.x * v.ts, py = v.oy + pad.y * v.ts;
+    var fromLeft = sheet.classList.contains('side-left');
+    var x = fromLeft ? sr.right : sr.left;
+    var y = Math.max(sr.top + 24, Math.min(sr.bottom - 24, py));
+    ptr.hidden = false;
+    ptr.className = fromLeft ? 'ptr-right' : 'ptr-left';
+    ptr.style.left = Math.round(x) + 'px';
+    ptr.style.top = Math.round(y) + 'px';
   }
   function refreshSheetAfford() {
     $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });
@@ -369,13 +388,85 @@
   });
 
   $('#send').addEventListener('click', function () {
-    if (adShowing()) return;
+    if (adShowing() || bugCardOpen()) return;
     Sfx.unlock();
-    if (E.sendWave(G)) {
+    trySendWave();
+  });
+  function unseenTypesInWave(s, waveIndex) {
+    var w = s && s.waves[waveIndex], seen = save.seen || {}, out = [], got = {};
+    (w || []).forEach(function (sp) {
+      var ty = sp.type;
+      if (ty && D.ENEMIES[ty] && !seen[ty] && !got[ty]) { got[ty] = 1; out.push(ty); }
+    });
+    return out;
+  }
+  function suggestedCounter(type) {
+    var prefs = (D.ENEMIES[type] && D.ENEMIES[type].counter) || ['tongue'], un = unlockedLevels(), i;
+    for (i = 0; i < prefs.length; i++) if (D.TOWERS[prefs[i]] && D.TOWERS[prefs[i]].unlock <= un) return prefs[i];
+    return prefs[0];
+  }
+  function bugCardOpen() { var el = $('#bug-card'); return !!(el && !el.hidden); }
+  var bugQueue = [], bugAfter = null;
+  function openBugCards(types, after) {
+    bugQueue = (types || []).slice();
+    bugAfter = after || null;
+    if (G) G.holdWave = true;
+    showNextBugCard();
+  }
+  function showNextBugCard() {
+    var el = $('#bug-card');
+    if (!el) { if (bugAfter) bugAfter(); bugAfter = null; return; }
+    if (!bugQueue.length) {
+      el.hidden = true; el.innerHTML = '';
+      if (G) G.holdWave = false;
+      var fn = bugAfter; bugAfter = null;
+      if (fn) fn();
+      return;
+    }
+    var k = bugQueue.shift(), en = D.ENEMIES[k], ck = suggestedCounter(k), T = D.TOWERS[ck];
+    var trait = en.trait || en.tip || '';
+    el.innerHTML = '<div class="bug-card">' +
+      '<p class="bug-kicker">' + (en.boss ? 'New boss!' : 'New bug!') + '</p>' +
+      '<div class="bug-row"><canvas class="bug-icon" data-bug="' + k + '" width="88" height="88" style="width:44px;height:44px"></canvas>' +
+      '<div class="bug-copy"><b>' + en.name + '</b><span>' + trait + '</span>' +
+      (T ? '<div class="bug-counter"><canvas class="ficon sm" data-type="' + ck + '"></canvas><span>Best frog: <b>' + T.name + '</b></span></div>' : '') +
+      '</div><button class="btn green" data-act="gotit">Got it</button></div></div>';
+    el.hidden = false;
+    var bc = el.querySelector('canvas.bug-icon');
+    if (bc && R.drawBugIcon) { bc.width = 88; bc.height = 88; R.drawBugIcon(bc, k); }
+    el.querySelectorAll('canvas.ficon').forEach(function (c) { c.width = (c.clientWidth || 40) * 2; c.height = (c.clientHeight || 40) * 2; R.drawFrogIcon(c, c.dataset.type, save.hat); });
+    if (!save.seen) save.seen = {};
+    save.seen[k] = 1; persist();
+  }
+  if ($('#bug-card')) $('#bug-card').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act="gotit"]') || ev.target.closest('.bug-card');
+    if (!b) return;
+    ev.stopPropagation();
+    showNextBugCard();
+  });
+  function trySendWave() {
+    if (!G || !E.canSendWave(G)) return;
+    var bonus = E.waveSendBonus(G);
+    var news = unseenTypesInWave(G, G.wave);
+    if (news.length) { openBugCards(news, function () { finishSend(bonus); }); return; }
+    finishSend(bonus);
+  }
+  function finishSend(bonus) {
+    if (!G) return;
+    if (E.sendWave(G, bonus)) {
+      updateHud(true);
       if (tutStep === 'start') { tutStep = null; hideCoach(); }
       else if (tutStep !== 'place') hideCoach();
     }
-  });
+  }
+  function maybeAutoWaveIntro() {
+    if (!G || !G.autoWave || bugCardOpen() || paused || modalOpen || adShowing()) return;
+    if (!E.canSendWave(G) || !(G.breakT > 0) || G.breakT > 1.1) return;
+    var news = unseenTypesInWave(G, G.wave);
+    if (!news.length) return;
+    var bonus = E.waveSendBonus(G);
+    openBugCards(news, function () { finishSend(bonus); });
+  }
   $('#chorus').addEventListener('click', function () { if (adShowing()) return; if (E.chorus(G)) { coach('<b>CROAK!</b> The whole pond sings!', 1500); } else toast('Chorus charges as you squash bugs'); });
   $('#h-speed').addEventListener('click', function () { if (adShowing()) return; speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; updateHud(); });
   $('#h-pause').addEventListener('click', function () { if (adShowing()) return; openPause(); });
@@ -651,8 +742,9 @@
       var price = own ? (on ? 'Wearing' : 'Wear') : h.flies ? ic('fly') + h.flies : ic('pearl') + h.price;
       html += '<button class="hat ' + (on ? 'on' : '') + '" data-hat="' + k + '"><canvas class="ficon" data-type="tongue" data-hat="' + k + '"></canvas><span>' + h.name + '</span><em>' + price + '</em></button>';
     });
-    if (!isWebBuild()) html += '<button class="btn blue small" data-shop="restore">Restore purchases</button>';
-    html += '<p class="small center">Optional rewards and purchases. The campaign is fully playable without them.</p>';
+    html += '</div>';
+    if (!isWebBuild()) html += '<button class="btn blue small shop-note" data-shop="restore">Restore purchases</button>';
+    html += '<p class="small center shop-note">Optional rewards and purchases. The campaign is fully playable without them.</p></div>';
     $('#scr-shop').innerHTML = html; show('shop'); drawIcons('#scr-shop');
   }
   function drawIcons(root) { document.querySelectorAll(root + ' canvas.ficon').forEach(function (c) { c.width = (c.clientWidth || 48) * 2; c.height = (c.clientHeight || 48) * 2; R.drawFrogIcon(c, c.dataset.type, c.dataset.hat || save.hat); }); }

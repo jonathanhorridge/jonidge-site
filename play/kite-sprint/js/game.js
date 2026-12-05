@@ -107,6 +107,14 @@
       this._groundFx(dt); this._nearMiss();
       if (this.hold) this._holdLong = (this._holdLong || 0) + dt; else this._holdLong = 0;
       if (this._holdLong > 1.3 && s.vx < 340 && !this.opts.autopilot) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+      // Top-speed line strain: warn before the sim starts chipping HP (that starts at s.strain > 1.1). No sim change, no grace period in the engine.
+      if (s.maxHp && !s.dead && s.strain > 0.25 && !this.opts.autopilot) {
+        this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+        this._strainWarn = 1;
+        if (!this.reduced) { this.shake = Math.max(this.shake, 4); this.dmgFlash = Math.max(this.dmgFlash, 0.28); }
+      } else {
+        this._strainWarn = Math.max(0, (this._strainWarn || 0) - dt * 1.8);
+      }
     }
     this._wreckStep(dt);
     if (this.opts.onTick && !this.paused) this.opts.onTick(this, dt);
@@ -125,8 +133,7 @@
 
   /* One ground rule in every mode: touching the ground or the sea scrapes. The kite skids (loses speed) and throws sparks. Endless also wears the
    * kite (a 'scrape' event; see sim.js). Visual and audio feedback only here; the physics lives in the sim. */
-  var HINTED = {};
-  Game.prototype._hintOnce = function (key, text, col) { if (HINTED[key] || this.opts.silent) return; HINTED[key] = 1; this._toast(text, col); };
+  Game.prototype._hintOnce = function (key, text, col) { this._hinted = this._hinted || {}; if (this._hinted[key] || this.opts.silent) return; this._hinted[key] = 1; this._toast(text, col); };
   Game.prototype._groundFx = function (dt) {
     var s = this.s; if (!s.ground) { this._scrapeT = 0; return; }
     this._scrapeT = (this._scrapeT || 0) + dt; this._sparkT = (this._sparkT || 0) - dt;
@@ -375,7 +382,12 @@
         if (fx.x2T > s.t) { g.globalAlpha = 0.35 + 0.15 * Math.sin(this.time * 8); g.fillStyle = '#FFD166'; g.beginPath(); g.arc(s.x, s.y, 54, 0, TAU); g.fill(); g.globalAlpha = 1; }
         if (fx.magnetT > s.t) { g.strokeStyle = 'rgba(255,93,115,0.55)'; g.lineWidth = 4; g.setLineDash([8, 10]); g.beginPath(); g.arc(s.x, s.y, 86 + Math.sin(this.time * 6) * 4, this.time * 2, this.time * 2 + TAU); g.stroke(); g.setLineDash([]); }
       }
+      if ((this._strainWarn > 0 || s.straining) && !this.reduced && !s.dead) {   // red halo: the line is overstressed (warns before HP drops, then while it does)
+        g.save(); g.globalAlpha = 0.45 + 0.25 * Math.abs(Math.sin(this.time * 10));
+        g.fillStyle = '#FF3B4A'; g.beginPath(); g.arc(s.x, s.y, 64, 0, TAU); g.fill(); g.restore();
+      }
       root.KCCos.drawKite(g, s.x, s.y, ang, this.cosK, 1, 1); root.KCCos.drawKnot(g, kb, 1);
+
       if (fx && fx.shield > 0) { g.strokeStyle = 'rgba(111,177,255,0.9)'; g.fillStyle = 'rgba(111,177,255,0.18)'; g.lineWidth = 5; g.beginPath(); g.arc(s.x, s.y, 56 + Math.sin(this.time * 5) * 2, 0, TAU); g.fill(); g.stroke(); }
       if (s.maxHp && s.hp / s.maxHp < 0.3 && !this.reduced) { this.smokeT -= 1 / 60; if (this.smokeT <= 0) { this.smokeT = 0.07; this.parts.push({ x: s.x - 10, y: s.y + 6, vx: -120 - Math.random() * 60, vy: -30 + Math.random() * 20, life: 0.8, max: 0.8, c: 'rgba(90,96,120,0.7)', kind: 'smoke', r: 6 + Math.random() * 4, rot: 0 }); } }
     }
@@ -569,11 +581,13 @@
     if (this.ghost) { var gp = S.ghostAt(this.ghost, s.t); g.fillStyle = '#FFFFFF'; g.strokeStyle = '#5D6491'; g.lineWidth = 2; g.beginPath(); g.arc(bx + bw * S.clamp(gp.x / this.course.length, 0, 1), by + 4, 6, 0, TAU); g.fill(); g.stroke(); }
     g.fillStyle = '#FFD166'; g.strokeStyle = '#FF5D73'; g.beginPath(); g.arc(bx + bw * p, by + 4, 7, 0, TAU); g.fill(); g.stroke();
     }
-    // timer (daily / region) or distance (endless)
-    var tt = this.countdown > 0 ? 0 : (s.finished ? s.finishT : s.t), label = fmt(tt);
-    if (EN) label = (this.Wd ? this.Wd.metres(s.x) : 0).toLocaleString('en-US') + ' m';
-    g.textAlign = 'center'; g.font = '800 34px Fredoka, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(43,45,66,0.35)';
-    g.strokeText(label, w / 2, top + 36); g.fillStyle = '#FFFFFF'; g.fillText(label, w / 2, top + 36);
+    // timer (daily / region) or distance (endless). Hidden in the tutorial: the coach cards set the pace, not a clock.
+    if (!this.opts.tutorial) {
+      var tt = this.countdown > 0 ? 0 : (s.finished ? s.finishT : s.t), label = fmt(tt);
+      if (EN) label = (this.Wd ? this.Wd.metres(s.x) : 0).toLocaleString('en-US') + ' m';
+      g.textAlign = 'center'; g.font = '800 34px Fredoka, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(43,45,66,0.35)';
+      g.strokeText(label, w / 2, top + 36); g.fillStyle = '#FFFFFF'; g.fillText(label, w / 2, top + 36);
+    }
     if (this.opts.hudExtras) this._hudExtras(g, s, w, top, EN);
     // ghost delta
     if (this.ghost && this.countdown <= 0) {

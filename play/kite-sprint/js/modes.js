@@ -175,7 +175,8 @@
     ui.innerHTML = '<div class="card"><div class="rtag">♾️ Endless</div><div class="medal">' + (out.newBest ? '🏆' : '🪁') + '</div><h2>' + (out.newBest ? 'New best!' : 'Kite down') + '</h2>' +
       '<div class="big">' + out.metres.toLocaleString('en-US') + ' m</div>' +
       '<div class="sub">' + (CAUSE[info.cause] ? 'Broken by ' + CAUSE[info.cause] + ' in ' + reg.name : 'Flight over') + '</div>' +
-      '<div class="stats"><div><b>' + out.best.toLocaleString('en-US') + '</b><small>best (m)</small></div><div><b>' + info.rings + '</b><small>rings</small></div><div><b>' + info.hits + '</b><small>hits</small></div><div><b>' + Math.round(info.dmg || 0) + '</b><small>damage taken</small></div></div>' +
+      '<div class="stats"><div><b>' + out.best.toLocaleString('en-US') + '</b><small>best (m)</small></div><div><b>' + info.rings + '</b><small>rings</small></div><div><b>' + Math.round(info.dmg || 0) + '</b><small>damage taken</small></div></div>' +
+      '<div class="stats hitrow"><div><b>' + (info.hits || 0) + '</b><small>obstacles hit</small></div><div><b>' + (info.scrapes || 0) + '</b><small>scrapes</small></div></div>' +
       (out.boosted ? '<div class="sub good">Early-flyer bonus: +50% rings until your first upgrade</div>' : '') +
       '<div class="earn">+' + A.cu(out.bank) + ' ' + ringIco() + ' rings <small>(' + info.rings + ' collected × ' + Wd.ECON.ring + ' + ' + (out.bank - info.rings * Wd.ECON.ring) + ' for distance, 1 per ' + Wd.ECON.metresPerRing + ' m)</small></div>' +
       '<div class="sub">+' + br + ' 🌬️ Breeze</div>' +
@@ -183,7 +184,7 @@
       '<button class="btn primary" id="er-again">One more run</button>' +
       '<div class="row2"><button class="btn" id="er-shop">🛠 Workshop</button><button class="btn" id="er-home">Home</button></div></div>';
     A.countUps(ui);
-    $('er-again').onclick = function () { A.tap(); endlessPre(); };
+    $('er-again').onclick = function () { A.tap(); startEndless(); };   // start a new flight right away (don't drop the player back under the fold on the pre-run screen)
     $('er-shop').onclick = function () { A.tap(); workshop(endlessPre); };
     $('er-home').onclick = function () { A.tap(); A.home(); };
   }

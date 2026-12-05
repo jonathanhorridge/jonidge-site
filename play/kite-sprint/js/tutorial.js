@@ -36,7 +36,7 @@
   var STEPS = [
     { id: 'hold', at: 0, title: 'Hold to rise', text: 'Press and hold anywhere. Your kite is already in the air — it climbs while you hold.', min: 0.35, max: 6, done: function (c) { return c.heldT >= 0.4; } },
     { id: 'release', at: 0, title: 'Let go to dive', text: 'Release and the kite swoops down and gains speed.', min: 0.4, max: 6, done: function (c) { return c.heldT >= 0.4 && !c.g.hold && c.g.s.vy > 60; } },
-    { id: 'ring', at: 500, title: 'Fly through the rings', text: 'Every ring gives a speed boost and is worth 2 rings in your wallet.', min: 0.6, max: 7, done: function (c) { return c.g.s.rings >= 1; } },
+    { id: 'ring', at: 500, title: 'Fly through the rings', text: 'Steer through a ring. Every ring gives a speed boost and is worth 2 rings in your wallet.', min: 0.8, max: 20, done: function (c) { return c.g.s.rings >= 1; } },
     { id: 'updraft', at: 1300, title: 'Updrafts lift you for free', text: 'Steer into the golden column of rising arrows. You climb without holding.', min: 0.6, max: 7, done: function (c) { return c.g.s.ups >= 1 || c.g.s.inUp; } },
     { id: 'speed', at: 2100, title: 'Watch your speed', arrow: true, text: 'Climbing costs speed. Short taps keep your speed; a long hold makes the kite sag.', min: 2.2, max: 3.2, done: function () { return false; } },
     { id: 'wind', at: 2850, title: 'Wind and storms', text: 'White arrows push you forward. Grey arrows slow you. Dark storm clouds rain down — fly under them, not through them.', min: 1.2, max: 5, done: function (c) { return c.g.s.inGust !== 0; } },

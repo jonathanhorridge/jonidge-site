@@ -51,7 +51,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 .iconbtn svg{width:24px;height:24px}
 /* title */
 #scr-title{align-items:center;justify-content:flex-end;padding:0 20px calc(30px + var(--safe-b))}
-.title-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:420px;background:rgba(255,248,230,.82);border-radius:28px;padding:22px 20px 16px;box-shadow:0 10px 30px rgba(60,40,10,.25);backdrop-filter:blur(4px)}
+.title-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:420px;background:rgba(255,248,230,.82);border-radius:28px;padding:22px 20px 16px;box-shadow:0 10px 30px rgba(60,40,10,.25);}
 .logo{font-family:"Lilita One",sans-serif;font-size:58px;line-height:.95;text-align:center;transform:rotate(-3deg)}
 .logo span{display:inline-block;-webkit-text-stroke:3px #7A2E00;paint-order:stroke fill;text-shadow:0 5px 0 #7A2E00}
 .logo .l1{color:#FF5A3C}.logo .l2{color:#FFC93C}
@@ -190,3 +190,54 @@ button{font-family:inherit;cursor:pointer;border:0}
 .name-sugs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .name-sug{border:0;background:#FFF3D6;border-radius:999px;padding:6px 10px;font-family:"Fredoka",sans-serif;font-weight:700;font-size:12px;color:#7A3A00;box-shadow:0 2px 0 #E0C48A}
 #nm-err,.err{color:#C62828;font-weight:700;font-size:13px}
+
+.btn.tiny{font-size:11px;padding:4px 8px;border-radius:999px}
+.opp .btn.tiny{margin-top:4px}
+.legal-links{margin-top:12px}
+.legal-links a{color:#0B5F73;font-weight:700;text-decoration:none}
+.legal-links a:hover{text-decoration:underline}
+#account-box{padding-bottom:24px}
+.log{flex-wrap:wrap}
+
+/* invite a friend */
+.invite-code{font-family:"Lilita One",sans-serif;font-size:44px;letter-spacing:6px;color:#0B5F73;background:#FFFDF6;border:3px dashed #E0C48A;border-radius:18px;padding:8px 6px;margin:10px 0;user-select:all}
+.invite-prog{font-weight:700;font-size:15px;color:#7A3A00;margin:6px 0}
+.invite-note{font-size:13px;text-align:left;opacity:.85}
+.invite-how{font-size:14px;text-align:left;margin:6px 0 2px;padding-left:18px}
+.invite-how li{margin:3px 0}
+#inv-in{user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box;border:2px solid #E0C48A;border-radius:14px;padding:10px 12px;font-family:"Fredoka",sans-serif;font-size:22px;font-weight:700;letter-spacing:4px;text-align:center;text-transform:uppercase;color:#5A320A;background:#FFFDF6}
+#inv-in:focus{outline:none;border-color:#FF8A2B}
+
+/* ---- QA round 1 ---- */
+/* the modal layer never takes taps unless a modal is actually open */
+#modal-root{pointer-events:none}
+#modal-root:not([hidden]){pointer-events:auto}
+/* tap targets: 44 px minimum */
+.btn.small{min-height:44px}
+.btn.tiny{min-height:44px;font-size:13px;padding:0 12px;border-radius:14px}
+.card .btn{min-height:44px}
+.pass-cell .btn{min-height:44px}
+.world-tabs button{min-height:44px;padding:8px 14px;font-size:15px}
+.name-sug{min-height:44px;font-size:14px;padding:8px 12px}
+.title-row{flex-wrap:wrap;justify-content:center}
+.title-row .btn.small{min-width:96px}
+.legal-mini a,.legal-links a{display:inline-block;padding:12px 6px;min-height:44px;color:#0B5F73;font-weight:700;text-decoration:none}
+.credit.legal-mini{opacity:.85}
+.v-hint{font-size:13px}
+.chip.league{font-size:13px}
+.player-chip .cups-mini,.player-chip .who{font-size:14px}
+/* header no longer overlaps the first line of the shop/army/pass/today pages */
+.base-scroll{padding-top:14px}
+.raid-scroll{padding-top:14px}
+/* one-line welcome button */
+.btn.nowrap{white-space:nowrap;padding:0 22px;font-size:28px}
+/* coach bubble: placed by app.js so it never covers the board */
+#coach{font-size:15px;line-height:1.25}
+/* campaign map: beach look (wet sand + sea edge on the left, dry sand texture, shells) */
+#scr-map{background:
+  radial-gradient(circle at 20% 30%,rgba(255,250,235,.45) 0 1.2px,transparent 1.6px) 0 0/23px 19px,
+  radial-gradient(circle at 70% 60%,rgba(160,110,50,.22) 0 1px,transparent 1.4px) 0 0/17px 21px,
+  linear-gradient(90deg,#BFE9F3 0,#9DDCEB 7%,#E6C68C 9%,#EFCD8E 14%,#F6D99A 26%,#F3D08A 100%)}
+.map-inner .beach-bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.map-inner svg.path{z-index:1}
+.node{z-index:2}

@@ -1,22 +1,82 @@
-/* Monetisation PLACEHOLDERS: no ad SDK, no payment SDK, no network calls, nothing is ever charged.
- * Native plan (same Promise API, swap the bodies):
- *   Ads.showRewarded -> @capacitor-community/admob rewarded video (optional only: +3 moves, bonus chest)
- *   IAP.purchase     -> StoreKit / Play Billing via a Capacitor purchases plugin
- * Fair rules: you can never buy troop power. Only cosmetics, the Tide Pass and "remove ads". */
+/* Ads and IAP, gated by CCBrand.flags.
+ * Default is 'simulated': no network, nothing is charged, preview grants for testing the shop.
+ * 'test' uses Google's official AdMob TEST unit ids and Play/StoreKit sandbox product ids
+ * when the native SDKs are present. 'live' is reserved for signed store builds once
+ * Jonathan has filled in real AdMob / RevenueCat ids — empty keys stay simulated.
+ * You can never buy troop power. */
 (function (root) {
   'use strict';
+  var B = root.CCBrand || { flags: { ads: 'simulated', iap: 'simulated' }, ads: {}, iap: { products: [] } };
+  var P = root.Platform || { native: false, os: 'web' };
+  var N = P.N || (root.Capacitor && root.Capacitor.Plugins) || {};
+  var AdMob = P.native && N.AdMob ? N.AdMob : null;
+  var Purchases = P.native && N.Purchases ? N.Purchases : null;
+
+  function adsMode() {
+    var f = (B.flags && B.flags.ads) || 'simulated';
+    if (f === 'live') {
+      var cap = root.Capacitor;
+      var isRelease = !!(P.native && cap && cap.DEBUG === false);
+      var units = (B.ads && B.ads.units && B.ads.units[P.os || 'android']) || {};
+      if (!isRelease || !units.rewarded) return 'simulated';
+    }
+    return f;
+  }
+  function iapMode() {
+    var f = (B.flags && B.flags.iap) || 'simulated';
+    if (f === 'live') {
+      var key = (P.os === 'ios' ? (B.iap || {}).revenueCatKeyIOS : (B.iap || {}).revenueCatKeyAndroid) || '';
+      var cap = root.Capacitor;
+      var isRelease = !!(P.native && cap && cap.DEBUG === false);
+      if (!isRelease || !key || key.indexOf('appl_') !== 0 && key.indexOf('goog_') !== 0) return 'simulated';
+    }
+    return f;
+  }
+  function testUnits() {
+    var set = (B.ads && B.ads.testUnits) || {};
+    return set[P.os || 'android'] || set.android || {};
+  }
+
   var Ads = {
     LIVE: false,
-    showRewarded: function (placement) { return Promise.resolve({ ok: true, placeholder: true, placement: placement }); }
+    mode: function () { return adsMode(); },
+    showRewarded: function (placement) {
+      var mode = adsMode();
+      if (mode === 'simulated' || !AdMob) {
+        return Promise.resolve({ ok: true, placeholder: true, mode: mode, placement: placement });
+      }
+      var id = testUnits().rewarded || '';
+      if (mode === 'live') {
+        var live = ((B.ads.units || {})[P.os] || {}).rewarded;
+        if (live) id = live;
+      }
+      if (!id) return Promise.resolve({ ok: false, reason: 'no_ad_unit', mode: mode });
+      Ads.LIVE = mode === 'live';
+      return AdMob.prepareRewardVideoAd({ adId: id, isTesting: mode !== 'live' })
+        .then(function () { return AdMob.showRewardVideoAd(); })
+        .then(function () { return { ok: true, mode: mode, placement: placement }; })
+        .catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode }; });
+    }
   };
+
   var IAP = {
     LIVE: false,
-    products: [
-      { sku: 'remove_ads_starter', name: 'No Ads + Starter Chest', price: 'CHF 3.00', desc: 'Removes all ads and gives 300 Sand + 10 Pearls. One time only.' },
-      { sku: 'tide_pass', name: 'Tide Pass (season)', price: 'CHF 5.00', desc: 'Bonus rewards track and a golden crab skin. The free track stays generous.' },
-      { sku: 'skin_pirate', name: 'Pirate Crab Outfits', price: 'CHF 2.00', desc: 'Cosmetic only: hats and eye patches for your crew.' }
-    ],
-    purchase: function (sku) { return Promise.resolve({ ok: false, reason: 'coming_soon', sku: sku }); }
+    mode: function () { return iapMode(); },
+    products: (B.iap && B.iap.products) || [],
+    purchase: function (sku) {
+      var mode = iapMode();
+      if (mode === 'simulated' || !Purchases) {
+        return Promise.resolve({ ok: false, reason: 'simulated', sku: sku, mode: mode });
+      }
+      IAP.LIVE = mode === 'live';
+      var tesSku = (B.iap && B.iap.androidTestSku) || 'android.test.purchased';
+      var product = (mode === 'test' && P.os === 'android') ? tesSku : sku;
+      return Purchases.purchaseStoreProduct({ productIdentifier: product })
+        .then(function (res) { return { ok: true, mode: mode, sku: sku, res: res }; })
+        .catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode, sku: sku }; });
+    }
   };
-  root.Ads = Ads; root.IAP = IAP;
-})(window);
+
+  root.Ads = Ads;
+  root.IAP = IAP;
+})(typeof window !== 'undefined' ? window : globalThis);

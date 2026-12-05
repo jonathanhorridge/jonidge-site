@@ -1,10 +1,11 @@
-/* Clawcastle meta: saves, village, dailies, chests, shop stubs, local async-raid (bots).
+/* Pinchshore meta: saves, village, dailies, chests, shop stubs, local async-raid (bots).
  * RaidAPI is a small adapter: mode 'local' now; swap in a network backend later without changing the UI. */
 (function (root) {
   'use strict';
   var D = root.CCData || (typeof require !== 'undefined' ? require('./data.js') : null);
   var E = root.CCEngine || (typeof require !== 'undefined' ? require('./engine.js') : null);
-  var KEY = 'clawcastle-save-v1';
+  var KEY = 'pinchshore-save-v1';
+  var OLD_KEY = 'clawcastle-save-v1';
   var M = {};
 
   function dayKey(ts) {
@@ -68,19 +69,22 @@
     return x;
   };
   M.load = function () {
-    try { return M.migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return M.defaults(); }
+    try {
+      var raw = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY);
+      return M.migrate(JSON.parse(raw || 'null'));
+    } catch (e) { return M.defaults(); }
   };
   M.save = function (s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
   M.xpFor = function (lv) { return D.XP_LEVELS[Math.min(lv, D.XP_LEVELS.length - 1)] || D.XP_LEVELS[D.XP_LEVELS.length - 1] + (lv - D.XP_LEVELS.length + 1) * 600; };
   M.levelFromXp = function (xp) { var lv = 1; while (lv < 99 && xp >= M.xpFor(lv)) lv++; return lv; };
 
   M.LEAGUES = [
-    { min: 0, id: 'driftwood', name: 'Driftwood League' },
-    { min: 100, id: 'pebble', name: 'Pebble League' },
-    { min: 250, id: 'shell', name: 'Shell League' },
-    { min: 450, id: 'coral', name: 'Coral League' },
-    { min: 700, id: 'pearl', name: 'Pearl League' },
-    { min: 1000, id: 'tide', name: 'Tide League' }
+    { min: 0, id: 'driftwood', name: 'Driftwood Shore' },
+    { min: 100, id: 'pebble', name: 'Pebble Shore' },
+    { min: 250, id: 'shell', name: 'Shell Shore' },
+    { min: 450, id: 'coral', name: 'Coral Shore' },
+    { min: 700, id: 'pearl', name: 'Pearl Shore' },
+    { min: 1000, id: 'tide', name: 'High Tide' }
   ];
   M.league = function (trophies) {
     var t = trophies || 0, cur = M.LEAGUES[0];
@@ -89,6 +93,7 @@
   };
   M.NAME_SUGGESTIONS = ['Sandy Sam', 'Pearl Pete', 'Tide Tessa', 'Captain Shuck', 'Nacre Nina', 'Kelp Karen', 'Claw Clive', 'Foam Fiona', 'Riptide Ray', 'Shell Shocked'];
   M.cleanName = function (raw) {
+    if (typeof CCBrand !== 'undefined' && CCBrand.cleanName) return CCBrand.cleanName(raw);
     var s = String(raw || '').replace(/\s+/g, ' ').trim();
     if (s.length < 2) return { err: 'Too short — at least 2 letters.' };
     if (s.length > 18) return { err: 'Keep it to 18 characters.' };
@@ -291,7 +296,7 @@
       if (save[deco.cur] < deco.cost) return 'Not enough ' + deco.cur + '.';
       return null;
     }
-    if (save.unlocked < def.unlock) return 'Unlocks after raid ' + (def.unlock + 1) + '.';
+    if (save.unlocked < def.unlock) return 'Unlocks after siege ' + (def.unlock + 1) + '.';
     if (def.unique && save.village.grid.some(function (row) { return row.some(function (x) { return x && x.code === code; }); })) return 'You already have one ' + def.name + '.';
     if (def.cost && save[def.cur] < def.cost) return 'Not enough ' + def.cur + '.';
     return null;
@@ -493,7 +498,7 @@
     return n;
   };
   M.claimPass = function (save, i, track) {
-    if (i >= M.passTier(save)) return { err: 'Keep earning Tide Pass points in raids.' };
+    if (i >= M.passTier(save)) return { err: 'Keep earning Tide Pass points in sieges and storms.' };
     if (track === 'prem' && !save.pass.premium) return { err: 'The premium track is a preview (not charged yet).' };
     var arr = track === 'prem' ? save.pass.premClaim : save.pass.freeClaim;
     if (arr.indexOf(i) >= 0) return { err: 'Already claimed.' };

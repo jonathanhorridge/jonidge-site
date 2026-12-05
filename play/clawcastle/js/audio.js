@@ -1,4 +1,4 @@
-/* Clawcastle audio: tiny WebAudio synth for sound effects and a sunny steel-drum music loop. No audio files. */
+/* Pinchshore audio: tiny WebAudio synth for sound effects and a sunny steel-drum music loop. No audio files. */
 (function (root) {
   'use strict';
   var ac = null, master = null, sfxGain = null, musGain = null, noiseBuf = null, played = 0, musicOn = false, musTimer = null, step = 0, nextT = 0;
@@ -57,8 +57,11 @@
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
   function schedule() {
     if (!ac || !musicOn) return;
-    var beat = 60 / 100 / 2;
-    while (nextT < ac.currentTime + 0.3) {
+    var beat = 60 / 100 / 2, guard = 0;
+    // after a throttled/background timer the clock can be far ahead: skip the gap instead of
+    // scheduling every missed note in one go (that burst could stall the page)
+    if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
+    while (nextT < ac.currentTime + 0.3 && guard++ < 8) {
       var i = step % 16;
       if (i % 2 === 0 || Math.random() < 0.35) { var n = 72 + MEL[(i + Math.floor(step / 32) * 3) % 16]; tone(midi(n), 0.28, 'sine', 0.22, 1, nextT, musGain); tone(midi(n + 12), 0.12, 'triangle', 0.05, 1, nextT, musGain); }
       if (i % 2 === 0) tone(midi(48 + BASS[(step / 2 | 0) % 8]), 0.3, 'triangle', 0.25, 1, nextT, musGain);
@@ -75,7 +78,7 @@
       if (musicOn && !musTimer) { nextT = ac.currentTime + 0.1; musTimer = setInterval(schedule, 100); }
       if (!musicOn && musTimer) { clearInterval(musTimer); musTimer = null; }
     },
-    set: function (k, v) { S[k] = v; if (k === 'music') Sfx.music(v); },
+    set: function (k, v) { S[k] = !!v; if (k === 'music') Sfx.music(S.music); },
     get: function (k) { return S[k]; },
     status: function () { return { ctx: ac ? ac.state : 'none', played: played, music: !!musTimer }; }
   };

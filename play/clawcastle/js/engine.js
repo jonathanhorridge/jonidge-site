@@ -1,4 +1,4 @@
-/* Clawcastle engine: pure, deterministic game rules (no DOM). Works in the browser and in node tests.
+/* Pinchshore engine: pure, deterministic game rules (no DOM). Works in the browser and in node tests.
  * Grid row 0 is the top of the board (next to the battlefield); troops march "up" out of the board. */
 (function (root) {
   'use strict';
@@ -70,7 +70,7 @@
       moves: (opt.moves != null ? opt.moves : L.moves) + (up.harbour || 0),
       movesMax: (opt.moves != null ? opt.moves : L.moves) + (up.harbour || 0),
       grid: [], lanes: [], troops: [], status: 'play', turn: 0, charge: 0,
-      mode: opt.mode || 'campaign', title: opt.title || (L && L.name) || 'Raid',
+      mode: opt.mode || 'campaign', title: opt.title || (L && L.name) || 'Siege',
       up: { shieldcrab: up.shieldcrab || 1, lobster: up.lobster || 1, eel: up.eel || 1, spinner: up.spinner || 1, puffer: up.puffer || 1, shrine: up.shrine || 0 },
       loot: 0, stats: { troops: 0, cleared: 0, dmg: 0, bombs: 0, riptides: 0, brutes: 0, best: 0 }
     };

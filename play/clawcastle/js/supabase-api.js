@@ -1,4 +1,4 @@
-/* Clawcastle online raid adapter. Anonymous Supabase auth when available;
+/* Pinchshore online storm adapter. Anonymous Supabase auth when available;
    otherwise CCMeta.RaidAPI stays in local/bot mode. */
 (function (root) {
   'use strict';
@@ -14,7 +14,7 @@
   function offlineFlag() {
     try {
       if (typeof location !== 'undefined' && /(?:^|[?&])offline=1(?:&|$)/.test(location.search)) return true;
-      if (typeof localStorage !== 'undefined' && localStorage.getItem('clawcastle-offline') === '1') return true;
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('pinchshore-offline') === '1' || localStorage.getItem('clawcastle-offline') === '1') return true;
     } catch (e) {}
     return false;
   }
@@ -221,7 +221,14 @@
       });
     },
     inbox: function (save) { return api.pullInbox(save || {}); },
-    deleteMyData: function () {
+    reportPlayer: function (id, reason) {
+      if (!ready || !sb || !id || String(id).indexOf('bot-') === 0) return Promise.resolve({ ok: false, reason: 'offline' });
+      return sb.rpc('report_player', { p_target: id, p_reason: reason || 'other' }).then(function (res) {
+        if (res && res.error) throw res.error;
+        return { ok: true };
+      }).catch(function (err) { return { ok: false, reason: err.message || String(err) }; });
+    },
+        deleteMyData: function () {
       if (!ready || !sb) return Promise.resolve({ ok: false, reason: 'offline' });
       return sb.rpc('delete_my_data').then(function (res) {
         if (res && res.error) throw res.error;

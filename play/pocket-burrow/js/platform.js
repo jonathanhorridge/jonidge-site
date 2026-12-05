@@ -7,21 +7,34 @@
   /** A durable key/value store: localStorage (sync mirror) plus @capacitor/preferences in the native app. The game uses one, the invite module its own. */
   function makeStore(KEY) {
     var chain = Promise.resolve();
+    function lsGet() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+    function lsSet(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+    function lsDel() { try { localStorage.removeItem(KEY); } catch (e) {} }
+    function prefRemove() {
+      if (!NATIVE) return Promise.resolve();
+      chain = chain.then(function () { return N.Preferences.remove({ key: KEY }); }).catch(function () {});
+      return chain;
+    }
     return {
       native: NATIVE,
-      whenReady: function (cb) {
-        if (!NATIVE) return cb();
-        N.Preferences.get({ key: KEY }).then(function (r) {
-          if (r && r.value != null) { try { localStorage.setItem(KEY, r.value); } catch (e) {} }
-          else { var web = null; try { web = localStorage.getItem(KEY); } catch (e) {} if (web != null) return N.Preferences.set({ key: KEY, value: web }); }
-        }).catch(function () {}).then(function () { cb(); });
+      /** flags.wipe: do not copy Preferences back into localStorage; clear both instead (Start over / ?reset / ?fresh=). */
+      whenReady: function (cb, flags) {
+        var wipe = flags && flags.wipe;
+        if (!NATIVE) { if (wipe) lsDel(); return cb(); }
+        var work = wipe
+          ? chain.then(function () { lsDel(); return N.Preferences.remove({ key: KEY }); })
+          : N.Preferences.get({ key: KEY }).then(function (r) {
+              if (r && r.value != null) lsSet(r.value);
+              else { var web = lsGet(); if (web != null) return N.Preferences.set({ key: KEY, value: web }); }
+            });
+        work.catch(function () {}).then(function () { cb(); });
       },
-      read: function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
+      read: function () { return lsGet(); },
       write: function (value) {
-        try { localStorage.setItem(KEY, value); } catch (e) {}
+        lsSet(value);
         if (NATIVE) chain = chain.then(function () { return N.Preferences.set({ key: KEY, value: value }); }).catch(function () {});
       },
-      clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} if (NATIVE) chain = chain.then(function () { return N.Preferences.remove({ key: KEY }); }).catch(function () {}); }
+      clear: function () { lsDel(); return prefRemove(); }
     };
   }
   var Store = makeStore(KEY);

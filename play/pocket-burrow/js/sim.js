@@ -40,7 +40,7 @@
       ads: { day: dayKey(now), watched: 0, doubles: 0, berry: 0, bell: 0 },
       iap: { tx: [] },                 // store transaction ids already granted (a purchase is never granted twice)
       supporter: false, albumClaimed: {},
-      settings: { sound: true, music: true, notifications: false, southern: false, reduceMotion: false },
+      settings: { sound: true, music: true, notifications: false, southern: false, reduceMotion: false, reduceMotionSet: false },
       stats: { collects: 0, acornsEarned: 0, requestsDone: 0, forages: 0, gifts: 0 }
     };
     // the entrance hall under the front door is already dug (not counted for dig costs)
@@ -540,6 +540,20 @@
     var p = Math.min(q.target, questProgress(s, q));
     return { q: q, index: s.quest.i, total: D.QUESTS.length, progress: p, target: q.target, ready: p >= q.target };
   }
+  /** Progress label for a goal. Room goals use the real built state (hasRoom), never the acorn fraction, once the room is up. */
+  function questProgressLabel(s, qi) {
+    qi = qi || questInfo(s); if (!qi) return '';
+    var q = qi.q;
+    if (q.kind === 'room') {
+      if (hasRoom(s, q.room)) return 'Built ✓';
+      var bi = buildInfo(s, q.room);
+      if (!bi.unlocked) return 'needs Burrow Lv ' + bi.def.unlock;
+      return Math.min(s.acorns, bi.cost) + ' / ' + bi.cost + ' 🌰';
+    }
+    if (q.kind === 'upgrade') return qi.ready ? 'Upgraded ✓' : qi.progress + ' / ' + qi.target;
+    if (qi.ready) return 'Done ✓';
+    return qi.progress + ' / ' + qi.target;
+  }
   function claimQuest(s) {
     var qi = questInfo(s); if (!qi || !qi.ready) return { ok: false };
     var r = qi.q.reward; s.acorns += r.acorns || 0; s.berries += r.berries || 0; s.stats.acornsEarned += r.acorns || 0; s.quest.i++;
@@ -645,7 +659,7 @@
     SAVE_VERSION: SAVE_VERSION, grantInvite: grantInvite, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
     roomRate: roomRate, roomCap: roomCap, roomBeds: roomBeds, ready: ready, timeToFull: timeToFull, accrue: accrue,
     cozy: cozy, level: level, levelProgress: levelProgress, dugCount: dugCount,
-    canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,
+    canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, questProgressLabel: questProgressLabel, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,
     buildInfo: buildInfo, buildRoom: buildRoom, upgradeInfo: upgradeInfo, upgradeRoom: upgradeRoom,
     collect: collect, collectAll: collectAll, collectGift: collectGift,
     fulfillVisitor: fulfillVisitor, dismissVisitor: dismissVisitor, visitorById: visitorById, summonVisitor: summonVisitor, moveIn: moveIn, settleFriends: settleFriends,

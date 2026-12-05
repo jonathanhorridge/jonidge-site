@@ -24,7 +24,20 @@
   var canvas = $('scene'), ctx = canvas.getContext('2d'), soil = null;
   var actors = {}, particles = [], hits = [], portraits = [], sheet = null, tutArrow = null, seasonNow = 'autumn', hourNow = 12;
   var rareTeaseOn = false, clock = 0, shownAcorns = null, bounce = {}, shake = 0, lastGreet = 0;
-  function calm() { return !!(st && st.settings.reduceMotion); }
+  function prefersReduce() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function calm() {
+    if (!st) return prefersReduce();
+    if (st.settings.reduceMotionSet) return !!st.settings.reduceMotion;
+    return prefersReduce();
+  }
+  function applyCalm() { doc.body.classList.toggle('calm', calm()); }
+  function watchMotionPref() {
+    if (!root.matchMedia) return;
+    var mq = root.matchMedia('(prefers-reduced-motion: reduce)');
+    function onq() { if (st && !st.settings.reduceMotionSet) applyCalm(); }
+    if (mq.addEventListener) mq.addEventListener('change', onq);
+    else if (mq.addListener) mq.addListener(onq);
+  }
   var CALM_T = 3.7;   // Reduce motion: every ambient animation (sky, snow, birds, clouds, decor, room flicker, tunnel dashes) is drawn at this one frozen moment
   function isSleeping(look) { if (hourNow >= 6 && hourNow < 22.5) return false; var night = (look.arch === 'winged' && (look.kind === 'owl' || look.kind === 'bat' || look.kind === 'moth')) || /glow/.test(look.arch || ''); return !night; }
   function bump(cx, cy) { bounce[cx + ',' + cy] = clock; }
@@ -240,7 +253,7 @@
     if (ev.length) handleEvents(ev);
     var tev = S.tutorialAdvance(st, now()); if (tev.length) handleEvents(tev);
     checkLevel();
-    doc.body.classList.toggle('calm', calm());
+    applyCalm();
     refreshHud(); if (sheet && sheet.render && sheet.live) renderSheet();
     AU.setNight(A.nightness(hourNow)); var rh0 = S.rareHint(st, now()); rareTeaseOn = !!(rh0.guaranteed && rh0.tonight && rh0.unlocked && st.tut >= 5 && hourNow >= 15 && hourNow < 21);
     if (dirty && clock - lastSave > 3) save();
@@ -274,23 +287,23 @@
   }
   // ---------- free actions: Forage button and the little-goal chip (both always free, never time-limited) ----------
   function mmss(ms) { var sec = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
-  function goalProgressText(qi) {
-    var q = qi.q;
-    if (q.kind === 'room') { var bi = S.buildInfo(st, q.room); return !bi.unlocked ? 'needs Burrow Lv ' + bi.def.unlock : fmtN(Math.min(st.acorns, bi.cost)) + ' / ' + fmtN(bi.cost) + ' 🌰'; }
-    return qi.progress + ' / ' + qi.target;
-  }
-  function goalText(qi) { var q = qi.q; return qi.ready ? '🎯 Goal done: <b>' + esc(q.text) + '</b> · tap to claim' : q.icon + ' ' + esc(q.text) + ' · ' + goalProgressText(qi); }
+  function goalProgressText(qi) { return S.questProgressLabel(st, qi); }
+  function goalText(qi) { return qi.ready ? '🎯 Goal done · Claim' : qi.q.icon + ' ' + esc(qi.q.text) + ' · ' + goalProgressText(qi); }
   function refreshForage() {
     var fb = $('btn-forage'), gc = $('goal-chip'), show = st.tut >= 5 && !sheet && !introOpen();
     fb.classList.toggle('hidden', !show);
     if (show) {
       var fi = S.forageInfo(st, now()), pips = ''; for (var i = 0; i < fi.max; i++) pips += '<i class="' + (i < fi.charges ? 'on' : '') + '"></i>';
-      var html = '<span class="fi">🍃</span><span class="fl">' + (fi.charges ? 'Forage' : mmss(fi.nextAt - now())) + '</span><span class="pips">' + pips + '</span>';
+      var cd = fi.charges ? '' : '<span class="forage-cd">' + mmss(fi.nextAt - now()) + '</span>';
+      var html = '<span class="fi">🍃</span><span class="fl">Forage</span><span class="pips">' + pips + '</span>' + cd;
       if (fb.dataset.k !== html) { fb.dataset.k = html; fb.innerHTML = html; }
       fb.classList.toggle('empty', !fi.charges); fb.setAttribute('aria-label', fi.charges ? 'Forage for ' + fi.reward + ' acorns, ' + fi.charges + ' left' : 'Forage again in ' + mmss(fi.nextAt - now()));
     }
     var qi = show ? S.questInfo(st) : null; gc.classList.toggle('hidden', !qi);
-    if (qi) { var gh = goalText(qi); gc.classList.toggle('ready', qi.ready); if (gc.dataset.k !== gh) { gc.dataset.k = gh; gc.innerHTML = gh; } }
+    if (qi) {
+      var gh = goalText(qi); gc.classList.toggle('ready', qi.ready); gc.setAttribute('data-act', qi.ready ? 'quest-claim' : 'open-door');
+      if (gc.dataset.k !== gh) { gc.dataset.k = gh; gc.innerHTML = gh; }
+    }
   }
   function floatText(el, text) {
     var r = el.getBoundingClientRect(), a = $('app').getBoundingClientRect(), d = doc.createElement('div'); d.className = 'ffloat'; d.textContent = text;
@@ -500,7 +513,7 @@
   function settingsSheet() {
     return { title: 'More', kind: 'settings', live: false, render: function () {
       var s = st.settings;
-      function sw(label, key, act) { return '<div class="switch"><span>' + label + '</span><button class="tog ' + (s[key] ? 'on' : '') + '" data-act="' + act + '" aria-label="' + label + '"></button></div>'; }
+      function sw(label, key, act) { var on = key === 'reduceMotion' ? calm() : !!s[key]; return '<div class="switch"><span>' + label + '</span><button class="tog ' + (on ? 'on' : '') + '" data-act="' + act + '" aria-label="' + label + '"></button></div>'; }
       var html = sw('Sound effects', 'sound', 'set-sound') + sw('Music', 'music', 'set-music') + sw('Southern hemisphere seasons', 'southern', 'set-south') + sw('Gentle reminders' + (P.Notify.supported ? '' : ' (in the app)'), 'notifications', 'set-notif') + sw('Reduce motion', 'reduceMotion', 'set-motion');
       html += '<div class="sec">Your burrow</div><div class="row"><button class="btn plain small" data-act="export">Back-up code</button><button class="btn plain small" data-act="import">Restore</button><button class="btn plain small" data-act="reset">Start over</button></div><div id="codebox"></div>';
       html += inviteHtml();
@@ -569,14 +582,15 @@
     'set-sound': function () { st.settings.sound = !st.settings.sound; AU.setSfx(st.settings.sound); dirtyUp(); renderSheet(); },
     'set-music': function () { st.settings.music = !st.settings.music; AU.setMusic(st.settings.music); dirtyUp(); renderSheet(); },
     'set-south': function () { st.settings.southern = !st.settings.southern; dirtyUp(); renderSheet(); },
-    'set-motion': function () { st.settings.reduceMotion = !st.settings.reduceMotion; doc.body.classList.toggle('calm', calm()); dirtyUp(); renderSheet(); },
+    'set-motion': function () { st.settings.reduceMotion = !calm(); st.settings.reduceMotionSet = true; applyCalm(); dirtyUp(); renderSheet(); },
     'set-notif': function () { if (st.settings.notifications) { st.settings.notifications = false; P.Notify.schedule([]); dirtyUp(); renderSheet(); } else if (!P.Notify.supported) { toast('Reminders work in the phone app.'); } else P.Notify.request().then(function (ok) { st.settings.notifications = ok; dirtyUp(); renderSheet(); }); },
     'notif-on': function () { P.Notify.request().then(function (ok) { st.settings.notifications = ok; dirtyUp(); closeSheet(); toast(ok ? 'Reminders are on, gently.' : 'No problem.'); }); },
     export: function () { $('codebox').innerHTML = '<textarea class="code" readonly>' + esc(btoa(unescape(encodeURIComponent(S.serialize(st))))) + '</textarea><p class="mut" style="font-size:12px">Copy this code somewhere safe.</p>'; },
     import: function () { $('codebox').innerHTML = '<textarea class="code" id="code-in" placeholder="Paste your code"></textarea><button class="btn small" data-act="import-go">Restore</button>'; },
     'import-go': function () { try { var s = S.deserialize(decodeURIComponent(escape(atob($('code-in').value.trim()))), now()); if (!s) throw 0; st = s; save(); location.reload(); } catch (e) { toast('That code did not work.'); } },
-    reset: function () { $('codebox').innerHTML = '<p class="need">This erases your burrow on this device.</p><button class="btn small" style="background:#d9534f;box-shadow:0 4px 0 #8a2a24" data-act="reset-go">Erase everything</button>'; },
-    'reset-go': function () { P.Store.clear(); location.search = ''; }
+    reset: function () { showWipeDlg(); },
+    'reset-go': function () { hideWipeDlg(); startWipe(); },
+    'reset-cancel': function () { hideWipeDlg(); }
   };
   function afterMoves(moved) { (moved || []).forEach(function (m) { var cr = D.CRITTER_BY_ID[m.id]; toast('🏠 <b>' + esc(cr.name) + '</b> moved into the ' + D.ROOM_BY_ID[cr.room].name + '!'); fx('heart', cellX(m.x) + 45, cellY(m.y) + 40, { n: 4 }); fx('burst', cellX(m.x) + 45, cellY(m.y) + 50, { n: 12 }); }); }
   function checkLevel() { var L = S.level(st); if (L > (checkLevel.last || 1)) { checkLevel.last = L; levelUp(L); } }
@@ -747,7 +761,7 @@
   });
   $('btn-collect').addEventListener('click', function () { AU.unlock(); collectAllNow(); });
   $('chip-level').addEventListener('click', function () { var lp = S.levelProgress(st); toast('Burrow Level <b>' + lp.level + '</b> · cosiness ' + lp.cur + (lp.next ? ' / ' + lp.next : '') + '. Rooms, residents, friends and decorations all add cosiness.'); });
-  doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('wipe-dlg') && !$('wipe-dlg').classList.contains('hidden')) { hideWipeDlg(); return; } closeSheet(); } });
 
   // ---------- invite a friend (optional; PB_CONFIG.features.referrals, OFF by default; see docs/REFERRALS.md) ----------
   // Never a gate, never a nag: it lives in More, plus one skippable "Have a friend's code?" card on the very first launch (or when a link pre-fills a code).
@@ -846,12 +860,34 @@
   }
 
   // ---------- save / lifecycle ----------
-  function save() { if (!st) return; st.lastSeen = Math.max(st.lastSeen, now()); P.Store.write(S.serialize(st)); dirty = false; lastSave = clock; if (st.settings.notifications && P.Notify.supported) P.Notify.schedule(REM.plan(st, now())); }
-  doc.addEventListener('visibilitychange', function () {
+  var wiping = false, hadStore = false;
+  function save() {
+    if (wiping || !st) return;
+    // Web: if the storage key vanished mid-session (Clear site data), never write the in-memory burrow back.
+    // Native: localStorage is only a mirror; Preferences is authoritative and whenReady will restore it. Do not clear it here.
+    if (hadStore && P.Store.read() == null && !P.Store.native) return;
+    st.lastSeen = Math.max(st.lastSeen, now()); P.Store.write(S.serialize(st)); hadStore = true; dirty = false; lastSave = clock;
+    if (st.settings.notifications && P.Notify.supported) P.Notify.schedule(REM.plan(st, now()));
+  }
+  function onVis() {
     if (doc.hidden) { save(); AU.pause(); }
     else { AU.resume(); if (REF) { refDayOpen(); REF.flush(); } if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
-  });
+  }
+  doc.addEventListener('visibilitychange', onVis);
   root.addEventListener('pagehide', save);
+  function showWipeDlg() { var d = $('wipe-dlg'); if (d) d.classList.remove('hidden'); }
+  function hideWipeDlg() { var d = $('wipe-dlg'); if (d) d.classList.add('hidden'); }
+  /** Erase the burrow (invite store is a different key and is left alone). Block save(), drop lifecycle listeners, then force a unique reload. */
+  function startWipe() {
+    if (wiping) return;
+    wiping = true; hideWipeDlg();
+    doc.removeEventListener('visibilitychange', onVis);
+    root.removeEventListener('pagehide', save);
+    var cleared = Promise.resolve(P.Store.clear());
+    function go() { location.replace(location.pathname + '?fresh=' + Date.now()); }
+    // localStorage is already empty; go now on web so a late pagehide cannot sneak in. On native, wait for Preferences.remove so boot cannot resurrect it.
+    if (P.Store.native) cleared.then(go); else go();
+  }
 
   function maybeWelcome(before) {
     var gap = now() - before; if (gap < 10 * 60000 || st.tut < 5) return;
@@ -870,11 +906,15 @@
   // ---------- boot ----------
   function boot() {
     buildTabs();
+    var wantWipe = !!(params.get('reset') || params.get('fresh'));
     P.Store.whenReady(function () {
-      var raw = params.get('reset') ? null : P.Store.read();
-      if (params.get('reset')) P.Store.clear();
+      var raw = wantWipe ? null : P.Store.read();
+      // Missing storage key: always a new burrow. Never keep an in-memory leftover.
       st = raw ? S.deserialize(raw, now()) : null; var fresh = !st;
       if (!st) st = S.newState(now());
+      hadStore = !fresh && !wantWipe;
+      applyCalm(); watchMotionPref();
+      if (params.get('fresh') && !params.get('reset')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
       var before = st.lastSeen;
       AU.setSfx(st.settings.sound); AU.setMusic(st.settings.music);
       resize(); root.addEventListener('resize', resize);
@@ -893,9 +933,9 @@
       if (!fresh) setTimeout(function () { greetAll(); if (!sheet && !introOpen()) { maybeWelcome(before); if (!sheet && st.tut >= 5 && S.dailyAvailable(st, now())) { setTab('door'); openSheet(doorSheet()); } } }, 500);
       (doc.fonts && doc.fonts.load ? Promise.all([doc.fonts.load('600 12px Fredoka'), doc.fonts.load('400 20px "Lilita One"')]) : Promise.resolve()).catch(function () {}).then(function () { root.requestAnimationFrame(frame); });
       setInterval(function () { if (dirty) save(); }, 10000);
-      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, wiping: function () { return wiping; }, startWipe: startWipe, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
       initInvites();
-    });
+    }, { wipe: wantWipe });
   }
   function introArt() {
     var cv = $('intro-art'), c = cv.getContext('2d');

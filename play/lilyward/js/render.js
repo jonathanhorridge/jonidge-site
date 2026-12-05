@@ -127,7 +127,7 @@
     c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, ts * 0.45, -1.1, TAU - 1.45); c.closePath();
     c.fillStyle = g; c.fill();
     c.lineWidth = 2; c.strokeStyle = sel ? '#FFF6B0' : '#2E6E22'; c.stroke();
-    if (sel) { c.beginPath(); c.arc(x, y, ts * 0.52, 0, TAU); c.strokeStyle = 'rgba(255,225,77,0.95)'; c.lineWidth = 3; c.stroke(); }
+    if (sel) { c.beginPath(); c.arc(0, 0, ts * 0.52, 0, TAU); c.strokeStyle = 'rgba(255,225,77,0.95)'; c.lineWidth = 3; c.stroke(); R.selRing = { x: x, y: y, r: ts * 0.52 }; }
     c.strokeStyle = 'rgba(40,100,30,0.5)'; c.lineWidth = 1.3;
     for (var i = 0; i < 6; i++) { var an = -0.6 + i * 1.0; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(an) * ts * 0.36, Math.sin(an) * ts * 0.36); c.stroke(); }
     c.beginPath(); c.arc(0, 0, ts * 0.38, 3.6, 4.4); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2; c.stroke();
@@ -488,6 +488,7 @@
   };
 
   R.draw = function (c, s, dt, sel, dpr) {
+    R.selRing = null;
     var v = R.view, ts = v.ts, now = (R.t += dt);
     var im = R.imgs[themeOf(s) === 'night' ? 'pond-night' : (dusk(s) ? 'pond-dusk' : 'pond-day')];
     if (R.bgKey !== s.level + ':' + v.W + 'x' + v.H + ':' + (im && im.complete ? 1 : 0)) buildBg(s, dpr);

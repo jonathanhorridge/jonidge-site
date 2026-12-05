@@ -270,7 +270,7 @@
 
   // ---------- input ----------
   cv.addEventListener('pointerdown', function (ev) {
-    if (!G || screen !== 'game' || modalOpen || adShowing()) return;
+    if (!G || screen !== 'game' || modalOpen || adShowing() || bugCardOpen()) return;
     Sfx.unlock();
     var p = R.toTile(ev.clientX, ev.clientY);
     var pi = -1, bd = 0.5 * 0.5;
@@ -329,7 +329,7 @@
     if (G) G.holdWave = true;
     s.querySelectorAll('canvas.ficon').forEach(function (c) { c.width = c.clientWidth * 2 || 96; c.height = c.clientHeight * 2 || 96; R.drawFrogIcon(c, c.dataset.type, save.hat); });
     refreshSheetAfford();
-    requestAnimationFrame(function () { clampSheet(s); placeSheetPointer(s, pad); });
+    scheduleSheetPointer(s, pad);
   }
   function clampSheet(s) {
     if (!s || !s.classList.contains('open')) return;
@@ -346,8 +346,36 @@
   }
   function hideSheetPointer() {
     var ptr = $('#sheet-ptr');
-    if (ptr) { ptr.hidden = true; ptr.className = ''; }
+    if (ptr) { ptr.hidden = true; ptr.className = ''; ptr.style.transform = ''; }
+    if (sheetPtrTimer) { clearTimeout(sheetPtrTimer); sheetPtrTimer = 0; }
   }
+  var sheetPtrTimer = 0;
+  function scheduleSheetPointer(sheet, pad) {
+    hideSheetPointer();
+    if (!sheet || !pad) return;
+    function go() {
+      if (!sheet.classList.contains('open')) return;
+      clampSheet(sheet);
+      placeSheetPointer(sheet, pad);
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(go); });
+    sheetPtrTimer = setTimeout(go, 220);
+    if (!sheet._ptrBound) {
+      sheet._ptrBound = true;
+      sheet.addEventListener('transitionend', function (ev) {
+        if (ev.propertyName && ev.propertyName !== 'transform' && ev.propertyName !== 'opacity') return;
+        var pi = sheet.dataset.pad === '' ? NaN : +sheet.dataset.pad;
+        var p = G && pi === pi ? G.pads[pi] : null;
+        if (p) placeSheetPointer(sheet, p);
+      });
+    }
+  }
+  window.addEventListener('resize', function () {
+    var s = $('#sheet');
+    if (!s || !s.classList.contains('open') || !G) return;
+    var pi = s.dataset.pad === '' ? NaN : +s.dataset.pad, p = pi === pi ? G.pads[pi] : null;
+    if (p) { clampSheet(s); placeSheetPointer(s, p); }
+  });
   function placeSheetPointer(sheet, pad) {
     var ptr = $('#sheet-ptr');
     if (!ptr) return;
@@ -357,10 +385,14 @@
     var fromLeft = sheet.classList.contains('side-left');
     var x = fromLeft ? sr.right : sr.left;
     var y = Math.max(sr.top + 24, Math.min(sr.bottom - 24, py));
+    var ang = Math.atan2(py - y, px - x);
     ptr.hidden = false;
-    ptr.className = fromLeft ? 'ptr-right' : 'ptr-left';
+    ptr.className = 'ptr-aim';
     ptr.style.left = Math.round(x) + 'px';
     ptr.style.top = Math.round(y) + 'px';
+    ptr.style.margin = '0';
+    ptr.style.transform = 'translate(-50%,-50%) rotate(' + ang + 'rad)';
+    R.selPtr = { x: x, y: y, px: px, py: py, ang: ang };
   }
   function refreshSheetAfford() {
     $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });

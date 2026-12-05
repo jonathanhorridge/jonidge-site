@@ -207,6 +207,7 @@ body[data-screen=title] #toast,body[data-screen=map] #toast{bottom:auto;top:calc
 #sheet-ptr{position:fixed;z-index:8;width:0;height:0;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
 #sheet-ptr.ptr-right{border:12px solid transparent;border-left-color:#FFF6DC;margin-left:10px}
 #sheet-ptr.ptr-left{border:12px solid transparent;border-right-color:#FFF6DC;margin-left:-10px}
+#sheet-ptr.ptr-aim{border:12px solid transparent;border-left-color:#FFF6DC;margin:0}
 #bug-card{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 8px);top:auto;z-index:9;justify-content:center;pointer-events:none}
 #bug-card[hidden]{display:none!important}
 #bug-card:not([hidden]){display:flex;pointer-events:auto}

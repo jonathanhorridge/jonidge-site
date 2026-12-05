@@ -23,6 +23,11 @@
     supportEmail: 'jonidge@yahoo.com',
     legalUrl: 'https://jonidge.com/pocket-burrow/',  // live pages: /privacy /terms /support /data-deletion (not bundled in the web build)
     legalFallback: 'legal/',                // offline copy in the native app only (legal/app, via tools/bundle-legal.sh)
+    // CLOUD SAVE (spec: /workspace/cloud-save/SPEC.md, notes: docs/CLOUD-SAVE.md). false = no cloud code runs at all; the game saves on this device only.
+    //   true = native app only: progress is backed up to the player's OWN iCloud (iOS key-value storage) or Google Play Games (Saved Games), no account screens.
+    //   Needs the iCloud capability (iOS) and a Play Games Services project (Android) first. The web build never has cloud save.
+    CLOUD_SAVE_ENABLED: false,
+    cloudSave: { metaKey: 'pocketburrow:cloud:v1', debounceMs: 5000, timeoutMs: 4000, fetchFreshMs: 3000 },
     features: { ads: false, purchases: false, referrals: false },
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units

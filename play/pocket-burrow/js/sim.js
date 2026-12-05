@@ -445,6 +445,13 @@
     s.supporter = true; s.berries += 60; s.decor.owned.goldframe = true; s.decor.placed.goldframe = true;
     return { ok: true };
   }
+  /** The one-time Supporter pack returning from the store (new phone / reinstall): the sign and the badge only. The pack's 60 Glowberries are a
+   *  consumable and are never granted a second time (cloud save is what keeps them). */
+  function restoreSupporter(s) {
+    if (s.supporter) return { ok: false };
+    s.supporter = true; s.decor.owned.goldframe = true; if (!s.decor.placed.goldframe) s.decor.placed.goldframe = true;
+    return { ok: true };
+  }
   function adsLeft(s) { return Math.max(0, D.ADS.perDay - s.ads.watched); }
   /** Call after a rewarded ad was completed (or simulated). kind: double | dig | berry | bell */
   function adReward(s, kind, now, arg) {
@@ -656,7 +663,7 @@
   }
 
   return {
-    SAVE_VERSION: SAVE_VERSION, grantInvite: grantInvite, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
+    SAVE_VERSION: SAVE_VERSION, grantInvite: grantInvite, restoreSupporter: restoreSupporter, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
     roomRate: roomRate, roomCap: roomCap, roomBeds: roomBeds, ready: ready, timeToFull: timeToFull, accrue: accrue,
     cozy: cozy, level: level, levelProgress: levelProgress, dugCount: dugCount,
     canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, questProgressLabel: questProgressLabel, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,

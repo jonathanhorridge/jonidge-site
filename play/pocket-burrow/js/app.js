@@ -1,7 +1,7 @@
 /* Pocket Burrow: scene, input and UI. Rules live in sim.js; this file only draws, listens and talks to the player. */
 (function (root) {
   'use strict';
-  var D = root.PB_DATA, PREF = root.PB_REF, S = root.PB_SIM, A = root.PB_ART, AU = root.PB_AUDIO, P = root.PB_PLATFORM, CFG = root.PB_CONFIG, ADS = root.PB_ADS, IAP = root.PB_IAP, REM = root.PB_REMIND;
+  var D = root.PB_DATA, PREF = root.PB_REF, S = root.PB_SIM, A = root.PB_ART, AU = root.PB_AUDIO, P = root.PB_PLATFORM, CFG = root.PB_CONFIG, ADS = root.PB_ADS, IAP = root.PB_IAP, REM = root.PB_REMIND, CLOUD = root.PB_CLOUD;
   var doc = document, $ = function (id) { return doc.getElementById(id); };
 
   // ---------- test / debug URL params (like Sunplop's ?date=) ----------
@@ -357,7 +357,7 @@
     openSheet({ title: 'See you soon! 🌙', html: '<p>Your burrow keeps working while you are away. Baskets fill up (they hold a few hours) and friends knock at the door a few times a day.</p>' + (function () { var t = now(), ups = S.nextUps(st, t).filter(function (u) { return u.kind !== 'gift'; }).slice(0, 3); return ups.length ? '<div class="card col"><b>Come back around:</b>' + ups.map(function (u) { return '<div class="row sp up"><span>' + (UP_ICON[u.kind] || '') + ' ' + esc(u.text) + '</span><b>' + whenLabel(u.at, t) + '</b></div>'; }).join('') + '</div>' : ''; })() + '<p class="mut">Crumb is waiting for a Bakery, and tomorrow brings a visit gift. The 🍃 Forage button is always free and refills every few minutes. There is never a rush: nothing is lost if you take a day off.</p>' + (P.Notify.supported ? '<div class="row"><button class="btn gold" data-act="notif-on">Remind me gently</button><button class="btn plain" data-act="close">Not now</button></div>' : '<button class="btn" data-act="close">Cosy!</button>'), kind: 'finale' });
   }
   function levelUp(L) {
-    snd('levelup'); dirtyUp(); var unlocked = D.ROOMS.filter(function (r) { return r.unlock === L; }); var strata = D.GRID.strata.filter(function (s) { return s.level === L; });
+    snd('levelup'); dirtyUp(); if (cloud) setTimeout(function () { save(); cloud.flush(); }, 0); var unlocked = D.ROOMS.filter(function (r) { return r.unlock === L; }); var strata = D.GRID.strata.filter(function (s) { return s.level === L; });
     var line = (unlocked.length ? '<p>New room: <b>' + esc(unlocked[0].name) + '</b>. ' + esc(unlocked[0].blurb) + '</p>' : '') + (strata.length ? '<p>You can now dig into <b>' + esc(strata[0].name) + '</b>.</p>' : '');
     if (st.tut >= 5 && !sheet) openSheet({ title: 'Burrow Level ' + L + '!', html: '<div style="text-align:center;font-size:46px">🎉</div>' + line + '<button class="btn" data-act="close">Wonderful</button>', kind: 'levelup' });
     else toast('Burrow Level <b>' + L + '</b>!' + (unlocked.length ? ' New room: ' + esc(unlocked[0].name) : ''));
@@ -518,16 +518,26 @@
       html += '<div class="sec">Your burrow</div><div class="row"><button class="btn plain small" data-act="export">Back-up code</button><button class="btn plain small" data-act="import">Restore</button><button class="btn plain small" data-act="reset">Start over</button></div><div id="codebox"></div>';
       html += inviteHtml();
       html += '<div class="sec">Privacy and help</div><div class="row wrap">' + (ADS.privacyRequired ? '<button class="btn plain small" data-act="privacy-choices">Privacy choices</button>' : '') + (IAP.mode === 'store' ? '<button class="btn plain small" data-act="restore">Restore purchases</button>' : '') + '<button class="btn plain small" data-act="legal" data-page="privacy">Privacy</button><button class="btn plain small" data-act="legal" data-page="terms">Terms</button><button class="btn plain small" data-act="legal" data-page="support">Support</button><button class="btn plain small" data-act="legal" data-page="data-deletion">Delete my data</button></div>';
-      html += '<div class="sec">About</div><p class="mut" style="margin:0">Pocket Burrow ' + CFG.version + ' · a Jonidge game<br>Contact: <b>' + CFG.supportEmail + '</b><br>Art and music made for this game. Fonts: Fredoka and Lilita One (SIL OFL).<br>Your game is saved on this device only.</p>';
+      html += '<div class="sec">About</div><p class="mut" style="margin:0">Pocket Burrow ' + CFG.version + ' · a Jonidge game<br>Contact: <b>' + CFG.supportEmail + '</b><br>Art and music made for this game. Fonts: Fredoka and Lilita One (SIL OFL).<br>' + (cloud ? 'Your game is saved on this device and backed up to your own ' + cloudName() + ' account. We can\'t see it.' : 'Your game is saved on this device only.') + '</p>';
       html += '<p class="mut" style="font-size:12px">' + (ADS.simulated ? 'Web test build: ads and purchases are simulated.' : ADS.mode === 'live' && ADS.testing() ? 'Test ads (Google test units).' : '') + '</p>';
       return html;
     } };
   }
 
   // ---------- actions ----------
+  var restoring = false;
   var actions = {
     'privacy-choices': function () { snd('tap'); ADS.showPrivacyOptions().then(function () { if (sheet) renderSheet(); }); },
-    'restore': function () { snd('tap'); IAP.restore().then(function (info) { if (IAP.ownsSupporter(info) && !st.supporter) grantPurchase(D.PRODUCTS.filter(function (q) { return q.kind === 'supporter'; })[0], 'restore-supporter'); else toast(info ? 'Everything is restored.' : 'Nothing to restore.'); }); },
+    'restore': function (el) {
+      snd('tap'); if (restoring) return; restoring = true; if (el) el.disabled = true;
+      var done = function () { restoring = false; if (el) el.disabled = false; };
+      IAP.restore().then(function (info) {
+        done();
+        if (!info) toast('Couldn\'t reach the store just now. Please try again in a moment.');
+        else if (IAP.ownsSupporter(info)) { if (!restoreSupporter()) toast('Your Cozy Supporter pack is already restored.'); }
+        else toast('No purchases to restore. Glowberries you bought can\'t be restored by the store' + (cloud ? ', but cloud save keeps them.' : '.'));
+      }, done);
+    },
     'legal': function (el) { snd('tap'); openSheet(legalSheet(el.dataset.page)); },
     'open-door': function () { snd('tap'); setTab('door'); openSheet(doorSheet()); },
     close: function () { snd('tap'); closeSheet(); },
@@ -590,7 +600,7 @@
     'import-go': function () { try { var s = S.deserialize(decodeURIComponent(escape(atob($('code-in').value.trim()))), now()); if (!s) throw 0; st = s; save(); location.reload(); } catch (e) { toast('That code did not work.'); } },
     reset: function () { showWipeDlg(); },
     'reset-go': function () { hideWipeDlg(); startWipe(); },
-    'reset-cancel': function () { hideWipeDlg(); }
+    'reset-cancel': function (el) { if (wipeGuard(el)) return; hideWipeDlg(); }
   };
   function afterMoves(moved) { (moved || []).forEach(function (m) { var cr = D.CRITTER_BY_ID[m.id]; toast('🏠 <b>' + esc(cr.name) + '</b> moved into the ' + D.ROOM_BY_ID[cr.room].name + '!'); fx('heart', cellX(m.x) + 45, cellY(m.y) + 40, { n: 4 }); fx('burst', cellX(m.x) + 45, cellY(m.y) + 50, { n: 12 }); }); }
   function checkLevel() { var L = S.level(st); if (L > (checkLevel.last || 1)) { checkLevel.last = L; levelUp(L); } }
@@ -650,16 +660,18 @@
     var o = doc.createElement('div'); o.className = 'adscreen'; o.innerHTML = '<div style="font-size:44px">🌻</div><h2 style="margin:0">One quick question</h2><p style="max-width:290px">Sunny breaks are short ads that keep Pocket Burrow free. Next, your iPhone asks whether ads may use your activity from other apps. Either answer is fine: you get the same rewards. The <a href="' + legalPageUrl('privacy') + '" target="_blank" rel="noopener">privacy policy</a> explains what is collected.</p><button class="btn gold" id="attok">Continue</button>';
     $('app').appendChild(o); $('attok').onclick = function () { o.remove(); ADS.requestTracking().then(function () { then(); }); };
   }
+  var buying = false;
   function buy(sku) {
     var p = D.PRODUCTS.filter(function (q) { return q.sku === sku; })[0]; if (!p) return;
     if (p.oneTime && st.supporter) return;
     function go() {
+      buying = true;
       IAP.purchase(p, function (resolve) { var o = doc.createElement('div'); o.className = 'adscreen'; o.innerHTML = '<h2 style="margin:0">Test purchase</h2><p style="max-width:280px">No real payment is made. Simulate buying <b>' + esc(p.name) + '</b>?</p><div class="row"><button class="btn gold" id="pok">Simulate</button><button class="btn plain" id="pno">Cancel</button></div>'; $('app').appendChild(o); $('pok').onclick = function () { o.remove(); resolve(true); }; $('pno').onclick = function () { o.remove(); resolve(false); }; }).then(function (r) {
         if (r.ok) return grantPurchase(p, r.transactionId);
-        if (r.alreadyOwned && p.oneTime) return grantPurchase(p, 'owned-' + p.sku);
+        if (r.alreadyOwned && p.oneTime) return restoreSupporter();
         if (r.pending) toast('Your purchase is waiting for approval. It arrives as soon as the store confirms it.');
         else if (!r.cancelled && !r.mock) toast('The purchase did not go through. Nothing was charged.');
-      });
+      }).then(function () { buying = false; }, function () { buying = false; });
     }
     if (IAP.mode === 'store' && IAP.needsWaiver()) {
       var o = doc.createElement('div'); o.className = 'adscreen'; o.innerHTML = '<h2 style="margin:0">Before you buy</h2><p style="max-width:290px"><b>' + esc(p.name) + '</b> arrives in your burrow straight away. By continuing you agree to immediate delivery and understand that your 14-day right of withdrawal ends once it has been delivered.</p><div class="row"><button class="btn gold" id="wok">Continue</button><button class="btn plain" id="wno">Cancel</button></div>';
@@ -672,7 +684,13 @@
     if (tx) { st.iap.tx.push(tx); if (st.iap.tx.length > 200) st.iap.tx = st.iap.tx.slice(-200); }
     if (p.kind === 'supporter') { if (S.grantSupporter(st).ok) toast('💛 Thank you! Golden Acorn Sign and 60 Glowberries.'); }
     else { st.berries += p.berries; toast('+' + p.berries + ' ' + ic('berry')); }
-    snd('gift'); dirtyUp(); save(); if (sheet) renderSheet();
+    snd('gift'); dirtyUp(); save(); if (cloud) cloud.flush(); if (sheet) renderSheet();
+  }
+  /** The one-time Supporter pack coming back from the store (new phone, reinstall, "already owned"): the sign and the badge only.
+   *  Its 60 bonus Glowberries are a consumable; no store can restore those (cloud save covers them), so they are never granted twice. */
+  function restoreSupporter() {
+    if (!S.restoreSupporter(st).ok) return false;
+    toast('💛 Cozy Supporter restored. Thank you!'); snd('gift'); dirtyUp(); save(); if (cloud) cloud.flush(); if (sheet) renderSheet(); return true;
   }
   function legalPageUrl(page) {
     return String((CFG && CFG.legalUrl) || 'https://jonidge.com/pocket-burrow/').replace(/\/?$/, '/') + page;
@@ -756,6 +774,7 @@
   }
   doc.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act],[data-tab]'); if (!t) return;
+    if (t.closest('#wipe-dlg') && e.detail !== 0 && root.performance.now() - wipeHandledAt < 800) return;   // pointerup already handled this tap
     if (t.dataset.tab) { snd('tap'); var n = t.dataset.tab; setTab(n); if (n === 'burrow') closeSheet(); else if (n === 'door') openSheet(doorSheet()); else if (n === 'album') openSheet(albumSheet()); else if (n === 'nook') openSheet(nookSheet()); else openSheet(settingsSheet()); return; }
     var act = t.dataset.act; if (actions[act]) { AU.unlock(); actions[act](t); }
   });
@@ -867,26 +886,71 @@
     // Native: localStorage is only a mirror; Preferences is authoritative and whenReady will restore it. Do not clear it here.
     if (hadStore && P.Store.read() == null && !P.Store.native) return;
     st.lastSeen = Math.max(st.lastSeen, now()); P.Store.write(S.serialize(st)); hadStore = true; dirty = false; lastSave = clock;
+    if (cloud) cloud.changed();
     if (st.settings.notifications && P.Notify.supported) P.Notify.schedule(REM.plan(st, now()));
   }
   function onVis() {
-    if (doc.hidden) { save(); AU.pause(); }
-    else { AU.resume(); if (REF) { refDayOpen(); REF.flush(); } if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
+    if (doc.hidden) { onHide(); AU.pause(); }
+    else { AU.resume(); if (cloud) cloud.sync(); if (REF) { refDayOpen(); REF.flush(); } if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
   }
+  function onHide() { save(); if (cloud) cloud.flush(); }
   doc.addEventListener('visibilitychange', onVis);
-  root.addEventListener('pagehide', save);
-  function showWipeDlg() { var d = $('wipe-dlg'); if (d) d.classList.remove('hidden'); }
+  root.addEventListener('pagehide', onHide);
+  // ---------- cloud save (PB_CONFIG.CLOUD_SAVE_ENABLED; native only; see www/js/cloudsave.js and docs/CLOUD-SAVE.md) ----------
+  var cloud = null, cloudMeta = null, cloudBackup = null;
+  function cloudName() { return P.os === 'ios' ? 'iCloud' : 'Google Play Games'; }
+  function cloudOn() { var N = root.PocketNative; return !!(CLOUD && CFG.CLOUD_SAVE_ENABLED === true && P.native && N && N.CloudSave); }
+  /** A merged or restored save from the cloud replaces the running burrow. The previous local save was already backed up by cloudsave.js. */
+  function cloudApply(ns, info) {
+    st = ns; hadStore = true; S.tick(st, now()); checkLevel.last = S.level(st);
+    dirtyUp(); save(); refreshHud(); if (sheet) renderSheet();
+    toast(info && info.restored ? 'Progress restored' : 'Progress synced from your ' + cloudName() + ' backup');
+  }
+  function initCloud(wantWipe, done) {
+    var N = root.PocketNative, cc = CFG.cloudSave || {};
+    if (!cloudOn()) return done(null);
+    cloudMeta = P.makeStore(cc.metaKey || 'pocketburrow:cloud:v1'); cloudBackup = P.makeStore((CFG.storageKey || 'pocketburrow:v1') + ':pre-cloud');
+    cloudMeta.whenReady(function () {
+      cloud = CLOUD.create({ enabled: true, plugin: N.CloudSave, metaStore: cloudMeta, S: S, now: now, getState: function () { return st; }, applyState: cloudApply,
+        backupLocal: function (raw) { cloudBackup.write(raw); }, debounceMs: cc.debounceMs, timeoutMs: cc.timeoutMs });
+      if (wantWipe) { if (params.get('reset') && !params.get('fresh')) cloud.localReset(); return done(null); }   // Start over: do not fetch, the burrow is new on purpose
+      if (P.Store.read()) return done(null);
+      // fresh install: look for a cloud save before the first screen (short wait; offline or no iCloud / Play Games: carry on with a new burrow)
+      var t = setTimeout(function () { t = null; done(null); }, cc.fetchFreshMs || 3000);
+      cloud.restoreFresh().then(function (r) { if (t) { clearTimeout(t); t = null; done(r.state); } });
+    });
+  }
+  function showWipeDlg() { var d = $('wipe-dlg'); if (!d) return; var m = $('wipe-msg'); if (m) m.textContent = cloud ? 'This erases your burrow on this device and its ' + cloudName() + ' backup.' : 'This erases your burrow on this device.'; wipeOpenedAt = root.performance.now(); d.classList.remove('hidden'); }
   function hideWipeDlg() { var d = $('wipe-dlg'); if (d) d.classList.add('hidden'); }
+  // Modal hardening: the buttons fire on pointerup (a slightly dragged or laggy tap still counts), and scrim taps are ignored for
+  // 300 ms after the dialog opens so the tap that opened it (or a lagging second tap) cannot cancel it.
+  var wipeOpenedAt = 0, wipeHandledAt = -1e9, SCRIM_GUARD_MS = 300;
+  function wipeGuard(el) { return el && el.classList && el.classList.contains('dlg-scrim') && root.performance.now() - wipeOpenedAt < SCRIM_GUARD_MS; }
+  (function () {
+    var d = $('wipe-dlg'); if (!d) return;
+    d.addEventListener('pointerup', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var t = e.target.closest('[data-act]'); if (!t || !actions[t.dataset.act]) return;
+      wipeHandledAt = root.performance.now(); AU.unlock(); actions[t.dataset.act](t);
+    });
+  })();
   /** Erase the burrow (invite store is a different key and is left alone). Block save(), drop lifecycle listeners, then force a unique reload. */
   function startWipe() {
     if (wiping) return;
     wiping = true; hideWipeDlg();
     doc.removeEventListener('visibilitychange', onVis);
-    root.removeEventListener('pagehide', save);
+    root.removeEventListener('pagehide', onHide);
     var cleared = Promise.resolve(P.Store.clear());
+    // Cloud save: stop syncing at once, overwrite the cloud copy with a "wiped" marker (so a new phone or a reinstall does not bring the old burrow back),
+    // and drop the local safety copy. The cloud meta key stays (it remembers the wipe). The invite store is a different key and is left alone.
+    var cloudDone = Promise.resolve();
+    if (cloud) {
+      var cw = cloud.wipe(), capped = new Promise(function (r) { setTimeout(r, 3500); });
+      cloudDone = Promise.all([Promise.race([cw, capped]).then(function () { return cloudMeta.idle(); }), cloudBackup.clear()]);
+    }
     function go() { location.replace(location.pathname + '?fresh=' + Date.now()); }
     // localStorage is already empty; go now on web so a late pagehide cannot sneak in. On native, wait for Preferences.remove so boot cannot resurrect it.
-    if (P.Store.native) cleared.then(go); else go();
+    if (P.Store.native) Promise.all([cleared, cloudDone]).then(go, go); else go();
   }
 
   function maybeWelcome(before) {
@@ -907,10 +971,15 @@
   function boot() {
     buildTabs();
     var wantWipe = !!(params.get('reset') || params.get('fresh'));
-    P.Store.whenReady(function () {
+    P.Store.whenReady(function () { initCloud(wantWipe, function (restoredState) { start(wantWipe, restoredState); }); }, { wipe: wantWipe });
+  }
+  function start(wantWipe, restoredState) {
+    {
       var raw = wantWipe ? null : P.Store.read();
       // Missing storage key: always a new burrow. Never keep an in-memory leftover.
-      st = raw ? S.deserialize(raw, now()) : null; var fresh = !st;
+      st = raw ? S.deserialize(raw, now()) : null;
+      var restored = false; if (!st && restoredState) { st = restoredState; restored = true; }   // fresh install with a cloud save: restore it silently
+      var fresh = !st;
       if (!st) st = S.newState(now());
       hadStore = !fresh && !wantWipe;
       applyCalm(); watchMotionPref();
@@ -923,7 +992,7 @@
       var d = new Date(now()); hourNow = forceHour != null ? forceHour : d.getHours() + d.getMinutes() / 60; seasonNow = forceSeason || D.seasonOf(d, st.settings.southern);
       view.cam = 0; refreshHud();
       ADS.start();
-      IAP.onChange = function (info) { if (IAP.ownsSupporter(info) && !st.supporter) grantPurchase(D.PRODUCTS.filter(function (q) { return q.kind === 'supporter'; })[0], 'entitlement-supporter'); };
+      IAP.onChange = function (info) { if (!buying && IAP.ownsSupporter(info) && !st.supporter) restoreSupporter(); };   // non-consumables always come back from the store
       IAP.init(D.PRODUCTS).then(function () { if (sheet && sheet.kind === 'nook') renderSheet(); });
       $('intro-test').innerHTML = ADS.simulated ? '<span class="test-badge">web test build</span>' : '';
       var needIntro = (fresh || (!st.settings.introSeen && st.tut === 0)) && !params.get('skipintro');
@@ -933,9 +1002,11 @@
       if (!fresh) setTimeout(function () { greetAll(); if (!sheet && !introOpen()) { maybeWelcome(before); if (!sheet && st.tut >= 5 && S.dailyAvailable(st, now())) { setTab('door'); openSheet(doorSheet()); } } }, 500);
       (doc.fonts && doc.fonts.load ? Promise.all([doc.fonts.load('600 12px Fredoka'), doc.fonts.load('400 20px "Lilita One"')]) : Promise.resolve()).catch(function () {}).then(function () { root.requestAnimationFrame(frame); });
       setInterval(function () { if (dirty) save(); }, 10000);
-      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, wiping: function () { return wiping; }, startWipe: startWipe, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, wiping: function () { return wiping; }, startWipe: startWipe, cloud: function () { return cloud; }, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
       initInvites();
-    }, { wipe: wantWipe });
+      if (restored) { dirtyUp(); save(); setTimeout(function () { toast('Progress restored'); }, 900); }
+      if (cloud) setTimeout(function () { cloud.sync(); }, 1500);
+    }
   }
   function introArt() {
     var cv = $('intro-art'), c = cv.getContext('2d');

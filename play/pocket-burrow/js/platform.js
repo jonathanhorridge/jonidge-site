@@ -34,7 +34,9 @@
         lsSet(value);
         if (NATIVE) chain = chain.then(function () { return N.Preferences.set({ key: KEY, value: value }); }).catch(function () {});
       },
-      clear: function () { lsDel(); return prefRemove(); }
+      clear: function () { lsDel(); return prefRemove(); },
+      /** resolves when every queued native write has finished (used before a reload so nothing is lost) */
+      idle: function () { return chain; }
     };
   }
   var Store = makeStore(KEY);

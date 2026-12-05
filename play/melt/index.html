@@ -214,6 +214,19 @@ body[data-screen=map] .toast{top:calc(124px + env(safe-area-inset-top))}
 .ad-card h2{margin:8px 0 10px}
 #adMock{z-index:40;background:rgba(6,14,28,.72)}
 #adMock .kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+
+/* 0.6.1: dark scrollbars on Goals/Shop; win panel sits lower so it doesn't cover Puck; compact map banner */
+.ach,.items,.panel,.sheet-in{
+  scrollbar-width:thin;
+  scrollbar-color:rgba(140,180,220,.45) rgba(14,27,48,.55);
+}
+.ach::-webkit-scrollbar,.items::-webkit-scrollbar,.panel::-webkit-scrollbar{width:6px;height:6px}
+.ach::-webkit-scrollbar-track,.items::-webkit-scrollbar-track,.panel::-webkit-scrollbar-track{background:rgba(14,27,48,.55);border-radius:6px}
+.ach::-webkit-scrollbar-thumb,.items::-webkit-scrollbar-thumb,.panel::-webkit-scrollbar-thumb{background:rgba(140,180,220,.45);border-radius:6px}
+.modal.win-modal{align-items:flex-end;padding-bottom:calc(16% + env(safe-area-inset-bottom,0px));padding-top:24px}
+#btnHint .cost{font-size:12px;opacity:.95;font-weight:800;margin-left:2px;letter-spacing:.02em}
+body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-events:none;transition:opacity .25s}
+.region-name,.map-goal{transition:opacity .25s}
 </style>
 </head>
 <body>
@@ -346,7 +359,7 @@ body[data-screen=map] .toast{top:calc(124px + env(safe-area-inset-top))}
  * (cordova-plugin-purchase) and to AdMob (Capacitor plugin, Google test ids until real ids are filled in ads-config.js).
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.6.0',
+  version: '0.6.1',
   name: 'Meltpup',
   monetisation: false,          // IAP (early region unlocks). Web must stay false.
   ads: false,                   // Rewarded + interstitial ads. Web must stay false.
@@ -535,7 +548,7 @@ var MELT_ADS = {
     this.gust = lv.meta.gust ? cycle(lv.meta.gust, 3, 1.5) : null;
     this.calveCycle = lv.meta.calve ? cycle(lv.meta.calve, 6, 0.3) : null;
     this.tideCycle = lv.meta.tide ? cycle(lv.meta.tide, 8, 2) : null;
-    this.sea = new Uint8Array(N); this.tideLo = 0; this.tideHi = 0;
+    this.sea = new Uint8Array(N); this.skyLock = new Uint8Array(N); this.tideLo = 0; this.tideHi = 0;
     this.goals = (lv.meta.goal || 'den').split('+');
     this.basinTarget = parseInt(lv.meta.basin || '0', 10);
     this.basinOk = 0; this.state = 'play'; this.failReason = '';
@@ -588,6 +601,7 @@ var MELT_ADS = {
     for (var si = 0; si < N; si++) if (this.sea[si]) { var sy = (si / W) | 0; if (sy > sLo) sLo = sy; if (sy < sHi) sHi = sy; }
     this.tideLo = sLo < 0 ? 0 : sLo; this.tideHi = sLo < 0 ? 0 : sHi;
     if (this.tideCycle) this._stepTide(true);
+    this._markSkyLock();
   }
   var P = Sim.prototype;
   P.idx = function (x, y) { return y * this.W + x; };
@@ -632,7 +646,7 @@ var MELT_ADS = {
           if (tt === ICE || tt === NEWICE || tt === THICK || tt === SNOW || tt === CALVE || tt === BERG) {
             heat[i] += amt; stamp[i] = st;
             var th = tt === THICK || tt === CALVE ? CFG.meltThick : tt === SNOW ? CFG.meltSnow : CFG.melt;
-            if (heat[i] >= th) { t[i] = WATER; heat[i] = CFG.waterHeatMax; chill[i] = 0; calm[i] = 0; ev.melt.push(i); }
+            if (heat[i] >= th) { t[i] = WATER; heat[i] = CFG.waterHeatMax; chill[i] = 0; calm[i] = 0; ev.melt.push(i); if (this.skyLock) this.skyLock[i] = 0; }
           } else if (tt === WATER || tt === TIDE) {
             heat[i] = CFG.waterHeatMax; chill[i] = 0; stamp[i] = st; ev.sizzle++;
           }
@@ -652,7 +666,7 @@ var MELT_ADS = {
           var gidx = gy * W + gx, gt = t[gidx];
           if (gt === ICE || gt === NEWICE || gt === THICK) {
             heat[gidx] += CFG.geyserHeat; stamp[gidx] = st;
-            if (heat[gidx] >= (gt === THICK ? CFG.meltThick : CFG.melt)) { t[gidx] = WATER; heat[gidx] = CFG.waterHeatMax; chill[gidx] = 0; calm[gidx] = 0; ev.melt.push(gidx); }
+            if (heat[gidx] >= (gt === THICK ? CFG.meltThick : CFG.melt)) { t[gidx] = WATER; heat[gidx] = CFG.waterHeatMax; chill[gidx] = 0; calm[gidx] = 0; ev.melt.push(gidx); if (this.skyLock) this.skyLock[gidx] = 0; }
           } else if (gt === WATER) { heat[gidx] = CFG.waterHeatMax; chill[gidx] = 0; stamp[gidx] = st; }
         }
       } else if (ph === 'rumble' && this.geyserPhase(gi, this.tick - 1) === 'idle') ev.geyser = ev.geyser || 'rumble';
@@ -732,6 +746,7 @@ var MELT_ADS = {
     this._stepWood();
     this._stepSnow(ev);
     this._stepBerg();
+    this._stepIceFall(ev);
     this._stampPengs(false);
     // 4. chill & freeze
     for (var y3 = H - 1; y3 >= 0; y3--) for (var x3 = 0; x3 < W; x3++) {
@@ -864,7 +879,7 @@ var MELT_ADS = {
     }
     if (ok) { q.x = nx; q.y = ny; } else if (!lured) q.dir = -q.dir;
   };
-  P._remove = function (i) { this.type[i] = EMPTY; this.heat[i] = 0; this.chill[i] = 0; this.calm[i] = 0; };
+  P._remove = function (i) { this.type[i] = EMPTY; this.heat[i] = 0; this.chill[i] = 0; this.calm[i] = 0; if (this.skyLock) this.skyLock[i] = 0; };
 
   P._footFree = function (x, y) {
     for (var dy = 0; dy < 3; dy++) for (var dx = 0; dx < 3; dx++) { if (this.isSolid(x + dx, y + dy)) return false; }
@@ -1136,6 +1151,92 @@ var MELT_ADS = {
   };
   /* Himalayas: packed snow falls into empty space and slides down slopes. Landing on water/tide freezes into a floe.
    * A slab that would occupy Puck buries him. */
+
+  /* Ice is static while it is frozen to rock, a wall, a belt, a log, or a frost plate, or while it was
+   * authored floating in mid-air (sky-locked — those blocks are drawn with a frost shimmer so they look
+   * intentional). When a melt cuts a chunk free of every anchor and it was not sky-locked, the whole
+   * connected body falls as one piece. */
+  P._isIceBody = function (tt) { return tt === ICE || tt === NEWICE || tt === THICK; };
+  P._isIceAnchor = function (tt) {
+    return tt === ROCK || tt === DRAIN || tt === VENT || tt === BELTL || tt === BELTR || tt === FROST || tt === SNOW || tt === CALVE || tt === BERG;
+  };
+  P._iceSupportedCell = function (x, y, i) {
+    if (this.skyLock && this.skyLock[i]) return true;
+    var t = this.type, W = this.W, H = this.H, below = y + 1 < H ? t[i + W] : -1;
+    if (below === WATER || below === TIDE) return true; // floe
+    if (x > 0 && this._isIceAnchor(t[i - 1])) return true;
+    if (x + 1 < W && this._isIceAnchor(t[i + 1])) return true;
+    if (y > 0 && this._isIceAnchor(t[i - W])) return true;
+    if (below !== -1 && this._isIceAnchor(below)) return true;
+    return false;
+  };
+  P._markSkyLock = function () {
+    var t = this.type, W = this.W, H = this.H, N = W * H;
+    var lock = this.skyLock || (this.skyLock = new Uint8Array(N));
+    lock.fill(0);
+    var seen = this._iceSeen || (this._iceSeen = new Uint8Array(N)), stack = this._iceStack || (this._iceStack = new Int32Array(N));
+    seen.fill(0);
+    for (var i0 = 0; i0 < N; i0++) {
+      if (!this._isIceBody(t[i0]) || seen[i0]) continue;
+      var n = 0, supported = false;
+      seen[i0] = 1; stack[n++] = i0;
+      for (var p = 0; p < n; p++) {
+        var i = stack[p], x = i % W, y = (i / W) | 0;
+        if (this._iceSupportedCell(x, y, i)) supported = true;
+        if (x > 0 && this._isIceBody(t[i - 1]) && !seen[i - 1]) { seen[i - 1] = 1; stack[n++] = i - 1; }
+        if (x + 1 < W && this._isIceBody(t[i + 1]) && !seen[i + 1]) { seen[i + 1] = 1; stack[n++] = i + 1; }
+        if (y > 0 && this._isIceBody(t[i - W]) && !seen[i - W]) { seen[i - W] = 1; stack[n++] = i - W; }
+        if (y + 1 < H && this._isIceBody(t[i + W]) && !seen[i + W]) { seen[i + W] = 1; stack[n++] = i + W; }
+      }
+      if (!supported) for (var q = 0; q < n; q++) lock[stack[q]] = 1;
+    }
+  };
+  P._stepIceFall = function (ev) {
+    var t = this.type, W = this.W, H = this.H, N = W * H, heat = this.heat, chill = this.chill, calm = this.calm, stamp = this.stamp;
+    var seen = this._iceSeen || (this._iceSeen = new Uint8Array(N)), stack = this._iceStack || (this._iceStack = new Int32Array(N));
+    seen.fill(0);
+    var fell = 0;
+    for (var i0 = 0; i0 < N; i0++) {
+      if (!this._isIceBody(t[i0]) || seen[i0]) continue;
+      var n = 0, supported = false;
+      seen[i0] = 1; stack[n++] = i0;
+      for (var p = 0; p < n; p++) {
+        var i = stack[p], x = i % W, y = (i / W) | 0;
+        if (this._iceSupportedCell(x, y, i)) supported = true;
+        if (x > 0 && this._isIceBody(t[i - 1]) && !seen[i - 1]) { seen[i - 1] = 1; stack[n++] = i - 1; }
+        if (x + 1 < W && this._isIceBody(t[i + 1]) && !seen[i + 1]) { seen[i + 1] = 1; stack[n++] = i + 1; }
+        if (y > 0 && this._isIceBody(t[i - W]) && !seen[i - W]) { seen[i - W] = 1; stack[n++] = i - W; }
+        if (y + 1 < H && this._isIceBody(t[i + W]) && !seen[i + W]) { seen[i + W] = 1; stack[n++] = i + W; }
+      }
+      if (supported) continue;
+      var inC = this._iceIn || (this._iceIn = new Uint8Array(N));
+      if (inC.length !== N) { this._iceIn = inC = new Uint8Array(N); }
+      inC.fill(0);
+      var off = false, blocked = false, c, x, y, dest;
+      for (c = 0; c < n; c++) inC[stack[c]] = 1;
+      for (c = 0; c < n; c++) {
+        y = (stack[c] / W) | 0; x = stack[c] % W;
+        if (y + 1 >= H) { off = true; break; }
+        dest = stack[c] + W;
+        if (t[dest] !== EMPTY && !inC[dest]) { blocked = true; break; }
+        if (this._occupied(x, y + 1)) { blocked = true; break; }
+      }
+      if (off) { for (c = 0; c < n; c++) this._remove(stack[c]); fell += n; continue; }
+      if (blocked) continue;
+      // move bottom-up so a column falls together
+      var cells = [];
+      for (c = 0; c < n; c++) cells.push(stack[c]);
+      cells.sort(function (a, b) { return b - a; });
+      for (c = 0; c < cells.length; c++) {
+        var src = cells[c]; dest = src + W;
+        if (src === dest || t[src] === EMPTY) continue;
+        t[dest] = t[src]; heat[dest] = heat[src]; chill[dest] = chill[src]; calm[dest] = calm[src]; stamp[dest] = stamp[src];
+        t[src] = EMPTY; heat[src] = 0; chill[src] = 0; calm[src] = 0; stamp[src] = 0;
+      }
+      fell += n;
+    }
+    if (fell && ev) ev.iceFall = (ev.iceFall || 0) + fell;
+  };
   P._stepSnow = function (ev) {
     var t = this.type, W = this.W, H = this.H, moved = 0;
     for (var y = H - 1; y >= 0; y--) for (var x = 0; x < W; x++) {
@@ -1186,6 +1287,7 @@ var MELT_ADS = {
   P.snapshot = function () {
     return {
       type: this.type.slice(), heat: this.heat.slice(), chill: this.chill.slice(), calm: this.calm.slice(), stamp: this.stamp.slice(),
+      skyLock: this.skyLock ? this.skyLock.slice() : null,
       tick: this.tick, lampTicks: this.lampTicks, drained: this.drained, basinOk: this.basinOk, state: this.state, failReason: this.failReason,
       puck: this.puck ? JSON.parse(JSON.stringify(this.puck)) : null,
       flake: this.flake ? JSON.parse(JSON.stringify(this.flake)) : null,
@@ -1194,6 +1296,7 @@ var MELT_ADS = {
   };
   P.restore = function (s) {
     this.type.set(s.type); this.heat.set(s.heat); this.chill.set(s.chill); this.calm.set(s.calm); this.stamp.set(s.stamp);
+    if (s.skyLock && this.skyLock) this.skyLock.set(s.skyLock);
     this.tick = s.tick; this.lampTicks = s.lampTicks; this.drained = s.drained; this.basinOk = s.basinOk; this.state = s.state; this.failReason = s.failReason;
     this.puck = s.puck ? JSON.parse(JSON.stringify(s.puck)) : null;
     this.flake = s.flake ? JSON.parse(JSON.stringify(s.flake)) : null;
@@ -1242,7 +1345,7 @@ var LEVELS = [
 region: alps
 solve: 1.0-2.0 @ 8.3,15.5
 goal: den
-par: 1.6
+par: 2.0
 hint: Meet Glim! Hold your thumb on the glowing spot: the lantern sits under your finger and melts the ice.
 tap: 8.5, 15.5
 ---
@@ -1269,7 +1372,7 @@ tap: 8.5, 15.5
 `name: Icicles
 region: alps
 goal: den
-par: 2.5
+par: 3.2
 solve: 0.5-1.5 @ 5,15 | 1.6-2.6 @ 10,15
 hint: Two icicles hang in the way. Thaw them one at a time.
 ---
@@ -1286,7 +1389,7 @@ hint: Two icicles hang in the way. Thaw them one at a time.
 ...............
 ...............
 ...............
-...............
+.....###..###..
 .....I....I....
 .....I....I....
 .P...I....I..D.
@@ -1326,7 +1429,7 @@ tap: 2.0, 11.0
 region: alps
 solve: 0.5-1.6 @ 5.5,11.5 | 1.6-1.8 @ 7,11.5
 goal: den
-par: 2.0
+par: 3.0
 hint: Water that settles in the blue cold zone freezes into new ice.
 ---
 ...............
@@ -1352,9 +1455,9 @@ hint: Water that settles in the blue cold zone freezes into new ice.
 `name: Plop
 region: alps
 goal: den
-par: 1.5
+par: 2.2
 solve: 0.5-1.5 @ 6.5,12.5
-hint: The ice sits right above the cold pit. Melt it and plop!
+hint: The ice hangs from the rock above the cold pit. Melt it and plop!
 ---
 ...............
 ...............
@@ -1366,7 +1469,7 @@ hint: The ice sits right above the cold pit. Melt it and plop!
 ...............
 ...............
 ...............
-...............
+......##.......
 ......II.......
 ......II.......
 ...............
@@ -1379,7 +1482,7 @@ hint: The ice sits right above the cold pit. Melt it and plop!
 `name: Spillway
 region: alps
 goal: den
-par: 1.7
+par: 2.4
 solve: 0.5-1.7 @ 12,9.5
 hint: The ledge spills its meltwater into the cold pit below.
 ---
@@ -1407,7 +1510,7 @@ hint: The ledge spills its meltwater into the cold pit below.
 region: alps
 goal: basin
 basin: 72
-par: 2.5
+par: 3.3
 solve: 0.4-1.4 @ 1.5,11 | 1.5-2.5 @ 6.5,11
 hint: Fill Puck's pond to the gold line. Keep the lamp off the snowflake between the blocks.
 ---
@@ -1435,7 +1538,7 @@ hint: Fill Puck's pond to the gold line. Keep the lamp off the snowflake between
 region: alps
 solve: 0.3-0.9 @ 4.2,12.3
 goal: den
-par: 1.0
+par: 1.8
 hint: Puck is stuck behind an ice plug. Free him, but don't let drips from above freeze him in!
 ---
 ...............
@@ -1462,7 +1565,7 @@ hint: Puck is stuck behind an ice plug. Free him, but don't let drips from above
 region: alps
 solve: 0.3-1.2 @ 8.5,12.5
 goal: den
-par: 1.6
+par: 2.2
 hint: Puck can hop up one block. Fill the tub before he walks in!
 ---
 ...............
@@ -1488,7 +1591,7 @@ hint: Puck can hop up one block. Fill the tub before he walks in!
 `name: Mind the Flake
 region: alps
 goal: den
-par: 1.4
+par: 2.1
 solve: 3.0-3.9 @ 6,7 -> 6.5,7.5
 hint: The snowflake hangs just under the ice. Melt from the top down.
 ---
@@ -1894,8 +1997,8 @@ hint: The last climb: release the pond, then work through the thick gate without
 `name: Step Up
 region: alps
 goal: den
-par: 3.6
-solve: 0.2-2.2 @ 10.5,11.5 | 2.3-3.5 @ 4.5,11.5
+par: 4.2
+solve: 0.2-2.2 @ 10.5,11.5 | 2.3-3.2 @ 4.5,11.5 | 3.2-3.9 @ 7,16
 hint: Dark ice is slow to melt. Build the step before Puck reaches the tub!
 ---
 ...............
@@ -2159,7 +2262,7 @@ hint: The steam only reaches the bottom of the tower. Melt the top to finish the
 ...............
 ...............
 ...............
-...............
+.....###.......
 .....I.........
 .....I.........
 .....I.........
@@ -2457,8 +2560,8 @@ hint: Fill the lagoon. The dark ice sits on a geyser, so leave it to the steam.
 region: iceland
 goal: den
 geyser: 5, 1, 0
-par: 2.4
-solve: 0.0-0.4 @ 4.5,16.5 | 0.4-1.9 @ 4.5,9.5
+par: 3.0
+solve: 0.0-0.8 @ 4.5,16.5 | 0.8-2.3 @ 4.5,9.5
 hint: The waterfall is held by dark ice. Free Puck first, and the steam will open the falls.
 ---
 ...............
@@ -6598,8 +6701,8 @@ hint: A long hanging face. Melt the gate; a single peel drops a lot of ice.
 region: patagonia
 goal: den
 calve: 6, 0.3, 1.5
-par: 3.0
-solve: 1.6-3.0 @ 13.5,15.5 | 3.0-3.4 @ 10,16 | 5.3-6.0 @ 3,15.5 -> 5.5,16
+par: 3.6
+solve: 1.6-3.0 @ 13.5,15.5 | 3.0-3.4 @ 10,16 | 5.3-6.4 @ 3,15.5 -> 5.5,16
 hint: Glaciers on both sides. Melt the gate and let both faces calve into the same lake.
 ---
 ...............
@@ -8683,6 +8786,19 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (open(dn)) { g.fillStyle = 'rgba(40,90,140,0.3)'; g.fillRect(px, py + cs * 0.8, cs + 0.5, cs * 0.2); }
       if (tt === T.ICE && hv > 0.82) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(px + cs * 0.3, py + cs * 0.3, cs * 0.25, cs * 0.25); }
       if (tt === T.THICK && hv > 0.7) { g.fillStyle = 'rgba(20,50,100,0.35)'; g.fillRect(px + cs * 0.2, py + cs * 0.5, cs * 0.6, cs * 0.14); }
+      // frost bolts where ice is frozen to rock, and a pale shimmer on sky-locked mid-air ice
+      function isRock(v) { return v === T.ROCK; }
+      var bolt = 'rgba(40,80,130,0.85)', boltW = Math.max(1.2, cs * 0.22);
+      if (isRock(lf)) { g.fillStyle = bolt; g.fillRect(px, py + cs * 0.2, boltW, cs * 0.6); g.fillStyle = 'rgba(180,220,255,0.7)'; g.fillRect(px + boltW * 0.3, py + cs * 0.42, cs * 0.18, cs * 0.14); }
+      if (isRock(rt)) { g.fillStyle = bolt; g.fillRect(px + cs - boltW, py + cs * 0.2, boltW, cs * 0.6); g.fillStyle = 'rgba(180,220,255,0.7)'; g.fillRect(px + cs - boltW - cs * 0.08, py + cs * 0.42, cs * 0.18, cs * 0.14); }
+      if (isRock(up)) { g.fillStyle = bolt; g.fillRect(px + cs * 0.2, py, cs * 0.6, boltW); g.fillStyle = 'rgba(180,220,255,0.7)'; g.fillRect(px + cs * 0.42, py + boltW * 0.3, cs * 0.14, cs * 0.18); }
+      if (isRock(dn)) { g.fillStyle = bolt; g.fillRect(px + cs * 0.2, py + cs - boltW, cs * 0.6, boltW); }
+      if (sim.skyLock && sim.skyLock[j]) {
+        var tw = 0.45 + 0.35 * Math.sin(time * 3 + x * 0.7 + y * 0.4);
+        g.strokeStyle = 'rgba(200,230,255,' + tw + ')'; g.lineWidth = Math.max(0.8, cs * 0.12);
+        g.strokeRect(px + 0.6, py + 0.6, cs - 1.2, cs - 1.2);
+        if (hv > 0.55) { g.fillStyle = 'rgba(230,245,255,' + (0.25 + tw * 0.25) + ')'; g.fillRect(px + cs * 0.35, py + cs * 0.2, cs * 0.12, cs * 0.12); }
+      }
       if (h > 0.35) { // cracks
         g.strokeStyle = 'rgba(255,255,255,' + (h * 0.9) + ')'; g.lineWidth = 1;
         g.beginPath(); var a = hv * 6.283; g.moveTo(px + cs / 2, py + cs / 2); g.lineTo(px + cs / 2 + Math.cos(a) * cs * 0.7, py + cs / 2 + Math.sin(a) * cs * 0.7); g.stroke();
@@ -8974,7 +9090,10 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     this.drawPuckBody(g, px + w / 2, py + w, w, { mode: mode === 'watch' ? 'wait' : mode, dir: dir, onIce: onIce });
     this.stats.puckDrawn++; this.lastPuck = { x: this.board.x + px + w / 2, y: this.board.y + py + w / 2, w: w };
     var bub = null;
-    if (mode === 'edge') bub = '?'; else if (mode === 'blocked') bub = '…'; else if (mode === 'home') bub = '♥';
+    if (mode === 'home') bub = '♥';
+    else if (this._puckTalk) {
+      if (mode === 'edge') bub = '?'; else if (mode === 'blocked') bub = '…';
+    }
     if (bub) {
       var bx = px + w * 0.5 + dir * w * 0.5, byy = py - w * 0.35 + Math.sin(t * 3) * 2;
       g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.arc(bx, byy, w * 0.3, 0, 6.283); g.fill();
@@ -9090,6 +9209,14 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
         g.strokeStyle = 'rgba(255,215,150,0.55)'; g.setLineDash([4, 5]); g.lineDashOffset = -t * 20; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, cs * 4, 0, 6.283); g.stroke(); g.setLineDash([]);
         if (lamp.absorbed) { g.strokeStyle = 'rgba(150,200,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, cs * 4.4, 0, 6.283); g.stroke(); }
+        if (lamp.pulse > 0) {
+          g.save(); g.globalCompositeOperation = 'lighter';
+          var pR = cs * (5 + 6 * lamp.pulse);
+          g.strokeStyle = 'rgba(255,236,180,' + (0.95 * lamp.pulse) + ')'; g.lineWidth = 3.2;
+          g.beginPath(); g.arc(x, y, pR, 0, 6.283); g.stroke();
+          g.fillStyle = 'rgba(255,230,160,' + (0.28 * lamp.pulse) + ')'; g.beginPath(); g.arc(x, y, cs * 2.2, 0, 6.283); g.fill();
+          g.restore();
+        }
       }
       g.restore();
     }
@@ -9156,17 +9283,23 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     this.drawGeysers(g, sim, dt);
     this.drawFlake(g, sim);
     this.drawPenguins(g, sim);
-    this.drawPuck(g, sim, view.puck);
+    this._puckTalk = !!(view && view.puckTalk); this.drawPuck(g, sim, view.puck);
     this.drawWind(g, sim, dt);
     g.restore();
     if (this.vigPending) { g.fillStyle = this.vig.g; g.fillRect(0, 0, this.w, this.h); this.vigPending = false; }
     g.save(); g.translate(sx, sy); this.updateParts(g, dt); g.restore();
     if (view.tutorial) {
       var tp = this.toPx(view.tutorial.x, view.tutorial.y), ph = (this.time % 1.4) / 1.4;
-      // hold-here marker sits on the ice, where the lantern and thumb go
+      // hold-here marker sits on the ice, where the lantern and thumb go. The caption goes above
+      // the marker when the ice is low on the board, so it does not cover Puck or the ground.
       g.strokeStyle = 'rgba(255,220,150,' + (1 - ph) + ')'; g.lineWidth = 3; g.beginPath(); g.arc(tp.x, tp.y, 10 + ph * 30, 0, 6.283); g.stroke();
       g.fillStyle = 'rgba(255,236,190,0.9)'; g.beginPath(); g.arc(tp.x, tp.y, 9, 0, 6.283); g.fill();
-      g.fillStyle = '#fff'; g.font = '800 14px ui-rounded,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('hold here', tp.x, Math.min(this.h - 18, tp.y + 36));
+      var ly = (tp.y - 28 > 120) ? tp.y - 28 : tp.y + 28;
+      g.font = '800 13px ui-rounded,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var lw = g.measureText('hold here').width + 16, lx = tp.x - lw / 2, r = 11;
+      g.fillStyle = 'rgba(12,28,48,0.78)';
+      g.beginPath(); g.moveTo(lx + r, ly - 11); g.lineTo(lx + lw - r, ly - 11); g.quadraticCurveTo(lx + lw, ly - 11, lx + lw, ly); g.quadraticCurveTo(lx + lw, ly + 11, lx + lw - r, ly + 11); g.lineTo(lx + r, ly + 11); g.quadraticCurveTo(lx, ly + 11, lx, ly); g.quadraticCurveTo(lx, ly - 11, lx + r, ly - 11); g.closePath(); g.fill();
+      g.fillStyle = '#fff4d0'; g.fillText('hold here', tp.x, ly); g.textBaseline = 'alphabetic';
     }
     if (view.hints) this.drawHints(g, view.hints);
     this.drawLamp(g, view.lamp, dt, !!view.idleFly);
@@ -9616,8 +9749,17 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     g.fillStyle = fg; g.fillRect(0, y0 + 2 * k, this.w, y1 - y0 - 2 * k);
     for (var i = 0; i < 9; i++) { var cx = ((i * 13 + t * 2) % 110) - 5; g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(cx * k, y0 + 3 * k + Math.sin(i + t * 0.5) * k, 7 * k, 0, 6.283); g.fill(); }
     g.fillStyle = '#5a7da3'; g.font = '900 ' + Math.round(4.2 * k) + 'px ui-rounded,system-ui,sans-serif'; g.textAlign = 'center';
-    g.fillText('❄ ' + R0.name + ' ❄', 50 * k, (y0 + y1) / 2);
-    g.font = '700 ' + Math.round(3 * k) + 'px ui-rounded,system-ui,sans-serif'; g.fillText('Frozen over: clear level ' + R0.from + ' to thaw it', 50 * k, (y0 + y1) / 2 + 5 * k);
+    // keep the thaw caption in the visible strip, below the map HUD and above the dock
+    var mid = (y0 + y1) / 2, visTop = this.cam * k + 118, visBot = this.cam * k + this.h - 86;
+    if (y1 - y0 > 16 * k) mid = Math.max(y0 + 10 * k, Math.min(y1 - 10 * k, mid));
+    mid = Math.max(visTop, Math.min(visBot, mid));
+    if (mid < y0 + 4 * k) mid = y0 + 8 * k;
+    if (mid > y1 - 4 * k) mid = y1 - 8 * k;
+    g.fillText('❄ ' + R0.name + ' ❄', 50 * k, mid);
+    g.font = '700 ' + Math.round(3 * k) + 'px ui-rounded,system-ui,sans-serif';
+    var subY = mid + 5 * k;
+    if (subY > visBot) subY = mid - 5 * k;
+    if (subY < y1 && subY > y0) g.fillText('Frozen over: clear level ' + R0.from + ' to thaw it', 50 * k, subY);
     g.restore();
   };
   P.drawSpot = function (g, kind) {
@@ -9930,12 +10072,19 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     $('goals').classList.toggle('hidden', name !== 'goals');
     $('globeui').classList.toggle('hidden', name !== 'globe');
     if (name !== 'map') closeCard();
-    if (name !== 'play') { hideModal(); releaseInput(); A.hum(false); A.sizzle(0); }
+    if (name !== 'play') { hideModal(); releaseInput(); A.hum(false); A.sizzle(0); if (S.coach) toast(null); }
     if (name === 'title') startDemo();
     if (name === 'map') { S.sim = null; S.demo = null; map.setSave(save, !!save.daily[S.today]); refreshMapUI(); var RR = REGIONS[save.region]; R.setTheme(RR.id, RR.theme); A.setTune(RR.id === 'alps' ? null : RR.music); }
     if (name === 'globe') { toast(null); S.sim = null; S.demo = null; globe.setSave(save, save.region); A.setTune(null); }
     if (name === 'shop') buildShop();
     if (name === 'goals') buildGoals();
+  }
+  function syncMapHud() {
+    if (!map || !map.D) return;
+    var k = map.k || 1, cam = map.cam || 0;
+    // hide the region banner at the top of the map, where summit / balloon captions live
+    var gateLabel = map.D.gate ? (map.D.gate[1] - 30 - cam) * k : 999;
+    document.body.classList.toggle('map-at-summit', cam < 12 || gateLabel < 130);
   }
   function refreshMapUI(bump) {
     $('flakeCount').textContent = save.flakes; $('starCount').textContent = META.sum(save.stars); $('streakCount').textContent = save.streak.count;
@@ -10010,7 +10159,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var why = S.sim.ensurePuck(); if (why) { S.guardHits++; console.warn('[melt] Puck guard at load: ' + why + ' (' + S.sim.meta.name + ')'); }
     S.snaps = []; S.acc = 0; S.ended = false; S.rewinding = false; $('btnRewind').classList.remove('on');
     S.basinSkate = null; clearTimeout(S.winT); S.winShow = null;
-    S.input = { on: false, x: 0, y: 0 }; S.pointer = null; S.lamp = null; S.prevPuck = null; S.flakeState = ''; S.stuck = 0; S.stuckShown = false; S.touched = false; S.hints = null; S.doubledFlakes = false;
+    S.input = { on: false, x: 0, y: 0 }; S.pointer = null; S.lamp = null; S.prevPuck = null; S.flakeState = ''; S.stuck = 0; S.stuckShown = false; S.idleTicks = 0; S.touched = false; S.hints = null; S.doubledFlakes = false;
     var tm = text.match(/\ntap: *([\d.]+), *([\d.]+)/); S.tutorial = tm ? { x: parseFloat(tm[1]) * 3 + 1.5, y: parseFloat(tm[2]) * 3 + 1.5 } : null;
     R.cos = save.equip; R.family = !!S.family; R.setLevel(S.sim);
     show('play');
@@ -10022,7 +10171,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var par = parseFloat(m.par || '3'); S.thermoMax = Math.max(par * 2, par + 2);
     $('thermoPar').style.left = (par / S.thermoMax * 100) + '%';
     syncHintBtn();
-    toast(m.hint || '', 4200);
+    if (S.tutorial && m.hint) toast(m.hint, 0); else toast(m.hint || '', 4200);
     snap();
   }
   function startLevel(i) {
@@ -10040,7 +10189,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   function restart() { if (S.mode === 'daily') startDaily(); else startLevel(S.level); }
   function snap() { S.snaps.push(S.sim.snapshot()); if (S.snaps.length > SNAP_MAX) S.snaps.shift(); }
   var toastT = 0;
-  function toast(text, ms) { var t = $('toast'); if (!text) { t.classList.remove('show'); return; } t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, ms || 2500); }
+  function toast(text, ms) { var t = $('toast'); if (!text) { t.classList.remove('show'); S.coach = null; return; } t.textContent = text; t.classList.add('show'); clearTimeout(toastT); if (ms === 0) { S.coach = text; return; } S.coach = null; toastT = setTimeout(function () { t.classList.remove('show'); }, ms == null ? 2500 : ms); }
 
   // ---------------- input ----------------
   function pointerPos(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -10064,6 +10213,20 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     var c = R.toSim(L.px, L.py); S.input.x = c.x; S.input.y = c.y;
   }
   function releaseInput() { S.pointer = null; S.input.on = false; if (S.lamp) S.lamp.on = false; A.hum(false); A.sizzle(0); if (map.drag) map.drag = null; rwEnd(); }
+  /* A short tap still applies a few heat ticks immediately (don't wait for the next rAF), with a visible pulse. */
+  function applyTapHeat(n) {
+    if (S.screen !== 'play' || !S.sim || S.ended || S.rewinding || S.paused || S.trans) return;
+    advanceLamp(0);
+    var sim = S.sim, ev, i, nTicks = n || 3;
+    for (i = 0; i < nTicks; i++) {
+      S.prevPuck = sim.puck ? { x: sim.puck.x, y: sim.puck.y } : null;
+      ev = sim.step(S.input);
+      juice(ev);
+      if (sim.tick % SNAP_EVERY === 0) snap();
+      if (sim.state === 'win') { onWin(); break; }
+      if (sim.state === 'fail') { onFail(); break; }
+    }
+  }
   /* Any tap anywhere (even on an overlay such as the fading title screen) skips a running screen transition or
    * the first-visit fly-over. The tap that skips is swallowed so it cannot also press whatever is underneath. */
   var eatClick = 0;
@@ -10084,7 +10247,11 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     if (S.screen !== 'play' || S.ended || S.rewinding) return;
     if (S.pointer != null && S.pointer !== e.pointerId) return; // one finger only
     S.pointer = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (er2) {}
-    S.input.on = true; S.touched = true; setLampFromPointer(e); A.hum(true);
+    S.input.on = true; S.idleTicks = 0;
+    if (S.tutorial && S.coach) toast(null);
+    S.touched = true; setLampFromPointer(e); A.hum(true);
+    if (S.lamp) S.lamp.pulse = 1;
+    applyTapHeat(3);
     e.preventDefault();
   });
   canvas.addEventListener('pointermove', function (e) {
@@ -10142,7 +10309,11 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   }
 
   // ---------------- hints (cost snowflakes; first one free; rewarded ad only if monetisation is on) ----------------
-  function syncHintBtn() { var free = !save.stats.hints; $('btnHint').innerHTML = '&#128161; Hint<span class="cost">' + (S.hints ? '' : free ? 'free' : META.HINT_COST + '❄') + '</span>'; }
+  function hintCostLabel() {
+    if (!save.stats.hints) return 'free';
+    return (MON.ads && !META.adsRemoved(save)) ? (META.HINT_COST + '❄ or ad') : (META.HINT_COST + '❄');
+  }
+  function syncHintBtn() { $('btnHint').innerHTML = '&#128161; Hint · <span class="cost">' + hintCostLabel() + '</span>'; }
   function showHints() {
     var sol = LEVELS.solution(S.text);
     S.hints = sol.map(function (h) { return { x: h[2] * 3 + 1, y: h[3] * 3 + 1, sec: h[0], to: h.length > 4 ? { x: h[4] * 3 + 1, y: h[5] * 3 + 1 } : null }; });
@@ -10161,7 +10332,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   };
 
   // ---------------- modal ----------------
-  function hideModal() { $('modal').classList.add('hidden'); }
+  function hideModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('win-modal'); }
   // tapping the result card shows all stars at once (no waiting for the count-up)
   $('modal').addEventListener('pointerdown', function () { if (S.starsLeft && S.starsLeft.length) { var l = S.starsLeft; S.starsLeft = []; l.forEach(function (f) { f(); }); } });
   function modal(title, starsN, bodyHtml, buttons) {
@@ -10299,7 +10470,8 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
         '<div class="row"><span>★ Lamp ' + lamp.toFixed(1) + 's / par ' + par.toFixed(1) + 's</span><span>' + (lamp <= par ? '✓' : '✗') + '</span></div>' +
         (sim.flake ? '<div class="row"><span>★ Snowflake kept</span><span>' + (kept ? '✓' : '✗') + '</span></div>' : '') +
         (gain ? '<div class="reward">+' + gain + ' ❄</div>' : '<div class="muted">Beat your best stars to earn more ❄</div>') +
-        achs.map(function (a) { return '<div>🏆 ' + a.name + '</div>'; }).join(''),
+        (res.gain ? '<div class="muted">+' + res.gain + ' ❄ for new stars</div>' : '') +
+        achs.map(function (a) { return '<div>🏆 ' + a.name + '  +' + a.reward + ' ❄</div>'; }).join(''),
         (function () {
           var btns = [{ label: '&#8635;', fn: restart }, { label: 'Map', fn: function () { leaveAfterWin(function () { transition(R.w / 2, R.h / 2, function () { goMap(); }); }); } }];
           if (hasNext) btns.push({ label: 'Next ▶', primary: true, fn: function () { leaveAfterWin(function () { transition(R.w / 2, R.h / 2, function () { startLevel(lvl + 1); }); }); } });
@@ -10319,9 +10491,10 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
           return btns;
         })());
       if (S.family) $('mBody').insertAdjacentHTML('afterbegin', "<div class=\"reward\">Puck is home with his family!</div>");
+      $('modal').classList.add('win-modal');
       if (gain) A.coin(2);
     };
-    var winDelay = S.basinSkate ? S.basinSkate.dur + 420 : 450;
+    var winDelay = S.basinSkate ? S.basinSkate.dur + 550 : 750;
     S.winT = setTimeout(function () { if (S.winShow) S.winShow(); }, winDelay);
   }
   function onFail() {
@@ -10519,8 +10692,9 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
           var ev = sim.step(S.input);
           var why = sim.ensurePuck(); if (why) { S.guardHits++; S.prevPuck = null; console.warn('[melt] Puck guard: respawned (' + why + ') in ' + sim.meta.name); }
           juice(ev);
+          if (S.input.on) S.idleTicks = 0; else S.idleTicks = (S.idleTicks || 0) + 1;
           if (sim.puck && (sim.puck.mode === 'edge' || sim.puck.mode === 'blocked') && !S.input.on && !ev.melt.length && !ev.freeze.length) S.stuck++; else S.stuck = 0;
-          if (S.stuck > 30 * 7 && !S.stuckShown) { S.stuckShown = true; toast('Puck is waiting for you. Melt more ice, hold ⏪ to rewind, or try 💡.', 3500); }
+          if (S.stuck > 30 * 12 && !S.stuckShown) { S.stuckShown = true; toast('Puck is waiting for you. Melt more ice, hold ⏪ to rewind, or try 💡.', 3500); }
           if (sim.tick % SNAP_EVERY === 0) snap();
           if (sim.state === 'win') { onWin(); break; }
           if (sim.state === 'fail') { onFail(); break; }
@@ -10534,14 +10708,15 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
         lerp = { x: sk.x0 + (sk.x1 - sk.x0) * u, y: sk.y0 + (sk.y1 - sk.y0) * u - Math.sin(u * Math.PI) * 0.35, mode: u >= 1 ? 'cheer' : 'walk', onIce: true, dir: sk.dir };
         if (u >= 1) sk.done = true;
       }
-      R.frame(sim, { lamp: S.lamp, puck: lerp, rewinding: S.rewinding, hints: S.hints, idleFly: true, tutorial: (S.tutorial && !S.touched && !S.hints) ? S.tutorial : null }, dt);
+      R.frame(sim, { lamp: S.lamp, puck: lerp, rewinding: S.rewinding, hints: S.hints, idleFly: true, puckTalk: (S.idleTicks || 0) >= 90, tutorial: (S.tutorial && !S.touched && !S.hints) ? S.tutorial : null }, dt);
+      if (S.lamp && S.lamp.pulse) S.lamp.pulse = Math.max(0, S.lamp.pulse - dt * 2.4);
       if (S.lamp && !S.lamp.on) { S.lamp.fade = (S.lamp.fade || 1) - dt * 2; if (S.lamp.fade <= 0) S.lamp = null; }
       hud();
     } else if (S.screen === 'globe') {
       R.time += dt; globe.resize(R.w, R.h); g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); globe.frame(g, dt);
     } else if (S.screen === 'map' || S.screen === 'shop' || S.screen === 'goals') {
       R.time += dt;
-      if (S.screen === 'map') { A.musicTick(); map.resize(R.w, R.h, R.dpr); g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); map.frame(g, dt); }
+      if (S.screen === 'map') { A.musicTick(); map.resize(R.w, R.h, R.dpr); g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); map.frame(g, dt); syncMapHud(); }
       if (S.screen === 'shop') drawShopPreview(dt);
     } else if (S.demo) {
       var d = S.demo; d.acc = (d.acc || 0) + dt;

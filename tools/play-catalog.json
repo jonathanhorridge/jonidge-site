@@ -99,6 +99,14 @@
       "blurb": "Dig a cozy burrow and welcome tiny critters every day.",
       "icon": "/play/pocket-burrow/assets/icon-192.png",
       "notes": []
+    },
+    {
+      "name": "Minimuddle",
+      "slug": "minigames",
+      "kind": "game",
+      "blurb": "A box of tiny offline minigames for one or two players on one phone.",
+      "icon": "/play/minigames/assets/icon-192.png",
+      "notes": []
     }
   ]
 }

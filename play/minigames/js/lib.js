@@ -1,0 +1,113 @@
+/* Shared drawing + maths helpers for every minigame. All art is drawn here in code (original vector shapes). */
+(function (root) {
+  'use strict';
+  var TAU = Math.PI * 2;
+  var THEMES = {
+    dusk:   { name: 'Dusk',        bg: ['#2B2350', '#40306E'], panel: '#3A2F66', line: 'rgba(255,255,255,.10)', ink: '#FFF6E9', soft: '#B9AEDC', gold: '#FFC94A', dark: false },
+    meadow: { name: 'Meadow',      bg: ['#1E4A3A', '#2E6E50'], panel: '#2A5E47', line: 'rgba(255,255,255,.11)', ink: '#F4FFE9', soft: '#A9D8B8', gold: '#FFD45A', dark: false },
+    ember:  { name: 'Ember',       bg: ['#4A1F33', '#7A3346'], panel: '#5E2A3E', line: 'rgba(255,255,255,.10)', ink: '#FFF0E6', soft: '#E3AFB8', gold: '#FFCF5C', dark: false },
+    deep:   { name: 'Deep Sea',    bg: ['#0F2D47', '#1A5277'], panel: '#173F60', line: 'rgba(255,255,255,.10)', ink: '#EAF8FF', soft: '#9CC6E0', gold: '#FFD25E', dark: false },
+    paper:  { name: 'Paper Snow',  bg: ['#EEF2F8', '#D3DDEB'], panel: '#FFFFFF', line: 'rgba(30,40,70,.10)',    ink: '#23304A', soft: '#5E6E8C', gold: '#E0A21E', dark: true }
+  };
+  var P1 = '#FF6F61', P2 = '#35C6C0', P1D = '#C9473D', P2D = '#1E8F8B';
+  var U = {
+    TAU: TAU, THEMES: THEMES, P1: P1, P2: P2, P1D: P1D, P2D: P2D,
+    clamp: function (v, a, b) { return v < a ? a : v > b ? b : v; },
+    lerp: function (a, b, t) { return a + (b - a) * t; },
+    dist: function (ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); },
+    easeOut: function (t) { return 1 - Math.pow(1 - t, 3); },
+    easeBack: function (t) { var c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+    rng: function (seed) { var a = seed >>> 0 || 1; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; },
+    shuffle: function (arr, r) { r = r || Math.random; for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; },
+    rr: function (g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); },
+    circle: function (g, x, y, r) { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); },
+    font: function (size, w) { return (w || 800) + ' ' + Math.round(size) + 'px ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; },
+    text: function (g, s, x, y, size, color, align, weight, base) {
+      g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; g.fillText(s, x, y);
+    },
+    /** draw text upright for the top player (rotated 180° about x,y) */
+    textFlip: function (g, s, x, y, size, color, flip, weight) {
+      if (!flip) return U.text(g, s, x, y, size, color, 'center', weight);
+      g.save(); g.translate(x, y); g.rotate(Math.PI); U.text(g, s, 0, 0, size, color, 'center', weight); g.restore();
+    },
+    bg: function (g, w, h, t) {
+      var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, t.bg[0]); gr.addColorStop(1, t.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    },
+    shade: function (hex, amt) {
+      amt = Math.round(amt); var n = parseInt(hex.slice(1), 16), r = (n >> 16) + amt, gg = (n >> 8 & 255) + amt, b = (n & 255) + amt;
+      return '#' + (0x1000000 + (U.clamp(r, 0, 255) << 16) + (U.clamp(gg, 0, 255) << 8) + U.clamp(b, 0, 255)).toString(16).slice(1);
+    },
+    /** A cute round critter (original): body, ears, eyes, cheeks. mood: 'happy'|'sleep'|'wow' */
+    blob: function (g, x, y, r, color, mood, opt) {
+      opt = opt || {};
+      g.save(); g.translate(x, y); if (opt.flip) g.rotate(Math.PI);
+      g.fillStyle = U.shade(color, -30);
+      if (opt.ears !== false) { U.circle(g, -r * .62, -r * .72, r * .32); g.fill(); U.circle(g, r * .62, -r * .72, r * .32); g.fill(); }
+      g.fillStyle = color; U.circle(g, 0, 0, r); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.22)'; U.circle(g, -r * .35, -r * .4, r * .32); g.fill();
+      var ey = -r * .08, ex = r * .36;
+      if (mood === 'sleep') { g.strokeStyle = '#2A1E3A'; g.lineWidth = r * .09; g.lineCap = 'round'; g.beginPath(); g.arc(-ex, ey, r * .14, .2, Math.PI - .2); g.stroke(); g.beginPath(); g.arc(ex, ey, r * .14, .2, Math.PI - .2); g.stroke(); }
+      else { g.fillStyle = '#2A1E3A'; var er = mood === 'wow' ? r * .17 : r * .13; U.circle(g, -ex, ey, er); g.fill(); U.circle(g, ex, ey, er); g.fill(); g.fillStyle = '#fff'; U.circle(g, -ex + er * .35, ey - er * .35, er * .38); g.fill(); U.circle(g, ex + er * .35, ey - er * .35, er * .38); g.fill(); }
+      g.fillStyle = 'rgba(255,120,140,.45)'; U.circle(g, -r * .58, r * .22, r * .14); g.fill(); U.circle(g, r * .58, r * .22, r * .14); g.fill();
+      g.strokeStyle = '#2A1E3A'; g.lineWidth = r * .08; g.lineCap = 'round'; g.beginPath();
+      if (mood === 'wow') { U.circle(g, 0, r * .3, r * .12); g.stroke(); } else { g.arc(0, r * .18, r * .16, .25, Math.PI - .25); g.stroke(); }
+      if (opt.hat) U.hat(g, 0, -r * .92, r, opt.hat);
+      g.restore();
+    },
+    hat: function (g, x, y, r, kind) {
+      g.save(); g.translate(x, y);
+      if (kind === 'crown') { g.fillStyle = '#FFC94A'; g.beginPath(); g.moveTo(-r * .45, 0); g.lineTo(-r * .5, -r * .5); g.lineTo(-r * .2, -r * .25); g.lineTo(0, -r * .6); g.lineTo(r * .2, -r * .25); g.lineTo(r * .5, -r * .5); g.lineTo(r * .45, 0); g.closePath(); g.fill(); }
+      else if (kind === 'leaf') { g.fillStyle = '#6BCB77'; g.beginPath(); g.ellipse(r * .1, -r * .25, r * .18, r * .38, .6, 0, TAU); g.fill(); g.strokeStyle = '#3E8E4A'; g.lineWidth = r * .05; g.beginPath(); g.moveTo(0, 0); g.lineTo(r * .2, -r * .5); g.stroke(); }
+      else if (kind === 'beanie') { g.fillStyle = '#7C6CF0'; g.beginPath(); g.arc(0, 0, r * .5, Math.PI, 0); g.fill(); g.fillStyle = '#fff'; U.circle(g, 0, -r * .52, r * .13); g.fill(); }
+      g.restore();
+    },
+    /** Pebble / piece shapes (cosmetic): round | star | heart | flower | gem */
+    piece: function (g, kind, x, y, r, color, opt) {
+      opt = opt || {}; r = Math.max(0.5, r || 0);
+      g.save(); g.translate(x, y); if (opt.rot) g.rotate(opt.rot);
+      var dk = U.shade(color, -45);
+      g.fillStyle = 'rgba(0,0,0,.18)'; U.path(g, kind, 0, r * .1, r); g.fill();
+      var gr = g.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r * 1.1); gr.addColorStop(0, U.shade(color, 40)); gr.addColorStop(1, color);
+      g.fillStyle = gr; U.path(g, kind, 0, 0, r); g.fill(); g.strokeStyle = dk; g.lineWidth = Math.max(1.5, r * .08); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-r * .3, -r * .38, r * .22, r * .12, -.6, 0, TAU); g.fill();
+      g.restore();
+    },
+    path: function (g, kind, x, y, r) {
+      r = Math.max(0, r); g.beginPath();
+      if (kind === 'star') { for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .5 : r * 1.05; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+      else if (kind === 'heart') { g.moveTo(x, y + r * .95); g.bezierCurveTo(x - r * 1.5, y - r * .1, x - r * .7, y - r * 1.25, x, y - r * .45); g.bezierCurveTo(x + r * .7, y - r * 1.25, x + r * 1.5, y - r * .1, x, y + r * .95); g.closePath(); }
+      else if (kind === 'flower') { for (var k = 0; k <= 60; k++) { var t = k / 60 * TAU, q = r * (.78 + .22 * Math.cos(t * 5)); g.lineTo(x + Math.cos(t) * q, y + Math.sin(t) * q); } g.closePath(); }
+      else if (kind === 'gem') { g.moveTo(x, y - r); g.lineTo(x + r * .9, y - r * .25); g.lineTo(x + r * .55, y + r * .9); g.lineTo(x - r * .55, y + r * .9); g.lineTo(x - r * .9, y - r * .25); g.closePath(); }
+      else g.arc(x, y, r, 0, TAU);
+    },
+    /** Particle bursts for juice + cosmetic win effects */
+    Particles: function () {
+      var list = [];
+      return {
+        burst: function (x, y, color, n, speed, kind) {
+          for (var i = 0; i < (n || 14); i++) { var a = Math.random() * TAU, s = (speed || 180) * (.4 + Math.random() * .8);
+            list.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .6 + Math.random() * .5, t: 0, c: Array.isArray(color) ? color[i % color.length] : color, r: 2 + Math.random() * 4, k: kind || 'dot', rot: Math.random() * TAU }); }
+        },
+        update: function (dt) { for (var i = list.length - 1; i >= 0; i--) { var p = list[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.vx *= .985; p.rot += dt * 4; if (p.t > p.life) list.splice(i, 1); } },
+        draw: function (g) {
+          list.forEach(function (p) { g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.c;
+            if (p.k === 'confetti') { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); g.restore(); }
+            else if (p.k === 'star') { U.path(g, 'star', p.x, p.y, p.r * 1.3); g.fill(); }
+            else if (p.k === 'heart') { U.path(g, 'heart', p.x, p.y, p.r * 1.2); g.fill(); }
+            else if (p.k === 'bubble') { g.strokeStyle = p.c; g.lineWidth = 1.5; U.circle(g, p.x, p.y, p.r * 1.4); g.stroke(); }
+            else { U.circle(g, p.x, p.y, p.r); g.fill(); } });
+          g.globalAlpha = 1;
+        },
+        clear: function () { list.length = 0; }, count: function () { return list.length; }
+      };
+    },
+    /** Split-screen helpers: player 2 owns the top half, drawn rotated 180°. Local coords: (0..w, 0..h) with y=0 at the divider side. */
+    half: {
+      begin: function (g, p, W, H) { g.save(); if (p === 2) { g.translate(W, H / 2); g.rotate(Math.PI); } else { g.translate(0, H / 2); } },
+      end: function (g) { g.restore(); },
+      local: function (x, y, W, H) { return y < H / 2 ? { p: 2, x: W - x, y: H / 2 - y } : { p: 1, x: x, y: y - H / 2 }; }
+    },
+    divider: function (g, W, H, t) { g.fillStyle = t.dark ? 'rgba(30,40,70,.18)' : 'rgba(0,0,0,.28)'; g.fillRect(0, H / 2 - 2, W, 4); }
+  };
+  root.MG_U = U;
+})(typeof self !== 'undefined' ? self : this);

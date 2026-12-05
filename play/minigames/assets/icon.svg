@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A3A8C"/><stop offset="1" stop-color="#2B2350"/></linearGradient>
+    <radialGradient id="c1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFB3A8"/><stop offset="1" stop-color="#FF6F61"/></radialGradient>
+    <radialGradient id="c2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9FF0EA"/><stop offset="1" stop-color="#35C6C0"/></radialGradient>
+    <radialGradient id="c3" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFE89A"/><stop offset="1" stop-color="#FFC94A"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="96" cy="92" r="10" fill="#fff" opacity=".25"/><circle cx="430" cy="120" r="7" fill="#fff" opacity=".25"/><circle cx="410" cy="420" r="9" fill="#fff" opacity=".2"/>
+  <!-- star pebble -->
+  <path d="M372 92 L389 136 L436 138 L399 167 L412 212 L372 186 L332 212 L345 167 L308 138 L355 136 Z" fill="url(#c3)" stroke="#C98D12" stroke-width="7" stroke-linejoin="round" transform="rotate(12 372 152)"/>
+  <!-- teal pebble -->
+  <circle cx="132" cy="190" r="62" fill="url(#c2)" stroke="#1E8F8B" stroke-width="7"/>
+  <ellipse cx="112" cy="168" rx="20" ry="11" fill="#fff" opacity=".4" transform="rotate(-30 112 168)"/>
+  <!-- critter -->
+  <circle cx="196" cy="282" r="38" fill="#D24E43"/><circle cx="316" cy="282" r="38" fill="#D24E43"/>
+  <circle cx="256" cy="350" r="118" fill="url(#c1)"/>
+  <ellipse cx="214" cy="304" rx="34" ry="22" fill="#fff" opacity=".25" transform="rotate(-25 214 304)"/>
+  <circle cx="214" cy="340" r="16" fill="#2A1E3A"/><circle cx="298" cy="340" r="16" fill="#2A1E3A"/>
+  <circle cx="220" cy="334" r="6" fill="#fff"/><circle cx="304" cy="334" r="6" fill="#fff"/>
+  <circle cx="186" cy="378" r="16" fill="#FF8FA3" opacity=".6"/><circle cx="326" cy="378" r="16" fill="#FF8FA3" opacity=".6"/>
+  <path d="M236 382 Q256 404 276 382" fill="none" stroke="#2A1E3A" stroke-width="9" stroke-linecap="round"/>
+</svg>

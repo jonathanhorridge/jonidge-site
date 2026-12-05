@@ -1,0 +1,85 @@
+/* Snap Duel (original): wait for the lantern to glow green, then tap first. Early taps give the point away.
+ * Duo: split screen, first to 5. Solo: 5 reaction tests, score = average reaction time in ms (lower is better). */
+(function () {
+  'use strict';
+  var U = MG_U;
+  MG.register({
+    id: 'snap', name: 'Snap Duel', color: '#E0565B', duo: 'split', solo: 'score', soloNote: 'test your reflexes', lowerIsBetter: true,
+    tagline: 'Wait for green… then tap first!',
+    rules: ['The lantern glows amber. Do not tap yet!', 'When it turns green, tap your side as fast as you can.', 'Tap too early and the point goes to the other player.', 'Watch out for flickers. First to 5 wins.'],
+    bestFmt: function (v) { return v + ' ms'; },
+    icon: function (g, s) { lantern(g, s / 2, s / 2, s * .3, '#5BE37D', 1); },
+    create: function (api) {
+      var W = api.W, H = api.H, duo = api.duo, R = api.rng;
+      var st = { phase: 'wait', t: 0, goAt: 0, flick: -1, score: [0, 0], msg: '', msgP: 0, msgT: 0, times: [], round: 0, react: 0, wob: 0 };
+      function arm() { st.phase = 'wait'; st.t = 0; st.goAt = 1.4 + R() * 3; st.flick = R() < .45 ? 0.5 + R() * (st.goAt - 0.9) : -1; st.react = 0; }
+      function point(p, why) {
+        st.score[p - 1]++; st.msg = why; st.msgP = p; st.msgT = 1.4; st.phase = 'show'; st.t = 0;
+        api.sfx(why === 'Too early!' ? 'bad' : 'score'); api.buzz(30);
+        if (st.score[p - 1] >= 5) api.end({ winner: p, detail: st.score[0] + ' – ' + st.score[1] });
+      }
+      return {
+        start: arm,
+        update: function (dt) {
+          st.t += dt; st.wob += dt;
+          if (st.phase === 'wait' && st.t >= st.goAt) { st.phase = 'go'; st.t = 0; api.sfx('perfect'); }
+          if (st.phase === 'go' && !duo && st.t > 2) { st.times.push(2000); next(); }
+          if (st.phase === 'show') { st.msgT -= dt; if (st.msgT <= 0) arm(); }
+        },
+        down: function (id, x, y) {
+          var p = duo ? (y < H / 2 ? 2 : 1) : 1;
+          if (st.phase === 'wait') {
+            if (duo) point(p === 1 ? 2 : 1, 'Too early!');
+            else { st.msg = 'Too early! (1000 ms)'; st.msgP = 1; st.msgT = 1.2; st.phase = 'show'; st.times.push(1000); api.sfx('bad'); st.t = 0; st.round++; if (st.round >= 5) done(); }
+          } else if (st.phase === 'go') {
+            var ms = Math.round(st.t * 1000); st.react = ms;
+            api.P.burst(duo ? W / 2 : x, duo ? (p === 2 ? H * .25 : H * .75) : y, p === 2 ? U.P2 : U.P1, 16, 200);
+            if (duo) point(p, ms + ' ms');
+            else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); next(true); }
+          }
+        },
+        draw: function (g) {
+          var cx = W / 2, cy = H / 2, r = Math.min(W, H) * .16;
+          var col = st.phase === 'go' ? '#5BE37D' : (st.phase === 'wait' && st.flick > 0 && st.t > st.flick && st.t < st.flick + .16) ? '#FFE070' : st.phase === 'show' ? '#8F86B8' : '#F2A93B';
+          if (duo) {
+            g.fillStyle = U.P2; g.globalAlpha = .16; g.fillRect(0, 0, W, H / 2); g.fillStyle = U.P1; g.fillRect(0, H / 2, W, H / 2); g.globalAlpha = 1;
+            for (var p = 1; p <= 2; p++) {
+              U.half.begin(g, p, W, H); var hh = H / 2;
+              U.text(g, st.score[p - 1], W * .5, hh * .78, 64, p === 1 ? U.P1 : U.P2, 'center', 900);
+              U.text(g, 'Player ' + p, W * .5, hh * .9, 16, api.theme.soft, 'center', 800);
+              for (var i = 0; i < 5; i++) { U.circle(g, W * .5 + (i - 2) * 22, hh * .58, 7); g.fillStyle = i < st.score[p - 1] ? (p === 1 ? U.P1 : U.P2) : 'rgba(255,255,255,.18)'; g.fill(); }
+              if (st.phase === 'show' && st.msgT > 0) U.text(g, st.msgP === p ? (st.msg === 'Too early!' ? 'Point!' : st.msg) : (st.msg === 'Too early!' ? 'Too early!' : 'Too slow'), W * .5, hh * .36, 28, st.msgP === p ? api.theme.gold : api.theme.soft, 'center', 900);
+              else U.text(g, st.phase === 'go' ? 'TAP!' : 'wait…', W * .5, hh * .36, 26, st.phase === 'go' ? '#5BE37D' : api.theme.soft, 'center', 900);
+              U.half.end(g);
+            }
+            lantern(g, cx, cy, r, col, st.phase === 'go' ? 1 : .35, st.wob);
+          } else {
+            lantern(g, cx, H * .42, r * 1.2, col, st.phase === 'go' ? 1 : .35, st.wob);
+            U.text(g, 'Test ' + Math.min(5, st.round + 1) + ' / 5', cx, api.safeTop + 40, 18, api.theme.soft, 'center', 800);
+            var txt = st.phase === 'show' ? st.msg : st.phase === 'go' ? 'TAP!' : 'Wait for green…';
+            U.text(g, txt, cx, H * .7, 34, st.phase === 'go' ? '#5BE37D' : api.theme.ink, 'center', 900);
+            if (st.times.length) { var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length); U.text(g, 'Average ' + avg + ' ms', cx, H * .78, 18, api.theme.soft, 'center', 800); }
+            U.text(g, 'Tap anywhere', cx, H - api.safeBottom - 30, 14, api.theme.soft, 'center', 700);
+          }
+        }
+      };
+      function next(ok) { st.round++; if (st.round >= 5) done(); else if (!ok) arm(); }
+      function done() {
+        var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length);
+        st.phase = 'end'; api.end({ score: avg, winner: null, title: avg + ' ms', detail: avg < 260 ? 'Lightning reflexes!' : avg < 360 ? 'Quick hands!' : 'Keep practising!', coins: U.clamp(Math.round((600 - avg) / 10), 5, 40) });
+      }
+    }
+  });
+  function lantern(g, x, y, r, col, glow, wob) {
+    var sw = Math.sin((wob || 0) * 2) * .04;
+    g.save(); g.translate(x, y); g.rotate(sw);
+    var gr = g.createRadialGradient(0, 0, r * .2, 0, 0, r * 2.2); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = glow * .55; g.fillStyle = gr; U.circle(g, 0, 0, r * 2.2); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#3B2A1E'; U.rr(g, -r * .5, -r * 1.25, r, r * .28, r * .1); g.fill(); U.rr(g, -r * .5, r * .98, r, r * .26, r * .1); g.fill();
+    g.strokeStyle = '#3B2A1E'; g.lineWidth = r * .08; g.beginPath(); g.arc(0, -r * 1.3, r * .25, Math.PI, 0); g.stroke();
+    var b = g.createRadialGradient(-r * .2, -r * .2, r * .1, 0, 0, r); b.addColorStop(0, U.shade(col, 60)); b.addColorStop(1, col);
+    g.fillStyle = b; g.beginPath(); g.ellipse(0, 0, r * .85, r * 1.05, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(59,42,30,.45)'; g.lineWidth = r * .05; for (var i = -1; i <= 1; i++) { g.beginPath(); g.ellipse(0, 0, r * .85 * Math.abs(i * .55 + (i === 0 ? .01 : 0)) + (i === 0 ? 0 : 0), r * 1.05, 0, 0, Math.PI * 2); if (i !== 0) g.stroke(); }
+    g.restore();
+  }
+})();

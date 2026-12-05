@@ -1,0 +1,94 @@
+/* Rowdrop (original presentation of the public-domain "four in a line" gravity game): drop pebbles into a 7x6 rack,
+ * first to line up four in any direction wins. Pass-and-play or vs computer (alpha-beta search). */
+(function () {
+  'use strict';
+  var U = MG_U, C = 7, R = 6;
+  var L = MG.logic.rowdrop = {
+    empty: function () { var b = []; for (var c = 0; c < C; c++) { b.push([]); for (var r = 0; r < R; r++) b[c].push(0); } return b; },
+    row: function (b, c) { for (var r = 0; r < R; r++) if (!b[c][r]) return r; return -1; },  // r=0 is the bottom
+    drop: function (b, c, p) { var r = L.row(b, c); if (r < 0) return -1; b[c][r] = p; return r; },
+    win: function (b) {
+      var D = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r]; if (!p) continue;
+        for (var k = 0; k < 4; k++) { var cells = [[c, r]], ok = true; for (var i = 1; i < 4; i++) { var cc = c + D[k][0] * i, rr = r + D[k][1] * i; if (cc < 0 || cc >= C || rr < 0 || rr >= R || b[cc][rr] !== p) { ok = false; break; } cells.push([cc, rr]); } if (ok) return { p: p, cells: cells }; } }
+      return null;
+    },
+    full: function (b) { for (var c = 0; c < C; c++) if (L.row(b, c) >= 0) return false; return true; },
+    score: function (b, p) {
+      var s = 0, o = 3 - p, D = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (var r = 0; r < R; r++) if (b[3][r] === p) s += 3;
+      for (var c = 0; c < C; c++) for (var r2 = 0; r2 < R; r2++) for (var k = 0; k < 4; k++) {
+        var mine = 0, theirs = 0, ok = true;
+        for (var i = 0; i < 4; i++) { var cc = c + D[k][0] * i, rr = r2 + D[k][1] * i; if (cc < 0 || cc >= C || rr < 0 || rr >= R) { ok = false; break; } if (b[cc][rr] === p) mine++; else if (b[cc][rr] === o) theirs++; }
+        if (!ok || (mine && theirs)) continue;
+        s += mine === 3 ? 6 : mine === 2 ? 2 : 0; s -= theirs === 3 ? 8 : theirs === 2 ? 2 : 0;
+      }
+      return s;
+    },
+    best: function (b, p, depth, rnd) {
+      var order = [3, 2, 4, 1, 5, 0, 6];
+      function neg(bd, who, d, a, be) {
+        var w = L.win(bd); if (w) return w.p === p ? 10000 + d : -10000 - d;
+        if (d === 0 || L.full(bd)) return L.score(bd, p);
+        var maxi = who === p, v = maxi ? -1e9 : 1e9;
+        for (var i = 0; i < 7; i++) { var c = order[i], r = L.row(bd, c); if (r < 0) continue; bd[c][r] = who; var x = neg(bd, 3 - who, d - 1, a, be); bd[c][r] = 0;
+          if (maxi) { if (x > v) v = x; if (v > a) a = v; } else { if (x < v) v = x; if (v < be) be = v; } if (a >= be) break; }
+        return v;
+      }
+      var bestV = -1e9, pick = [];
+      for (var i = 0; i < 7; i++) { var c = order[i], r = L.row(b, c); if (r < 0) continue; b[c][r] = p; var v = neg(b, 3 - p, depth - 1, -1e9, 1e9); b[c][r] = 0;
+        if (v > bestV + 1e-9) { bestV = v; pick = [c]; } else if (Math.abs(v - bestV) < 1e-9) pick.push(c); }
+      return pick[Math.floor((rnd || Math.random)() * pick.length)];
+    }
+  };
+  MG.register({
+    id: 'rowdrop', name: 'Rowdrop', color: '#2F7FC1', duo: 'pass', solo: 'cpu', countdown: false,
+    tagline: 'Drop pebbles, line up four.',
+    rules: ['Tap a column to drop your pebble to the lowest free slot.', 'Take turns.', 'Four of your pebbles in a row wins: across, up or diagonal.', 'A full rack with no line is a draw.'],
+    icon: function (g, s, o) { g.fillStyle = '#1D3C78'; U.rr(g, s * .12, s * .2, s * .76, s * .66, s * .08); g.fill(); for (var c = 0; c < 4; c++) for (var r = 0; r < 3; r++) { var x = s * (.24 + c * .17), y = s * (.34 + r * .19), v = (c + r * 3) % 5; if (v === 1 || v === 3) U.piece(g, o.piece, x, y, s * .065, v === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(0,0,0,.35)'; U.circle(g, x, y, s * .065); g.fill(); } } },
+    create: function (api) {
+      var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;
+      var b = L.empty(), turn = 1, falling = null, winner = null, hoverC = -1, think = 0, over = false, moves = 0;
+      var cell = Math.min((W - 28) / C, (H - api.safeTop - api.safeBottom - 190) / R), bw = cell * C, bh = cell * R, bx = (W - bw) / 2, by = Math.max(api.safeTop + 130, (H - bh) / 2 + 20);
+      function cx(c) { return bx + cell * (c + .5); } function cy(r) { return by + bh - cell * (r + .5); }
+      function play(c) {
+        if (falling || over) return; var r = L.row(b, c); if (r < 0) { api.sfx('bad'); return; }
+        falling = { c: c, r: r, p: turn, y: by - cell * .6, v: 0, bounce: 0 }; api.sfx('drop');
+      }
+      function land() {
+        var f = falling; b[f.c][f.r] = f.p; falling = null; moves++; api.sfx('clack'); api.buzz(10);
+        var w = L.win(b);
+        if (w) { winner = w; over = true; var m = w.cells[1]; api.celebrate(cx(m[0]), cy(m[1]), w.p === 1 ? U.P1 : U.P2);
+          api.end({ winner: duo ? w.p : (w.p === 1 ? 1 : 2), detail: 'Four in a line in ' + moves + ' moves', delay: 1300, coins: duo ? 20 : w.p === 1 ? 35 : 10 }); return; }
+        if (L.full(b)) { over = true; api.end({ winner: 0, detail: 'The rack is full', delay: 900 }); return; }
+        turn = 3 - turn; if (!duo && turn === 2) think = .55;
+      }
+      return {
+        update: function (dt) {
+          if (falling) { var f = falling; f.v += 2600 * dt; f.y += f.v * dt; var ty = cy(f.r); if (f.y >= ty) { if (f.bounce < 1 && f.v > 500) { f.y = ty; f.v = -f.v * .25; f.bounce++; } else { f.y = ty; land(); } } }
+          if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.best(b, 2, 5, rnd)); }
+        },
+        down: function (id, x) { if (!duo && turn === 2) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
+        move: function (id, x) { if (hoverC >= 0) hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
+        up: function (id, x) { if (hoverC < 0) return; var c = hoverC; hoverC = -1; if (!duo && turn === 2) return; play(c); },
+        draw: function (g) {
+          var t = api.theme, pc = turn === 1 ? U.P1 : U.P2;
+          var label = over ? '' : duo ? 'Player ' + turn + "'s turn" : turn === 1 ? 'Your turn' : 'Computer is thinking…';
+          if (label) { g.font = U.font(24, 900); var tw = g.measureText(label).width; U.piece(g, api.piece, W / 2 - tw / 2 - 6, api.safeTop + 52, 13, pc); U.text(g, label, W / 2 + 14, api.safeTop + 52, 24, pc, 'center', 900); }
+          if (duo && !over) U.text(g, 'Pass the phone', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
+          if (hoverC >= 0 && !falling) { g.fillStyle = 'rgba(255,255,255,.12)'; U.rr(g, bx + hoverC * cell + 3, by - cell * .9, cell - 6, bh + cell * .9, cell * .3); g.fill(); U.piece(g, api.piece, cx(hoverC), by - cell * .5, cell * .36, pc); }
+          if (falling) U.piece(g, api.piece, cx(falling.c), falling.y, cell * .4, falling.p === 1 ? U.P1 : U.P2);
+          // rack
+          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - 8, by - 6, bw + 16, bh + 20, 22); g.fill();
+          g.save(); g.fillStyle = '#2958A8'; U.rr(g, bx - 8, by - 10, bw + 16, bh + 16, 22); g.fill();
+          for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r];
+            if (p) U.piece(g, api.piece, cx(c), cy(r), cell * .4, p === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(10,20,50,.55)'; U.circle(g, cx(c), cy(r), cell * .38); g.fill(); } }
+          g.restore();
+          g.fillStyle = '#1F468A'; g.fillRect(bx - 18, by + bh + 4, 12, 26); g.fillRect(bx + bw + 6, by + bh + 4, 12, 26);
+          if (winner) { g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); var a = winner.cells[0], z = winner.cells[3]; g.moveTo(cx(a[0]), cy(a[1])); g.lineTo(cx(z[0]), cy(z[1])); g.stroke(); }
+          if (!duo) U.text(g, 'You', bx + 30, by + bh + 50, 14, U.P1, 'center', 800), U.text(g, 'Computer', bx + bw - 40, by + bh + 50, 14, U.P2, 'center', 800);
+        }
+      };
+    }
+  });
+})();

@@ -27,6 +27,9 @@
   <meta name="theme-color" content="#3b2b1c" />
   <meta name="description" content="Rubber Band Bridge: stretch rubber bands between pegs to get Pip home. 40 physics puzzles by Jonidge." />
   <title>Rubber Band Bridge</title>
+  <!-- inline icons: no favicon.ico / apple-touch-icon request, so no 404s -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f6c453'/%3E%3Cpath d='M8 30 Q32 52 56 30' stroke='%2356a85c' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='30' r='5' fill='%23c9a227'/%3E%3Ccircle cx='56' cy='30' r='5' fill='%23c9a227'/%3E%3Ccircle cx='32' cy='24' r='9' fill='%23e7a25a'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==" />
   <style>
     html, body { margin: 0; padding: 0; height: 100%; background: #3b2b1c; overflow: hidden;
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -37,7 +40,7 @@
 <body>
 <canvas id="game" aria-label="Rubber Band Bridge game"></canvas>
 <script>
-// Rubber Band Bridge v3 by Jonidge (jonidge@yahoo.com). Single file, no external assets.
+// Rubber Band Bridge v1.0.1 by Jonidge (jonidge@yahoo.com). Single file, no external assets.
 (function () {
   "use strict";
   // ===== core.js: constants, simulation state and physics (no DOM) =====
@@ -50,7 +53,7 @@
   const SEGMENTS = 12;
   const PIP_R = 16;
   const PEG_R = 11;
-  const PEG_HIT = 30;
+  const PEG_HIT = 23;      // one nearest-peg radius for drag start, drop and taps (pegs are >= 46 apart)
   const BAND_HALF = 6;
   const GRAVITY = 1800;
   const WALK_SPEED = 110;
@@ -93,6 +96,9 @@
     lastKick: null,
     failTimer: 0,
     failReason: "",
+    failBand: null,   // {i,j} of the band blamed for the last failure (drawn red)
+    lastBand: null,   // last band Pip stood on this run
+    lastSnap: null,   // {i,j,t,kind} last band that snapped this run
     runTime: 0,
     stuckT: 0,
     stuckX: 0,
@@ -158,6 +164,7 @@
     state.lastKick = null;
     state.failTimer = 0;
     state.failReason = "";
+    state.lastBand = null; state.lastSnap = null;
     state.runTime = 0;
     state.stuckT = 0;
     state.maxPen = 0;
@@ -303,6 +310,7 @@
     const strain = Math.max(1, bandStrain(band));
     sfx.snap();
     state.snapCount += 1;
+    state.lastSnap = { i: band.i, j: band.j, t: state.runTime || 0, kind: "snap" };
     state.shake = 12 + (strain - 1) * 10;
     addFloater(mid.x, mid.y - 16, "SNAP!");
     burst(mid.x, mid.y, "#d14b3a", 22);
@@ -331,6 +339,7 @@
           pip.vx = 0.13 * kick;
           pip.vy = -0.98 * kick;
           state.lastKick = { kick: Math.round(kick), x: pip.x, y: pip.y, kind: "launch" };
+          state.lastSnap.kind = "launch";
           sfx.launch();
         } else {
           pip.vx *= 0.45;
@@ -378,8 +387,35 @@
       }
       nodes[0].x = pa.x; nodes[0].y = pa.y;
       nodes[n - 1].x = pb.x; nodes[n - 1].y = pb.y;
+      if (k >= 6 && !state.noBandTerrain) pushBandOutOfSolids(nodes);
     }
     if (bandStrain(band) >= SNAP_RATIO) snapBand(band);
+  }
+
+  // Bands rest on terrain instead of sagging through it: interior nodes that end
+  // up inside a solid block are pushed out through the nearest face.
+  function pushBandOutOfSolids(nodes) {
+    const solids = state.solids;
+    if (!solids) return;
+    const m = 1;
+    const a = nodes[0], b = nodes[nodes.length - 1];
+    for (let i = 1; i < nodes.length - 1; i++) {
+      const nd = nodes[i];
+      // Like bandBlocked: the 20 px next to each peg may touch an edge the peg sits on.
+      if (dist(nd.x, nd.y, a.x, a.y) < 20 || dist(nd.x, nd.y, b.x, b.y) < 20) continue;
+      for (let q = 0; q < solids.length; q++) {
+        const r = solids[q];
+        if (r.gone) continue;
+        if (nd.x <= r.x || nd.x >= r.x + r.w || nd.y <= r.y || nd.y >= r.y + r.h) continue;
+        const up = nd.y - (r.y - m), down = (r.y + r.h + m) - nd.y;
+        const left = nd.x - (r.x - m), right = (r.x + r.w + m) - nd.x;
+        const mn = Math.min(up, down, left, right);
+        if (mn === up) { nd.y = r.y - m; if (nd.py > nd.y) nd.py = nd.y; }
+        else if (mn === down) nd.y = r.y + r.h + m;
+        else if (mn === left) nd.x = r.x - m;
+        else nd.x = r.x + r.w + m;
+      }
+    }
   }
 
   function applySolidHit(pip, nx, ny, r) {
@@ -507,6 +543,7 @@
         if (wB) { B.x -= nx * load * wB * 0.05; B.y -= ny * load * wB * 0.05; }
         if (ny < -0.18) {
           pip.onBand = band;
+          state.lastBand = { i: band.i, j: band.j };
           if (!A.pinned) A.y += 0.55;
           if (!B.pinned) B.y += 0.55;
           const strain = bandStrain(band);
@@ -641,27 +678,53 @@
     if (pip.x < pip.r - 8) { pip.x = pip.r - 8; if (pip.vx < 0) pip.vx = 0; clamped = true; }
     if (pip.x > W - pip.r + 8) { pip.x = W - pip.r + 8; if (pip.vx > 0) pip.vx = 0; clamped = true; }
     if (clamped) collidePipPlatforms(pip, pip.x, pip.y);
-    if (pip.y > H + 40 || collideSpikes(pip)) { failRun("fall"); return; }
+    const spiked = collideSpikes(pip);
+    if (spiked || pip.y > H + 40) {
+      const sn = state.lastSnap;
+      const snapped = sn && sn.kind !== "launch" && state.runTime - sn.t < 2.5;
+      failRun(snapped ? "snap" : spiked ? "spikes" : "gap");
+      return;
+    }
     if (reachedGoal(pip)) { winRun(); return; }
     // Stuck detection: no real progress for a while (e.g. a slack hammock).
     if (dist(pip.x, pip.y, state.stuckX, state.stuckY) > 6) {
       state.stuckX = pip.x; state.stuckY = pip.y; state.stuckT = 0;
     } else {
       state.stuckT += dt;
-      if (state.stuckT > STUCK_TIME) { failRun("stuck"); return; }
+      if (state.stuckT > STUCK_TIME) {
+        const ob = pip.onBand;
+        const lp = ob && currentLevel().pegs;
+        failRun(ob && ob.alive && dist(lp[ob.i].x, lp[ob.i].y, lp[ob.j].x, lp[ob.j].y) / NATURAL < 0.95 ? "slack" : "stuck");
+        return;
+      }
     }
     if (state.runTime > RUN_TIMEOUT) failRun("timeout");
   }
 
+  // Player-facing explanation for every way a run can fail.
+  const FAIL_TEXT = {
+    snap: ["Band snapped!", "That band was too tight (red) and snapped under Pip."],
+    gap: ["Pip fell in the gap!", "Nothing caught Pip. Bridge the gap or give him a bounce."],
+    spikes: ["Ouch, spikes!", "Pip touched the spikes. Carry him over them."],
+    slack: ["Too slack!", "That band sags into a hammock and Pip can't climb out. Use closer pegs."],
+    stuck: ["Pip is stuck!", "Pip stopped moving. Try a different route."],
+    timeout: ["Too slow!", "Pip ran out of time. Try a more direct route."],
+  };
+  function failText(reason) { return FAIL_TEXT[reason] || FAIL_TEXT.gap; }
+
   function failRun(reason) {
     if (state.mode !== "run") return;
     state.mode = "fail";
-    state.failReason = reason || "fall";
+    state.failReason = reason || "gap";
+    const sn = state.lastSnap, lb = state.lastBand;
+    state.failBand = reason === "snap" && sn ? { i: sn.i, j: sn.j } :
+      (reason === "slack" || reason === "stuck") && lb ? { i: lb.i, j: lb.j } :
+      (reason === "gap" || reason === "spikes") && lb ? { i: lb.i, j: lb.j } : null;
     state.pip.alive = false;
-    state.failTimer = reason === "stuck" ? 1.4 : 1.15;
+    state.failTimer = reason === "stuck" || reason === "slack" ? 1.6 : 1.4;
     sfx.fail();
     burst(state.pip.x, state.pip.y, "#e07a5f", 16);
-    addFloater(state.pip.x, state.pip.y - 24, reason === "stuck" ? "Pip is stuck!" : reason === "timeout" ? "Too slow!" : "Oh no!");
+    addFloater(clamp(state.pip.x, 90, W - 90), clamp(state.pip.y - 24, 120, H - 120), failText(state.failReason)[0]);
     hooks.onFail(state.failReason);
   }
 
@@ -671,6 +734,7 @@
     state.pip.vx *= 0.3;
     sfx.win();
     addFloater(currentLevel().goal.x, currentLevel().goal.y - 50, "Home!");
+    state.failBand = null;
     hooks.onWin(state.goUsed);
   }
 
@@ -708,8 +772,11 @@
     if (state.shake) state.shake = Math.max(0, state.shake - dt * 40);
     const list = state.bands.slice();
     for (let i = 0; i < list.length; i++) if (list[i].alive) stepBand(list[i], dt);
-    if (state.mode === "run") stepPip(dt);
-    else if (state.mode === "win") {
+    if (state.mode === "run") {
+      stepPip(dt);
+      // Pip's weight can push band nodes; keep them out of the ground too.
+      if (!state.noBandTerrain) for (let i = 0; i < state.bands.length; i++) pushBandOutOfSolids(state.bands[i].nodes);
+    } else if (state.mode === "win") {
       const pip = state.pip;
       if (pip) { pip.vy = 0; pip.vx *= 0.9; pip.walkPhase += dt * 3; pip.squash = 1 + Math.sin(time * 8) * 0.05; }
     } else if (state.mode === "fail") {
@@ -988,9 +1055,10 @@
       for (let i = 0; i * 34 < w + 34; i++) {
         c.fillStyle = cols[i % cols.length];
         const x = i * 34;
-        c.beginPath(); c.moveTo(x, 64); c.lineTo(x + 30, 64); c.lineTo(x + 15, 84); c.closePath(); c.fill();
+        // hangs along the very top, behind the HUD bar, so it never collides with the hint banner
+        c.beginPath(); c.moveTo(x, 2); c.lineTo(x + 30, 2); c.lineTo(x + 15, 20); c.closePath(); c.fill();
       }
-      c.strokeStyle = "rgba(80,40,70,0.3)"; c.beginPath(); c.moveTo(0, 64); c.lineTo(w, 64); c.stroke();
+      c.strokeStyle = "rgba(80,40,70,0.3)"; c.beginPath(); c.moveTo(0, 2); c.lineTo(w, 2); c.stroke();
     } else if (idx === 2) {
       c.fillStyle = "rgba(255,230,190,0.55)";
       c.beginPath(); c.arc(w * 0.78, h * 0.3, 46, 0, Math.PI * 2); c.fill();
@@ -1360,11 +1428,27 @@
       v: 3, coins: START_COINS, levels: {}, hints: {}, fails: {}, freeUsed: {},
       sound: true, music: true, ads: { day: todayKey(), count: 0 }, seenHelp: false,
       claimed: {}, totalEarned: 0, totalSpent: 0,
+      lv: 2,          // level-order version (2 = World 1 reordered in 1.0.1)
+      resume: null,   // { id, idx, bands: [[i,j],...] } - the level in progress, for Continue
     };
   }
 
   let save = freshSave();
   let storageOk = true;
+
+  // 1.0.1 reordered World 1 (Over the Spikes moved to 1-3). Move saved stars, hints and fail
+  // counts from the old ids to the new ones so nobody loses progress.
+  const W1_MOVES = { "1-3": "1-5", "1-5": "1-6", "1-6": "1-8", "1-7": "1-9", "1-8": "1-3", "1-9": "1-7" };
+  function migrateWorld1(s) {
+    ["levels", "hints", "fails", "freeUsed"].forEach(function (key) {
+      const src = s[key];
+      if (!src || typeof src !== "object") return;
+      const out = {};
+      for (const id in src) out[W1_MOVES[id] || id] = src[id];
+      s[key] = out;
+    });
+    s.resume = null;
+  }
 
   function loadSave() {
     try {
@@ -1373,7 +1457,9 @@
         const s = JSON.parse(raw);
         if (s && s.v === 3) {
           const base = freshSave();
+          const oldOrder = s.lv === undefined;
           for (const k in base) if (s[k] === undefined) s[k] = base[k];
+          if (oldOrder) { migrateWorld1(s); s.lv = 2; }
           s.coins = Math.max(0, Math.floor(Number(s.coins) || 0));
           save = s;
         }
@@ -1410,10 +1496,13 @@
 
   function levelRec(id) { return save.levels[id] || null; }
 
-  // Records a clear and returns the coins it pays.
-  // First clear: 20 + 5 per star. Replays: 5 per newly earned star only.
+  // Records a clear and returns the award: { pay, stars, best, first, coinsBefore, coinsAfter }.
+  // The result popup is drawn straight from this object, so it always matches the wallet
+  // and the saved stars. First clear: 20 + 5 per star. Replays: 5 per newly earned star only.
   function recordClear(id, stars) {
+    const coinsBefore = save.coins;
     const rec = save.levels[id] || { stars: 0, cleared: false };
+    const first = !rec.cleared;
     let pay = 0;
     if (!rec.cleared) pay = REWARD.firstClear + REWARD.perStar * stars;
     else if (stars > rec.stars) pay = REWARD.perStar * (stars - rec.stars);
@@ -1423,7 +1512,7 @@
     save.fails[id] = 0;
     persist();
     if (pay) addCoins(pay, "clear");
-    return pay;
+    return { pay: save.coins - coinsBefore, stars: stars, best: rec.stars, first: first, coinsBefore: coinsBefore, coinsAfter: save.coins };
   }
 
   function adsLeftToday() {
@@ -1488,6 +1577,18 @@
     };
   }
 
+  // Native store: a purchase that completes while the game wasn't waiting (e.g. app was closed)
+  // is still credited once, de-duplicated by its transaction token.
+  if (window.RBB_IAP && !window.RBB_IAP.stub) {
+    window.RBB_IAP.onUnclaimed = function (storeId, token) {
+      const pack = PACKS.filter(function (p) { return p.sku === String(storeId).replace(/_/g, "."); })[0];
+      if (!pack || !token || save.claimed[token]) return;
+      save.claimed[token] = 1;
+      addCoins(pack.coins, "iap");
+      pruneClaims();
+    };
+  }
+
   let adBusy = false;
   function watchAd(done) {
     if (adBusy) return;
@@ -1543,7 +1644,512 @@
     persist();
   }
 
-  const LEVELS = [{"id":"1-1","name":"First Stretch","hint":"Drag from peg to peg. A comfortable green band carries Pip across.","world":0,"budget":1,"par":1,"platforms":[{"x":0,"y":480,"w":150,"h":240},{"x":260,"y":480,"w":140,"h":240,"goal":true}],"spikes":[{"x":150,"y":678,"w":110,"h":42}],"pegs":[{"x":40,"y":480},{"x":132,"y":480},{"x":205,"y":380},{"x":205,"y":630},{"x":275,"y":480}],"start":{"x":50,"y":464},"goal":{"x":347,"y":480},"solution":[[1,4]]},{"id":"1-2","name":"Share a Peg","hint":"Too far for one band? Two bands can share the middle peg.","world":0,"budget":2,"par":2,"platforms":[{"x":0,"y":480,"w":110,"h":240},{"x":200,"y":480,"w":40,"h":240},{"x":330,"y":480,"w":70,"h":240,"goal":true}],"spikes":[{"x":110,"y":678,"w":90,"h":42},{"x":240,"y":678,"w":90,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":480},{"x":96,"y":480},{"x":160,"y":380},{"x":220,"y":480},{"x":250,"y":380},{"x":285,"y":380},{"x":330,"y":320},{"x":345,"y":480}],"start":{"x":40,"y":464},"goal":{"x":373,"y":480},"solution":[[2,4],[4,8]]},{"id":"1-3","name":"Two Gaps","hint":"One comfortable band per gap.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":95,"h":200},{"x":195,"y":520,"w":70,"h":200},{"x":330,"y":520,"w":70,"h":200,"goal":true}],"spikes":[{"x":95,"y":678,"w":100,"h":42},{"x":265,"y":678,"w":65,"h":42}],"pegs":[{"x":40,"y":520},{"x":80,"y":520},{"x":150,"y":430},{"x":215,"y":360},{"x":215,"y":520},{"x":250,"y":440},{"x":250,"y":520},{"x":290,"y":620},{"x":310,"y":580},{"x":380,"y":520}],"start":{"x":40,"y":504},"goal":{"x":373,"y":520},"solution":[[1,4],[6,9]]},{"id":"1-4","name":"Step Up","hint":"A band can climb a little. Too steep and Pip slides back.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":120,"h":200},{"x":240,"y":492,"w":160,"h":228,"goal":true}],"spikes":[{"x":120,"y":678,"w":120,"h":42}],"pegs":[{"x":30,"y":520},{"x":60,"y":520},{"x":106,"y":520},{"x":175,"y":615},{"x":176,"y":440},{"x":252,"y":400},{"x":252,"y":492},{"x":330,"y":492}],"start":{"x":40,"y":504},"goal":{"x":339,"y":492},"solution":[[2,6]]},{"id":"1-5","name":"Slack Trap","hint":"Too loose and the band sags into a hammock. Pip gets stuck.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":130,"h":220},{"x":255,"y":500,"w":145,"h":220,"goal":true}],"spikes":[{"x":130,"y":678,"w":125,"h":42}],"pegs":[{"x":60,"y":500},{"x":112,"y":500},{"x":150,"y":520},{"x":192,"y":420},{"x":192,"y":600},{"x":236,"y":520},{"x":268,"y":500},{"x":340,"y":500}],"start":{"x":40,"y":484},"goal":{"x":345,"y":500},"solution":[[1,6]]},{"id":"1-6","name":"Down the Stairs","hint":"Bands can go downhill too.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":380,"w":110,"h":340},{"x":190,"y":460,"w":50,"h":260},{"x":330,"y":540,"w":70,"h":180,"goal":true}],"spikes":[{"x":110,"y":678,"w":80,"h":42},{"x":240,"y":678,"w":90,"h":42}],"pegs":[{"x":30,"y":300},{"x":40,"y":380},{"x":96,"y":300},{"x":96,"y":380},{"x":150,"y":420},{"x":204,"y":460},{"x":214,"y":380},{"x":228,"y":460},{"x":280,"y":620},{"x":345,"y":540}],"start":{"x":40,"y":364},"goal":{"x":373,"y":540},"solution":[[3,5],[7,9]]},{"id":"1-7","name":"High Road","hint":"The low stool is a trap. Stay level.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":420,"w":100,"h":300},{"x":180,"y":420,"w":40,"h":30},{"x":170,"y":560,"w":60,"h":160},{"x":310,"y":420,"w":90,"h":300,"goal":true}],"spikes":[{"x":100,"y":678,"w":70,"h":42},{"x":230,"y":678,"w":80,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":420},{"x":82,"y":416},{"x":182,"y":560},{"x":200,"y":330},{"x":200,"y":420},{"x":270,"y":520},{"x":324,"y":420},{"x":370,"y":420}],"start":{"x":40,"y":404},"goal":{"x":366,"y":420},"solution":[[2,5],[5,7]]},{"id":"1-8","name":"Over the Spikes","hint":"Walking on spikes hurts. Go over the top.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":480,"w":110,"h":240},{"x":170,"y":480,"w":70,"h":240},{"x":300,"y":480,"w":100,"h":240,"goal":true}],"spikes":[{"x":110,"y":678,"w":60,"h":42},{"x":240,"y":678,"w":60,"h":42},{"x":170,"y":464,"w":70,"h":16}],"pegs":[{"x":30,"y":360},{"x":30,"y":480},{"x":98,"y":480},{"x":185,"y":470},{"x":205,"y":380},{"x":205,"y":436},{"x":213,"y":420},{"x":225,"y":470},{"x":312,"y":480},{"x":360,"y":480}],"start":{"x":40,"y":464},"goal":{"x":362,"y":480},"solution":[[2,6],[5,8]]},{"id":"1-9","name":"Yellow Is Fine","hint":"Yellow is taut but safe to walk. Only red snaps.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":480,"w":120,"h":240},{"x":290,"y":480,"w":110,"h":240,"goal":true}],"spikes":[{"x":120,"y":678,"w":170,"h":42}],"pegs":[{"x":30,"y":480},{"x":112,"y":480},{"x":150,"y":520},{"x":205,"y":400},{"x":205,"y":590},{"x":255,"y":520},{"x":282,"y":480},{"x":330,"y":320}],"start":{"x":40,"y":464},"goal":{"x":358,"y":480},"solution":[[1,6]]},{"id":"1-10","name":"Workbench Finale","hint":"Plan the whole route before you press Go.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":360,"w":90,"h":360},{"x":160,"y":420,"w":50,"h":30},{"x":290,"y":500,"w":110,"h":220,"goal":true}],"spikes":[{"x":90,"y":678,"w":200,"h":42}],"pegs":[{"x":30,"y":300},{"x":78,"y":360},{"x":120,"y":470},{"x":176,"y":420},{"x":185,"y":330},{"x":196,"y":420},{"x":250,"y":560},{"x":300,"y":400},{"x":306,"y":500},{"x":350,"y":320}],"start":{"x":40,"y":344},"goal":{"x":358,"y":500},"solution":[[1,3],[5,8]]},{"id":"2-1","name":"First Bounce","hint":"Pip drops off the ledge. A taut yellow band bounces him up.","world":1,"budget":1,"par":1,"platforms":[{"x":0,"y":250,"w":128,"h":470},{"x":268,"y":365,"w":132,"h":355,"goal":true}],"spikes":[{"x":128,"y":678,"w":140,"h":42}],"pegs":[{"x":30,"y":250},{"x":110,"y":250},{"x":142,"y":626},{"x":190,"y":340},{"x":205,"y":482},{"x":230,"y":380},{"x":240,"y":600},{"x":330,"y":365}],"start":{"x":40,"y":234},"goal":{"x":350,"y":365},"solution":[[2,4]]},{"id":"2-2","name":"Just Right","hint":"Green barely bounces. Red snaps. Find the yellow.","world":1,"budget":1,"par":1,"platforms":[{"x":0,"y":230,"w":110,"h":490},{"x":275,"y":340,"w":125,"h":380,"goal":true},{"x":120,"y":70,"w":280,"h":24}],"spikes":[{"x":110,"y":678,"w":165,"h":42}],"pegs":[{"x":95,"y":230},{"x":115,"y":590},{"x":140,"y":560},{"x":140,"y":630},{"x":200,"y":520},{"x":250,"y":560},{"x":250,"y":630},{"x":260,"y":494}],"start":{"x":40,"y":214},"goal":{"x":353,"y":340},"solution":[[1,7]]},{"id":"2-3","name":"Bounce, Then Walk","hint":"Bounce onto the middle block, then bridge the last gap.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":260,"w":100,"h":460},{"x":190,"y":380,"w":70,"h":340},{"x":330,"y":380,"w":70,"h":340,"goal":true}],"spikes":[{"x":100,"y":678,"w":90,"h":42},{"x":260,"y":678,"w":70,"h":42}],"pegs":[{"x":30,"y":260},{"x":122,"y":630},{"x":170,"y":600},{"x":180,"y":480},{"x":215,"y":300},{"x":230,"y":376},{"x":290,"y":470},{"x":310,"y":220},{"x":345,"y":380},{"x":375,"y":380}],"start":{"x":40,"y":244},"goal":{"x":373,"y":380},"solution":[[1,3],[5,8]]},{"id":"2-4","name":"Walk, Then Bounce","hint":"Cross to the stool first. Then drop and bounce.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":300,"w":80,"h":420},{"x":150,"y":300,"w":50,"h":30},{"x":310,"y":340,"w":90,"h":380,"goal":true}],"spikes":[{"x":80,"y":678,"w":230,"h":42}],"pegs":[{"x":50,"y":120},{"x":50,"y":180},{"x":60,"y":300},{"x":110,"y":600},{"x":176,"y":200},{"x":182,"y":300},{"x":210,"y":630},{"x":270,"y":480},{"x":330,"y":340},{"x":350,"y":320}],"start":{"x":40,"y":284},"goal":{"x":366,"y":340},"solution":[[2,5],[6,7]]},{"id":"2-5","name":"Mind Your Head","hint":"Too much bounce and Pip bonks the ceiling.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":260,"w":120,"h":460},{"x":270,"y":380,"w":130,"h":340,"goal":true},{"x":130,"y":175,"w":140,"h":24}],"spikes":[{"x":120,"y":678,"w":150,"h":42}],"pegs":[{"x":30,"y":260},{"x":100,"y":260},{"x":150,"y":520},{"x":150,"y":610},{"x":185,"y":482},{"x":248,"y":626},{"x":250,"y":460},{"x":340,"y":380}],"start":{"x":40,"y":244},"goal":{"x":351,"y":380},"solution":[[4,5]]},{"id":"2-6","name":"Spike Hop","hint":"Clear the spikes on the far ledge. Bounce long.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":240,"w":110,"h":480},{"x":250,"y":400,"w":150,"h":320,"goal":true}],"spikes":[{"x":110,"y":678,"w":140,"h":42},{"x":250,"y":384,"w":60,"h":16}],"pegs":[{"x":30,"y":240},{"x":95,"y":240},{"x":124,"y":470},{"x":140,"y":600},{"x":200,"y":520},{"x":226,"y":638},{"x":230,"y":600},{"x":330,"y":400}],"start":{"x":40,"y":224},"goal":{"x":343,"y":400},"solution":[[2,5]]},{"id":"2-7","name":"Long Drop","hint":"A big fall means a big bounce. Don't overdo it.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":170,"w":100,"h":550},{"x":280,"y":420,"w":120,"h":300,"goal":true},{"x":110,"y":70,"w":290,"h":24}],"spikes":[{"x":100,"y":678,"w":180,"h":42}],"pegs":[{"x":80,"y":170},{"x":114,"y":578},{"x":120,"y":470},{"x":130,"y":620},{"x":190,"y":560},{"x":255,"y":620},{"x":262,"y":494},{"x":350,"y":420}],"start":{"x":40,"y":154},"goal":{"x":354,"y":420},"solution":[[1,6]]},{"id":"2-8","name":"Bounce Twice","hint":"Two bounces: one to the middle, one to the flag.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":200,"w":90,"h":520},{"x":190,"y":330,"w":60,"h":390},{"x":335,"y":300,"w":65,"h":420,"goal":true}],"spikes":[{"x":90,"y":678,"w":100,"h":42},{"x":250,"y":678,"w":85,"h":42}],"pegs":[{"x":30,"y":200},{"x":102,"y":630},{"x":140,"y":560},{"x":180,"y":480},{"x":215,"y":250},{"x":270,"y":420},{"x":272,"y":630},{"x":300,"y":560},{"x":320,"y":470},{"x":355,"y":300}],"start":{"x":36,"y":184},"goal":{"x":375,"y":300},"solution":[[1,3],[6,8]]},{"id":"2-9","name":"Decoy Garden","hint":"So many pegs. Only one pair bounces Pip home.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":250,"w":120,"h":470},{"x":275,"y":330,"w":125,"h":390,"goal":true}],"spikes":[{"x":120,"y":678,"w":155,"h":42}],"pegs":[{"x":130,"y":500},{"x":150,"y":570},{"x":170,"y":500},{"x":182,"y":470},{"x":190,"y":570},{"x":210,"y":500},{"x":250,"y":500},{"x":253,"y":626}],"start":{"x":40,"y":234},"goal":{"x":353,"y":330},"solution":[[3,7]]},{"id":"2-10","name":"Bounce House Finale","hint":"Walk, bounce, walk. Watch every colour.","world":1,"budget":4,"par":3,"platforms":[{"x":0,"y":300,"w":70,"h":420},{"x":130,"y":300,"w":46,"h":30},{"x":245,"y":340,"w":50,"h":380},{"x":345,"y":340,"w":55,"h":380,"goal":true}],"spikes":[{"x":70,"y":678,"w":175,"h":42},{"x":295,"y":678,"w":50,"h":42}],"pegs":[{"x":40,"y":300},{"x":50,"y":120},{"x":50,"y":180},{"x":150,"y":140},{"x":162,"y":300},{"x":178,"y":630},{"x":230,"y":180},{"x":230,"y":480},{"x":250,"y":600},{"x":258,"y":340},{"x":265,"y":260},{"x":320,"y":470},{"x":370,"y":180},{"x":370,"y":340}],"start":{"x":30,"y":284},"goal":{"x":379,"y":340},"solution":[[0,4],[5,7],[9,13]]},{"id":"3-1","name":"Snap Launch","hint":"Red snaps. Let Pip fall onto a tight red band and the snap flings him up!","world":2,"budget":1,"par":1,"platforms":[{"x":0,"y":500,"w":150,"h":220},{"x":240,"y":280,"w":160,"h":40,"goal":true}],"spikes":[{"x":150,"y":678,"w":250,"h":42}],"pegs":[{"x":30,"y":500},{"x":130,"y":360},{"x":162,"y":510},{"x":316,"y":626},{"x":330,"y":440},{"x":330,"y":480}],"start":{"x":40,"y":484},"goal":{"x":339,"y":280},"solution":[[2,3]]},{"id":"3-2","name":"Over the Wall","hint":"You can't walk through a wall. Fly over it.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":110,"h":220},{"x":270,"y":380,"w":22,"h":340},{"x":292,"y":270,"w":108,"h":40,"goal":true}],"spikes":[{"x":110,"y":678,"w":160,"h":42},{"x":292,"y":678,"w":108,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":500},{"x":80,"y":500},{"x":112,"y":505},{"x":260,"y":640},{"x":330,"y":500},{"x":330,"y":540},{"x":330,"y":640}],"start":{"x":40,"y":484},"goal":{"x":359,"y":270},"solution":[[3,4]]},{"id":"3-3","name":"Not a Bridge","hint":"A red bridge just drops Pip. Red only launches when he falls onto it.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":480,"w":130,"h":240},{"x":250,"y":250,"w":150,"h":40,"goal":true}],"spikes":[{"x":130,"y":678,"w":270,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":480},{"x":118,"y":480},{"x":130,"y":512},{"x":210,"y":340},{"x":282,"y":626},{"x":300,"y":330},{"x":310,"y":480}],"start":{"x":40,"y":464},"goal":{"x":343,"y":250},"solution":[[3,5]]},{"id":"3-4","name":"Walk, Then Snap","hint":"Cross the first gap. Then drop onto red.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":440,"w":70,"h":280},{"x":130,"y":440,"w":50,"h":280},{"x":320,"y":360,"w":22,"h":360},{"x":342,"y":210,"w":58,"h":44,"goal":true}],"spikes":[{"x":70,"y":678,"w":60,"h":42},{"x":180,"y":678,"w":140,"h":42},{"x":342,"y":678,"w":58,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":56,"y":440},{"x":142,"y":440},{"x":178,"y":440},{"x":194,"y":460},{"x":210,"y":580},{"x":230,"y":300},{"x":250,"y":440},{"x":300,"y":630},{"x":330,"y":340}],"start":{"x":36,"y":424},"goal":{"x":378,"y":210},"solution":[[2,4],[5,9]]},{"id":"3-5","name":"Clear the Roof","hint":"The roof blocks a launch. Carry Pip out from under it first.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":100,"h":200},{"x":0,"y":330,"w":200,"h":26},{"x":320,"y":200,"w":80,"h":40,"goal":true}],"spikes":[{"x":100,"y":678,"w":300,"h":42}],"pegs":[{"x":30,"y":330},{"x":30,"y":400},{"x":30,"y":520},{"x":90,"y":520},{"x":100,"y":620},{"x":205,"y":535},{"x":230,"y":580},{"x":290,"y":560},{"x":310,"y":480},{"x":310,"y":620},{"x":370,"y":520}],"start":{"x":36,"y":504},"goal":{"x":370,"y":200},"solution":[[3,5],[7,4]]},{"id":"3-6","name":"Snap, Then Walk","hint":"Launch up to the high ledge, then bridge to the flag.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":190,"y":210,"w":110,"h":30},{"x":352,"y":210,"w":48,"h":30,"goal":true}],"spikes":[{"x":60,"y":678,"w":340,"h":42}],"pegs":[{"x":30,"y":520},{"x":85,"y":555},{"x":110,"y":380},{"x":170,"y":620},{"x":190,"y":380},{"x":210,"y":560},{"x":268,"y":210},{"x":280,"y":620},{"x":310,"y":120},{"x":350,"y":520},{"x":392,"y":210}],"start":{"x":30,"y":504},"goal":{"x":382,"y":210},"solution":[[1,7],[6,10]]},{"id":"3-7","name":"Twin Walls","hint":"Clear the low wall. The tall one stops you.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":100,"h":220},{"x":250,"y":420,"w":22,"h":300},{"x":272,"y":430,"w":96,"h":290,"goal":true},{"x":368,"y":90,"w":32,"h":630}],"spikes":[{"x":100,"y":678,"w":150,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":500},{"x":70,"y":500},{"x":102,"y":505},{"x":130,"y":320},{"x":130,"y":460},{"x":190,"y":440},{"x":230,"y":460},{"x":240,"y":640}],"start":{"x":36,"y":484},"goal":{"x":332,"y":430},"solution":[[3,8]]},{"id":"3-8","name":"Gentle Red","hint":"Under a low roof, a softer red launches lower.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":140,"h":220},{"x":140,"y":170,"w":260,"h":26},{"x":260,"y":330,"w":140,"h":36,"goal":true}],"spikes":[{"x":140,"y":678,"w":260,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":500},{"x":110,"y":500},{"x":130,"y":360},{"x":140,"y":505},{"x":210,"y":380},{"x":282,"y":638},{"x":330,"y":540},{"x":330,"y":580}],"start":{"x":40,"y":484},"goal":{"x":347,"y":330},"solution":[[4,6]]},{"id":"3-9","name":"Spiky Sky","hint":"Spikes up high! A gentler red keeps Pip's head safe.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":130,"h":220},{"x":250,"y":300,"w":150,"h":40,"goal":true}],"spikes":[{"x":130,"y":678,"w":270,"h":42},{"x":130,"y":118,"w":270,"h":18,"down":true}],"pegs":[{"x":30,"y":500},{"x":118,"y":500},{"x":152,"y":577},{"x":210,"y":480},{"x":230,"y":620},{"x":270,"y":580},{"x":310,"y":520},{"x":330,"y":420},{"x":346,"y":596}],"start":{"x":40,"y":484},"goal":{"x":343,"y":300},"solution":[[2,8]]},{"id":"3-10","name":"Snap Yard Finale","hint":"Walk, then launch over the wall. Land past the spikes.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":115,"y":460,"w":40,"h":260},{"x":305,"y":380,"w":22,"h":340},{"x":300,"y":200,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":55,"h":42},{"x":155,"y":678,"w":150,"h":42},{"x":327,"y":678,"w":73,"h":42},{"x":300,"y":184,"w":32,"h":16}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":460},{"x":130,"y":280},{"x":152,"y":460},{"x":168,"y":475},{"x":170,"y":600},{"x":210,"y":520},{"x":250,"y":460},{"x":270,"y":500},{"x":285,"y":630},{"x":370,"y":480}],"start":{"x":30,"y":444},"goal":{"x":362,"y":200},"solution":[[2,4],[5,10]]},{"id":"4-1","name":"Spring Pad","hint":"Springs fling Pip up. Then bridge to the flag.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":90,"h":200},{"x":90,"y":520,"w":40,"h":200,"kind":"spring"},{"x":172,"y":250,"w":108,"h":30},{"x":325,"y":250,"w":75,"h":30,"goal":true}],"spikes":[{"x":90,"y":678,"w":310,"h":42}],"pegs":[{"x":30,"y":520},{"x":78,"y":520},{"x":130,"y":260},{"x":210,"y":180},{"x":266,"y":250},{"x":330,"y":140},{"x":330,"y":240},{"x":388,"y":250}],"start":{"x":36,"y":504},"goal":{"x":372,"y":250},"solution":[[4,7]]},{"id":"4-2","name":"Crumbly Plank","hint":"Cracked planks give way. Catch Pip and bounce him on.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":420,"w":80,"h":300},{"x":80,"y":420,"w":130,"h":16,"kind":"crumble"},{"x":290,"y":470,"w":110,"h":250,"goal":true}],"spikes":[{"x":80,"y":678,"w":210,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":420},{"x":68,"y":420},{"x":102,"y":532},{"x":130,"y":360},{"x":270,"y":556},{"x":330,"y":380},{"x":330,"y":420}],"start":{"x":36,"y":404},"goal":{"x":358,"y":470},"solution":[[3,5]]},{"id":"4-3","name":"Trapdoor Launch","hint":"The plank drops Pip right where you want him. Make it count.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":60,"h":220},{"x":60,"y":500,"w":110,"h":16,"kind":"crumble"},{"x":230,"y":360,"w":22,"h":360},{"x":270,"y":200,"w":130,"h":40,"goal":true}],"spikes":[{"x":60,"y":678,"w":170,"h":42},{"x":252,"y":678,"w":148,"h":42}],"pegs":[{"x":30,"y":500},{"x":46,"y":620},{"x":110,"y":540},{"x":190,"y":360},{"x":190,"y":620},{"x":218,"y":532},{"x":330,"y":420},{"x":330,"y":460},{"x":330,"y":560}],"start":{"x":30,"y":484},"goal":{"x":351,"y":200},"solution":[[5,1]]},{"id":"4-4","name":"Spring Over Spikes","hint":"Spring high over the spikes, then catch Pip on the way down.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":80,"h":200},{"x":80,"y":520,"w":40,"h":200,"kind":"spring"},{"x":120,"y":520,"w":120,"h":200},{"x":320,"y":440,"w":80,"h":280,"goal":true}],"spikes":[{"x":80,"y":678,"w":40,"h":42},{"x":240,"y":678,"w":80,"h":42},{"x":120,"y":504,"w":120,"h":16}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":520},{"x":68,"y":520},{"x":160,"y":430},{"x":300,"y":435},{"x":350,"y":280},{"x":350,"y":380}],"start":{"x":36,"y":504},"goal":{"x":370,"y":440},"solution":[[4,5]]},{"id":"4-5","name":"Plank Hop","hint":"Two cracked planks. Have a backup under each.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":60,"y":460,"w":90,"h":16,"kind":"crumble"},{"x":190,"y":460,"w":40,"h":260},{"x":230,"y":460,"w":80,"h":16,"kind":"crumble"},{"x":340,"y":460,"w":60,"h":260,"goal":true}],"spikes":[{"x":60,"y":678,"w":130,"h":42},{"x":230,"y":678,"w":110,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":48,"y":474},{"x":110,"y":620},{"x":172,"y":474},{"x":190,"y":400},{"x":208,"y":474},{"x":210,"y":320},{"x":250,"y":320},{"x":330,"y":420},{"x":332,"y":474}],"start":{"x":30,"y":444},"goal":{"x":377,"y":460},"solution":[[2,4],[6,10]]},{"id":"4-6","name":"Spring Shot","hint":"Spring up, walk off, and snap-launch to the top.","world":3,"budget":3,"par":1,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":60,"y":520,"w":40,"h":200,"kind":"spring"},{"x":140,"y":330,"w":70,"h":30},{"x":300,"y":150,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":340,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":520},{"x":115,"y":475},{"x":190,"y":480},{"x":230,"y":380},{"x":280,"y":365},{"x":310,"y":320},{"x":310,"y":460},{"x":370,"y":300}],"start":{"x":30,"y":504},"goal":{"x":362,"y":150},"solution":[[5,2]]},{"id":"4-7","name":"Roof Garden","hint":"That spring throws Pip into the spikes. Bridge over it, then launch.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":60,"y":490,"w":60,"h":230,"kind":"spring"},{"x":120,"y":460,"w":80,"h":260},{"x":0,"y":236,"w":210,"h":24},{"x":300,"y":250,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":60,"h":42},{"x":200,"y":678,"w":200,"h":42},{"x":30,"y":260,"w":120,"h":18,"down":true}],"pegs":[{"x":30,"y":340},{"x":30,"y":400},{"x":46,"y":460},{"x":132,"y":460},{"x":150,"y":380},{"x":168,"y":460},{"x":206,"y":480},{"x":210,"y":600},{"x":250,"y":520},{"x":310,"y":540},{"x":350,"y":630}],"start":{"x":26,"y":444},"goal":{"x":362,"y":250},"solution":[[2,5],[6,10]]},{"id":"4-8","name":"Crumble Bridge","hint":"Planks fall, bands don't. Bounce from the drop.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":360,"w":60,"h":360},{"x":140,"y":360,"w":50,"h":360},{"x":190,"y":360,"w":70,"h":16,"kind":"crumble"},{"x":330,"y":420,"w":70,"h":300,"goal":true}],"spikes":[{"x":60,"y":678,"w":80,"h":42},{"x":190,"y":678,"w":140,"h":42}],"pegs":[{"x":30,"y":180},{"x":30,"y":300},{"x":40,"y":360},{"x":160,"y":360},{"x":212,"y":626},{"x":230,"y":260},{"x":230,"y":560},{"x":284,"y":470},{"x":330,"y":400},{"x":350,"y":340},{"x":350,"y":380}],"start":{"x":30,"y":344},"goal":{"x":373,"y":420},"solution":[[2,3],[4,7]]},{"id":"4-9","name":"Up and Over","hint":"Spring up, bridge across, then snap over the wall.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":60,"y":520,"w":40,"h":200,"kind":"spring"},{"x":130,"y":300,"w":60,"h":30},{"x":190,"y":520,"w":30,"h":200},{"x":300,"y":330,"w":22,"h":390},{"x":320,"y":180,"w":80,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":130,"h":42},{"x":220,"y":678,"w":80,"h":42},{"x":322,"y":678,"w":78,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":520},{"x":130,"y":120},{"x":178,"y":300},{"x":210,"y":120},{"x":266,"y":630},{"x":270,"y":360},{"x":280,"y":426},{"x":350,"y":240},{"x":350,"y":380}],"start":{"x":30,"y":504},"goal":{"x":370,"y":180},"solution":[[4,7],[8,6]]},{"id":"4-10","name":"Grand Finale","hint":"Everything you've learned. Take your time.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":440,"w":50,"h":280},{"x":50,"y":440,"w":70,"h":16,"kind":"crumble"},{"x":165,"y":380,"w":45,"h":340},{"x":275,"y":360,"w":22,"h":360},{"x":300,"y":190,"w":100,"h":36,"goal":true}],"spikes":[{"x":50,"y":678,"w":115,"h":42},{"x":210,"y":678,"w":65,"h":42},{"x":297,"y":678,"w":103,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":440},{"x":72,"y":632},{"x":122,"y":470},{"x":177,"y":380},{"x":220,"y":610},{"x":250,"y":520},{"x":260,"y":410},{"x":310,"y":460},{"x":350,"y":360},{"x":350,"y":600},{"x":350,"y":640}],"start":{"x":28,"y":424},"goal":{"x":362,"y":190},"solution":[[2,3],[7,5]]}];
+  // ===== referrals-firebase.js: Firestore backend for referrals.js (Spark plan, anonymous auth, no Cloud Functions) =====
+  // Document shapes and batches follow /workspace/referrals/SPEC.md + firestore.rules (gameId "rubber-band-bridge").
+  // INERT unless window.RBB_CONFIG.referrals.enabled === true AND backend === "firebase": until then nothing is
+  // installed, the Firebase SDK is never downloaded and no request is made. Tests always use the local stub.
+  // The compat SDK loads lazily from gstatic on first use. Written against the published rules; not yet run
+  // against the live jonidge-referrals project (on purpose: tests must not write to it).
+  var RBB_FIREBASE_WEB = {"apiKey":"AIzaSyDhsU47fsRBVTf8qocTm0C7rzMjHBHPRW0","authDomain":"jonidge-referrals.firebaseapp.com","projectId":"jonidge-referrals","storageBucket":"jonidge-referrals.firebasestorage.app","messagingSenderId":"1016224533613","appId":"1:1016224533613:web:343735acda0f1bf2a10364"};
+  function createFirebaseRefAdapter(config, gameId, rewards, opts) {
+    opts = opts || {};
+    var SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+    var fb = opts.fb || null, db = null, auth = null, TS = null, ready = null, uidP = null;
+    function loadScript(src) {
+      return new Promise(function (res, rej) {
+        var s = document.createElement("script"); s.src = src; s.async = true; s.onload = res;
+        s.onerror = function () { var e = new Error("offline"); e.code = "offline"; rej(e); };
+        document.head.appendChild(s);
+      });
+    }
+    function perm(e) { return e && e.code === "permission-denied"; }
+    function init() {
+      if (ready) return ready;
+      ready = (fb ? Promise.resolve() : loadScript(SDK + "firebase-app-compat.js").then(function () { return loadScript(SDK + "firebase-auth-compat.js"); })
+        .then(function () { return loadScript(SDK + "firebase-firestore-compat.js"); }).then(function () { fb = window.firebase; }))
+        .then(function () {
+          var app = fb.initializeApp(config, "jonidge-referrals"); auth = app.auth(); db = app.firestore();
+          TS = function () { return fb.firestore.FieldValue.serverTimestamp(); };
+        }).catch(function (e) { ready = null; throw e; });
+      return ready;
+    }
+    function uid() {
+      if (uidP) return uidP;
+      uidP = init().then(function () { return new Promise(function (res) { var un = null; un = auth.onAuthStateChanged(function (u) { setTimeout(function () { if (un) un(); }, 0); res(u); }); }); })
+        .then(function (u) { return u ? u.uid : auth.signInAnonymously().then(function (c) { return c.user.uid; }); })
+        .catch(function (e) { uidP = null; throw e; });
+      return uidP;
+    }
+    var g = gameId;
+    var P = {
+      player: function (u) { return db.collection("players").doc(g + "_" + u); },
+      code: function (c) { return db.collection("codes").doc(g + "_" + c); },
+      device: function (h) { return db.collection("devices").doc(g + "_" + h); },
+      red: function (h) { return db.collection("redemptions").doc(g + "_" + h); },
+      item: function (inviter, rid, kind) { return db.collection("inboxes").doc(g + "_" + inviter).collection("items").doc(rid + "_" + kind); },
+      items: function (u) { return db.collection("inboxes").doc(g + "_" + u).collection("items"); },
+    };
+    // The rules deny get on a missing doc, so permission-denied reads as "not there".
+    function getDoc(ref) { return ref.get().then(function (s) { return s.exists ? s.data() : null; }, function (e) { if (perm(e)) return null; throw e; }); }
+    return {
+      kind: "firestore",
+      registerCode: function (a) {
+        return uid().then(function (u) {
+          var b = db.batch();
+          b.set(P.device(a.deviceHash), { gameId: g, deviceHash: a.deviceHash, uid: u, redeemedCode: null, createdAt: TS() });
+          b.set(P.code(a.code), { gameId: g, code: a.code, ownerUid: u, createdAt: TS(), successCount: 0, bonusCount: 0, lastQualifiedDeviceHash: null, lastBonusedDeviceHash: null });
+          b.set(P.player(u), { gameId: g, uid: u, code: a.code, deviceHash: a.deviceHash, createdAt: TS(), inviteSuccessCount: 0, redeemedCode: null });
+          return b.commit().then(function () { return { ok: true }; }, function (e) {
+            if (!perm(e)) throw e;
+            return getDoc(P.code(a.code)).then(function (c) { if (c && c.ownerUid === u) return { ok: true }; if (c) return { ok: false, clash: true }; throw e; });
+          });
+        });
+      },
+      redeem: function (a) {
+        var me;
+        return uid().then(function (u) { me = u; return Promise.all([getDoc(P.code(a.code)), getDoc(P.player(u)), getDoc(P.red(a.deviceHash))]); })
+          .then(function (r) {
+            var code = r[0], player = r[1], mine = r[2];
+            if (mine) return mine.code === a.code ? { ok: true } : { ok: false, reason: "device_used" };
+            if (!code) return { ok: false, reason: "invalid" };
+            if (code.ownerUid === me || (player && player.code === a.code)) return { ok: false, reason: "self" };
+            if (player && player.redeemedCode) return { ok: false, reason: "device_used" };
+            if (code.successCount >= 10) return { ok: true, capped: true };       // courtesy: the friend plays, nobody is paid
+            var b = db.batch();
+            b.update(P.player(me), { redeemedCode: a.code });
+            b.update(P.device(a.deviceHash), { redeemedCode: a.code });
+            b.set(P.red(a.deviceHash), { gameId: g, code: a.code, inviteeUid: me, inviteeDeviceHash: a.deviceHash, inviterUid: code.ownerUid, state: "pending",
+              createdAt: TS(), qualifiedAt: null, bonusedAt: null, playUnits: 0, dayCount: 0 });
+            return b.commit().then(function () { return { ok: true }; }, function (e) {
+              if (!perm(e)) throw e;
+              return getDoc(P.red(a.deviceHash)).then(function (m) { if (m) return m.code === a.code ? { ok: true } : { ok: false, reason: "device_used" }; throw e; });
+            });
+          });
+      },
+      advance: function (a) {
+        var me;
+        return uid().then(function (u) { me = u; return getDoc(P.red(a.deviceHash)); }).then(function (red) {
+          if (!red || red.inviteeUid !== me) return { ok: false, reason: "no_redemption" };
+          var u = Math.max(red.playUnits | 0, a.playUnits | 0), d = Math.max(red.dayCount | 0, a.dayCount | 0);
+          var ref = P.red(a.deviceHash), rid = g + "_" + a.deviceHash;
+          if (red.state === "rejected") return { ok: true, paid: false };
+          if (a.stage === "qualified") {
+            if (red.state !== "pending") return { ok: true, paid: true };
+            if (!(u >= 1 && (u >= 3 || d >= 2))) return ref.update({ playUnits: u, dayCount: d }).then(function () { return { ok: false, reason: "floor" }; });
+            return getDoc(P.code(red.code)).then(function (c) {
+              if (!c) return { ok: false, reason: "no_code" };
+              if (c.successCount >= 10) return ref.update({ state: "rejected" }).then(function () { return { ok: true, paid: false }; });
+              var b = db.batch();
+              b.update(ref, { state: "qualified", qualifiedAt: TS(), playUnits: u, dayCount: d });
+              b.update(P.code(red.code), { successCount: c.successCount + 1, lastQualifiedDeviceHash: a.deviceHash });
+              b.set(P.item(red.inviterUid, rid, "A"), { gameId: g, inviterUid: red.inviterUid, inviteeUid: me, redemptionId: rid, kind: "A", amount: a.amount || rewards.A, currency: "coins", fromCode: red.code, createdAt: TS(), claimed: false });
+              return b.commit().then(function () { return { ok: true, paid: true }; });
+            });
+          }
+          if (a.stage === "bonused") {
+            if (red.state === "bonused") return { ok: true, paid: true };
+            if (red.state !== "qualified") return { ok: false, reason: "not_qualified" };
+            if (!(u >= 1 && (u >= 10 || d >= 3))) return { ok: false, reason: "floor" };
+            return getDoc(P.code(red.code)).then(function (c) {
+              if (!c) return { ok: false, reason: "no_code" };
+              var b = db.batch();
+              b.update(ref, { state: "bonused", bonusedAt: TS(), playUnits: u, dayCount: d });
+              b.update(P.code(red.code), { bonusCount: c.bonusCount + 1, lastBonusedDeviceHash: a.deviceHash });
+              b.set(P.item(red.inviterUid, rid, "B"), { gameId: g, inviterUid: red.inviterUid, inviteeUid: me, redemptionId: rid, kind: "B", amount: a.amount || rewards.B, currency: "coins", fromCode: red.code, createdAt: TS(), claimed: false });
+              return b.commit().then(function () { return { ok: true, paid: true }; });
+            });
+          }
+          return { ok: false, reason: "stage" };
+        });
+      },
+      fetchInbox: function () {
+        return uid().then(function (u) { return P.items(u).where("claimed", "==", false).get(); }).then(function (snap) {
+          var out = []; snap.forEach(function (doc) { var x = doc.data(); out.push({ id: doc.id, kind: x.kind, amount: x.amount, fromCode: x.fromCode }); }); return out;
+        });
+      },
+      markClaimed: function (id) { return uid().then(function (u) { return P.items(u).doc(id).update({ claimed: true }); }).then(function () { return { ok: true }; }); },
+    };
+  }
+  (function () {
+    var rc = window.RBB_CONFIG && window.RBB_CONFIG.referrals;
+    if (!rc || rc.enabled !== true || rc.backend !== "firebase" || window.RBB_REF_ADAPTER) return;
+    var cfg = window.RBB_FIREBASE_CONFIG || RBB_FIREBASE_WEB;
+    if (!cfg || !cfg.apiKey || !cfg.projectId) return;               // no config: referrals.js stays local-only
+    window.RBB_REF_ADAPTER = createFirebaseRefAdapter(cfg, "rubber-band-bridge", { A: rc.rewardA || 100, B: rc.rewardB || 300 });
+  })();
+
+  // ===== referrals.js: optional invite-a-friend (inviter-only coin rewards) =====
+  // Spec: /workspace/referrals/SPEC.md. OFF by default: window.RBB_CONFIG.referrals.enabled must be true.
+  // Backend contract (adapter), every method returns a Promise and rejects/throws when offline:
+  //   registerCode({code, deviceHash})  -> {ok:true} | {ok:false, clash:true}
+  //   redeem({code, deviceHash})        -> {ok:true, capped?} | {ok:false, reason:"invalid"|"self"|"device_used"}
+  //   advance({stage:"qualified"|"bonused", amount, deviceHash, playUnits, dayCount}) -> {ok:true, paid}
+  //     (the client waits cfg.minStepMs = 60 s between redeem->qualify and qualify->bonus, as firestore.rules require)
+  //   fetchInbox()                      -> [{id, kind:"A"|"B", amount, fromCode}]   (unclaimed items only)
+  //   markClaimed(id)                   -> {ok:true}
+  // Backends: "stub" (in-memory fake server below, for dev/tests), "firebase" (an adapter object supplied as
+  // window.RBB_REF_ADAPTER once the Firebase project exists). With no backend the module still shows the code,
+  // queues everything locally and makes no network calls.
+  var Referrals = null, RefsApi = null;
+
+  (function () {
+    var REF_KEY = "rbb3.ref";
+    var ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    var DEFAULTS = {
+      enabled: false, backend: "none", gameId: "rubber-band-bridge", slug: "rubber-band-bridge",
+      packageName: "com.jonidge.rubberbandbridge", iosAppStoreId: "", currencyName: "coins",
+      rewardA: 100, rewardB: 300, qualifyUnits: 3, bonusUnits: 10, qualifyDays: 2, bonusDays: 3,
+      cap: 10, attemptsPerDay: 8, minStepMs: 60000, // the Firestore rules want >= 60 s between redeem->qualify and qualify->bonus
+       linkBase: "https://jonidge.com/i/",
+    };
+
+    function sha256hex(str) {
+      var K = [], i, j;
+      var isPrime = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+      var frac = function (x) { return ((x - Math.floor(x)) * 4294967296) | 0; };
+      for (i = 2, j = 0; j < 64; i++) if (isPrime(i)) K[j++] = frac(Math.cbrt(i));
+      var H = []; for (i = 2, j = 0; j < 8; i++) if (isPrime(i)) H[j++] = frac(Math.sqrt(i));
+      var bytes = []; var s = unescape(encodeURIComponent(str));
+      for (i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+      var bitLen = bytes.length * 8; bytes.push(0x80);
+      while (bytes.length % 64 !== 56) bytes.push(0);
+      for (i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+      var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+      for (var off = 0; off < bytes.length; off += 64) {
+        var w = [];
+        for (i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+        for (i = 16; i < 64; i++) {
+          var s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+          var s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+        }
+        var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (i = 0; i < 64; i++) {
+          var t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+          var t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+          h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+        H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+      }
+      return H.map(function (x) { return ("00000000" + (x >>> 0).toString(16)).slice(-8); }).join("");
+    }
+
+    function normalizeCode(raw) { return String(raw == null ? "" : raw).toUpperCase().replace(/[\s-]/g, ""); }
+    function validCode(c) { return c.length === 6 && c.split("").every(function (ch) { return ALPHABET.indexOf(ch) >= 0; }); }
+
+    // ---------- in-memory fake server (stub backend): mirrors the Firestore rules in the spec ----------
+    function createStubServer(opts) {
+      opts = opts || {};
+      var S = { online: true, cap: opts.cap || 10, codes: {}, devices: {}, redemptions: {}, inbox: {}, calls: 0, nextUid: 1 };
+      S.newUid = function () { return "stub-uid-" + (S.nextUid++); };
+      S.adapter = function (uid) {
+        uid = uid || S.newUid();
+        function net() { S.calls++; if (!S.online) return Promise.reject(new Error("offline")); return null; }
+        function inviterOf(code) { return S.codes[code]; }
+        return {
+          name: "stub", uid: uid,
+          online: function () { return S.online; },
+          registerCode: function (a) {
+            var e = net(); if (e) return e;
+            var ex = S.codes[a.code];
+            if (ex && ex.ownerUid !== uid) return Promise.resolve({ ok: false, clash: true });
+            if (!ex) S.codes[a.code] = { ownerUid: uid, deviceHash: a.deviceHash, successCount: 0, bonusCount: 0 };
+            if (!S.devices[a.deviceHash]) S.devices[a.deviceHash] = { uid: uid, redeemedCode: null };
+            return Promise.resolve({ ok: true });
+          },
+          redeem: function (a) {
+            var e = net(); if (e) return e;
+            var c = inviterOf(a.code);
+            if (!c) return Promise.resolve({ ok: false, reason: "invalid" });
+            if (c.ownerUid === uid || c.deviceHash === a.deviceHash) return Promise.resolve({ ok: false, reason: "self" });
+            if (S.redemptions[a.deviceHash]) return Promise.resolve({ ok: false, reason: "device_used" });
+            if (c.successCount >= S.cap) return Promise.resolve({ ok: true, capped: true });
+            S.redemptions[a.deviceHash] = { code: a.code, inviteeUid: uid, inviterUid: c.ownerUid, state: "pending" };
+            if (S.devices[a.deviceHash]) S.devices[a.deviceHash].redeemedCode = a.code;
+            return Promise.resolve({ ok: true });
+          },
+          advance: function (a) {
+            var e = net(); if (e) return e;
+            var r = S.redemptions[a.deviceHash];
+            if (!r) return Promise.resolve({ ok: false, reason: "no_redemption" });
+            var c = S.codes[r.code];
+            var box = S.inbox[r.inviterUid] = S.inbox[r.inviterUid] || [];
+            // Mirrors firestore.rules' raid floor: >= 1 play unit, then 3 units or day 2 (A), 10 units or 3 days (B).
+            var pu = a.playUnits | 0, dc = a.dayCount | 0;
+            if (a.stage === "qualified" && r.state === "pending" && !(pu >= 1 && (pu >= 3 || dc >= 2))) return Promise.resolve({ ok: false, reason: "floor" });
+            if (a.stage === "bonused" && r.state === "qualified" && !(pu >= 1 && (pu >= 10 || dc >= 3))) return Promise.resolve({ ok: false, reason: "floor" });
+            if (a.stage === "qualified") {
+              if (r.state !== "pending") return Promise.resolve({ ok: true, paid: r.state !== "rejected" });
+              if (c.successCount >= S.cap) { r.state = "rejected"; return Promise.resolve({ ok: true, paid: false }); }
+              c.successCount++; r.state = "qualified";
+              box.push({ id: a.deviceHash.slice(0, 12) + "_A", kind: "A", amount: a.amount, fromCode: r.code, claimed: false });
+              return Promise.resolve({ ok: true, paid: true });
+            }
+            if (a.stage === "bonused") {
+              if (r.state === "bonused" || r.state === "rejected") return Promise.resolve({ ok: true, paid: r.state === "bonused" });
+              if (r.state !== "qualified") return Promise.resolve({ ok: false, reason: "not_qualified" });
+              c.bonusCount++; r.state = "bonused";
+              box.push({ id: a.deviceHash.slice(0, 12) + "_B", kind: "B", amount: a.amount, fromCode: r.code, claimed: false });
+              return Promise.resolve({ ok: true, paid: true });
+            }
+            return Promise.resolve({ ok: false, reason: "stage" });
+          },
+          fetchInbox: function () {
+            var e = net(); if (e) return e;
+            return Promise.resolve((S.inbox[uid] || []).filter(function (i) { return !i.claimed; }).map(function (i) { return { id: i.id, kind: i.kind, amount: i.amount, fromCode: i.fromCode }; }));
+          },
+          markClaimed: function (id) {
+            var e = net(); if (e) return e;
+            (S.inbox[uid] || []).forEach(function (i) { if (i.id === id) i.claimed = true; });
+            return Promise.resolve({ ok: true });
+          },
+        };
+      };
+      return S;
+    }
+
+    // ---------- the module ----------
+    function createReferrals(env) {
+      var cfg = {}; var k;
+      for (k in DEFAULTS) cfg[k] = DEFAULTS[k];
+      for (k in (env.cfg || {})) cfg[k] = env.cfg[k];
+      var enabled = cfg.enabled === true;
+      var now = env.now || function () { return Date.now(); };
+      var today = env.today || function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+      var rand = env.rand || Math.random;
+      var emit = env.onEvent || function () {};
+      var storage = env.storage;
+      var adapter = env.adapter || null;
+      var st = null;
+      var flushing = null, flushAgain = false;
+
+      var R = {
+        enabled: enabled, cfg: cfg,
+        myCode: function () { return ""; }, shareText: function () { return ""; }, shareUrl: function () { return ""; },
+        applyCode: function () { return { ok: false, reason: "off" }; }, ingestLaunch: function () { return { ok: false, reason: "off" }; },
+        recordPlayUnit: function () {}, recordDayOpen: function () {}, pullInboxAndGrant: function () { return Promise.resolve({ granted: 0 }); },
+        flush: function () { return Promise.resolve({ skipped: true }); }, status: function () { return null; },
+        shouldPrompt: function () { return false; }, markPrompted: function () {}, clearPending: function () {},
+        _state: function () { return null; },
+      };
+      if (!enabled) return R;
+
+      function fresh() {
+        var id = "";
+        for (var i = 0; i < 24; i++) id += ALPHABET.charAt(Math.floor(rand() * ALPHABET.length));
+        return { v: 1, installId: id, deviceHash: "", code: "", codeRegistered: false, retired: [], pendingCode: null, prompted: {},
+          redeem: null, attempts: { day: today(), n: 0 }, granted: {}, paidA: 0, paidB: 0, earned: 0, notices: [] };
+      }
+      function load() {
+        try { var raw = storage.getItem(REF_KEY); if (raw) { var s = JSON.parse(raw); if (s && s.v === 1 && s.installId) return s; } } catch (e) { /* fresh */ }
+        return fresh();
+      }
+      function persist() { try { storage.setItem(REF_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } }
+      function genCode() {
+        for (var t = 0; t < 50; t++) {
+          var c = ""; for (var i = 0; i < 6; i++) c += ALPHABET.charAt(Math.floor(rand() * ALPHABET.length));
+          if (st.retired.indexOf(c) < 0) return c;
+        }
+        return "AAAAAA";
+      }
+
+      st = load();
+      if (!st.deviceHash) st.deviceHash = sha256hex(cfg.gameId + ":" + st.installId);
+      if (!st.code) st.code = genCode();
+      persist();
+
+      function active() { return !!(st.redeem && st.redeem.state !== "rejected"); }
+      function evaluate() {
+        var r = st.redeem; if (!r || r.state === "rejected") return;
+        // Raid floor (matches firestore.rules): both rewards need at least 1 real play unit.
+        // A: 3 plays, or 1 play + a second-day open. B: 10 plays, or 1 play + 3 distinct days.
+        var u = r.units.length, dd = r.days.length;
+        if (!r.reachedQ && u >= 1 && (u >= cfg.qualifyUnits || dd >= cfg.qualifyDays)) r.reachedQ = true;
+        if (!r.reachedB && u >= 1 && (u >= cfg.bonusUnits || dd >= cfg.bonusDays)) { r.reachedB = true; r.reachedQ = true; }
+        persist();
+        if (r.reachedQ) R.flush();
+      }
+      function attempt() {
+        if (st.attempts.day !== today()) st.attempts = { day: today(), n: 0 };
+        if (st.attempts.n >= cfg.attemptsPerDay) return false;
+        st.attempts.n++; persist(); return true;
+      }
+
+      R.myCode = function () { return st.code; };
+      R.shareUrl = function () { return cfg.linkBase + cfg.slug + "/" + st.code; };
+      R.shareText = function () {
+        return "Play Rubber Band Bridge with me! Use my invite code " + st.code + " when you open the app, or this link: " + R.shareUrl();
+      };
+      R.applyCode = function (raw) {
+        var c = normalizeCode(raw);
+        if (st.redeem && st.redeem.state !== "rejected") return { ok: false, reason: "already" };
+        if (st.redeem && st.redeem.final) return { ok: false, reason: "already" };
+        if (!attempt()) return { ok: false, reason: "rate" };
+        if (!validCode(c)) return { ok: false, reason: "format" };
+        if (c === st.code || st.retired.indexOf(c) >= 0) return { ok: false, reason: "own" };
+        st.redeem = { code: c, state: "queued", at: now(), units: [], days: [today()], reachedQ: false, reachedB: false, sentQ: false, sentB: false, capped: false };
+        st.pendingCode = null; persist();
+        R.flush();
+        return { ok: true, code: c };
+      };
+      R.ingestLaunch = function (a) {
+        a = a || {}; var found = "", m;
+        if (a.url) {
+          m = String(a.url).match(/\/i\/[a-z0-9-]+\/([A-Za-z0-9]{6})(?:[/?#]|$)/i) || String(a.url).match(/[?&]invite=([A-Za-z0-9]{6})(?:[&#]|$)/i);
+          if (m) found = m[1];
+        }
+        if (!found && a.playReferrer) {
+          var ref = String(a.playReferrer); try { ref = decodeURIComponent(ref); } catch (e) { /* keep raw */ }
+          m = ref.match(/(?:^|[&?])invite=([A-Za-z0-9]{6})(?:&|$)/i); if (m) found = m[1];
+        }
+        found = normalizeCode(found);
+        if (!found || !validCode(found)) return { ok: false, reason: "none" };
+        if (found === st.code) return { ok: false, reason: "own" };
+        if (st.redeem && st.redeem.state !== "rejected") return { ok: false, reason: "already" };
+        st.pendingCode = found; persist();
+        return { ok: true, code: found };
+      };
+      R.clearPending = function () { st.pendingCode = null; persist(); };
+      R.recordPlayUnit = function (unitId) {
+        if (!active() || !unitId) return;
+        var r = st.redeem; unitId = String(unitId);
+        if (r.units.indexOf(unitId) >= 0) return;
+        r.units.push(unitId); evaluate();
+      };
+      R.recordDayOpen = function () {
+        if (!active()) return;
+        var r = st.redeem, d = today();
+        if (r.days.indexOf(d) >= 0) return;
+        r.days.push(d); if (r.days.length > 30) r.days.shift(); evaluate();
+      };
+      R.shouldPrompt = function () {
+        if (st.redeem && st.redeem.state !== "rejected") return false;
+        if (st.pendingCode) return !st.prompted[st.pendingCode];
+        return !st.prompted["first"];
+      };
+      R.markPrompted = function () { st.prompted[st.pendingCode || "first"] = 1; st.prompted["first"] = 1; persist(); };
+
+      function offlineish() { return adapter && adapter.online && !adapter.online(); }
+      R.pullInboxAndGrant = function (grantFn) {
+        if (!adapter) return Promise.resolve({ granted: 0, skipped: true });
+        return Promise.resolve().then(function () { return adapter.fetchInbox(); }).then(function (items) {
+          var total = 0, chain = Promise.resolve();
+          (items || []).forEach(function (it) {
+            chain = chain.then(function () {
+              var id = String(it.id), kind = it.kind === "B" ? "B" : "A";
+              if (st.granted[id] === undefined) {
+                var max = kind === "A" ? cfg.rewardA : cfg.rewardB;
+                var amt = Math.max(0, Math.min(max, Math.floor(Number(it.amount) || 0)));
+                if (kind === "A" && st.paidA >= cfg.cap) amt = 0;
+                if (kind === "A" && amt > 0) st.paidA++;
+                if (kind === "B" && amt > 0) st.paidB++;
+                st.granted[id] = amt; st.earned += amt; persist();   // recorded BEFORE paying: a crash can lose a reward, never double it
+                if (amt > 0) { try { grantFn(amt, kind); } catch (e) { /* keep going */ } total += amt; emit("reward", { kind: kind, amount: amt }); }
+              }
+              return Promise.resolve(adapter.markClaimed(id)).catch(function () { /* retried next time: item is already in st.granted */ });
+            });
+          });
+          return chain.then(function () { return { granted: total }; });
+        });
+      };
+
+      function step() {
+        var r = st.redeem, p = Promise.resolve();
+        if (!st.codeRegistered) {
+          var tries = 0;
+          var reg = function () {
+            return Promise.resolve(adapter.registerCode({ code: st.code, deviceHash: st.deviceHash })).then(function (res) {
+              if (res && res.ok) { st.codeRegistered = true; persist(); return; }
+              if (res && res.clash && tries++ < 6) { st.retired.push(st.code); st.code = genCode(); persist(); emit("codeChanged", { code: st.code }); return reg(); }
+            });
+          };
+          p = p.then(reg);
+        }
+        p = p.then(function () {
+          r = st.redeem;
+          if (!r || r.state !== "queued" || !st.codeRegistered) return;
+          return Promise.resolve(adapter.redeem({ code: r.code, deviceHash: st.deviceHash })).then(function (res) {
+            if (res && res.ok) { r.state = "submitted"; r.submittedAt = now(); r.capped = !!res.capped; if (r.capped) { r.sentQ = true; r.sentB = true; } }
+            else if (res && res.reason) {
+              r.state = "rejected"; r.reason = res.reason;
+              if (res.reason !== "invalid") r.final = true;
+              emit("rejected", { reason: res.reason });
+            }
+            persist();
+          });
+        });
+        p = p.then(function () {
+          r = st.redeem;
+          if (!r || r.state !== "submitted") return;
+          var q = Promise.resolve();
+          var counts = function () { return { playUnits: r.units.length, dayCount: r.days.length }; };
+          if (r.reachedQ && !r.sentQ && now() - (r.submittedAt || r.at) >= cfg.minStepMs) q = q.then(function () { return adapter.advance(Object.assign({ stage: "qualified", amount: cfg.rewardA, deviceHash: st.deviceHash }, counts())); }).then(function (res) { if (res && res.ok) { r.sentQ = true; r.sentQAt = now(); persist(); } });
+          q = q.then(function () { if (r.reachedB && r.sentQ && !r.sentB && now() - (r.sentQAt || 0) >= cfg.minStepMs) return Promise.resolve(adapter.advance(Object.assign({ stage: "bonused", amount: cfg.rewardB, deviceHash: st.deviceHash }, counts()))).then(function (res) { if (res && res.ok) { r.sentB = true; persist(); } }); });
+          return q;
+        });
+        return p.then(function () { return R.pullInboxAndGrant(env.grant || function () {}); });
+      }
+      R.flush = function () {
+        if (!adapter) return Promise.resolve({ skipped: true });
+        if (offlineish()) return Promise.resolve({ skipped: true, offline: true });
+        if (flushing) { flushAgain = true; return flushing; }
+        flushing = Promise.resolve().then(step).then(function () { return { ok: true }; }, function (e) { return { ok: false, error: String(e && e.message || e) }; }).then(function (res) {
+          flushing = null;
+          if (flushAgain) { flushAgain = false; return R.flush(); }
+          return res;
+        });
+        return flushing;
+      };
+      R.status = function () {
+        var r = st.redeem;
+        var waiting = !!(r && r.state !== "rejected" && ((r.state === "queued") || (r.reachedQ && !r.sentQ) || (r.reachedB && !r.sentB)));
+        return {
+          enabled: true, code: st.code, pendingCode: st.pendingCode, successfulInvites: st.paidA, bonusInvites: st.paidB, cap: cfg.cap,
+          earned: st.earned, waiting: waiting, hasBackend: !!adapter,
+          redeem: r ? { code: r.code, state: r.state, reason: r.reason || null, units: r.units.length, days: r.days.length, reachedQ: r.reachedQ, reachedB: r.reachedB } : null,
+        };
+      };
+      R._state = function () { return st; };
+      return R;
+    }
+
+    var api = { createReferrals: createReferrals, createStubServer: createStubServer, sha256hex: sha256hex, normalizeCode: normalizeCode, validCode: validCode, ALPHABET: ALPHABET, DEFAULTS: DEFAULTS };
+    RefsApi = api;
+    if (typeof module !== "undefined" && module.exports) module.exports = api;
+
+    // ---------- game glue (only inside the real game, where economy.js has defined addCoins) ----------
+    if (typeof window !== "undefined" && typeof addCoins === "function") {
+      var rc = (window.RBB_CONFIG && window.RBB_CONFIG.referrals) || {};
+      var adapter = null;
+      if (rc.enabled === true) {
+        if (rc.backend === "stub") { window.__RBB_REF_SERVER = window.__RBB_REF_SERVER || createStubServer({ cap: rc.cap }); adapter = window.__RBB_REF_SERVER.adapter(); }
+        else if (rc.backend === "firebase" && window.RBB_REF_ADAPTER) adapter = window.RBB_REF_ADAPTER;
+      }
+      var wantOnline = function () { return typeof navigator === "undefined" || navigator.onLine !== false; };
+      Referrals = createReferrals({
+        cfg: rc, adapter: adapter,
+        storage: { getItem: function (k) { return window.localStorage.getItem(k); }, setItem: function (k, v) { window.localStorage.setItem(k, v); } },
+        grant: function (amount) { addCoins(amount, "invite"); },
+        onEvent: function (type, data) { if (window.__rbbRefEvent) window.__rbbRefEvent(type, data); },
+      });
+      if (Referrals.enabled) {
+        // Pre-fill from the page URL (?invite=CODE or /i/<slug>/CODE), then from native deep links / the Play referrer.
+        try { Referrals.ingestLaunch({ url: String(window.location.href) }); } catch (e) { /* ignore */ }
+        var nat = window.RBB_NativeRef;
+        if (nat) {
+          if (nat.onUrl) nat.onUrl(function (u) { Referrals.ingestLaunch({ url: u }); });
+          if (nat.playReferrer) Promise.resolve(nat.playReferrer()).then(function (ref) { if (ref) Referrals.ingestLaunch({ playReferrer: ref }); }).catch(function () {});
+        }
+        Referrals.recordDayOpen();
+        window.addEventListener("online", function () { Referrals.flush(); });
+        setInterval(function () { if (wantOnline()) Referrals.flush(); }, 60000);
+        setTimeout(function () { Referrals.flush(); }, 1500);
+      }
+    }
+  })();
+
+  const LEVELS = [{"id":"1-1","name":"First Stretch","hint":"Drag from peg to peg. A comfortable green band carries Pip across.","world":0,"budget":1,"par":1,"platforms":[{"x":0,"y":480,"w":150,"h":240},{"x":260,"y":480,"w":140,"h":240,"goal":true}],"spikes":[{"x":150,"y":678,"w":110,"h":42}],"pegs":[{"x":40,"y":480},{"x":132,"y":480},{"x":205,"y":380},{"x":205,"y":630},{"x":275,"y":480}],"start":{"x":50,"y":464},"goal":{"x":347,"y":480},"solution":[[1,4]]},{"id":"1-2","name":"Share a Peg","hint":"Too far for one band? Two bands can share the middle peg.","world":0,"budget":2,"par":2,"platforms":[{"x":0,"y":480,"w":110,"h":240},{"x":200,"y":480,"w":40,"h":240},{"x":330,"y":480,"w":70,"h":240,"goal":true}],"spikes":[{"x":110,"y":678,"w":90,"h":42},{"x":240,"y":678,"w":90,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":480},{"x":96,"y":480},{"x":160,"y":380},{"x":220,"y":480},{"x":239,"y":385},{"x":285,"y":380},{"x":330,"y":320},{"x":345,"y":480}],"start":{"x":40,"y":464},"goal":{"x":373,"y":480},"solution":[[2,4],[4,8]]},{"id":"1-3","name":"Over the Spikes","hint":"Spikes on the middle block. Share a high peg so the bands stay above them.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":480,"w":110,"h":240},{"x":170,"y":480,"w":70,"h":240},{"x":300,"y":480,"w":100,"h":240,"goal":true}],"spikes":[{"x":110,"y":678,"w":60,"h":42},{"x":240,"y":678,"w":60,"h":42},{"x":170,"y":464,"w":70,"h":16}],"pegs":[{"x":30,"y":360},{"x":98,"y":480},{"x":160,"y":420},{"x":215,"y":410},{"x":250,"y":452},{"x":312,"y":480},{"x":360,"y":400}],"start":{"x":40,"y":464},"goal":{"x":362,"y":480},"solution":[[1,3],[3,5]]},{"id":"1-4","name":"Step Up","hint":"A band can climb a little. Too steep and Pip slides back.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":120,"h":200},{"x":240,"y":492,"w":160,"h":228,"goal":true}],"spikes":[{"x":120,"y":678,"w":120,"h":42}],"pegs":[{"x":14,"y":520},{"x":60,"y":520},{"x":106,"y":520},{"x":175,"y":615},{"x":176,"y":440},{"x":252,"y":400},{"x":252,"y":492},{"x":330,"y":492}],"start":{"x":40,"y":504},"goal":{"x":339,"y":492},"solution":[[2,6]]},{"id":"1-5","name":"Two Gaps","hint":"One comfortable band per gap.","world":0,"budget":2,"par":2,"platforms":[{"x":0,"y":520,"w":95,"h":200},{"x":195,"y":520,"w":70,"h":200},{"x":330,"y":520,"w":70,"h":200,"goal":true}],"spikes":[{"x":95,"y":678,"w":100,"h":42},{"x":265,"y":678,"w":65,"h":42}],"pegs":[{"x":40,"y":520},{"x":88,"y":520},{"x":150,"y":430},{"x":215,"y":360},{"x":215,"y":520},{"x":250,"y":440},{"x":262,"y":520},{"x":293,"y":623},{"x":310,"y":580},{"x":380,"y":520}],"start":{"x":40,"y":504},"goal":{"x":373,"y":520},"solution":[[1,4],[6,9]]},{"id":"1-6","name":"Slack Trap","hint":"Loose bands sag. Sag too deep and Pip gets stuck in a hammock. Pick pegs farther apart.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":130,"h":220},{"x":255,"y":500,"w":145,"h":220,"goal":true}],"spikes":[{"x":130,"y":678,"w":125,"h":42}],"pegs":[{"x":60,"y":500},{"x":112,"y":500},{"x":154,"y":520},{"x":192,"y":420},{"x":192,"y":600},{"x":230,"y":526},{"x":268,"y":500},{"x":340,"y":500}],"start":{"x":40,"y":484},"goal":{"x":345,"y":500},"solution":[[1,6]]},{"id":"1-7","name":"Yellow Is Fine","hint":"Yellow means tight, not broken. Pip can walk across yellow. Only red snaps.","world":0,"budget":2,"par":1,"platforms":[{"x":0,"y":480,"w":120,"h":240},{"x":290,"y":480,"w":110,"h":240,"goal":true}],"spikes":[{"x":120,"y":678,"w":170,"h":42}],"pegs":[{"x":30,"y":480},{"x":112,"y":480},{"x":150,"y":520},{"x":205,"y":400},{"x":205,"y":590},{"x":255,"y":520},{"x":282,"y":480},{"x":330,"y":320}],"start":{"x":40,"y":464},"goal":{"x":358,"y":480},"solution":[[1,6]]},{"id":"1-8","name":"Down the Stairs","hint":"Bands can go downhill too.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":380,"w":110,"h":340},{"x":190,"y":460,"w":50,"h":260},{"x":330,"y":540,"w":70,"h":180,"goal":true}],"spikes":[{"x":110,"y":678,"w":80,"h":42},{"x":240,"y":678,"w":90,"h":42}],"pegs":[{"x":30,"y":300},{"x":40,"y":380},{"x":96,"y":300},{"x":96,"y":380},{"x":150,"y":420},{"x":182,"y":469},{"x":214,"y":380},{"x":228,"y":460},{"x":280,"y":620},{"x":345,"y":540}],"start":{"x":40,"y":364},"goal":{"x":373,"y":540},"solution":[[3,5],[7,9]]},{"id":"1-9","name":"High Road","hint":"The low stool is a trap. Stay level.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":420,"w":100,"h":300},{"x":180,"y":420,"w":40,"h":30},{"x":196,"y":450,"w":8,"h":110},{"x":170,"y":560,"w":60,"h":160},{"x":310,"y":420,"w":90,"h":300,"goal":true}],"spikes":[{"x":100,"y":678,"w":70,"h":42},{"x":230,"y":678,"w":80,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":420},{"x":82,"y":416},{"x":182,"y":560},{"x":200,"y":330},{"x":200,"y":420},{"x":270,"y":520},{"x":324,"y":420},{"x":370,"y":420}],"start":{"x":40,"y":404},"goal":{"x":366,"y":420},"solution":[[2,5],[5,7]]},{"id":"1-10","name":"Workbench Finale","hint":"Plan the whole route before you press Go.","world":0,"budget":3,"par":2,"platforms":[{"x":0,"y":360,"w":90,"h":360},{"x":160,"y":420,"w":50,"h":30},{"x":290,"y":500,"w":110,"h":220,"goal":true}],"spikes":[{"x":90,"y":678,"w":200,"h":42}],"pegs":[{"x":30,"y":300},{"x":78,"y":360},{"x":120,"y":470},{"x":150,"y":431},{"x":185,"y":330},{"x":196,"y":420},{"x":250,"y":560},{"x":300,"y":400},{"x":306,"y":500},{"x":350,"y":320}],"start":{"x":40,"y":344},"goal":{"x":358,"y":500},"solution":[[1,3],[5,8]]},{"id":"2-1","name":"First Bounce","hint":"Pip drops off the ledge. A taut yellow band bounces him up.","world":1,"budget":1,"par":1,"platforms":[{"x":0,"y":250,"w":128,"h":470},{"x":268,"y":365,"w":132,"h":355,"goal":true}],"spikes":[{"x":128,"y":678,"w":140,"h":42}],"pegs":[{"x":30,"y":250},{"x":110,"y":250},{"x":142,"y":626},{"x":190,"y":340},{"x":205,"y":482},{"x":230,"y":380},{"x":240,"y":600},{"x":330,"y":365}],"start":{"x":40,"y":234},"goal":{"x":350,"y":365},"solution":[[2,4]]},{"id":"2-2","name":"Just Right","hint":"Green barely bounces. Red snaps. Find the yellow.","world":1,"budget":1,"par":1,"platforms":[{"x":0,"y":230,"w":110,"h":490},{"x":275,"y":340,"w":125,"h":380,"goal":true},{"x":120,"y":70,"w":280,"h":24}],"spikes":[{"x":110,"y":678,"w":165,"h":42}],"pegs":[{"x":95,"y":230},{"x":115,"y":590},{"x":143,"y":553},{"x":140,"y":630},{"x":200,"y":520},{"x":250,"y":560},{"x":250,"y":630},{"x":260,"y":494}],"start":{"x":40,"y":214},"goal":{"x":353,"y":340},"solution":[[1,7]]},{"id":"2-3","name":"Bounce, Then Walk","hint":"Bounce onto the middle block, then bridge the last gap.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":260,"w":100,"h":460},{"x":190,"y":380,"w":70,"h":340},{"x":330,"y":380,"w":70,"h":340,"goal":true}],"spikes":[{"x":100,"y":678,"w":90,"h":42},{"x":260,"y":678,"w":70,"h":42}],"pegs":[{"x":30,"y":260},{"x":122,"y":630},{"x":170,"y":600},{"x":180,"y":480},{"x":215,"y":300},{"x":230,"y":376},{"x":290,"y":470},{"x":310,"y":220},{"x":327,"y":388},{"x":375,"y":380}],"start":{"x":40,"y":244},"goal":{"x":373,"y":380},"solution":[[1,3],[5,8]]},{"id":"2-4","name":"Walk, Then Bounce","hint":"Cross to the stool first. Then drop and bounce.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":300,"w":80,"h":420},{"x":150,"y":300,"w":50,"h":30},{"x":310,"y":340,"w":90,"h":380,"goal":true}],"spikes":[{"x":80,"y":678,"w":230,"h":42}],"pegs":[{"x":50,"y":120},{"x":50,"y":180},{"x":60,"y":300},{"x":110,"y":600},{"x":176,"y":200},{"x":182,"y":300},{"x":210,"y":630},{"x":270,"y":480},{"x":312,"y":348},{"x":350,"y":320}],"start":{"x":40,"y":284},"goal":{"x":366,"y":340},"solution":[[2,5],[6,7]]},{"id":"2-5","name":"Mind Your Head","hint":"Too much bounce and Pip bonks the ceiling.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":260,"w":120,"h":460},{"x":270,"y":380,"w":130,"h":340,"goal":true},{"x":130,"y":175,"w":140,"h":24}],"spikes":[{"x":120,"y":678,"w":150,"h":42}],"pegs":[{"x":30,"y":260},{"x":100,"y":260},{"x":150,"y":520},{"x":150,"y":610},{"x":185,"y":482},{"x":248,"y":626},{"x":250,"y":460},{"x":340,"y":380}],"start":{"x":40,"y":244},"goal":{"x":351,"y":380},"solution":[[4,5]]},{"id":"2-6","name":"Spike Hop","hint":"Clear the spikes on the far ledge. Bounce long.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":240,"w":110,"h":480},{"x":250,"y":400,"w":150,"h":320,"goal":true}],"spikes":[{"x":110,"y":678,"w":140,"h":42},{"x":250,"y":384,"w":60,"h":16}],"pegs":[{"x":30,"y":240},{"x":95,"y":240},{"x":124,"y":470},{"x":140,"y":600},{"x":200,"y":520},{"x":226,"y":638},{"x":230,"y":592},{"x":330,"y":400}],"start":{"x":40,"y":224},"goal":{"x":343,"y":400},"solution":[[2,5]]},{"id":"2-7","name":"Long Drop","hint":"A big fall means a big bounce. Don't overdo it.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":170,"w":100,"h":550},{"x":280,"y":420,"w":120,"h":300,"goal":true},{"x":110,"y":70,"w":290,"h":24}],"spikes":[{"x":100,"y":678,"w":180,"h":42}],"pegs":[{"x":80,"y":170},{"x":114,"y":578},{"x":120,"y":470},{"x":134,"y":620},{"x":190,"y":560},{"x":255,"y":620},{"x":262,"y":494},{"x":350,"y":420}],"start":{"x":40,"y":154},"goal":{"x":354,"y":420},"solution":[[1,6]]},{"id":"2-8","name":"Bounce Twice","hint":"Two bounces: one to the middle, one to the flag.","world":1,"budget":3,"par":2,"platforms":[{"x":0,"y":200,"w":90,"h":520},{"x":190,"y":330,"w":60,"h":390},{"x":335,"y":300,"w":65,"h":420,"goal":true}],"spikes":[{"x":90,"y":678,"w":100,"h":42},{"x":250,"y":678,"w":85,"h":42}],"pegs":[{"x":30,"y":200},{"x":102,"y":630},{"x":140,"y":560},{"x":180,"y":480},{"x":215,"y":250},{"x":270,"y":420},{"x":272,"y":630},{"x":300,"y":560},{"x":320,"y":470},{"x":355,"y":300}],"start":{"x":36,"y":184},"goal":{"x":375,"y":300},"solution":[[1,3],[6,8]]},{"id":"2-9","name":"Decoy Garden","hint":"So many pegs. Only one pair bounces Pip home.","world":1,"budget":2,"par":1,"platforms":[{"x":0,"y":250,"w":120,"h":470},{"x":275,"y":330,"w":125,"h":390,"goal":true}],"spikes":[{"x":120,"y":678,"w":155,"h":42}],"pegs":[{"x":124,"y":506},{"x":144,"y":576},{"x":170,"y":524},{"x":182,"y":454},{"x":190,"y":570},{"x":210,"y":500},{"x":258,"y":500},{"x":253,"y":626}],"start":{"x":40,"y":234},"goal":{"x":353,"y":330},"solution":[[3,7]]},{"id":"2-10","name":"Bounce House Finale","hint":"Walk, bounce, walk. Watch every colour.","world":1,"budget":4,"par":3,"platforms":[{"x":0,"y":300,"w":70,"h":420},{"x":130,"y":300,"w":46,"h":30},{"x":245,"y":340,"w":50,"h":380},{"x":345,"y":340,"w":55,"h":380,"goal":true}],"spikes":[{"x":70,"y":678,"w":175,"h":42},{"x":295,"y":678,"w":50,"h":42}],"pegs":[{"x":40,"y":300},{"x":50,"y":120},{"x":50,"y":180},{"x":150,"y":140},{"x":162,"y":300},{"x":178,"y":630},{"x":230,"y":180},{"x":230,"y":480},{"x":250,"y":600},{"x":258,"y":340},{"x":265,"y":260},{"x":320,"y":470},{"x":370,"y":180},{"x":370,"y":340}],"start":{"x":30,"y":284},"goal":{"x":379,"y":340},"solution":[[0,4],[5,7],[9,13]]},{"id":"3-1","name":"Snap Launch","hint":"Red snaps. Let Pip fall onto a tight red band and the snap flings him up!","world":2,"budget":1,"par":1,"platforms":[{"x":0,"y":500,"w":150,"h":220},{"x":240,"y":280,"w":160,"h":40,"goal":true}],"spikes":[{"x":150,"y":678,"w":250,"h":42}],"pegs":[{"x":30,"y":500},{"x":130,"y":360},{"x":162,"y":510},{"x":316,"y":626},{"x":324,"y":434},{"x":330,"y":480}],"start":{"x":40,"y":484},"goal":{"x":339,"y":280},"solution":[[2,3]]},{"id":"3-2","name":"Over the Wall","hint":"You can't walk through a wall. Fly over it.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":110,"h":220},{"x":270,"y":380,"w":22,"h":340},{"x":292,"y":270,"w":108,"h":40,"goal":true}],"spikes":[{"x":110,"y":678,"w":160,"h":42},{"x":292,"y":678,"w":108,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":500},{"x":71,"y":478},{"x":112,"y":505},{"x":260,"y":640},{"x":324,"y":494},{"x":330,"y":540},{"x":330,"y":640}],"start":{"x":40,"y":484},"goal":{"x":359,"y":270},"solution":[[3,4]]},{"id":"3-3","name":"Not a Bridge","hint":"A red bridge just drops Pip. Red only launches when he falls onto it.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":480,"w":130,"h":240},{"x":250,"y":250,"w":150,"h":40,"goal":true}],"spikes":[{"x":130,"y":678,"w":270,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":480},{"x":113,"y":469},{"x":130,"y":512},{"x":210,"y":340},{"x":282,"y":626},{"x":300,"y":330},{"x":310,"y":480}],"start":{"x":40,"y":464},"goal":{"x":343,"y":250},"solution":[[3,5]]},{"id":"3-4","name":"Walk, Then Snap","hint":"Cross the first gap. Then drop onto red.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":440,"w":70,"h":280},{"x":130,"y":440,"w":50,"h":280},{"x":320,"y":360,"w":22,"h":360},{"x":342,"y":210,"w":58,"h":44,"goal":true}],"spikes":[{"x":70,"y":678,"w":60,"h":42},{"x":180,"y":678,"w":140,"h":42},{"x":342,"y":678,"w":58,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":56,"y":440},{"x":131,"y":445},{"x":169,"y":418},{"x":194,"y":460},{"x":210,"y":580},{"x":230,"y":300},{"x":250,"y":440},{"x":300,"y":630},{"x":330,"y":340}],"start":{"x":36,"y":424},"goal":{"x":378,"y":210},"solution":[[2,4],[5,9]]},{"id":"3-5","name":"Clear the Roof","hint":"The roof blocks a launch. Carry Pip out from under it first.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":100,"h":200},{"x":0,"y":330,"w":200,"h":26},{"x":320,"y":200,"w":80,"h":40,"goal":true}],"spikes":[{"x":100,"y":678,"w":300,"h":42}],"pegs":[{"x":30,"y":330},{"x":30,"y":400},{"x":30,"y":520},{"x":90,"y":520},{"x":100,"y":620},{"x":205,"y":535},{"x":230,"y":580},{"x":290,"y":560},{"x":310,"y":480},{"x":310,"y":620},{"x":370,"y":520}],"start":{"x":36,"y":504},"goal":{"x":370,"y":200},"solution":[[3,5],[7,4]]},{"id":"3-6","name":"Snap, Then Walk","hint":"Launch up to the high ledge, then bridge to the flag.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":190,"y":210,"w":110,"h":30},{"x":352,"y":210,"w":48,"h":30,"goal":true}],"spikes":[{"x":60,"y":678,"w":340,"h":42}],"pegs":[{"x":30,"y":520},{"x":85,"y":555},{"x":110,"y":380},{"x":170,"y":620},{"x":190,"y":380},{"x":210,"y":560},{"x":268,"y":210},{"x":280,"y":620},{"x":310,"y":120},{"x":350,"y":520},{"x":392,"y":210}],"start":{"x":30,"y":504},"goal":{"x":382,"y":210},"solution":[[1,7],[6,10]]},{"id":"3-7","name":"Twin Walls","hint":"Clear the low wall. The tall one stops you.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":100,"h":220},{"x":250,"y":420,"w":22,"h":300},{"x":272,"y":430,"w":96,"h":290,"goal":true},{"x":368,"y":90,"w":32,"h":630}],"spikes":[{"x":100,"y":678,"w":150,"h":42}],"pegs":[{"x":30,"y":360},{"x":18,"y":500},{"x":62,"y":482},{"x":102,"y":505},{"x":130,"y":320},{"x":130,"y":460},{"x":187,"y":443},{"x":230,"y":460},{"x":240,"y":640}],"start":{"x":36,"y":484},"goal":{"x":332,"y":430},"solution":[[3,8]]},{"id":"3-8","name":"Gentle Red","hint":"Under a low roof, a softer red launches lower.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":140,"h":220},{"x":140,"y":170,"w":260,"h":26},{"x":260,"y":330,"w":140,"h":36,"goal":true}],"spikes":[{"x":140,"y":678,"w":260,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":500},{"x":94,"y":500},{"x":130,"y":360},{"x":140,"y":505},{"x":210,"y":380},{"x":282,"y":638},{"x":324,"y":534},{"x":330,"y":580}],"start":{"x":40,"y":484},"goal":{"x":347,"y":330},"solution":[[4,6]]},{"id":"3-9","name":"Spiky Sky","hint":"Spikes up high! A gentler red keeps Pip's head safe.","world":2,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":130,"h":220},{"x":250,"y":300,"w":150,"h":40,"goal":true}],"spikes":[{"x":130,"y":678,"w":270,"h":42},{"x":130,"y":118,"w":270,"h":18,"down":true}],"pegs":[{"x":30,"y":500},{"x":118,"y":500},{"x":152,"y":577},{"x":210,"y":480},{"x":230,"y":620},{"x":270,"y":580},{"x":310,"y":520},{"x":330,"y":420},{"x":346,"y":596}],"start":{"x":40,"y":484},"goal":{"x":343,"y":300},"solution":[[2,8]]},{"id":"3-10","name":"Snap Yard Finale","hint":"Walk, then launch over the wall. Land past the spikes.","world":2,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":115,"y":460,"w":40,"h":260},{"x":305,"y":380,"w":22,"h":340},{"x":300,"y":200,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":55,"h":42},{"x":155,"y":678,"w":150,"h":42},{"x":327,"y":678,"w":73,"h":42},{"x":300,"y":184,"w":32,"h":16}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":460},{"x":130,"y":280},{"x":132,"y":440},{"x":168,"y":475},{"x":170,"y":600},{"x":210,"y":520},{"x":246,"y":460},{"x":270,"y":500},{"x":285,"y":630},{"x":370,"y":480}],"start":{"x":30,"y":444},"goal":{"x":362,"y":200},"solution":[[2,4],[5,10]]},{"id":"4-1","name":"Spring Pad","hint":"Springs fling Pip up. Then bridge to the flag.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":90,"h":200},{"x":90,"y":520,"w":40,"h":200,"kind":"spring"},{"x":172,"y":250,"w":108,"h":30},{"x":325,"y":250,"w":75,"h":30,"goal":true}],"spikes":[{"x":90,"y":678,"w":310,"h":42}],"pegs":[{"x":30,"y":520},{"x":78,"y":520},{"x":130,"y":260},{"x":210,"y":180},{"x":266,"y":250},{"x":330,"y":140},{"x":330,"y":240},{"x":388,"y":250}],"start":{"x":36,"y":504},"goal":{"x":372,"y":250},"solution":[[4,7]]},{"id":"4-2","name":"Crumbly Plank","hint":"Cracked planks give way. Catch Pip and bounce him on.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":420,"w":80,"h":300},{"x":80,"y":420,"w":130,"h":16,"kind":"crumble"},{"x":290,"y":470,"w":110,"h":250,"goal":true}],"spikes":[{"x":80,"y":678,"w":210,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":420},{"x":76,"y":420},{"x":102,"y":532},{"x":130,"y":360},{"x":270,"y":556},{"x":324,"y":374},{"x":330,"y":420}],"start":{"x":36,"y":404},"goal":{"x":358,"y":470},"solution":[[3,5]]},{"id":"4-3","name":"Trapdoor Launch","hint":"The plank drops Pip right where you want him. Make it count.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":500,"w":60,"h":220},{"x":60,"y":500,"w":110,"h":16,"kind":"crumble"},{"x":230,"y":360,"w":22,"h":360},{"x":270,"y":200,"w":130,"h":40,"goal":true}],"spikes":[{"x":60,"y":678,"w":170,"h":42},{"x":252,"y":678,"w":148,"h":42}],"pegs":[{"x":30,"y":500},{"x":46,"y":620},{"x":110,"y":540},{"x":190,"y":360},{"x":190,"y":620},{"x":218,"y":532},{"x":324,"y":414},{"x":330,"y":460},{"x":330,"y":560}],"start":{"x":30,"y":484},"goal":{"x":351,"y":200},"solution":[[5,1]]},{"id":"4-4","name":"Spring Over Spikes","hint":"Spring high over the spikes, then catch Pip on the way down.","world":3,"budget":2,"par":1,"platforms":[{"x":0,"y":520,"w":80,"h":200},{"x":80,"y":520,"w":40,"h":200,"kind":"spring"},{"x":120,"y":520,"w":120,"h":200},{"x":320,"y":440,"w":80,"h":280,"goal":true}],"spikes":[{"x":80,"y":678,"w":40,"h":42},{"x":240,"y":678,"w":80,"h":42},{"x":120,"y":504,"w":120,"h":16}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":520},{"x":76,"y":520},{"x":160,"y":430},{"x":300,"y":435},{"x":350,"y":280},{"x":350,"y":380}],"start":{"x":36,"y":504},"goal":{"x":370,"y":440},"solution":[[4,5]]},{"id":"4-5","name":"Plank Hop","hint":"Two cracked planks. Have a backup under each.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":60,"y":460,"w":90,"h":16,"kind":"crumble"},{"x":190,"y":460,"w":40,"h":260},{"x":230,"y":460,"w":80,"h":16,"kind":"crumble"},{"x":340,"y":460,"w":60,"h":260,"goal":true}],"spikes":[{"x":60,"y":678,"w":130,"h":42},{"x":230,"y":678,"w":110,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":48,"y":474},{"x":110,"y":620},{"x":172,"y":474},{"x":190,"y":400},{"x":228,"y":474},{"x":204,"y":326},{"x":250,"y":320},{"x":330,"y":420},{"x":332,"y":474}],"start":{"x":30,"y":444},"goal":{"x":377,"y":460},"solution":[[2,4],[6,10]]},{"id":"4-6","name":"Spring Shot","hint":"Spring up, walk off, and snap-launch to the top.","world":3,"budget":3,"par":1,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":60,"y":520,"w":40,"h":200,"kind":"spring"},{"x":140,"y":330,"w":70,"h":30},{"x":300,"y":150,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":340,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":520},{"x":115,"y":475},{"x":190,"y":480},{"x":230,"y":380},{"x":280,"y":365},{"x":310,"y":320},{"x":310,"y":460},{"x":370,"y":300}],"start":{"x":30,"y":504},"goal":{"x":362,"y":150},"solution":[[5,2]]},{"id":"4-7","name":"Roof Garden","hint":"That spring throws Pip into the spikes. Bridge over it, then launch.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":460,"w":60,"h":260},{"x":60,"y":490,"w":60,"h":230,"kind":"spring"},{"x":120,"y":460,"w":80,"h":260},{"x":0,"y":236,"w":210,"h":24},{"x":300,"y":250,"w":100,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":60,"h":42},{"x":200,"y":678,"w":200,"h":42},{"x":30,"y":260,"w":120,"h":18,"down":true}],"pegs":[{"x":30,"y":340},{"x":30,"y":400},{"x":46,"y":460},{"x":121,"y":465},{"x":150,"y":380},{"x":168,"y":460},{"x":210,"y":480},{"x":210,"y":600},{"x":250,"y":520},{"x":310,"y":540},{"x":350,"y":630}],"start":{"x":26,"y":444},"goal":{"x":362,"y":250},"solution":[[2,5],[6,10]]},{"id":"4-8","name":"Crumble Bridge","hint":"Planks fall, bands don't. Bounce from the drop.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":360,"w":60,"h":360},{"x":140,"y":360,"w":50,"h":360},{"x":190,"y":360,"w":70,"h":16,"kind":"crumble"},{"x":330,"y":420,"w":70,"h":300,"goal":true}],"spikes":[{"x":60,"y":678,"w":80,"h":42},{"x":190,"y":678,"w":140,"h":42}],"pegs":[{"x":30,"y":180},{"x":30,"y":300},{"x":40,"y":360},{"x":160,"y":360},{"x":212,"y":626},{"x":230,"y":260},{"x":230,"y":560},{"x":284,"y":470},{"x":322,"y":418},{"x":344,"y":334},{"x":350,"y":380}],"start":{"x":30,"y":344},"goal":{"x":373,"y":420},"solution":[[2,3],[4,7]]},{"id":"4-9","name":"Up and Over","hint":"Spring up, bridge across, then snap over the wall.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":520,"w":60,"h":200},{"x":60,"y":520,"w":40,"h":200,"kind":"spring"},{"x":130,"y":300,"w":60,"h":30},{"x":190,"y":520,"w":30,"h":200},{"x":300,"y":330,"w":22,"h":390},{"x":320,"y":180,"w":80,"h":36,"goal":true}],"spikes":[{"x":60,"y":678,"w":130,"h":42},{"x":220,"y":678,"w":80,"h":42},{"x":322,"y":678,"w":78,"h":42}],"pegs":[{"x":30,"y":300},{"x":30,"y":360},{"x":30,"y":520},{"x":130,"y":120},{"x":194,"y":300},{"x":210,"y":120},{"x":266,"y":630},{"x":270,"y":350},{"x":280,"y":426},{"x":350,"y":240},{"x":350,"y":380}],"start":{"x":30,"y":504},"goal":{"x":370,"y":180},"solution":[[4,7],[8,6]]},{"id":"4-10","name":"Grand Finale","hint":"Everything you've learned. Take your time.","world":3,"budget":3,"par":2,"platforms":[{"x":0,"y":440,"w":50,"h":280},{"x":50,"y":440,"w":70,"h":16,"kind":"crumble"},{"x":165,"y":380,"w":45,"h":340},{"x":275,"y":360,"w":22,"h":360},{"x":300,"y":190,"w":100,"h":36,"goal":true}],"spikes":[{"x":50,"y":678,"w":115,"h":42},{"x":210,"y":678,"w":65,"h":42},{"x":297,"y":678,"w":103,"h":42}],"pegs":[{"x":30,"y":360},{"x":30,"y":440},{"x":72,"y":632},{"x":122,"y":470},{"x":177,"y":380},{"x":220,"y":610},{"x":250,"y":520},{"x":260,"y":410},{"x":310,"y":460},{"x":350,"y":360},{"x":344,"y":594},{"x":350,"y":640}],"start":{"x":28,"y":424},"goal":{"x":362,"y":190},"solution":[[2,3],[7,5]]}];
   const WORLDS = THEMES.map(function (t, i) { return { name: t.name, index: i }; });
 
   // ===== ui.js: screens, HUD, modals, input, main loop =====
@@ -1559,6 +2165,7 @@
   };
 
   // ---------- helpers ----------
+  const REFS = (typeof Referrals !== "undefined" && Referrals && Referrals.enabled) ? Referrals : null;
   function levelIndex(id) { for (let i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return i; return -1; }
   function isCleared(idx) { const r = levelRec(LEVELS[idx].id); return !!(r && r.cleared); }
   function isUnlocked(idx) { return idx === 0 || (idx > 0 && isCleared(idx - 1)) || isCleared(idx); }
@@ -1599,15 +2206,56 @@
     ui.dragging = null;
     ui.selPeg = -1;
     ui.bannerT = 0;
+    ui.failMsg = null;
+    state.failBand = null;
+    ui.layoutSig = "";
     if (!save.seenHelp) { save.seenHelp = true; persist(); ui.modal = { type: "howto" }; }
+    trackResume();
+  }
+
+  // Continue / reload support: remember the level in progress and its placed bands.
+  function layoutPairs() {
+    const src = state.mode === "build" ? state.bands : state.ghosts;
+    return src.map(function (b) { return [b.i, b.j]; });
+  }
+  function trackResume() {
+    const s = ui.session;
+    if (!s || ui.screen !== "play") return;
+    if (state.mode === "win") return;
+    const pairs = layoutPairs();
+    const sig = s.id + ":" + JSON.stringify(pairs);
+    if (sig === ui.layoutSig) return;
+    if (ui.layoutSig && state.mode === "build" && ui.failMsg) { ui.failMsg = null; state.failBand = null; }
+    ui.layoutSig = sig;
+    save.resume = { id: s.id, idx: s.idx, bands: pairs };
+    persist();
+  }
+  function resumeTarget() {
+    const r = save.resume;
+    if (!r || typeof r.idx !== "number" || !LEVELS[r.idx] || LEVELS[r.idx].id !== r.id) return -1;
+    if (!isUnlocked(r.idx)) return -1;
+    return r.idx;
+  }
+  function resumeLevel() {
+    const r = save.resume, idx = resumeTarget();
+    if (idx < 0) return false;
+    const bands = (r.bands || []).slice();
+    startLevel(idx);
+    bands.forEach(function (p) {
+      if (Array.isArray(p) && canPlace(p[0], p[1], state.level) === true) state.bands.push(makeBand(p[0], p[1], state.level));
+    });
+    ui.layoutSig = "";
+    trackResume();
+    return true;
   }
 
   hooks.onWin = function () {
     if (ui.session) ui.session.winWait = 1.0;
   };
-  hooks.onFail = function () {
+  hooks.onFail = function (reason) {
     const s = ui.session;
     if (!s) return;
+    ui.failMsg = { reason: reason, text: failText(reason)[1], title: failText(reason)[0] };
     const L = LEVELS[s.idx];
     const before = freeHintsAvailable(s.id, L);
     save.fails[s.id] = (save.fails[s.id] || 0) + 1;
@@ -1623,10 +2271,14 @@
     const stars = Math.min(raw, s.cap);
     const before = levelRec(L.id);
     const wasCleared = !!(before && before.cleared);
-    const pay = recordClear(L.id, stars);
-    ui.modal = { type: "complete", raw: raw, stars: stars, pay: pay, t: 0, wasCleared: wasCleared, best: levelRec(L.id).stars };
-    for (let k = 0; k < stars; k++) setTimeout(function () { sfx.star(k); }, 350 + k * 260);
-    if (pay) setTimeout(function () { sfx.coin(0); sfx.coin(1); }, 350 + stars * 260);
+    const award = recordClear(L.id, stars);
+    const pay = award.pay;
+    if (REFS) REFS.recordPlayUnit(L.id);
+    if (save.resume) { save.resume = null; persist(); }
+    ui.modal = { type: "complete", raw: raw, stars: award.stars, pay: pay, t: 0, wasCleared: wasCleared, best: award.best,
+      used: state.goUsed, par: L.par, coinsAfter: award.coinsAfter };
+    for (let k = 0; k < award.stars; k++) setTimeout(function () { sfx.star(k); }, 120 + k * 140);
+    if (pay) setTimeout(function () { sfx.coin(0); sfx.coin(1); }, 160 + award.stars * 140);
   }
 
   function nextLevel() {
@@ -1654,6 +2306,7 @@
   function pressGo() {
     if (state.mode === "build" && !ui.session.solAnim) {
       if (!state.bands.length) { toast("Place a band first: drag from peg to peg."); sfx.deny(); return; }
+      ui.failMsg = null; state.failBand = null;
       ui.session.attempts += 1;
       go();
     } else if (state.mode === "run" || state.mode === "fail") stopRun();
@@ -1728,18 +2381,38 @@
         toast((res.test ? "TEST MODE: " : "") + "+" + res.coins + " coins" + (res.test ? " (no payment)" : ""), 3);
       } else if (res.reason === "web") {
         ui.modal = { type: "notice", title: "App only", text: "Purchases are available in the app version. Nothing was charged.", back: ui.modal };
-      } else toast("Purchase did not go through. Nothing was charged.");
+      } else if (res.reason === "cancelled") toast("Purchase cancelled. Nothing was charged.");
+      else if (res.reason === "unavailable") toast("The store isn't available right now. Try again later.");
+      else toast("Purchase did not go through. Nothing was charged.");
     });
   }
 
   // ---------- layout / input ----------
+  let insetProbe = null;
+  function safeInsets() {
+    try {
+      if (!insetProbe) {
+        insetProbe = document.createElement("div");
+        insetProbe.setAttribute("aria-hidden", "true");
+        insetProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+          "padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+        document.body.appendChild(insetProbe);
+      }
+      const cs = getComputedStyle(insetProbe);
+      return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    } catch (e) { return { t: 0, r: 0, b: 0, l: 0 }; }
+  }
+
   function resize() {
     vw = Math.max(1, window.innerWidth);
     vh = Math.max(1, window.innerHeight);
     dpr = Math.min(window.devicePixelRatio || 1, 3);
-    scale = Math.min(vw / W, vh / H);
-    ox = (vw - W * scale) / 2;
-    oy = (vh - H * scale) / 2;
+    // Keep the 400x720 design inside the safe area (notch / home indicator) so nothing is clipped.
+    const ins = safeInsets();
+    const aw = Math.max(1, vw - ins.l - ins.r), ah = Math.max(1, vh - ins.t - ins.b);
+    scale = Math.min(aw / W, ah / H);
+    ox = ins.l + (aw - W * scale) / 2;
+    oy = ins.t + (ah - H * scale) / 2;
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
     canvas.style.width = vw + "px";
@@ -1805,13 +2478,9 @@
     const L = currentLevel();
     const peg = pegAt(p.x, p.y, L);
     if (peg >= 0) {
-      if (ui.selPeg >= 0 && ui.selPeg !== peg) {
-        const from = ui.selPeg;
-        ui.selPeg = -1;
-        tryPlace(from, peg);
-        return;
-      }
-      ui.dragging = { from: peg, x: p.x, y: p.y, sx: p.x, sy: p.y };
+      // Always start a drag from the peg under the finger. A tap (no drag) on a second peg
+      // after selecting one still connects them; that is resolved in onUp.
+      ui.dragging = { from: peg, x: p.x, y: p.y, sx: p.x, sy: p.y, sel: ui.selPeg };
       sfx.startStretch(0.6);
       return;
     }
@@ -1853,7 +2522,10 @@
     if (!canBuild()) { sfx.stopStretch(false); return; }
     const L = currentLevel();
     const to = pegAt(p.x, p.y, L);
-    if (to >= 0 && to !== d.from) { tryPlace(d.from, to); return; }
+    if (to >= 0 && to !== d.from) { ui.selPeg = -1; tryPlace(d.from, to); return; }
+    if (to === d.from && d.sel >= 0 && d.sel !== d.from && dist(p.x, p.y, d.sx, d.sy) < 14) {
+      ui.selPeg = -1; tryPlace(d.sel, d.from); return;
+    }
     sfx.stopStretch(false);
     if (to === d.from && dist(p.x, p.y, d.sx, d.sy) < 14) ui.selPeg = ui.selPeg === d.from ? -1 : d.from;
   }
@@ -1874,12 +2546,15 @@
     if (document.hidden) {
       if (ui.screen === "play" && !ui.modal && (state.mode === "build" || state.mode === "run")) ui.modal = { type: "pause" };
       if (sfx.ctx && sfx.ctx.state === "running") { try { sfx.ctx.suspend(); } catch (e) { /* ignore */ } }
-    } else if (sfx.ctx && sfx.ctx.state === "suspended" && (sfx.soundOn || sfx.musicOn)) {
-      try { sfx.ctx.resume(); } catch (e) { /* ignore */ }
+    } else {
+      if (REFS) REFS.recordDayOpen();
+      if (sfx.ctx && sfx.ctx.state === "suspended" && (sfx.soundOn || sfx.musicOn)) {
+        try { sfx.ctx.resume(); } catch (e) { /* ignore */ }
+      }
     }
   });
   window.addEventListener("keydown", function (e) {
-    if (document.getElementById("rbb-ad")) return;
+    if (document.getElementById("rbb-ad") || document.getElementById("rbb-ref")) return;
     if (ui.screen !== "play") { if (e.key === "Escape" && ui.modal) ui.modal = null; return; }
     if (e.key === "Escape" || e.key === "p" || e.key === "P") {
       if (ui.modal && ui.modal.type !== "complete") ui.modal = null;
@@ -1994,7 +2669,7 @@
     } else if (o.icon) icon(o.icon, x + w / 2, y + dy + h / 2, o.iconSize || size * 1.2, fg);
     else text(label, x + w / 2, y + dy + h / 2 + 1, size, fg);
     ctx.restore();
-    ui.buttons.push({ x: x, y: y, w: w, h: h, key: key, onClick: onClick || function () {}, disabled: !!o.disabled, onDisabled: o.onDisabled, label: o.name || label });
+    ui.buttons.push({ x: x, y: y, w: w, h: h, key: key, onClick: onClick || function () {}, disabled: !!o.disabled, onDisabled: o.onDisabled, label: o.name || label, text: label });
   }
 
   function coinPill(x, y, onClick) {
@@ -2089,9 +2764,21 @@
       text(String(k + 1), mx, my + 1, 13, "#fff");
     }
     // bands
+    const fb = ui.failMsg && state.failBand;
+    if (fb && !state.bands.some(function (x) { return (x.i === fb.i && x.j === fb.j) || (x.i === fb.j && x.j === fb.i); }) && L.pegs[fb.i] && L.pegs[fb.j]) {
+      // the blamed band is gone (it snapped): mark where it was
+      c.save(); c.setLineDash([7, 6]); c.strokeStyle = "rgba(232,64,42," + (0.55 + 0.35 * Math.sin(time * 8)) + ")"; c.lineWidth = 6; c.lineCap = "round";
+      c.beginPath(); c.moveTo(L.pegs[fb.i].x, L.pegs[fb.i].y); c.lineTo(L.pegs[fb.j].x, L.pegs[fb.j].y); c.stroke(); c.restore();
+    }
     for (let b = 0; b < state.bands.length; b++) {
       const band = state.bands[b];
       const st = bandStrain(band);
+      if (fb && ((band.i === fb.i && band.j === fb.j) || (band.i === fb.j && band.j === fb.i))) {
+        c.save();
+        c.globalAlpha = 0.45 + 0.35 * Math.sin(time * 8);
+        drawBandPoly(c, band.nodes, "#e8402a", 15, false);
+        c.restore();
+      }
       drawBandPoly(c, band.nodes, strainColor(st), 7, st >= RED_AT && state.mode === "run");
     }
     for (let i = 0; i < state.snaps.length; i++) {
@@ -2122,6 +2809,8 @@
       c.save(); roundRect(c, lx - 72, ly - 12, 144, 24, 12); c.fillStyle = "rgba(255,250,240,0.92)"; c.fill(); c.restore();
       text(label, lx, ly + 1, 12, blocked || st >= RED_AT ? "#a8321f" : st >= YELLOW_AT ? "#9a6a00" : "#2f6b34");
     }
+    // Pip first, pegs on top: pegs stay visible and Pip sits snug on the band.
+    drawPip(c, state.pip && state.pip.onBand && state.pip.onGround ? Object.assign({}, state.pip, { y: state.pip.y + 3 }) : state.pip, state.mode);
     // pegs
     for (let i = 0; i < L.pegs.length; i++) {
       const isHint = !!(nextHint && (nextHint[0] === i || nextHint[1] === i)) && state.mode === "build";
@@ -2132,7 +2821,6 @@
         c.beginPath(); c.arc(L.pegs[i].x, L.pegs[i].y, 17, 0, Math.PI * 2); c.stroke(); c.restore();
       }
     }
-    drawPip(c, state.pip, state.mode);
     for (let i = 0; i < state.particles.length; i++) {
       const p = state.particles[i];
       c.globalAlpha = clamp(p.life / p.max, 0, 1);
@@ -2169,10 +2857,21 @@
       ctx.restore();
       bx += 24;
     }
-    text("par " + L.par + (s.cap < 3 ? "  · max " + s.cap + "★" : ""), bx + 4, 42, 12, "rgba(60,40,20,0.7)", "left", "normal");
+    text("par " + L.par + " = 3\u2605" + (s.cap < 3 ? "  · max " + s.cap + "\u2605" : ""), bx + 4, 42, 12, "rgba(60,40,20,0.7)", "left", "normal");
     coinPill(W - 12, 13, function () { ui.modal = { type: "shop" }; });
     // banner
-    const showBanner = state.mode === "build" && state.bands.length === 0 && ui.bannerT < 12 && !s.solAnim;
+    const fm = ui.failMsg;
+    if (fm && (state.mode === "fail" || state.mode === "build")) {
+      ctx.save();
+      ctx.globalAlpha = ui.dragging ? 0.35 : 0.96;
+      roundRect(ctx, 14, 62, W - 28, 56, 12);
+      ctx.fillStyle = "#fff1ec"; ctx.fill();
+      ctx.strokeStyle = "#c44530"; ctx.lineWidth = 2; ctx.stroke();
+      text(fm.title, W / 2, 76, 14, "#a8321f");
+      wrap(fm.text, W / 2, 94, W - 52, 16, 12, theme.ink, "center");
+      ctx.restore();
+    }
+    const showBanner = !fm && state.mode === "build" && state.bands.length === 0 && ui.bannerT < 12 && !s.solAnim;
     if (showBanner && L.hint) {
       const a = clamp(Math.min(ui.bannerT * 3, (12 - ui.bannerT) * 1.5), 0, 1) * (ui.dragging ? 0.3 : 0.94);
       ctx.save();
@@ -2192,13 +2891,13 @@
     ctx.restore();
     const building = state.mode === "build";
     const busy = !!s.solAnim;
-    button(12, 668, 62, 40, "", { icon: "undo", name: "undo", disabled: !building || busy || !state.bands.length, r: 10 }, function () { undo(); });
-    button(80, 668, 62, 40, "", { icon: "clear", name: "clear", disabled: !building || busy || !state.bands.length, r: 10 }, function () { clearBands(); });
+    button(12, 668, 62, 40, "", { icon: "undo", name: "undo", disabled: !building || !state.bands.length, r: 10 }, function () { if (s.solAnim) s.solAnim = null; undo(); });
+    button(80, 668, 62, 40, "", { icon: "clear", name: "clear", disabled: !building || !state.bands.length, r: 10 }, function () { if (s.solAnim) s.solAnim = null; clearBands(); });
     const freeH = freeHintsAvailable(s.id, L) > 0;
     button(148, 668, 92, 40, "Help", { icon: "bulb", name: "help", r: 10, color: freeH ? "#ffe9a8" : "#f6efe2" }, function () { ui.modal = { type: "help" }; });
     if (freeH) { ctx.save(); ctx.fillStyle = "#e24b4b"; ctx.beginPath(); ctx.arc(236, 670, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text("1", 236, 671, 10, "#fff"); }
     if (building) button(248, 668, 140, 40, "GO!", { icon: "go", name: "go", color: busy ? "#cfc6b4" : "#6cbf5f", fg: "#fff", size: 18, r: 10, disabled: busy }, pressGo);
-    else if (state.mode === "win") button(248, 668, 140, 40, "Home!", { icon: "star", name: "go", color: "#f0c03a", fg: "#fff", size: 18, r: 10, disabled: true });
+    else if (state.mode === "win") button(248, 668, 140, 40, "GO!", { icon: "go", name: "go", color: "#6cbf5f", fg: "#fff", size: 18, r: 10, disabled: true });
     else button(248, 668, 140, 40, "Stop", { icon: "stop", name: "go", color: "#e07a5f", fg: "#fff", size: 18, r: 10 }, stopRun);
   }
 
@@ -2230,15 +2929,34 @@
     drawPeg(ctx, pegB, false, false);
     drawPip(ctx, { x: W / 2, y: 360 + dip - 16 - bounce * 110, r: 16, facing: 1, squash: 1 + (bounce < 0.15 ? 0.15 : 0) - (bounce > 0.8 ? 0.05 : 0), alive: true, walkPhase: 0 }, "build");
     const cont = Object.keys(save.levels).length > 0;
-    button(80, 440, 240, 58, cont ? "Continue" : "Play", { icon: "play", name: "play", color: "#6cbf5f", fg: "#fff", size: 22 }, function () {
-      setScreen(function () { ui.screen = "worlds"; });
+    const resumeIdx = resumeTarget();
+    button(80, 440, 240, 58, resumeIdx >= 0 ? "Continue " + LEVELS[resumeIdx].id : cont ? "Continue" : "Play", { icon: "play", name: "play", color: "#6cbf5f", fg: "#fff", size: 22 }, function () {
+      setScreen(function () { if (!resumeLevel()) ui.screen = "worlds"; });
     });
     button(80, 512, 115, 48, "Shop", { icon: "bag", name: "shop", size: 16 }, function () { ui.modal = { type: "shop" }; });
     button(205, 512, 115, 48, "Settings", { icon: "gear", name: "settings", size: 15 }, function () { ui.modal = { type: "settings" }; });
     button(80, 572, 240, 44, "How to play", { icon: "help", name: "howto", size: 15 }, function () { ui.modal = { type: "howto" }; });
+    if (REFS) {
+      button(80, 628, 240, 44, "Invite a friend", { icon: "star", name: "invite", size: 15 }, function () { ui.modal = { type: "invite" }; });
+      if (!ui.modal && ui.fadeDir === 0 && REFS.shouldPrompt()) openCodeEntry(true);
+    }
     coinPill(W - 12, 14, function () { ui.modal = { type: "shop" }; });
     text("★ " + totalStars() + " / " + LEVELS.length * 3, 14, 32, 15, theme.ink, "left");
-    text("by Jonidge · v3", W / 2, 690, 12, "rgba(60,40,20,0.55)", "center", "normal");
+    // footer: credit + legal links (each link is a real tap target)
+    text("by Jonidge · v1.0.1", 118, 698, 12, "rgba(60,40,20,0.6)", "center", "normal");
+    linkText(232, 698, "Privacy", "privacy link", openPrivacy);
+    linkText(318, 698, "Terms", "terms link", openTerms);
+  }
+
+  function linkText(cx, cy, label, name, fn) {
+    ctx.save();
+    ctx.font = "normal 12px " + FONT;
+    const w = ctx.measureText(label).width;
+    ctx.restore();
+    text(label, cx, cy, 12, "#7a4a1c", "center", "normal");
+    ctx.save(); ctx.strokeStyle = "rgba(122,74,28,0.6)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - w / 2, cy + 8); ctx.lineTo(cx + w / 2, cy + 8); ctx.stroke(); ctx.restore();
+    ui.buttons.push({ x: cx - Math.max(w / 2 + 10, 30), y: cy - 16, w: Math.max(w + 20, 60), h: 32, key: name, label: name, onClick: fn, disabled: false });
   }
 
   function drawWorlds() {
@@ -2338,6 +3056,7 @@
     else if (m.type === "help") drawHelp();
     else if (m.type === "shop") drawShop();
     else if (m.type === "settings") drawSettings();
+    else if (m.type === "invite") drawInvite();
     else if (m.type === "complete") drawComplete();
     else if (m.type === "howto") drawHowto();
     else if (m.type === "notice") drawNotice();
@@ -2430,14 +3149,20 @@
       for (let c = 0; c < k + 2; c++) drawCoin(ctx, 62 + c * 6, y + 40 - c * 5, 10);
       text(p.coins.toLocaleString("en-US") + " coins", 100, y + 22, 16, theme.ink, "left");
       text(p.name, 100, y + 44, 12, "rgba(60,40,20,0.7)", "left", "normal");
-      button(258, y + 13, 90, 40, TEST_MODE ? "Test" : p.price, { name: "pack " + p.coins, color: TEST_MODE ? "#ffe0a0" : "#e8f3e3", fg: "#2f5a2a", r: 10, size: 15 }, function () { doBuy(p); });
+      const storePrice = window.RBB_IAP && window.RBB_IAP.priceFor ? window.RBB_IAP.priceFor(p.sku) : null;
+      button(258, y + 13, 90, 40, TEST_MODE ? "Test" : (storePrice || p.price), { name: "pack " + p.coins, color: TEST_MODE ? "#ffe0a0" : "#e8f3e3", fg: "#2f5a2a", r: 10, size: 15 }, function () { doBuy(p); });
     }
     ctx.save(); roundRect(ctx, 44, 464, 312, 64, 12); ctx.fillStyle = TEST_MODE ? "#fff0c8" : "#eef3f8"; ctx.fill(); ctx.restore();
-    if (TEST_MODE) wrap("TEST MODE: packs are granted for free so the flow can be tested. No payment is ever taken.", W / 2, 482, 290, 15, 12, "#7a5200", "center", "bold");
+    if (window.RBB_IAP && window.RBB_IAP.available) wrap("Coin packs are one-time purchases through your app store. Coins are kept on this device.", W / 2, 482, 290, 15, 12, "#1f3550", "center", "bold");
+    else if (TEST_MODE) wrap("TEST MODE: packs are granted for free so the flow can be tested. No payment is ever taken.", W / 2, 482, 290, 15, 12, "#7a5200", "center", "bold");
     else wrap("Purchases are available in the app version. Nothing is charged in the web version.", W / 2, 482, 290, 15, 12, "#1f3550", "center", "bold");
     wrap("Earn coins: first clear " + REWARD.firstClear + " + " + REWARD.perStar + " per star. Replays pay " + REWARD.perStar + " for each new star.", W / 2, 546, 300, 15, 12, "rgba(60,40,20,0.75)", "center");
     button(110, 598, 180, 46, m && m.back ? "Back" : "Close", { name: "close" }, function () { ui.modal = m && m.back ? m.back : null; });
   }
+
+  function openUrl(url) { try { window.open(url, "_blank", "noopener"); } catch (e) { /* ignore */ } }
+  function openPrivacy() { openUrl((window.RBB_CONFIG && window.RBB_CONFIG.privacyUrl) || "https://jonidge.com/rubber-band-bridge/privacy"); }
+  function openTerms() { openUrl((window.RBB_CONFIG && window.RBB_CONFIG.termsUrl) || "https://jonidge.com/rubber-band-bridge/terms"); }
 
   function drawSettings() {
     const m = ui.modal;
@@ -2451,12 +3176,127 @@
       m.confirm = false;
       toast("Progress reset. Fresh start with " + START_COINS + " coins.");
     });
-    if (!storageOk) text("Saving is blocked in this browser.", W / 2, 362, 12, "#a8321f", "center", "normal");
+    if (!storageOk) text("Saving is blocked in this browser.", W / 2, 532, 12, "#a8321f", "center", "normal");
+    const adPriv = window.RBB_Ads && window.RBB_Ads.privacyOptionsRequired && window.RBB_Ads.privacyOptionsRequired();
+    if (adPriv) {
+      button(50, 352, 96, 36, "Ad privacy", { name: "ad privacy", size: 12 }, function () { window.RBB_Ads.showPrivacyOptions(); });
+      button(152, 352, 96, 36, "Privacy", { name: "privacy", size: 13 }, openPrivacy);
+      button(254, 352, 96, 36, "Terms", { name: "terms", size: 13 }, openTerms);
+    } else {
+      button(50, 352, 145, 36, "Privacy policy", { name: "privacy", size: 13 }, openPrivacy);
+      button(205, 352, 145, 36, "Terms of use", { name: "terms", size: 13 }, openTerms);
+    }
     text("Rubber Band Bridge", W / 2, 400, 18, theme.ink);
     text("A game by Jonidge", W / 2, 426, 14, theme.ink, "center", "normal");
     text("jonidge@yahoo.com · jonidge.com", W / 2, 448, 13, "rgba(60,40,20,0.75)", "center", "normal");
-    text("Made with code only: no images, no tracking.", W / 2, 474, 12, "rgba(60,40,20,0.6)", "center", "normal");
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    text(REFS ? "No account needed. Invites are always optional." : isNative ? "No account. Ads only when you choose to watch one." : "Made with code only: no images, no tracking.", W / 2, 474, 12, "rgba(60,40,20,0.6)", "center", "normal");
+    if (REFS) {
+      button(50, 488, 145, 36, "Invite a friend", { name: "settings invite", size: 13 }, function () { ui.modal = { type: "invite", back: { type: "settings" } }; });
+      button(205, 488, 145, 36, "Friend's code", { name: "friend code", size: 13 }, function () { openCodeEntry(false); });
+    }
     button(110, 540, 180, 46, "Close", { name: "close" }, closeModal);
+  }
+
+  // ---------- invite a friend (optional; hidden unless RBB_CONFIG.referrals.enabled is true) ----------
+  function copyText(str, done) {
+    function fallback() {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str; ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta); done(!!ok);
+      } catch (e) { done(false); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(str).then(function () { done(true); }, fallback);
+    else fallback();
+  }
+
+  function shareInvite() {
+    if (!REFS) return;
+    const txt = REFS.shareText();
+    const cap = window.Capacitor, P = cap && cap.Plugins;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform() && P && P.Share) {
+      Promise.resolve(P.Share.share({ title: "Rubber Band Bridge", text: txt, dialogTitle: "Invite a friend" })).catch(function () { /* cancelled */ });
+      return;
+    }
+    if (navigator.share) { navigator.share({ title: "Rubber Band Bridge", text: txt }).catch(function () { /* cancelled */ }); return; }
+    copyText(txt, function (ok) { toast(ok ? "Invite copied. Paste it to a friend." : "Couldn't copy. Your code is " + REFS.myCode(), 3); });
+  }
+
+  const REF_MSGS = {
+    format: "That code doesn't look right. It has 6 letters and numbers.",
+    own: "That's your own code. Ask a friend for theirs.",
+    already: "You've already used an invite code.",
+    rate: "Too many tries today. Try again tomorrow.",
+  };
+
+  // Optional card: never blocks play. Used on first launch and from Settings / the invite screen.
+  function openCodeEntry(isPrompt) {
+    if (!REFS || document.getElementById("rbb-ref")) return;
+    const stt = REFS.status();
+    if (stt.redeem && stt.redeem.state !== "rejected") { toast("You've already used an invite code.", 2.6); return; }
+    const pre = stt.pendingCode || "";
+    if (isPrompt) REFS.markPrompted();
+    const el = document.createElement("div");
+    el.id = "rbb-ref";
+    el.setAttribute("style", "position:fixed;inset:0;z-index:60;background:rgba(20,12,4,0.6);display:flex;align-items:center;justify-content:center;font-family:" + FONT + ";padding:16px;");
+    el.innerHTML =
+      '<div style="background:#fbf5ea;color:#3a2714;border-radius:18px;padding:20px;width:100%;max-width:320px;box-shadow:0 8px 30px rgba(0,0,0,.4);text-align:center">' +
+      '<div style="font-size:20px;font-weight:bold;margin-bottom:6px">' + (pre ? "Use this invite code?" : "Have a friend's code?") + '</div>' +
+      '<div style="font-size:14px;opacity:.8;line-height:1.4;margin-bottom:12px">' + (pre ? "A friend invited you. This is optional." : "Optional. Enter it if a friend invited you. You can play without it.") + '</div>' +
+      '<input id="rbb-ref-input" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code" placeholder="AB3K9Q" style="box-sizing:border-box;width:100%;font:bold 26px monospace;letter-spacing:4px;text-align:center;padding:10px;border-radius:10px;border:2px solid #c9b79a;background:#fff;color:#3a2714;text-transform:uppercase" />' +
+      '<div id="rbb-ref-msg" style="min-height:20px;margin:8px 0;font-size:13px;color:#a8321f"></div>' +
+      '<div style="display:flex;gap:8px"><button id="rbb-ref-paste" style="flex:1;font:inherit;padding:10px;border-radius:10px;border:0;background:#eee3d3;color:#3a2714">Paste</button>' +
+      '<button id="rbb-ref-ok" style="flex:1.4;font:inherit;font-weight:bold;padding:10px;border-radius:10px;border:0;background:#6cbf5f;color:#fff">' + (pre ? "Confirm" : "Use code") + '</button></div>' +
+      '<button id="rbb-ref-no" style="margin-top:8px;width:100%;font:inherit;padding:10px;border-radius:10px;border:0;background:transparent;color:#7a6650">Not now</button></div>';
+    document.body.appendChild(el);
+    const input = el.querySelector("#rbb-ref-input"), msg = el.querySelector("#rbb-ref-msg");
+    input.value = pre;
+    function close() { if (el.parentNode) el.parentNode.removeChild(el); }
+    el.querySelector("#rbb-ref-no").addEventListener("click", close);
+    el.querySelector("#rbb-ref-paste").addEventListener("click", function () {
+      if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { input.value = String(t || "").trim().toUpperCase().slice(0, 8); }, function () { msg.textContent = "Couldn't read the clipboard. Type the code instead."; });
+      else msg.textContent = "Paste isn't available here. Type the code instead.";
+    });
+    function submit() {
+      const r = REFS.applyCode(input.value);
+      if (r.ok) { close(); toast("Code saved. It's checked when you're online.", 3.2); return; }
+      msg.textContent = REF_MSGS[r.reason] || "That code can't be used.";
+    }
+    el.querySelector("#rbb-ref-ok").addEventListener("click", submit);
+    input.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter") submit(); else if (e.key === "Escape") close(); });
+    setTimeout(function () { try { input.focus(); } catch (e) { /* ignore */ } }, 50);
+  }
+
+  window.__rbbRefEvent = function (type, d) {
+    if (type === "reward") {
+      sfx.coin(0); sfx.coin(1);
+      toast(d.kind === "A"
+        ? "Your friend finished their first levels. You earned " + d.amount + " coins. Thank you for sharing."
+        : "Your friend kept playing. You earned " + d.amount + " more coins. Thank you for sharing.", 4.5);
+    } else if (type === "rejected") toast(d.reason === "invalid" ? "That invite code wasn't found." : "That invite code can't be used.", 3.2);
+  };
+
+  function drawInvite() {
+    const m = ui.modal, s = REFS.status();
+    panel(30, 80, 340, 560, "Invite a friend");
+    text("Your invite code", W / 2, 152, 14, theme.ink, "center", "normal");
+    ctx.save(); roundRect(ctx, 70, 168, 260, 60, 14); ctx.fillStyle = "#fff6d8"; ctx.fill(); ctx.strokeStyle = "rgba(60,40,20,0.25)"; ctx.stroke(); ctx.restore();
+    text(s.code.split("").join(" "), W / 2, 199, 34, "#5a3d0c");
+    button(44, 242, 150, 44, "Copy code", { name: "copy code", size: 15 }, function () { copyText(s.code, function (ok) { toast(ok ? "Code copied." : "Couldn't copy. Your code is " + s.code, 2.4); }); });
+    button(206, 242, 150, 44, "Share", { name: "share invite", size: 15, color: "#d7ecff", fg: "#1f3550" }, shareInvite);
+    text(s.successfulInvites + " of " + s.cap + " invites used", W / 2, 316, 17, theme.ink);
+    text("Earned from invites: " + s.earned + " coins", W / 2, 340, 13, "rgba(60,40,20,0.75)", "center", "normal");
+    wrap("When a friend enters your code and plays a few levels, you get " + REFS.cfg.rewardA + " coins, and " + REFS.cfg.rewardB + " more when they keep playing. Up to " + s.cap + " friends. Your friend does not need a code to play.",
+      W / 2, 372, 290, 18, 14, theme.ink, "center", "normal");
+    if (s.waiting || (s.redeem && s.redeem.state === "queued")) wrap("We'll add your invite reward when you're back online.", W / 2, 468, 290, 17, 13, "#7a5200", "center", "bold");
+    const used = s.redeem && s.redeem.state !== "rejected";
+    text(used ? "You joined with code " + s.redeem.code : "Invites are always optional.", W / 2, 508, 12, "rgba(60,40,20,0.65)", "center", "normal");
+    button(44, 528, 312, 40, used ? "Invite code already used" : "Have a friend's code?", { name: "friend code", size: 14, disabled: !!used }, function () { openCodeEntry(false); });
+    button(110, 580, 180, 46, m && m.back ? "Back" : "Close", { name: "close" }, function () { ui.modal = m && m.back ? m.back : null; });
   }
 
   function drawHowto() {
@@ -2465,15 +3305,18 @@
     const lines = [
       ["band", "Drag from one gold peg to another to stretch a band. Or tap one peg, then another."],
       ["go", "Press GO. Pip walks right on his own and needs to reach the flag."],
-      ["band", "Green bands are bridges. Yellow bands are trampolines when Pip drops on them."],
-      ["clear", "Red bands snap under Pip. A hard fall onto a red band launches him up."],
+      ["band:#56a85c", "Green bands are bridges. Pip walks across them."],
+      ["band:#e0a820", "Yellow bands are tight but hold Pip too. Drop him on one and he bounces."],
+      ["band:#d14b3a", "Red bands snap under Pip. A hard fall onto a red band launches him up."],
       ["undo", "Tap a band to remove it. Your layout stays after a failed run."],
       ["bulb", "Stuck? Help gives hints, extra bands or the full answer for coins."],
-      ["pause", "Fewer bands = more stars. Hit the par for 3 stars."],
+      ["star", "Use par bands (or fewer) for 3 stars, one more for 2 stars."],
     ];
+    if (!save.seenHelp) { save.seenHelp = true; persist(); }
     for (let i = 0; i < lines.length; i++) {
-      const y = 140 + i * 64;
-      icon(lines[i][0], 60, y + 10, 24, theme.accent);
+      const y = 142 + i * 56;
+      const ic = lines[i][0].split(":");
+      icon(ic[0], 60, y + 10, 24, ic[1] || theme.accent);
       wrap(lines[i][1], 86, y, 270, 17, 14, theme.ink, "left");
     }
     button(110, 596, 180, 46, "Got it!", { name: "got it", color: "#6cbf5f", fg: "#fff", size: 17 }, function () { ui.modal = m.back || null; });
@@ -2491,21 +3334,22 @@
     const s = ui.session, L = LEVELS[s.idx];
     panel(30, 130, 340, 450, "Level complete!");
     text(L.id + "  " + L.name, W / 2, 210, 17, theme.ink);
+    // Final values are drawn from the first frame (the award object); only a small pop plays.
     for (let k = 0; k < 3; k++) {
-      const appear = clamp((m.t - 0.35 - k * 0.26) * 5, 0, 1);
-      const on = k < m.stars && appear > 0;
-      const sz = 26 * (on ? 0.6 + 0.4 * appear + (appear < 1 ? 0.3 * Math.sin(appear * Math.PI) : 0) : 1);
+      const on = k < m.stars;
+      const pop = clamp((m.t - k * 0.12) * 5, 0, 1);
+      const sz = 26 * (on ? 1 + 0.25 * Math.sin(pop * Math.PI) : 1);
       drawStar(ctx, W / 2 - 64 + k * 64, 270 - (k === 1 ? 10 : 0), sz, on);
     }
-    text("Bands used: " + state.goUsed + "   (par " + L.par + ")", W / 2, 322, 14, theme.ink, "center", "normal");
+    text("Bands used: " + m.used + "   (par " + m.par + ")" + (m.best > m.stars ? "   Best: " + m.best + "\u2605" : ""), W / 2, 322, 14, theme.ink, "center", "normal");
     let note = "";
     if (m.raw > m.stars) note = "Help used this visit: best is " + m.stars + (m.stars === 1 ? " star" : " stars") + ".";
     else if (m.stars < 3) note = "Use " + L.par + (L.par === 1 ? " band" : " bands") + " for 3 stars.";
     if (note) text(note, W / 2, 344, 13, "rgba(60,40,20,0.75)", "center", "normal");
     ctx.save(); roundRect(ctx, 90, 364, 220, 52, 26); ctx.fillStyle = "#fff6d8"; ctx.fill(); ctx.restore();
-    const shownPay = Math.round(m.pay * clamp((m.t - 0.4 - m.stars * 0.26) * 3, 0, 1));
     drawCoin(ctx, 118, 390, 14);
-    if (m.pay > 0) text("+" + shownPay + " coins", 140, 391, 20, "#5a3d0c", "left");
+    m.shown = { stars: m.stars, coins: m.pay > 0 ? "+" + m.pay + " coins" : "+0", par: m.par, used: m.used };
+    if (m.pay > 0) text(m.shown.coins, 140, 391, 20, "#5a3d0c", "left");
     else text(m.wasCleared ? "Replay: beat your stars for coins" : "+0", 140, 391, 12, "#5a3d0c", "left", "normal");
     const hasNext = s.idx + 1 < LEVELS.length;
     button(50, 434, 300, 54, hasNext ? (LEVELS[s.idx + 1].world !== L.world ? "Next world!" : "Next level") : "Finish!", { icon: "play", name: "next", color: "#6cbf5f", fg: "#fff", size: 19 }, nextLevel);
@@ -2551,6 +3395,7 @@
     if (ui.modal && ui.modal.type === "complete") ui.modal.t += dt;
     if (ui.screen === "play") {
       const s = ui.session;
+      trackResume();
       const paused = ui.modal && ui.modal.type !== "complete";
       if (!paused) {
         ui.bannerT += dt;
@@ -2645,7 +3490,7 @@
     get save() { return save; },
     LEVELS: LEVELS, PRICES: PRICES, REWARD: REWARD, PACKS: PACKS, AD_DAILY_CAP: AD_DAILY_CAP, START_COINS: START_COINS,
     design: function () { return { scale: scale, ox: ox, oy: oy }; },
-    buttons: function () { return ui.buttons.map(function (b) { return { label: b.label, x: b.x, y: b.y, w: b.w, h: b.h, disabled: b.disabled }; }); },
+    buttons: function () { return ui.buttons.map(function (b) { return { label: b.label, text: b.text, x: b.x, y: b.y, w: b.w, h: b.h, disabled: b.disabled }; }); },
     startLevel: function (i) { startLevel(i); },
     setScreen: function (s) { ui.screen = s; ui.modal = null; },
     openModal: function (t) { ui.modal = { type: t }; },
@@ -2654,6 +3499,8 @@
     simulate: function (i, pairs) { const L = LEVELS[i]; const r = simulate(L, pairs || L.solution); return r; },
     setSpeed: function (n) { ui.speed = Math.max(1, Math.floor(n)); },
     reload: loadSave,
+    refs: REFS, refsApi: RefsApi, openCodeEntry: openCodeEntry, shareInvite: shareInvite,
+    PEG_HIT: PEG_HIT, failText: failText, resumeTarget: resumeTarget, pegAt: function (x, y) { return pegAt(x, y, state.level); },
   };
 
   loadSave();

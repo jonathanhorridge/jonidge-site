@@ -46,3 +46,7 @@ SKUs: rbb.coins.500, rbb.coins.1500, rbb.coins.4000.
 
 Keys: Space = GO, Z = undo, R = retry, H = help, Esc = pause.
 Progress is saved in this browser (localStorage key "rbb3.save").
+
+v1.0.1: optional invite-a-friend (off by default; the web build never shows it).
+
+v1.0.1 GameTester round-1 fixes (5 Dec 2026): result popup and stars from one award call, fail reasons + highlighted band, bands rest on terrain, pegs >= 46 px apart with a 23 px nearest-peg radius, Continue resumes the level in progress with its bands, inline favicon (no 404s), Privacy/Terms links, World 1 reordered (saves migrate automatically).

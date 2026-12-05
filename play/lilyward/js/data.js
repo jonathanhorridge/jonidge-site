@@ -39,10 +39,10 @@
 
   // Waves: groups "type*count@gap" separated by ","; groups run one after another.
   var LEVELS = [
-    { world: 0, stage: 0, name: 'Reed Bend', path: [[4, -1], [4, 3], [1, 3], [1, 7], [7, 7], [7, 11], [4, 11], [4, 14]],
-      waves: ['ant*6@1.3', 'ant*9@1', 'gnat*8@0.6', 'ant*8@0.9,gnat*6@0.5', 'ant*12@0.7,gnat*10@0.45'] },
+    { world: 0, stage: 0, name: 'Reed Bend', start: 40, path: [[4, -1], [4, 3], [1, 3], [1, 7], [7, 7], [7, 11], [4, 11], [4, 14]],
+      waves: ['ant*6@1.4', 'ant*8@1.15', 'gnat*5@1', 'ant*7@1.1,gnat*4@0.9', 'ant*8@1,gnat*6@0.8'] },
     { world: 0, stage: 1, name: 'Mossy Loop', path: [[1, -1], [1, 4], [7, 4], [7, 8], [2, 8], [2, 12], [6, 12], [6, 14]],
-      waves: ['ant*8@1', 'gnat*10@0.5', 'beetle*3@2,ant*6@0.8', 'ant*10@0.7,beetle*4@1.6', 'gnat*12@0.4,fly*4@1.4,beetle*4@1.5', 'beetle*6@1.2,fly*4@1.2,ant*14@0.5'] },
+      waves: ['ant*8@1.1', 'gnat*8@0.7', 'beetle*3@2.1,ant*6@0.9', 'ant*9@0.8,beetle*3@1.8', 'gnat*10@0.5,fly*4@1.5,beetle*3@1.7', 'beetle*5@1.3,fly*4@1.3,ant*12@0.6'] },
     { world: 0, stage: 2, name: 'Lantern Shallows', hp: 1.1, path: [[7, -1], [7, 2], [2, 2], [2, 5], [6, 5], [6, 9], [1, 9], [1, 12], [4, 12], [4, 14]],
       waves: ['ant*10@0.8', 'fly*5@1.2', 'beetle*5@1.4,gnat*10@0.4', 'fly*8@0.9,ant*10@0.6', 'beetle*8@1.1', 'fly*10@0.7,gnat*16@0.3', 'beetle*8@1,fly*8@0.8,ant*16@0.4'] },
     { world: 0, stage: 3, name: 'Snail Trail', hp: 0.76, path: [[-1, 2], [6, 2], [6, 6], [2, 6], [2, 10], [7, 10], [7, 14]],
@@ -94,7 +94,7 @@
   ];
 
   var UPGRADES = {
-    coins: { name: 'Fat Purse', desc: '+15 starting coins', max: 5, cost: [30, 60, 100, 160, 250] },
+    coins: { name: 'Fat Purse', desc: '+15 starting coins', max: 5, cost: [25, 60, 100, 160, 250] },
     lives: { name: 'Thick Reeds', desc: '+2 lives', max: 5, cost: [40, 80, 130, 200, 300] },
     power: { name: 'Bug Protein', desc: '+6% frog damage', max: 5, cost: [50, 100, 170, 260, 380] },
     chorus: { name: 'Louder Croak', desc: 'Chorus charges 20% faster', max: 3, cost: [60, 140, 260] }

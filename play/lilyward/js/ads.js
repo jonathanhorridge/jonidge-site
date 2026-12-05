@@ -1,6 +1,6 @@
 /* Monetization. Same Promise API on web and native.
  *
- * Web, and native while FLAGS.adsEnabled / iapEnabled are false: stubs only.
+ * Web, and native while FLAGS.adsEnabled / iapEnabled / referralsEnabled are false: stubs only.
  *   No ad or payment SDK is loaded, nothing is charged, no network calls.
  *   app.js supplies a mock UI via Ads.setMockUi so the shop can be tested.
  *
@@ -19,7 +19,10 @@
   var FLAGS = {
     adsEnabled: false,
     iapEnabled: false,
-    useTestIds: true
+    useTestIds: true,
+    /* Invite-a-friend (SPEC.md). Off until Jonathan's Firebase project exists. */
+    referralsEnabled: false,
+    firebase: null  // { apiKey, projectId, appId } when the Spark project is ready
   };
 
   /* Google's official sample / test IDs — safe to ship in a debug build. */
@@ -57,6 +60,12 @@
     rewardedLimits: {
       daily_pearls: { perDay: 5, cooldownSec: 60, amount: 10 },
       free_flies: { perDay: 5, cooldownSec: 60, amount: 40 }
+    },
+    legal: {
+      privacy: 'https://jonidge.com/lilyward/privacy',
+      terms: 'https://jonidge.com/lilyward/terms',
+      support: 'https://jonidge.com/lilyward/support',
+      dataDeletion: 'https://jonidge.com/lilyward/data-deletion'
     },
     products: [
       { sku: 'remove_ads', name: 'Remove Ads', price: 'CHF 3.00', type: 'non_consumable', desc: 'No more forced ads. Bonus videos stay optional.' },
@@ -204,6 +213,19 @@
       Ads.MOCK = !adsLive();
       IAP.MOCK = !iapLive();
       return Promise.all([initAds(), initIap()]);
+    },
+    /** True only in a native build with ads turned on and the UMP form available. Hidden on web. */
+    canManageConsent: function () {
+      return adsLive() && !!(plugins().AdMob && plugins().AdMob.showPrivacyOptionsForm);
+    },
+    /** Opens Google's UMP privacy-options form. No-ops on web or when ads are off. */
+    showPrivacyOptions: function () {
+      if (!adsLive()) return Promise.resolve(false);
+      var AdMob = plugins().AdMob;
+      return initAds().then(function (ok) {
+        if (!ok || !AdMob || !AdMob.showPrivacyOptionsForm) return false;
+        return Promise.resolve(AdMob.showPrivacyOptionsForm()).then(function () { return true; }).catch(function () { return false; });
+      });
     },
     /** Resolves true if the player watched to the end and earned the reward. */
     showRewarded: function (placement) {

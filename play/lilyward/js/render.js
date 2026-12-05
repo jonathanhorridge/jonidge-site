@@ -465,7 +465,7 @@
         case 'hop': R.spawnParticles(px, py, 5, '#8FBFB0', ts * 1.6, ts * 0.05); S.play('pop'); break;
         case 'pinch': R.shake = Math.max(R.shake, 7); R.ring(px, py, e.r * ts, 'rgba(255,160,100,0.9)'); R.spawnParticles(px, py, 14, '#C45A32', ts * 3, ts * 0.08); S.play('stomp'); break;
         case 'screech': R.shake = 16; R.flash = Math.max(R.flash, 0.45); R.ring(px, py, ts * 4, 'rgba(240,220,160,0.9)'); S.play('boss'); break;
-        case 'chorus': R.shake = 12; R.ring(v.W / 2, v.H / 2, v.H, 'rgba(180,255,140,0.9)'); R.ring(v.W / 2, v.H / 2, v.H * 0.6, 'rgba(255,255,200,0.9)'); S.play('croak'); break;
+        case 'chorus': R.shake = 18; R.flash = Math.max(R.flash, 0.7); R.ring(v.W / 2, v.H / 2, v.H * 0.85, 'rgba(160,255,120,1)'); R.ring(v.W / 2, v.H / 2, v.H * 0.5, 'rgba(255,255,200,1)'); R.text(v.W / 2, v.H * 0.42, 'CROAK!', '#C8FF7A', true); S.play('croak'); break;
         case 'swat': R.spawnParticles(px, py, 6, '#FFFFFF', ts * 2, ts * 0.06); R.ring(px, py, ts * 0.4, '#FFFFFF'); S.play('swat'); break;
         case 'wave': S.play(e.boss ? 'boss' : 'wave'); if (e.bonus) R.text(v.W / 2, v.oy + ts * 2, 'Early bonus +' + e.bonus, '#FFE14D', true); break;
       }

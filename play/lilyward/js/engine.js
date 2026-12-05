@@ -68,14 +68,14 @@
     var stg = stageOf(L, levelIndex), wrd = worldOf(L);
     var s = {
       level: levelIndex, L: L, path: buildPath(L.path), pads: pads.pads, pathSet: pads.pathSet,
-      coins: 140 + stg * 20 + wrd * 20 + (meta.coins || 0) * 15,
+      coins: 140 + stg * 20 + wrd * 20 + (L.start || 0) + (meta.coins || 0) * 15,
       lives: 20 + (meta.lives || 0) * 2, maxLives: 20 + (meta.lives || 0) * 2,
       dmgMul: 1 + (meta.power || 0) * 0.06, chorusMul: 1 + (meta.chorus || 0) * 0.2,
       hpMul: (1 + stg * 0.11) * (L.hp || 1) * (1 + wrd * 0.16),
       waves: L.waves.map(parseWave), wave: 0, spawns: [], time: 0,
       enemies: [], towers: [], projectiles: [], fx: [], events: [],
       rng: (function (seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; })(levelIndex * 7919 + 17),
-      status: 'ready', breakT: 0, chorus: 0, chorusStun: 0, nextId: 1, kills: 0, leaked: 0, revived: false, earned: 0
+      status: 'ready', breakT: 0, autoWave: wrd > 0, holdWave: false, chorus: 0, chorusStun: 0, nextId: 1, kills: 0, leaked: 0, revived: false, earned: 0
     };
     return s;
   }
@@ -329,9 +329,13 @@
     s.enemies = s.enemies.filter(function (e) { return e.hp > 0; });
     s.fx = s.fx.filter(function (f) { f.life -= dt; return f.life > 0; });
     if (s.wave > 0 && s.wave < s.waves.length && !s.spawns.length && !s.enemies.length) {
-      if (!s.breakT) s.breakT = 8;
-      s.breakT -= dt;
-      if (s.breakT <= 0) { s.breakT = 0; sendWave(s); }
+      if (!s.autoWave) { s.breakT = 0; }
+      else if (s.holdWave) { if (!s.breakT) s.breakT = 8; }
+      else {
+        if (!s.breakT) s.breakT = 8;
+        s.breakT -= dt;
+        if (s.breakT <= 0) { s.breakT = 0; sendWave(s); }
+      }
     }
     if (s.lives <= 0) { s.status = 'dead'; ev(s, { t: 'dead' }); return; }
     if (s.wave >= s.waves.length && !s.spawns.length && !s.enemies.length) {

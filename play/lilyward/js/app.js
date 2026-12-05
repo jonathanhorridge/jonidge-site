@@ -14,6 +14,7 @@
     starOff: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="rgba(0,0,0,.25)" stroke="rgba(255,255,255,.35)" stroke-width="1.4" stroke-linejoin="round"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#cfd8dc"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#cfd8dc" stroke-width="2.5"/></svg>',
     note: '<svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="#fff"/><circle cx="17.5" cy="15.5" r="2.8" fill="#fff"/></svg>',
+    noteOff: '<svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" opacity=".55"/><circle cx="6.5" cy="17.5" r="2.8" fill="#fff" opacity=".55"/><circle cx="17.5" cy="15.5" r="2.8" fill="#fff" opacity=".55"/><path d="M5 6l14 12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
     sound: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
     mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 9l5 6M21 9l-5 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -29,6 +30,104 @@
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
   function unlockedLevels() { return Math.min(D.LEVELS.length, save.stars.filter(function (x) { return x > 0; }).length + 1); }
   Ads.removed = save.removeAds; if (Ads.init) Ads.init(); Sfx.setMuted(save.muted); Sfx.setMusic(save.music !== false); R.hat = save.hat;
+
+  // Invite-a-friend. No-op while Ads.flags.referralsEnabled is false (default). Stub backend if no Firebase config.
+  var REF_KEY = 'lilyward-referrals-v1';
+  var refState = {};
+  try { refState = JSON.parse(localStorage.getItem(REF_KEY) || '{}') || {}; } catch (e) { refState = {}; }
+  function persistRef() { try { localStorage.setItem(REF_KEY, JSON.stringify(refState)); } catch (e) {} }
+  var flags = (Ads && Ads.flags) || {};
+  var Ref = window.ReferralsModule && window.ReferralsModule.create({
+    cfg: {
+      referralsEnabled: flags.referralsEnabled === true,
+      firebase: flags.firebase || null,
+      gameId: 'lilyward', slug: 'lilyward', name: 'Lilyward',
+      packageName: 'com.jonidge.lilyward', currencyName: 'pearls', playUnitName: 'finished level',
+      rewardA: 20, rewardB: 60
+    },
+    getState: function () { return refState; },
+    persist: persistRef
+  });
+  function refOn() { return !!(Ref && Ref.enabled && Ref.enabled()); }
+  var REF_ERR = { self: 'That is your own code.', format: 'Please check the code and try again.', invalid: 'That code is not valid.', already: 'This device has already used a code.', limit: 'Please try again tomorrow.', 'device-used': 'This device has already used a code.' };
+  function grantInviteReward(n, kind) {
+    save.pearls += n; persist();
+    var msg = kind === 'A'
+      ? 'Your friend finished their first games. You earned ' + n + ' pearls. Thank you for sharing.'
+      : 'Your friend kept playing. You earned ' + n + ' pearls. Thank you for sharing.';
+    toast(msg);
+  }
+  function syncInvites() {
+    if (!refOn()) return;
+    Ref.flush();
+    Ref.pullInboxAndGrant(grantInviteReward);
+  }
+  function openCodePrompt() {
+    if (!refOn()) return;
+    var pre = (Ref.status().prefill || Ref.status().pendingCode || '') + '';
+    var m = modal('<h2>Have a friend\u2019s code?</h2><p class="invite-note">If a friend invited you, enter their code. This is optional \u2014 you can play without it.</p>' +
+      '<input id="inv-in" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="AB3K9Q" value="' + pre.replace(/"/g, '') + '">' +
+      '<p class="err" id="inv-err" hidden></p>' +
+      '<button class="btn green big" data-a="use">' + (pre ? 'Confirm' : 'Use code') + '</button>' +
+      '<button class="btn blue" data-a="paste">Paste</button>' +
+      '<button class="btn blue" data-a="skip">Not now</button>');
+    var inp = $('#inv-in');
+    m.onclick = function (ev) {
+      var a = ev.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
+      if (a === 'use') {
+        var r = Ref.applyCode(inp.value);
+        if (!r.ok) { var e = $('#inv-err'); e.hidden = false; e.textContent = REF_ERR[r.reason] || 'That code can\u2019t be used right now.'; return; }
+        closeModal(); toast('Code saved. Enjoy the pond!'); Ref.flush();
+      }
+      if (a === 'paste') {
+        if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (x) { inp.value = String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }, function () { toast('Paste it into the box instead.'); });
+        else toast('Paste it into the box instead.');
+      }
+      if (a === 'skip') { Ref.markPromptSeen(); Ref.clearPrefill(); closeModal(); }
+    };
+    Ref.markPromptSeen();
+  }
+  function openInvite() {
+    if (!refOn()) return;
+    var stt = Ref.status(), cap = stt.cap, n = stt.successfulInvites;
+    var capped = n >= cap;
+    var m = modal('<h2>Invite a friend</h2><p class="invite-note">Share your code with someone you choose. Totally optional.</p>' +
+      '<div class="invite-code" id="inv-code">' + stt.code + '</div>' +
+      '<button class="btn green big" data-a="share">Share</button>' +
+      '<button class="btn blue" data-a="copy">Copy code</button>' +
+      (stt.redeemed ? '' : '<button class="btn blue" data-a="have">Have a friend\u2019s code?</button>') +
+      '<p class="invite-prog">' + (capped ? cap + ' of ' + cap + ' invites used' : n + ' of ' + cap + ' invites used') + '</p>' +
+      '<ol class="invite-how"><li>Your friend opens Lilyward and enters your code (or uses your link).</li>' +
+      '<li>When they have finished a few levels, you earn 20 pearls.</li>' +
+      '<li>If they keep playing, you earn 60 more pearls. Up to 10 friends.</li></ol>' +
+      '<p class="invite-note">' + (stt.queued ? 'We\u2019ll add your invite reward when you\u2019re back online.' : 'You never need to invite anyone, or enter a code, to play.') + '</p>' +
+      '<button class="btn blue" data-a="close">Close</button>');
+    m.onclick = function (ev) {
+      var a = ev.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
+      if (a === 'close') closeModal();
+      if (a === 'copy') Ref.copyCode().then(function (r) { toast(r.ok ? 'Code copied!' : 'Could not copy. Long-press the code instead.'); });
+      if (a === 'share') {
+        Ref.share().then(function (r) {
+          if (r.ok && r.method === 'copy') toast('Invite message copied. Paste it to a friend!');
+          else if (!r.ok && r.reason !== 'cancelled') toast('Could not open the share sheet. Try Copy code.');
+        });
+      }
+      if (a === 'have') openCodePrompt();
+    };
+  }
+  function maybeFirstLaunchInvite() {
+    if (!refOn()) return;
+    var stt = Ref.status();
+    if (stt.redeemed) return;
+    if (stt.prefill || !stt.seenPrompt) setTimeout(openCodePrompt, 400);
+  }
+  function recordFinishedLevel() {
+    if (!refOn() || !G || G.refCounted) return;
+    G.refCounted = true;
+    Ref.recordPlayUnit();
+    Ref.flush();
+  }
+
 
   // ---------- canvas ----------
   var cv = $('#game'), ctx = cv.getContext('2d'), dpr = 1, W = 0, H = 0;
@@ -46,20 +145,22 @@
   function startLevel(i) {
     G = E.create(i, meta()); R.reset(); sel = null; speed = 1; paused = false; acc = 0;
     save.stats.plays++; persist();
-    show('game'); closeSheet(); updateHud(true);
+    closeModal(); show('game'); closeSheet(); updateHud(true);
     var L = D.LEVELS[i], news = [];
     D.TOWER_ORDER.forEach(function (k) { if (D.TOWERS[k].unlock === i + 1 && i > 0) news.push('New frog: <b>' + D.TOWERS[k].name + '</b> \u2014 ' + D.TOWERS[k].desc); });
     var types = {}; L.waves.forEach(function (w) { w.split(',').forEach(function (g) { types[g.split('*')[0]] = 1; }); });
     Object.keys(types).forEach(function (k) { if (!save.seen[k] && D.ENEMIES[k].tip) news.push('Watch out: <b>' + D.ENEMIES[k].name + '</b> \u2014 ' + D.ENEMIES[k].tip); save.seen[k] = 1; });
     persist();
-    coach(i === 0 && !save.tut ? 'Tap a glowing <b>lily pad</b> to place a frog' : news.length ? news.join('<br>') : 'Level ' + (i + 1) + ': ' + L.name, i === 0 && !save.tut ? 0 : 4200);
+    if (i === 0 && !save.tut) { tutStep = 'place'; coach('Tap a glowing <b>lily pad</b> to place a frog', 0); }
+    else if (news.length) coach(news[0], 5000);
+    else coach('Level ' + (i + 1) + ': ' + L.name, 3200);
   }
-  var coachT = null;
+  var coachT = null, tutStep = null;
   function coach(html, ms) {
     var el = $('#coach'); el.innerHTML = html; el.hidden = false; el.classList.remove('out');
     clearTimeout(coachT); if (ms) coachT = setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.hidden = true; }, 300); }, ms);
   }
-  function hideCoach() { $('#coach').hidden = true; }
+  function hideCoach() { clearTimeout(coachT); var el = $('#coach'); el.classList.add('out'); el.hidden = true; }
 
   function frame(t) {
     requestAnimationFrame(frame);
@@ -93,13 +194,16 @@
     setText('#h-wave', 'Wave ' + Math.max(1, G.wave) + '/' + G.waves.length);
     setText('#h-speed', speed + '\u00D7');
     var ch = $('#chorus'), pct = Math.round(G.chorus * 100);
-    if (hudCache.ch !== pct) { hudCache.ch = pct; ch.style.setProperty('--p', pct + '%'); ch.classList.toggle('ready', G.chorus >= 1); }
+    if (hudCache.ch !== pct) {
+      hudCache.ch = pct; ch.style.setProperty('--p', pct + '%'); ch.classList.toggle('ready', G.chorus >= 1);
+      var lbl = ch.querySelector('.lbl'); if (lbl) lbl.textContent = G.chorus >= 1 ? 'CROAK' : (pct + '%');
+    }
     var sw = $('#send'), can = E.canSendWave(G), label;
     if (G.status === 'ready') label = 'Start wave';
     else if (!can) label = G.wave >= G.waves.length ? 'Final wave!' : 'Wave ' + G.wave + '\u2026';
     else label = 'Next wave' + (G.breakT > 0 ? ' +' + Math.ceil(G.breakT) : ' +' + (6 + G.level * 2));
     setText('#send-label', label);
-    if (hudCache.can !== can) { hudCache.can = can; sw.disabled = !can; sw.classList.toggle('pulse', can && (G.status === 'ready' || G.breakT > 0)); }
+    if (hudCache.can !== can) { hudCache.can = can; sw.disabled = !can; sw.classList.toggle('pulse', can); }
     if (sel && $('#sheet').dataset.kind) refreshSheetAfford();
   }
 
@@ -121,7 +225,11 @@
   });
 
   // ---------- bottom sheet ----------
-  function closeSheet() { sel = null; var s = $('#sheet'); s.classList.remove('open'); s.dataset.kind = ''; $('#bottom').classList.remove('hide'); }
+  function closeSheet() {
+    sel = null;
+    var s = $('#sheet'); s.classList.remove('open', 'side-left', 'side-right'); s.dataset.kind = ''; s.dataset.pad = '';
+    if (G) G.holdWave = false;
+  }
   function openBuildSheet(pi) {
     sel = { pad: pi, preview: 0 };
     var html = '<div class="sheet-title">Build a frog<button class="x" data-act="close">\u2715</button></div><div class="cards">';
@@ -132,7 +240,7 @@
           '<canvas class="ficon" data-type="' + k + '"></canvas><span class="cname">' + T.name.split(' ')[0] + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + ic('coin') + bc + '</span>') + '</button>';
     });
     html += '</div><div class="sheet-hint">Each extra copy of the same frog costs a bit more — mix your frogs!</div>';
-    showSheet('build', html);
+    showSheet('build', html, pi);
   }
   function openTowerSheet(t) {
     sel = { tower: t, pad: t.pad };
@@ -145,10 +253,15 @@
       '<div class="stats">' + stats + '</div><div class="row">' +
       (cost != null ? '<button class="btn green" data-act="upgrade" data-cost="' + cost + '">Upgrade ' + ic('coin') + cost + '</button>' : '<button class="btn gold" disabled>Max level</button>') +
       '<button class="btn red" data-act="sell">Sell +' + E.sellValue(t) + '</button></div>';
-    showSheet('tower', html);
+    showSheet('tower', html, t.pad);
   }
-  function showSheet(kind, html) {
-    var s = $('#sheet'); s.innerHTML = html; s.dataset.kind = kind; s.classList.add('open'); $('#bottom').classList.add('hide');
+  function showSheet(kind, html, padIndex) {
+    var s = $('#sheet'); s.innerHTML = html; s.dataset.kind = kind;
+    if (padIndex != null) s.dataset.pad = String(padIndex);
+    s.classList.remove('side-left', 'side-right');
+    var pad = G && padIndex != null ? G.pads[padIndex] : null;
+    s.classList.add('open', pad && pad.x < D.COLS / 2 ? 'side-right' : 'side-left');
+    if (G) G.holdWave = true;
     s.querySelectorAll('canvas.ficon').forEach(function (c) { c.width = c.clientWidth * 2 || 96; c.height = c.clientHeight * 2 || 96; R.drawFrogIcon(c, c.dataset.type, save.hat); });
     refreshSheetAfford();
   }
@@ -159,9 +272,14 @@
     var b = ev.target.closest('button'); if (!b || !G) return;
     if (b.dataset.act === 'close') return closeSheet();
     if (b.dataset.build) {
+      var pi = sel && sel.pad != null ? sel.pad : +$('#sheet').dataset.pad;
+      if (pi !== pi) { toast('Pick a lily pad first'); return; }
       if (G.coins < E.buildCost(G, b.dataset.build)) { toast('Not enough coins'); Sfx.play('leak'); return; }
-      var t = E.build(G, sel.pad, b.dataset.build);
-      if (t) { closeSheet(); if (!save.tut) { save.tut = true; persist(); coach('Great! Now tap <b>Start wave</b>. Tap bugs to swat them!', 4500); } }
+      var t = E.build(G, pi, b.dataset.build);
+      if (t) {
+        closeSheet();
+        if (tutStep === 'place' || !save.tut) { tutStep = 'start'; save.tut = true; persist(); coach('Great! Now tap <b>Start wave</b>', 0); }
+      } else toast('Could not place that frog');
     } else if (b.dataset.act === 'upgrade') {
       if (E.upgrade(G, sel.tower)) openTowerSheet(sel.tower); else { toast('Not enough coins'); }
     } else if (b.dataset.act === 'sell') { E.sell(G, sel.tower); closeSheet(); }
@@ -170,7 +288,13 @@
     var b = ev.target.closest('[data-build]'); if (b && sel && sel.pad != null && !sel.tower) sel.preview = D.TOWERS[b.dataset.build].lv[0].range || 0;
   });
 
-  $('#send').addEventListener('click', function () { Sfx.unlock(); if (E.sendWave(G)) { hideCoach(); closeSheet(); } });
+  $('#send').addEventListener('click', function () {
+    Sfx.unlock();
+    if (E.sendWave(G)) {
+      if (tutStep === 'start') { tutStep = null; hideCoach(); }
+      else if (tutStep !== 'place') hideCoach();
+    }
+  });
   $('#chorus').addEventListener('click', function () { if (E.chorus(G)) { coach('<b>CROAK!</b> The whole pond sings!', 1500); } else toast('Chorus charges as you squash bugs'); });
   $('#h-speed').addEventListener('click', function () { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; updateHud(); });
   $('#h-pause').addEventListener('click', function () { openPause(); });
@@ -184,7 +308,7 @@
   function closeModal() { modalOpen = false; $('#modal-root').hidden = true; $('#modal').innerHTML = ''; }
   function openPause() {
     paused = true;
-    var m = modal('<h2>Paused</h2><button class="btn green big" data-a="resume">' + ic('play') + 'Resume</button><button class="btn blue" data-a="restart">Restart level</button><button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button><button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button><button class="btn red" data-a="quit">Quit to map</button>');
+    var m = modal('<h2>Paused</h2><button class="btn green big" data-a="resume">' + ic('play') + 'Resume</button><button class="btn blue" data-a="restart">Restart level</button><button class="btn blue" data-a="sound">' + (save.muted ? 'Sound: off' : 'Sound: on') + '</button><button class="btn blue" data-a="music">' + (save.music === false ? 'Music: off' : 'Music: on') + '</button><button class="btn red" data-a="quit">Quit to map</button>' + legalLinks());
     m.onclick = function (ev) {
       var a = ev.target.closest('[data-a]'); if (!a) return; a = a.dataset.a;
       if (a === 'resume') { closeModal(); paused = false; }
@@ -194,12 +318,13 @@
       if (a === 'quit') { closeModal(); paused = false; G = null; showMap(); }
     };
   }
-  function fliesFor(level, stars, first) { var b = 15 + 8 * level + stars * 6; return first ? b : Math.ceil(b / 2); }
+  function fliesFor(level, stars, first) { var b = 20 + 8 * level + stars * 6; if (first) return Math.max(30, b); return Math.ceil(b / 2); }
   function onWin() {
     var lv = G.level, prev = save.stars[lv] || 0, stars = G.stars, first = prev === 0, flies = fliesFor(lv, stars, first), pearls = 0;
     if (stars === 3 && prev < 3) pearls += 5;
     if (first && D.LEVELS[lv].boss) pearls += 20;
     save.stars[lv] = Math.max(prev, stars); save.flies += flies; save.pearls += pearls; save.stats.levelEnds++; persist();
+    recordFinishedLevel();
     Sfx.play('win'); R.spawnParticles(W / 2, H * 0.35, 80, '#FFE14D', 400, 5, { up: 200, g: 500 });
     var st = ''; for (var i = 0; i < 3; i++) st += '<span class="bigstar ' + (i < stars ? 'on' : '') + '" style="animation-delay:' + (0.15 + i * 0.25) + 's">' + (i < stars ? ICON.star : ICON.starOff) + '</span>';
     var last = lv >= D.LEVELS.length - 1;
@@ -219,14 +344,14 @@
     Sfx.play('lose');
     var canRevive = !G.revived;
     var m = modal('<h2 class="lose">The bugs got in!</h2><p>Wave ' + G.wave + ' of ' + G.waves.length + '</p>' +
-      (canRevive ? '<button class="btn gold big" data-a="revive">' + ic('play', 'tv') + 'Watch ad: +5 ' + ic('heart') + ' & continue</button>' : '') +
+      (canRevive ? '<button class="btn gold big revive-btn" data-a="revive">' + ic('play', 'tv') + '<span class="revive-copy"><b>Watch ad to continue</b><small>+5 lives</small></span></button>' : '') +
       '<button class="btn green" data-a="retry">Try again</button><button class="btn blue" data-a="map">Map</button>' +
       '<p class="small">Tip: spend flies on <b>Upgrades</b> to get stronger.</p>', 'lose');
     m.onclick = function (ev) {
       var a = ev.target.closest('[data-a]'); if (!a) return; var k = a.dataset.a;
       if (k === 'revive') { a.disabled = true; Ads.showRewarded('revive').then(function (ok) { if (ok && E.revive(G)) { closeModal(); coach('Second chance! Bugs are dazed.', 2000); } else a.disabled = false; }); }
-      if (k === 'retry') { save.stats.levelEnds++; persist(); var l = G.level; afterLevel(function () { startLevel(l); }); }
-      if (k === 'map') { save.stats.levelEnds++; persist(); afterLevel(showMap); }
+      if (k === 'retry') { recordFinishedLevel(); save.stats.levelEnds++; persist(); var l = G.level; afterLevel(function () { startLevel(l); }); }
+      if (k === 'map') { recordFinishedLevel(); save.stats.levelEnds++; persist(); afterLevel(showMap); }
     };
   }
   function afterLevel(next) {
@@ -263,7 +388,9 @@
   // ---------- screens ----------
   var screen = 'title';
   var mapWorld = 0;
+  var navLock = 0;
   function show(name) {
+    if (screen !== name) navLock = Date.now();
     screen = name; document.body.dataset.screen = name;
     ['title', 'map', 'upgrades', 'shop'].forEach(function (n) { $('#scr-' + n).hidden = n !== name; });
     var g = name === 'game'; $('#hud').hidden = !g; $('#bottom').hidden = !g; $('#sheet').hidden = !g; cv.style.visibility = g ? 'visible' : 'hidden';
@@ -271,13 +398,35 @@
     $('#bg').hidden = g;
   }
   function wallet() { return '<div class="wallet"><span>' + ic('fly') + save.flies + '</span><span>' + ic('pearl') + save.pearls + '</span></div>'; }
+  function openExternal(url) {
+    if (!url) return;
+    try {
+      var C = window.Capacitor, P = C && C.Plugins;
+      if (P && P.Browser && typeof P.Browser.open === 'function') return P.Browser.open({ url: url });
+      if (P && P.App && typeof P.App.openUrl === 'function') return P.App.openUrl({ url: url });
+    } catch (e) {}
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+  function legalLinks() {
+    var L = (window.MONETIZATION && window.MONETIZATION.legal) || {};
+    var html = '<nav class="legal">' +
+      '<a href="' + L.privacy + '" data-url="' + L.privacy + '">Privacy Policy</a>' +
+      '<a href="' + L.terms + '" data-url="' + L.terms + '">Terms</a>' +
+      '<a href="' + L.support + '" data-url="' + L.support + '">Support</a>';
+    if (Ads.canManageConsent && Ads.canManageConsent()) {
+      html += '<button type="button" class="consent" data-consent="1">Manage ad consent</button>';
+    }
+    return html + '</nav>';
+  }
   function showTitle() {
     var today = new Date().toISOString().slice(0, 10), daily = save.daily !== today;
     $('#scr-title').innerHTML = '<div class="logo"><h1>Lily<span>ward</span></h1><p class="tag">Frog Pond Defense</p></div>' +
       '<div class="menu"><button class="btn green huge" data-go="map">' + ic('play') + 'Play</button>' +
       '<div class="row"><button class="btn blue" data-go="upgrades">Upgrades</button><button class="btn pink" data-go="shop">Shop</button></div>' +
-      (daily ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>' : '') + '</div>' +
-      '<div class="foot"><button class="iconbtn" data-go="sound" aria-label="Sound">' + (save.muted ? ICON.mute : ICON.sound) + '</button><button class="iconbtn' + (save.music === false ? ' off' : '') + '" data-go="music" aria-label="Music">' + ICON.note + '</button><span>\u00A9 2026 Jonidge \u00B7 jonidge@yahoo.com</span></div>';
+      (daily ? '<button class="btn gold" data-go="daily">' + ic('gift') + 'Daily gift</button>' : '') +
+      (refOn() ? '<button class="btn blue" data-go="invite">Invite a friend</button>' : '') + '</div>' +
+      '<div class="foot"><button class="iconbtn" data-go="sound" aria-label="Sound">' + (save.muted ? ICON.mute : ICON.sound) + '</button><button class="iconbtn' + (save.music === false ? ' off' : '') + '" data-go="music" aria-label="Music">' + (save.music === false ? ICON.noteOff : ICON.note) + '</button><span>\u00A9 2026 Jonidge \u00B7 jonidge@yahoo.com</span></div>' +
+      legalLinks();
     show('title'); drawIcons('#scr-title');
   }
   function worldUnlocks() {
@@ -366,17 +515,27 @@
   var backTo = 'map';
   document.body.addEventListener('click', function (ev) {
     Sfx.unlock();
+    var link = ev.target.closest('[data-url]');
+    if (link) { ev.preventDefault(); openExternal(link.getAttribute('data-url')); return; }
+    var consent = ev.target.closest('[data-consent]');
+    if (consent) { ev.preventDefault(); if (Ads.showPrivacyOptions) Ads.showPrivacyOptions(); return; }
     var b = ev.target.closest('[data-go],[data-level],[data-up],[data-iap],[data-hat],[data-shop]'); if (!b || b.disabled) return;
     Sfx.play('tap');
     var go = b.dataset.go;
+    if (go && Date.now() - navLock < 280) return;
     if (go === 'map') showMap();
     else if (go === 'title') showTitle();
     else if (go === 'upgrades') { backTo = screen; showUpgrades(); }
     else if (go === 'shop') { backTo = screen; showShop(); }
+    else if (go === 'invite') openInvite();
     else if (go === 'back') { if (backTo === 'title') showTitle(); else showMap(); }
     else if (go === 'sound') { save.muted = !save.muted; Sfx.setMuted(save.muted); persist(); showTitle(); }
     else if (go === 'music') { save.music = save.music === false; Sfx.setMusic(save.music); persist(); showTitle(); }
-    else if (go === 'daily') { save.daily = new Date().toISOString().slice(0, 10); save.flies += 30; save.pearls += 3; persist(); toast('Daily gift: +30 flies, +3 pearls!'); Sfx.play('upgrade'); showTitle(); }
+    else if (go === 'daily') {
+      save.daily = new Date().toISOString().slice(0, 10); save.flies += 30; save.pearls += 3; persist();
+      toast('Daily gift: +30 flies, +3 pearls!'); Sfx.play('upgrade');
+      b.disabled = true; b.classList.remove('gold'); b.innerHTML = 'Gift claimed!';
+    }
     else if (b.dataset.world != null) showMap(+b.dataset.world);
     else if (b.dataset.level != null) startLevel(+b.dataset.level);
     else if (b.dataset.up) {
@@ -418,10 +577,22 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && G && screen === 'game' && !modalOpen) openPause(); });
 
   showTitle();
+  if (refOn()) {
+    Ref.init();
+    try { Ref.ingestLaunch({ url: location.href + (location.hash || '') }); } catch (e) {}
+    try {
+      var C = window.Capacitor, P = C && C.Plugins;
+      if (P && P.App && P.App.getLaunchUrl) P.App.getLaunchUrl().then(function (r) { if (r && r.url) Ref.ingestLaunch({ url: r.url }); maybeFirstLaunchInvite(); });
+      if (P && P.App && P.App.addListener) P.App.addListener('appUrlOpen', function (r) { if (r && r.url) { Ref.ingestLaunch({ url: r.url }); if (Ref.status().prefill) openCodePrompt(); } });
+    } catch (e) {}
+    syncInvites();
+    maybeFirstLaunchInvite();
+    window.addEventListener('online', function () { syncInvites(); });
+  }
   // test hooks (harmless in production)
   window.__ll = {
     get state() { return G; }, get save() { return save; }, get screen() { return screen; },
     step: function (n) { for (var i = 0; i < n && G && G.status === 'play'; i++) E.step(G, 1 / 60); },
-    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap
+    start: startLevel, build: function (pi, type) { return E.build(G, pi, type); }, showMap: showMap, referrals: Ref
   };
 })();

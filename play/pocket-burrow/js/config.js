@@ -5,6 +5,10 @@
  *                      true  = Google AdMob rewarded ads, after Google UMP consent (and Apple ATT on iOS)
  *   features.purchases false = no Glowberry shop in the app (default until Jonathan approves)
  *                      true  = store billing through RevenueCat (needs the RevenueCat public SDK keys below)
+ *   features.referrals false = no invite-a-friend UI, no stored invite data, no network (default until the backend exists and Jonathan approves)
+ *                      true  = "Invite a friend" in More, a skippable first-launch "Have a friend's code?" card, inviter-only Glowberry rewards.
+ *                              Without a Firebase web config (www/js/firebase-config.js) it stays local: the code is shown and everything queues,
+ *                              with no network call. Spec: /workspace/referrals/SPEC.md, notes: docs/REFERRALS.md
  *
  * Ad unit ids: `testUnits` are Google's OFFICIAL PUBLIC TEST ids (https://developers.google.com/admob/android/test-ads,
  * .../ios/test-ads). They are used by the web build, debug builds and any build where useTestAds is true. The real ids go
@@ -19,7 +23,7 @@
     supportEmail: 'jonidge@yahoo.com',
     legalUrl: 'https://jonidge.com/pocket-burrow/',  // live pages: /privacy /terms /support /data-deletion (not bundled in the web build)
     legalFallback: 'legal/',                // offline copy in the native app only (legal/app, via tools/bundle-legal.sh)
-    features: { ads: false, purchases: false },
+    features: { ads: false, purchases: false, referrals: false },
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units
       testUnits: {
@@ -31,6 +35,12 @@
       consentDebugGeography: '',            // 'EEA' or 'US' to preview the consent form in a debug build
       testDeviceIds: [],
       loadTimeoutMs: 8000
+    },
+    referrals: {                            // shared Jonidge invite system (SPEC.md / GAMES.md); amounts are Glowberries, never acorns, never a paid item
+      gameId: 'pocket-burrow', slug: 'pocket-burrow', gameName: 'Pocket Burrow', packageName: 'com.jonidge.pocketburrow', iosAppStoreId: '',
+      currencyName: 'Glowberries', rewardA: 2, rewardB: 5, cap: 10,
+      qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, unitsPerDay: 1,
+      linkBase: 'https://jonidge.com/i/', storageKey: 'pocketburrow:ref:v1'
     },
     purchases: {
       revenueCatKeyIOS: '', revenueCatKeyAndroid: '',   // RevenueCat PUBLIC SDK keys (appl_... / goog_...), from Jonathan's RevenueCat project

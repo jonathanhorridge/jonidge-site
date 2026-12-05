@@ -458,12 +458,14 @@
   }
   /** Hanging paper name tag pinned on the chamber's floor rim, with level pips. */
   function roomTag(c, text, x, y, lvl, max, seed) {
-    c.save(); c.translate(x, y); c.rotate((hash(seed * 3.1) - .5) * .09);
-    c.font = '600 8.5px Fredoka,sans-serif'; var tw = Math.max(c.measureText(text).width + 12, 8 * max), hh = 17;
+    // QA r1: the tag hangs just below the chamber floor (the caller passes y under the rim) so it no longer sits on the critters' feet,
+    // and the level pips get their own row inside it.
+    c.save(); c.translate(x, y); c.rotate((hash(seed * 3.1) - .5) * .06);
+    c.font = '600 8.5px Fredoka,sans-serif'; var tw = Math.max(c.measureText(text).width + 12, 8 * max), hh = 18;
     c.fillStyle = 'rgba(16,6,20,.35)'; rr(c, -tw / 2 + 1.5, -hh / 2 + 2, tw, hh, 4); c.fill();
     rr(c, -tw / 2, -hh / 2, tw, hh, 4); fillStroke(c, PAPER.cream, PAPER.ink, 1.1);
-    c.fillStyle = PAPER.ink; c.textAlign = 'center'; c.fillText(text, 0, -.5);
-    for (var p = 0; p < max; p++) { c.fillStyle = p < lvl ? PAPER.saffron : 'rgba(42,27,46,.22)'; c.beginPath(); c.arc((p - (max - 1) / 2) * 5.5, 5, 1.7, 0, TAU); c.fill(); }
+    c.fillStyle = PAPER.ink; c.textAlign = 'center'; c.fillText(text, 0, -1.6);
+    for (var p = 0; p < max; p++) { c.fillStyle = p < lvl ? PAPER.saffron : 'rgba(42,27,46,.22)'; c.beginPath(); c.arc((p - (max - 1) / 2) * 5.5, 5.2, 1.7, 0, TAU); c.fill(); }
     c.restore();
   }
 

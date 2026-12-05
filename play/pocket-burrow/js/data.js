@@ -14,7 +14,7 @@
     mushroom: { name: 'Mushrooms', icon: '🍄', value: 1 },
     bread:    { name: 'Bread',     icon: '🥖', value: 2 },
     tale:     { name: 'Tales',     icon: '📖', value: 3 },
-    salt:     { name: 'Spring Salts', icon: '🧂', value: 4 },
+    salt:     { name: 'Spring Steam', icon: '♨️', value: 4 },
     tea:      { name: 'Tea Leaves', icon: '🍃', value: 5 },
     honey:    { name: 'Honey',     icon: '🍯', value: 6 },
     yarn:     { name: 'Yarn',      icon: '🧶', value: 8 },
@@ -24,11 +24,13 @@
   };
 
   // ---------- rooms ----------
+  // Early rooms are tuned so the first hour always has a next goal (QA round 1): payback of a room's own output is
+  // about 2.5h (Bakery), 2.2h (Library), then ~6h like before. Costs from the Hot Spring on are unchanged.
   // rate = goods per hour at level 1 (acorn value of one hour = rate * GOODS[good].value). cost = acorns to build.
   var ROOMS = [
-    { id: 'farm',    name: 'Mushroom Farm', good: 'mushroom', rate: 24,  cost: 0,     unlock: 1,  blurb: 'Damp, dark and perfect for little caps.' },
-    { id: 'bakery',  name: 'Bakery',        good: 'bread',    rate: 25,  cost: 220,   unlock: 2,  blurb: 'Warm ovens and the smell of fresh crust.' },
-    { id: 'library', name: 'Library',       good: 'tale',     rate: 36,  cost: 600,   unlock: 3,  blurb: 'Roots for shelves, lanterns for reading.' },
+    { id: 'farm',    name: 'Mushroom Farm', good: 'mushroom', rate: 72,  cost: 0,     unlock: 1,  blurb: 'Damp, dark and perfect for little caps.' },
+    { id: 'bakery',  name: 'Bakery',        good: 'bread',    rate: 40,  cost: 200,   unlock: 2,  blurb: 'Warm ovens and the smell of fresh crust.' },
+    { id: 'library', name: 'Library',       good: 'tale',     rate: 45,  cost: 300,   unlock: 3,  blurb: 'Roots for shelves, lanterns for reading.' },
     { id: 'spring',  name: 'Hot Spring',    good: 'salt',     rate: 60,  cost: 1400,  unlock: 4,  blurb: 'A steaming pool tucked under the clay.' },
     { id: 'tea',     name: 'Tea Room',      good: 'tea',      rate: 104, cost: 3000,  unlock: 5,  blurb: 'Low tables, round cups, no rush.' },
     { id: 'honey',   name: 'Honey Cellar',  good: 'honey',    rate: 166, cost: 6000,  unlock: 6,  blurb: 'Golden jars and a gentle hum.' },
@@ -49,6 +51,20 @@
     upgradeGoods: [0, 20, 40, 80, 160]          // goods of the room's own type
   };
   var FARM_UPGRADE_BASE = 60;
+
+  // ---------- free actions: foraging and the starter goals (QA round 1: nobody is ever stuck with nothing to do) ----------
+  // Up to `max` forage charges are kept (also while away); one comes back every `everyMin` minutes. Reward grows a little with Burrow level.
+  var FORAGE = { max: 3, everyMin: 5, base: 6, perLevel: 2 };
+  // A short chain of cozy goals, one at a time, never expiring. kind: forages | room | album | upgrade | digs | gifts
+  var QUESTS = [
+    { id: 'forage',  icon: '🍃', text: 'Forage 3 times',                kind: 'forages', target: 3, reward: { acorns: 20 } },
+    { id: 'bakery',  icon: '🥖', text: 'Build the Bakery',              kind: 'room', room: 'bakery',  target: 1, reward: { acorns: 40, berries: 1 } },
+    { id: 'friends', icon: '🐾', text: 'Meet 4 friends',                kind: 'album', target: 4, reward: { acorns: 40 } },
+    { id: 'upgrade', icon: '⬆️', text: 'Upgrade a room to level 2',     kind: 'upgrade', target: 1, reward: { acorns: 60, berries: 1 } },
+    { id: 'digs',    icon: '⛏', text: 'Dig 6 tunnels',                  kind: 'digs', target: 6, reward: { acorns: 80 } },
+    { id: 'library', icon: '📖', text: 'Build the Library',             kind: 'room', room: 'library', target: 1, reward: { acorns: 150, berries: 2 } },
+    { id: 'gifts',   icon: '🎁', text: 'Open 2 gifts from residents',   kind: 'gifts', target: 2, reward: { acorns: 100, berries: 1 } }
+  ];
 
   // ---------- critters ----------
   var RARITY = {
@@ -124,17 +140,21 @@
   }
 
   // ---------- burrow level ("cosy") ----------
-  var COZY = { perRoom: 10, perRoomLevel: 5, perResident: 3, perMet: 1, perDecor: 2, thresholds: [0, 10, 30, 60, 100, 160, 240, 340, 470, 640] };
+  var COZY = { perRoom: 10, perRoomLevel: 5, perResident: 3, perMet: 1, perDecor: 2, thresholds: [0, 10, 30, 60, 100, 150, 210, 265, 320, 370] };
+  // The old top thresholds (470, 640) were above the 442 cosiness that a fully maxed burrow can reach, so the Music Hall and the Stargazer Loft
+  // could never unlock. Before the Loft exists the most you can have is ~403 (9 rooms maxed, 27 residents, 30 friends met, 10 decorations).
 
   // ---------- visitors ----------
   var VISITORS = {
     slotHours: [9, 14, 19], nightHour: 21, nightRareChance: 0.25, rarePityDays: 6,
     maxWaiting: 5, staysHours: 36, wandererChance: 0.15,
+    // right after the tutorial a few extra guests drop by (first after 6 min, then every 12 min), so the first hour is never quiet
+    early: { count: 4, afterMin: 6, gapMin: 12, maxWaiting: 2 },
     requestBase: 2, reward: { acornMult: 2.5, berryChanceCommon: 0.1 }
   };
 
   // ---------- gifts & away ----------
-  var GIFTS = { everyHours: 8, acornHours: 1, berryChance: { common: 0.02, uncommon: 0.04, rare: 0.1, legendary: 0.2 } };
+  var GIFTS = { everyHours: 8, acornHours: 1, berryChance: { common: 0.06, uncommon: 0.10, rare: 0.18, legendary: 0.3 } };
 
   // ---------- friendship: every gift a resident hands over is a heart; hearts unlock story lines and a small thank-you ----------
   var FRIENDSHIP = {
@@ -160,22 +180,22 @@
     { acorns: 40 }, { goods: 10 }, { acorns: 80 }, { berries: 1 }, { acorns: 150 }, { goods: 25 }, { berries: 3, label: 'Weekly treat' }
   ];
 
-  var ALBUM_REWARDS = [ { at: 5, berries: 2 }, { at: 10, berries: 3, acorns: 500 }, { at: 15, berries: 5 }, { at: 20, berries: 8, acorns: 5000 }, { at: 25, berries: 10 }, { at: 30, berries: 20, acorns: 25000 } ];
+  var ALBUM_REWARDS = [ { at: 3, berries: 1 }, { at: 5, berries: 2 }, { at: 10, berries: 3, acorns: 500 }, { at: 15, berries: 5 }, { at: 20, berries: 8, acorns: 5000 }, { at: 25, berries: 10 }, { at: 30, berries: 20, acorns: 25000 } ];
 
   // ---------- ads / rewarded ----------
   var ADS = { perDay: 5, doubleHarvest: 3, berryPerDay: 1 };
 
   // ---------- decorations (cosmetic) ----------
   var DECOR = [
-    { id: 'pumpkins',  name: 'Pumpkin Patch',    season: 'autumn', price: 12, icon: '🎃' },
-    { id: 'lanterns',  name: 'Paper Lanterns',   season: 'autumn', price: 18, icon: '🏮' },
-    { id: 'snowman',   name: 'Little Snowmole',  season: 'winter', price: 12, icon: '⛄' },
-    { id: 'fairy',     name: 'Fairy Lights',     season: 'winter', price: 18, icon: '✨' },
-    { id: 'blossom',   name: 'Blossom Branch',   season: 'spring', price: 12, icon: '🌸' },
-    { id: 'tulips',    name: 'Tulip Border',     season: 'spring', price: 18, icon: '🌷' },
-    { id: 'sunflower', name: 'Sunflower Row',    season: 'summer', price: 12, icon: '🌻' },
-    { id: 'jar',       name: 'Firefly Jar',      season: 'summer', price: 18, icon: '🫙' },
-    { id: 'chimes',    name: 'Wind Chimes',      season: 'any',    price: 15, icon: '🎐' },
+    { id: 'pumpkins',  name: 'Pumpkin Patch',    season: 'autumn', price: 6, icon: '🎃' },
+    { id: 'lanterns',  name: 'Paper Lanterns',   season: 'autumn', price: 9, icon: '🏮' },
+    { id: 'snowman',   name: 'Little Snowmole',  season: 'winter', price: 6, icon: '⛄' },
+    { id: 'fairy',     name: 'Fairy Lights',     season: 'winter', price: 9, icon: '✨' },
+    { id: 'blossom',   name: 'Blossom Branch',   season: 'spring', price: 6, icon: '🌸' },
+    { id: 'tulips',    name: 'Tulip Border',     season: 'spring', price: 9, icon: '🌷' },
+    { id: 'sunflower', name: 'Sunflower Row',    season: 'summer', price: 6, icon: '🌻' },
+    { id: 'jar',       name: 'Firefly Jar',      season: 'summer', price: 9, icon: '🫙' },
+    { id: 'chimes',    name: 'Wind Chimes',      season: 'any',    price: 8, icon: '🎐' },
     { id: 'goldframe', name: 'Golden Acorn Sign', season: 'any',   price: 0,  icon: '🌰', supporter: true }
   ];
   function seasonOf(date, southern) {
@@ -199,6 +219,6 @@
     RARITY: RARITY, CRITTERS: CRITTERS, CRITTER_BY_ID: CRITTER_BY_ID,
     GRID: GRID, stratumForRow: stratumForRow, DIG: DIG, digCost: digCost, digSeconds: digSeconds,
     COZY: COZY, VISITORS: VISITORS, GIFTS: GIFTS, FRIENDSHIP: FRIENDSHIP, STORIES: STORIES, DAILY: DAILY, ALBUM_REWARDS: ALBUM_REWARDS, ADS: ADS, DECOR: DECOR, seasonOf: seasonOf, PRODUCTS: PRODUCTS,
-    START: { acorns: 120, berries: 3 }
+    START: { acorns: 120, berries: 3, starterBasket: 40 }, FORAGE: FORAGE, QUESTS: QUESTS
   };
 });

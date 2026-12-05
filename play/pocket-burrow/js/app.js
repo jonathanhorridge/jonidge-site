@@ -1,7 +1,7 @@
 /* Pocket Burrow: scene, input and UI. Rules live in sim.js; this file only draws, listens and talks to the player. */
 (function (root) {
   'use strict';
-  var D = root.PB_DATA, S = root.PB_SIM, A = root.PB_ART, AU = root.PB_AUDIO, P = root.PB_PLATFORM, CFG = root.PB_CONFIG, ADS = root.PB_ADS, IAP = root.PB_IAP, REM = root.PB_REMIND;
+  var D = root.PB_DATA, PREF = root.PB_REF, S = root.PB_SIM, A = root.PB_ART, AU = root.PB_AUDIO, P = root.PB_PLATFORM, CFG = root.PB_CONFIG, ADS = root.PB_ADS, IAP = root.PB_IAP, REM = root.PB_REMIND;
   var doc = document, $ = function (id) { return doc.getElementById(id); };
 
   // ---------- test / debug URL params (like Sunplop's ?date=) ----------
@@ -25,6 +25,7 @@
   var actors = {}, particles = [], hits = [], portraits = [], sheet = null, tutArrow = null, seasonNow = 'autumn', hourNow = 12;
   var rareTeaseOn = false, clock = 0, shownAcorns = null, bounce = {}, shake = 0, lastGreet = 0;
   function calm() { return !!(st && st.settings.reduceMotion); }
+  var CALM_T = 3.7;   // Reduce motion: every ambient animation (sky, snow, birds, clouds, decor, room flicker, tunnel dashes) is drawn at this one frozen moment
   function isSleeping(look) { if (hourNow >= 6 && hourNow < 22.5) return false; var night = (look.arch === 'winged' && (look.kind === 'owl' || look.kind === 'bat' || look.kind === 'moth')) || /glow/.test(look.arch || ''); return !night; }
   function bump(cx, cy) { bounce[cx + ',' + cy] = clock; }
 
@@ -100,6 +101,7 @@
         if (a.sleep) { a.tx = null; a.wait = 3; if (a.hop <= 0 && !calm() && Math.random() < .004) fx('float', cellX(cx) + a.x + 8, cellY(cy) + CH - 40, { ch: 'z', col: '#dfe9ff', size: 11, vy: 9, life: 2.4 }); }
         if (a.hop > 0 || a.vh) { a.vh -= 260 * dt; a.hop = Math.max(0, a.hop + a.vh * dt); if (a.hop === 0) a.vh = 0; }
         if (a.tx != null) { var sp = (look.arch === 'snail' ? 5 : 14) * dt, dx = a.tx - a.x; if (Math.abs(dx) < sp) { a.x = a.tx; a.tx = null; a.wait = 1.5 + Math.random() * 4; } else { a.x += Math.sign(dx) * sp; a.dir = Math.sign(dx); a.walk = 1; } }
+        else if (calm()) { a.tx = null; a.wait = 3; }
         else { a.wait -= dt; if (a.wait <= 0) { a.tx = 18 + Math.random() * 54; if (still || Math.abs(a.tx - a.x) < 8) { a.tx = null; a.wait = 3 + Math.random() * 4; } } }
       });
     });
@@ -110,7 +112,7 @@
   function drawAcorn(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#8a5a2a'; A.rr(c, -5, -7, 10, 4, 2); c.fill(); c.beginPath(); c.moveTo(-5, -4); c.quadraticCurveTo(-5, 6, 0, 7); c.quadraticCurveTo(5, 6, 5, -4); c.closePath(); c.fillStyle = '#e8a649'; c.fill(); c.strokeStyle = '#8a5a2a'; c.lineWidth = 1; c.stroke(); c.restore(); }
 
   function drawScene() {
-    var c = ctx, s = view.scale * view.dpr, t = clock;
+    var c = ctx, s = view.scale * view.dpr, t = calm() ? CALM_T : clock;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = A.PAPER.bg; c.fillRect(0, 0, canvas.width, canvas.height);
     var shx = 0, shy = 0; if (shake > 0 && !calm()) { shx = (Math.random() - .5) * shake * 6 * s; shy = (Math.random() - .5) * shake * 6 * s; shake = Math.max(0, shake - .04); }
     c.setTransform(s, 0, 0, s, shx, -view.cam * s + shy);
@@ -145,7 +147,7 @@
     S.eachRoom(st, function (room, cx, cy) {
       var x0 = cellX(cx), y0 = cellY(cy); if (y0 > visBot + 10 || y0 + CH < visTop - 10) return;
       var def = D.ROOM_BY_ID[room.id];
-      A.roomTag(c, def.name, x0 + CW / 2, y0 + CH - 2, room.lvl, D.ROOM_LEVELS.max, podSeed(cx, cy));
+      A.roomTag(c, def.name, x0 + CW / 2, y0 + CH + 3, room.lvl, D.ROOM_LEVELS.max, podSeed(cx, cy));
       if (!calm() && particles.length < 160) {
         var rn = Math.random();
         if (room.id === 'music' && rn < .012) fx('float', x0 + 30 + Math.random() * 30, y0 + 50, { ch: Math.random() < .5 ? '♪' : '♫', col: ['#ffd9a0', '#ffb6c9', '#bfe3ff'][Math.floor(Math.random() * 3)], size: 13, vy: 14 });
@@ -160,12 +162,12 @@
       var list = room.critters.map(function (id) { return actors[id]; }).filter(Boolean).sort(function (a, b) { return a.slot - b.slot; });
       list.forEach(function (a) {
         var cr = D.CRITTER_BY_ID[a.id], pop = Math.min(1, (clock - a.born) / .5), sc = pop < 1 ? (.2 + pop * .9 + Math.sin(pop * 3.14) * .25) : 1;
-        c.save(); c.translate(x0, y0); A.drawCritter(c, cr.look, { t: clock, x: a.x, y: CH - 11 - (a.slot % 2) * 2, dir: a.dir, walk: a.walk, seed: a.seed, hop: a.hop, scale: sc, sleep: a.sleep }); c.restore();
+        c.save(); c.translate(x0, y0); A.drawCritter(c, cr.look, { t: t, x: a.x, y: CH - 15 - (a.slot % 2) * 2, dir: a.dir, walk: a.walk, seed: a.seed, hop: a.hop, scale: sc, sleep: a.sleep }); c.restore();
         if (clock - a.born < 1.2 && Math.random() < .3) fx('burst', x0 + a.x, y0 + CH - 24, { n: 1 });
-        hits.push({ kind: 'critter', id: a.id, x: x0 + a.x - 14, y: y0 + CH - 46, w: 28, h: 40 });
+        hits.push({ kind: 'critter', id: a.id, x: x0 + a.x - 14, y: y0 + CH - 50, w: 28, h: 40 });
       });
       var rd = S.ready(room, tt), full = rd >= S.roomCap(room) - .01, n = Math.floor(rd);
-      if (n >= 1) {
+      if (n >= 3) {
         var bob = Math.sin(clock * 3 + cx + cy) * 2, bx = x0 + CW - 38, by = y0 + 12 + bob; c.save(); c.translate(bx, by);
         A.rr(c, 0, -2, 36, 20, 9); A.fillStroke(c, full ? '#ffe28a' : '#fff8ea', full ? '#d9962a' : '#e3cfae', 1.6); c.font = '700 10px Fredoka,sans-serif'; c.textAlign = 'center'; c.fillStyle = '#4a3426'; c.fillText(G[def.good].icon, 9, 12); c.fillText(fmtN(n), 25, 12); c.restore();
         hits.push({ kind: 'basket', x: x0 + CW - 42, y: y0 + 6, w: 44, h: 30, cx: cx, cy: cy });
@@ -177,16 +179,22 @@
     hits.push({ kind: 'door', x: DOOR_X - 44, y: GROUND - 64, w: 130, h: 70 });
     for (var hy = 0; hy < ROWS; hy++) for (var hx2 = 0; hx2 < COLS; hx2++) { var cc = S.cellAt(st, hx2, hy); var dgg = st.digs.some(function (d) { return d.x === hx2 && d.y === hy; }); if ((cc && cc.dug && !cc.room && !cc.foyer) || dgg || (!cc && S.canDigCell(st, hx2, hy))) hits.push({ kind: 'cell', x: cellX(hx2), y: cellY(hy), w: CW, h: CH, cx: hx2, cy: hy }); }
     drawParticles(c);
-    if (tutArrow) { var ay = tutArrow.y + Math.sin(clock * 5) * 4; c.save(); c.translate(tutArrow.x, ay); c.fillStyle = '#fff3b0'; c.strokeStyle = '#d9962a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(-11, -16); c.lineTo(-4, -16); c.lineTo(-4, -28); c.lineTo(4, -28); c.lineTo(4, -16); c.lineTo(11, -16); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+    if (tutArrow) { var bobA = calm() ? 0 : Math.sin(clock * 5) * 4, ax = tutArrow.x + (tutArrow.side ? bobA : 0), ay = tutArrow.y + (tutArrow.side ? 0 : bobA); c.save(); c.translate(ax, ay); if (tutArrow.side) c.rotate(-Math.PI / 2); c.fillStyle = '#fff3b0'; c.strokeStyle = '#d9962a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(-11, -16); c.lineTo(-4, -16); c.lineTo(-4, -28); c.lineTo(4, -28); c.lineTo(4, -16); c.lineTo(11, -16); c.closePath(); c.fill(); c.stroke(); c.restore(); }
   }
 
+  /** text on a diggable slot: exactly S.digInfo().label ('Free' or the acorn price; long prices shorten to 12k) */
+  function digLabelText(info) { return info.label.length > 4 ? fmtN(info.cost) : info.label; }
   function drawDiggable(c, cx, cy, t) {
     var sr = D.stratumForRow(cy), locked = S.level(st) < sr.level, info = S.digInfo(st, cx, cy);
     A.podSketch(c, CW, CH, podSeed(cx, cy), t, locked);
     if (locked) { c.font = '15px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#000'; c.fillText('🔒', CW / 2, CH / 2 - 2); drawLabel(c, 'Burrow Lv ' + sr.level, CW / 2, CH / 2 + 16, 10); }
     else {
       var bob = Math.sin(t * 3 + cx * 2) * 2; c.save(); c.translate(CW / 2, CH / 2 - 8 + bob); c.rotate(-.5); c.fillStyle = '#c9a05a'; c.fillRect(-1.6, -4, 3.2, 15); c.fillStyle = '#c3ccd4'; c.strokeStyle = '#6a747c'; c.lineWidth = 1; c.beginPath(); c.moveTo(-5.5, -4); c.lineTo(5.5, -4); c.lineTo(4, -12); c.quadraticCurveTo(0, -17, -4, -12); c.closePath(); c.fill(); c.stroke(); c.restore();
-      if (info.tap) drawLabel(c, 'tap to dig!', CW / 2, CH / 2 + 22, 10, '#fff3b0'); else { drawAcorn(c, CW / 2 - 15, CH / 2 + 19, .9); drawLabel(c, fmtN(info.cost), CW / 2 + 5, CH / 2 + 23, 11, st.acorns >= info.cost ? '#fff6e4' : '#ffb0a0'); }
+      // the label is S.digLabel(cost): the very number startDig charges ('Free' when nothing is charged)
+      c.save(); if (info.busy) c.globalAlpha = .6;
+      if (info.free) { drawLabel(c, 'Free', CW / 2, CH / 2 + 22, 12, '#c8ffb0'); drawLabel(c, D.DIG.tapsPerFreeDig + ' taps', CW / 2, CH / 2 + 34, 9, '#fff3b0'); }
+      else { drawAcorn(c, CW / 2 - 15, CH / 2 + 19, .9); drawLabel(c, digLabelText(info), CW / 2 + 5, CH / 2 + 23, 11, info.afford ? '#fff6e4' : '#ffb0a0'); }
+      c.restore();
     }
   }
   function drawDigging(c, d, t) {
@@ -195,8 +203,10 @@
     c.save(); A.podPath(c, CW, CH, sd, 7); c.clip(); c.beginPath(); c.rect(0, CH * (1 - prog), CW, CH); c.clip(); A.drawEmptyCell(c, t, CW, CH, false); A.podVignette(c, CW, CH); c.restore();
     c.save(); c.translate(CW / 2 - 6, CH - 14); A.drawCritter(c, D.CRITTER_BY_ID.truffle.look, { t: t, x: 0, y: 0, dir: 1, walk: 1, seed: 3, scale: .95 }); c.restore();
     if (Math.random() < .12) fx('dirt', cellX(d.x) + CW / 2 + 8, cellY(d.y) + CH - 24);
-    c.fillStyle = 'rgba(0,0,0,.4)'; A.rr(c, 10, 8, CW - 20, 16, 8); c.fill();
-    drawLabel(c, d.end == null ? 'tap! ' + d.taps + '/' + D.DIG.tapsPerFreeDig : fmtDur(d.end - now()), CW / 2, 20, 11, '#fff3b0');
+    c.fillStyle = 'rgba(0,0,0,.45)'; A.rr(c, 8, 6, CW - 16, 25, 9); c.fill();
+    var left = D.DIG.tapsPerFreeDig - d.taps;
+    drawLabel(c, d.end == null ? (left === 1 ? '1 tap left' : left + ' taps left') : fmtDur(d.end - now()), CW / 2, 19, 11, '#fff3b0');
+    c.fillStyle = 'rgba(255,255,255,.25)'; A.rr(c, 16, 23, CW - 32, 4, 2); c.fill(); c.fillStyle = '#ffd462'; if (prog > .02) { A.rr(c, 16, 23, (CW - 32) * Math.min(1, prog), 4, 2); c.fill(); }
   }
   function drawVisitors(c, t) {
     var vs = st.visitors; if (!vs.length) return;
@@ -219,6 +229,7 @@
       if (view.target != null) { view.cam += (view.target - view.cam) * Math.min(1, dt * 6); if (Math.abs(view.target - view.cam) < .5) view.target = null; }
       if (Math.abs(view.vel) > .02) { view.cam += view.vel * dt * 60; view.vel *= .94; clampCam(); }
       if (shownAcorns != null && Math.floor(shownAcorns) !== Math.floor(st.acorns)) { var gap = st.acorns - shownAcorns; shownAcorns += Math.abs(gap) < 1 ? gap : (gap > 0 ? Math.max(1, gap * Math.min(1, dt * 7)) : gap * Math.min(1, dt * 12)); if (Math.abs(st.acorns - shownAcorns) < 1) shownAcorns = st.acorns; refreshHud(); }
+      if (st.tut < 5) updateHint();
       updateTutorialArrow(); syncActors(dt); stepParticles(dt); drawScene();
       if (sheet && sheet.anim) sheet.anim();
     }
@@ -229,9 +240,11 @@
     if (ev.length) handleEvents(ev);
     var tev = S.tutorialAdvance(st, now()); if (tev.length) handleEvents(tev);
     checkLevel();
+    doc.body.classList.toggle('calm', calm());
     refreshHud(); if (sheet && sheet.render && sheet.live) renderSheet();
     AU.setNight(A.nightness(hourNow)); var rh0 = S.rareHint(st, now()); rareTeaseOn = !!(rh0.guaranteed && rh0.tonight && rh0.unlocked && st.tut >= 5 && hourNow >= 15 && hourNow < 21);
     if (dirty && clock - lastSave > 3) save();
+    refTick();
   }
   function handleEvents(ev) {
     ev.forEach(function (e) {
@@ -254,10 +267,40 @@
       var ac = $('chip-acorn'), bc = $('chip-berry'); ac.dataset.v = Math.floor(shownAcorns); ac.innerHTML = a; bc.innerHTML = b; $('chip-level').innerHTML = l; lastHud = key;
     }
     var tr = totalReady(), fab = $('btn-collect');
-    if ((tr.goods >= 1 || tr.gifts) && !sheet && st.tut >= 3) { fab.classList.remove('hidden'); fab.innerHTML = ic('basket') + ' Collect all <small>+' + fmtN(tr.acorns) + '</small>'; } else fab.classList.add('hidden');
-    var door = $('tab-door'); if (door) { var nb = door.querySelector('.badge'), n = st.visitors.length + (S.dailyAvailable(st, now()) && st.tut >= 5 ? 1 : 0); if (n && !nb) door.insertAdjacentHTML('beforeend', '<span class="badge">' + n + '</span>'); else if (n && nb) nb.textContent = n; else if (nb) nb.remove(); }
+    if ((tr.acorns >= 5 || tr.gifts) && !sheet && st.tut >= 3) { fab.classList.remove('hidden'); fab.innerHTML = ic('basket') + ' Collect all <small>+' + fmtN(tr.acorns) + '</small>'; } else fab.classList.add('hidden');
+    var door = $('tab-door'); if (door) { var nb = door.querySelector('.badge'), n = st.visitors.length + (S.dailyAvailable(st, now()) && st.tut >= 5 ? 1 : 0) + (function () { var q = S.questInfo(st); return q && q.ready ? 1 : 0; })(); if (n && !nb) door.insertAdjacentHTML('beforeend', '<span class="badge">' + n + '</span>'); else if (n && nb) nb.textContent = n; else if (nb) nb.remove(); }
     var alb = $('tab-album'); if (alb) { var ab = alb.querySelector('.badge'), rn = S.albumMilestones(st).filter(function (m) { return m.ready; }).length; if (rn && !ab) alb.insertAdjacentHTML('beforeend', '<span class="badge">' + rn + '</span>'); else if (!rn && ab) ab.remove(); }
-    updateHint();
+    updateHint(); refreshForage();
+  }
+  // ---------- free actions: Forage button and the little-goal chip (both always free, never time-limited) ----------
+  function mmss(ms) { var sec = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
+  function goalProgressText(qi) {
+    var q = qi.q;
+    if (q.kind === 'room') { var bi = S.buildInfo(st, q.room); return !bi.unlocked ? 'needs Burrow Lv ' + bi.def.unlock : fmtN(Math.min(st.acorns, bi.cost)) + ' / ' + fmtN(bi.cost) + ' 🌰'; }
+    return qi.progress + ' / ' + qi.target;
+  }
+  function goalText(qi) { var q = qi.q; return qi.ready ? '🎯 Goal done: <b>' + esc(q.text) + '</b> · tap to claim' : q.icon + ' ' + esc(q.text) + ' · ' + goalProgressText(qi); }
+  function refreshForage() {
+    var fb = $('btn-forage'), gc = $('goal-chip'), show = st.tut >= 5 && !sheet && !introOpen();
+    fb.classList.toggle('hidden', !show);
+    if (show) {
+      var fi = S.forageInfo(st, now()), pips = ''; for (var i = 0; i < fi.max; i++) pips += '<i class="' + (i < fi.charges ? 'on' : '') + '"></i>';
+      var html = '<span class="fi">🍃</span><span class="fl">' + (fi.charges ? 'Forage' : mmss(fi.nextAt - now())) + '</span><span class="pips">' + pips + '</span>';
+      if (fb.dataset.k !== html) { fb.dataset.k = html; fb.innerHTML = html; }
+      fb.classList.toggle('empty', !fi.charges); fb.setAttribute('aria-label', fi.charges ? 'Forage for ' + fi.reward + ' acorns, ' + fi.charges + ' left' : 'Forage again in ' + mmss(fi.nextAt - now()));
+    }
+    var qi = show ? S.questInfo(st) : null; gc.classList.toggle('hidden', !qi);
+    if (qi) { var gh = goalText(qi); gc.classList.toggle('ready', qi.ready); if (gc.dataset.k !== gh) { gc.dataset.k = gh; gc.innerHTML = gh; } }
+  }
+  function floatText(el, text) {
+    var r = el.getBoundingClientRect(), a = $('app').getBoundingClientRect(), d = doc.createElement('div'); d.className = 'ffloat'; d.textContent = text;
+    d.style.left = (r.left - a.left + r.width / 2) + 'px'; d.style.top = (r.top - a.top + 4) + 'px'; $('app').appendChild(d); setTimeout(function () { d.remove(); }, 1100);
+  }
+  function goalCard(qi) {
+    var q = qi.q, rw = q.reward, pct = Math.round(qi.progress / qi.target * 100);
+    return '<div class="card col goal' + (qi.ready ? ' ready' : '') + '"><div class="row sp"><b>' + q.icon + ' ' + esc(q.text) + '</b><span class="mut">Goal ' + (qi.index + 1) + ' of ' + qi.total + '</span></div><div class="bar green"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="row sp"><span class="mut">' + goalProgressText(qi) + ' · reward ' + rw.acorns + ' 🌰' + (rw.berries ? ' + ' + rw.berries + ' 🫐' : '') + '</span>'
+      + (qi.ready ? '<button class="btn gold small" data-act="quest-claim">Claim</button>' : '') + '</div></div>';
   }
   function buildTabs() {
     var tabs = [['burrow', 'shovel', 'Burrow'], ['door', 'door', 'Door'], ['album', 'book', 'Album'], ['nook', 'cart', 'Nook'], ['settings', 'gear', 'More']];
@@ -267,32 +310,38 @@
 
   // ---------- tutorial ----------
   var HINTS = {
-    0: 'Tap the glowing soil to dig your first tunnel.',
+    0: 'Tap any glowing soil to dig your first tunnel.',
     1: 'Lovely! Tap the empty chamber to build your first room: a Mushroom Farm.',
     2: 'Truffle moved in! Tap the basket to collect your first mushrooms.',
     3: 'Someone is knocking. Tap the door and give them what they ask for.',
-    4: 'Dig one more tunnel to make room for new friends.'
+    4: 'Dig one more tunnel (any glowing soil) to make room for new friends.'
   };
+  /** the tutorial line for right now; while a free dig is under way it counts the taps instead */
+  function hintText() {
+    var pend = st.digs[0];
+    if ((st.tut === 0 || st.tut === 4) && pend && pend.end == null) { var left = D.DIG.tapsPerFreeDig - pend.taps; return 'Keep tapping the soil: ' + left + (left === 1 ? ' tap left.' : ' taps left.'); }
+    return HINTS[st.tut];
+  }
   function introOpen() { return !$('intro').classList.contains('hidden'); }
   function updateHint() {
     var h = $('hint');
-    if (st.tut < 5 && !sheet && !introOpen()) { h.classList.remove('hidden', 'soft'); h.removeAttribute('data-act'); if (h.textContent !== HINTS[st.tut]) h.textContent = HINTS[st.tut]; }
+    if (st.tut < 5 && !sheet && !introOpen()) { h.classList.remove('hidden', 'soft'); h.removeAttribute('data-act'); var ht = hintText(); if (h.textContent !== ht) h.textContent = ht; }
     else if (st.tut >= 5 && !sheet && !introOpen()) { var tl = teaserLine(now()); if (tl) { h.classList.remove('hidden'); h.classList.add('soft'); h.setAttribute('data-act', 'open-door'); if (h.dataset.html !== tl) { h.dataset.html = tl; h.innerHTML = tl; } } else h.classList.add('hidden'); }
-    else h.classList.add('hidden');
+    else { h.classList.add('hidden'); if (st.tut < 5) h.textContent = ''; }   // never leave a stale tutorial line behind a sheet
   }
   function updateTutorialArrow() {
     tutArrow = null; if (st.tut >= 5 || sheet || introOpen()) return;
-    var tx, ty;
+    var tx, ty, side = false;
     if (st.tut === 0 || st.tut === 4) {
-      var pend = st.digs[0]; if (pend) { tx = cellX(pend.x) + CW / 2; ty = cellY(pend.y) + 34; }
+      var pend = st.digs[0]; if (pend) { /* a dig is under way: the tap counter says it all, no arrow on top of it */ }
       else { var best = null; for (var y = 0; y < ROWS && !best; y++) for (var x = 0; x < COLS; x++) if (S.canDigCell(st, x, y) && D.stratumForRow(y).level <= S.level(st)) { best = [x, y]; break; } if (best) { tx = cellX(best[0]) + CW / 2; ty = cellY(best[1]) + 34; } }
     } else if (st.tut === 1) { var e = null; for (var k in st.cells) { var cc = st.cells[k]; if (cc.dug && !cc.foyer && !cc.room) { var p = k.split(','); e = [+p[0], +p[1]]; } } if (e) { tx = cellX(e[0]) + CW / 2; ty = cellY(e[1]) + 40; } }
-    else if (st.tut === 2) { var f = S.findRoom(st, 'farm'); if (f) { tx = cellX(f.x) + CW - 24; ty = cellY(f.y) + 30; } }
+    else if (st.tut === 2) { var f = S.findRoom(st, 'farm'); if (f) { tx = cellX(f.x) + CW - 44; ty = cellY(f.y) + 21; side = true; } }
     else if (st.tut === 3) { tx = DOOR_X + 40; ty = GROUND - 62; }
-    if (tx != null) { tutArrow = { x: tx, y: ty }; var key = st.tut + ':' + ty; if (view.followed !== key) { view.followed = key; scrollTo(ty - 40); } }
+    if (tx != null) { tutArrow = { x: tx, y: ty, side: side }; var key = st.tut + ':' + ty; if (view.followed !== key) { view.followed = key; scrollTo(ty - 40); } }
   }
   function tutorialFinale() {
-    openSheet({ title: 'See you soon! 🌙', html: '<p>Your burrow keeps working while you are away. Baskets fill up (they hold a few hours) and friends knock at the door a few times a day.</p>' + (function () { var t = now(), ups = S.nextUps(st, t).filter(function (u) { return u.kind !== 'gift'; }).slice(0, 3); return ups.length ? '<div class="card col"><b>Come back around:</b>' + ups.map(function (u) { return '<div class="row sp up"><span>' + (UP_ICON[u.kind] || '') + ' ' + esc(u.text) + '</span><b>' + whenLabel(u.at, t) + '</b></div>'; }).join('') + '</div>' : ''; })() + '<p class="mut">Crumb is waiting for a Bakery, and tomorrow brings a visit gift. There is never a rush: nothing is lost if you take a day off.</p>' + (P.Notify.supported ? '<div class="row"><button class="btn gold" data-act="notif-on">Remind me gently</button><button class="btn plain" data-act="close">Not now</button></div>' : '<button class="btn" data-act="close">Cosy!</button>'), kind: 'finale' });
+    openSheet({ title: 'See you soon! 🌙', html: '<p>Your burrow keeps working while you are away. Baskets fill up (they hold a few hours) and friends knock at the door a few times a day.</p>' + (function () { var t = now(), ups = S.nextUps(st, t).filter(function (u) { return u.kind !== 'gift'; }).slice(0, 3); return ups.length ? '<div class="card col"><b>Come back around:</b>' + ups.map(function (u) { return '<div class="row sp up"><span>' + (UP_ICON[u.kind] || '') + ' ' + esc(u.text) + '</span><b>' + whenLabel(u.at, t) + '</b></div>'; }).join('') + '</div>' : ''; })() + '<p class="mut">Crumb is waiting for a Bakery, and tomorrow brings a visit gift. The 🍃 Forage button is always free and refills every few minutes. There is never a rush: nothing is lost if you take a day off.</p>' + (P.Notify.supported ? '<div class="row"><button class="btn gold" data-act="notif-on">Remind me gently</button><button class="btn plain" data-act="close">Not now</button></div>' : '<button class="btn" data-act="close">Cosy!</button>'), kind: 'finale' });
   }
   function levelUp(L) {
     snd('levelup'); dirtyUp(); var unlocked = D.ROOMS.filter(function (r) { return r.unlock === L; }); var strata = D.GRID.strata.filter(function (s) { return s.level === L; });
@@ -304,16 +353,30 @@
   // ---------- sheets ----------
   function openSheet(o) {
     closeSheet(true);
-    $('sheet-root').innerHTML = '<div class="scrim" data-act="close"></div><div class="sheet' + (o.full ? ' full' : '') + '"><div class="sheet-head"><h2></h2><button class="x" data-act="close" aria-label="Close">✕</button></div><div class="sheet-body"></div></div>';
-    sheet = o; renderSheet(); $('hint').classList.add('hidden'); $('btn-collect').classList.add('hidden');
+    $('sheet-root').innerHTML = '<div class="scrim" data-act="close"></div><div class="sheet' + (o.full ? ' full' : '') + '"><div class="sheet-head"><h2></h2><button class="x" data-act="close" aria-label="Close">✕</button></div><div class="sheet-body"></div><div class="sheet-fade" aria-hidden="true"><span>⌄</span></div></div>';
+    sheet = o; renderSheet(); $('hint').classList.add('hidden'); if (st.tut < 5) $('hint').textContent = ''; $('btn-collect').classList.add('hidden'); $('btn-forage').classList.add('hidden'); $('goal-chip').classList.add('hidden');
+    var body = $('sheet-root').querySelector('.sheet-body'); body.addEventListener('scroll', sheetMore, { passive: true }); sheetMore();
   }
+  /** a soft fade + chevron at the bottom edge while there is more to scroll */
+  function sheetMore() { var r = $('sheet-root'), sh = r.querySelector('.sheet'), el = r.querySelector('.sheet-body'); if (sh && el) sh.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 6); }
   function renderSheet() {
-    if (!sheet) return; var el = $('sheet-root').querySelector('.sheet-body'); if (!el) return;
-    var scroll = el.scrollTop; var html = sheet.render ? sheet.render() : sheet.html;
-    $('sheet-root').querySelector('h2').innerHTML = esc(sheet.title);
+    if (!sheet) return; var root = $('sheet-root'), el = root.querySelector('.sheet-body'), shEl = root.querySelector('.sheet'); if (!el) return;
+    var scroll = el.scrollTop, animate = sheet.rendered && !calm() && !sheet.full, h0 = shEl.offsetHeight;
+    if (animate) { shEl.style.transition = 'none'; shEl.style.height = ''; }
+    var html = sheet.render ? sheet.render() : sheet.html;
+    root.querySelector('h2').innerHTML = esc(sheet.title);
     el.innerHTML = html; el.scrollTop = scroll; portraits = []; [].forEach.call(el.querySelectorAll('canvas[data-critter]'), function (cv) { portrait(cv); });
+    // content changed (a card appeared, a gift was claimed...): glide to the new height instead of jumping
+    if (animate) {
+      var h1 = shEl.offsetHeight;
+      if (Math.abs(h1 - h0) > 3) {
+        shEl.style.height = h0 + 'px'; void shEl.offsetHeight; shEl.style.transition = 'height .22s ease'; shEl.style.height = h1 + 'px';
+        clearTimeout(sheet.hT); sheet.hT = setTimeout(function () { shEl.style.height = ''; shEl.style.transition = ''; sheetMore(); }, 260);
+      }
+    }
+    sheet.rendered = true; sheetMore();
   }
-  function closeSheet(quiet) { if (!sheet) return; $('sheet-root').innerHTML = ''; sheet = null; portraits = []; if (!quiet) { setTab('burrow'); refreshHud(); } }
+  function closeSheet(quiet) { if (!sheet) return; clearTimeout(sheet.hT); $('sheet-root').innerHTML = ''; sheet = null; portraits = []; if (!quiet) { setTab('burrow'); refreshHud(); } }
   function portrait(cv) {
     var cr = D.CRITTER_BY_ID[cv.dataset.critter], sil = cv.dataset.sil === '1', sz = cv.clientWidth || 84, px = Math.round(sz * 2); cv.width = px; cv.height = px;
     var c = cv.getContext('2d'); c.clearRect(0, 0, px, px);
@@ -365,7 +428,7 @@
         return html;
       }
       var info = S.digInfo(st, cx, cy), sr = info.stratum, lock = S.level(st) < sr.level, busy = st.digs.length >= S.maxDigs(st);
-      var h2 = '<div class="card col"><div class="row sp"><b>' + sr.name + '</b><span class="mut">Row ' + (cy + 1) + '</span></div><div class="row sp"><span>' + ic('acorn') + ' <span class="' + (st.acorns >= info.cost ? '' : 'need') + '">' + fmtN(info.cost) + '</span></span><span>⏱ ' + (info.seconds ? fmtDur(info.seconds * 1000) : 'a few taps') + '</span></div>';
+      var h2 = '<div class="card col"><div class="row sp"><b>' + sr.name + '</b><span class="mut">Row ' + (cy + 1) + '</span></div><div class="row sp"><span>' + (info.free ? '<b class="free">Free</b>' : ic('acorn') + ' <span class="' + (st.acorns >= info.cost ? '' : 'need') + '">' + digLabelText(info) + '</span>') + '</span><span>⏱ ' + (info.seconds ? fmtDur(info.seconds * 1000) : 'a few taps') + '</span></div>';
       if (lock) h2 += '<p class="need" style="margin:0">🔒 Reach Burrow Level ' + sr.level + ' to dig into ' + sr.name + '.</p>';
       else if (busy) h2 += '<p class="mut" style="margin:0">One tunnel at a time for now. Burrow Level 6 lets you dig two.</p>';
       h2 += '<button class="btn gold ' + (lock || busy || st.acorns < info.cost ? 'off' : '') + '" data-act="dig" data-x="' + cx + '" data-y="' + cy + '">⛏ Dig</button></div>';
@@ -374,7 +437,7 @@
   }
   function doorSheet() {
     return { title: 'At the door', kind: 'door', live: true, anim: animatePortraits, render: function () {
-      var t = now(), html = '';
+      var t = now(), html = '', qi = S.questInfo(st); if (qi) html += goalCard(qi);
       if (S.dailyAvailable(st, t)) {
         var idx = st.daily.index % 7; html += '<div class="card col"><div class="row sp"><b>' + ic('gift') + ' Daily visit gift</b><span class="mut">Visit day ' + st.visitDays + '</span></div><div class="cal">' + D.DAILY.map(function (d, i) { var lab = d.acorns ? d.acorns + '🌰' : d.berries ? d.berries + '🫐' : '📦'; return '<div class="day ' + (i < idx ? 'done' : i === idx ? 'today' : '') + '"><b>' + (i + 1) + '</b>' + lab + '</div>'; }).join('') + '</div><button class="btn gold" data-act="daily">Claim today\'s gift</button><p class="mut" style="margin:0">Skipped days never reset your calendar.</p></div>';
       } else { var tg = S.tomorrowGift(st, t), tl = tg.reward.acorns ? tg.reward.acorns + ' 🌰' : tg.reward.berries ? tg.reward.berries + ' 🫐' : tg.reward.goods + ' goods 📦'; html += '<p class="mut" style="margin:0 0 4px">' + ic('gift') + ' Today\'s gift is claimed. <b>Tomorrow, day ' + tg.day + ': ' + tl + '</b>' + (tg.reward.label ? ' (' + esc(tg.reward.label) + ')' : '') + '</p>'; }
@@ -440,6 +503,7 @@
       function sw(label, key, act) { return '<div class="switch"><span>' + label + '</span><button class="tog ' + (s[key] ? 'on' : '') + '" data-act="' + act + '" aria-label="' + label + '"></button></div>'; }
       var html = sw('Sound effects', 'sound', 'set-sound') + sw('Music', 'music', 'set-music') + sw('Southern hemisphere seasons', 'southern', 'set-south') + sw('Gentle reminders' + (P.Notify.supported ? '' : ' (in the app)'), 'notifications', 'set-notif') + sw('Reduce motion', 'reduceMotion', 'set-motion');
       html += '<div class="sec">Your burrow</div><div class="row"><button class="btn plain small" data-act="export">Back-up code</button><button class="btn plain small" data-act="import">Restore</button><button class="btn plain small" data-act="reset">Start over</button></div><div id="codebox"></div>';
+      html += inviteHtml();
       html += '<div class="sec">Privacy and help</div><div class="row wrap">' + (ADS.privacyRequired ? '<button class="btn plain small" data-act="privacy-choices">Privacy choices</button>' : '') + (IAP.mode === 'store' ? '<button class="btn plain small" data-act="restore">Restore purchases</button>' : '') + '<button class="btn plain small" data-act="legal" data-page="privacy">Privacy</button><button class="btn plain small" data-act="legal" data-page="terms">Terms</button><button class="btn plain small" data-act="legal" data-page="support">Support</button><button class="btn plain small" data-act="legal" data-page="data-deletion">Delete my data</button></div>';
       html += '<div class="sec">About</div><p class="mut" style="margin:0">Pocket Burrow ' + CFG.version + ' · a Jonidge game<br>Contact: <b>' + CFG.supportEmail + '</b><br>Art and music made for this game. Fonts: Fredoka and Lilita One (SIL OFL).<br>Your game is saved on this device only.</p>';
       html += '<p class="mut" style="font-size:12px">' + (ADS.simulated ? 'Web test build: ads and purchases are simulated.' : ADS.mode === 'live' && ADS.testing() ? 'Test ads (Google test units).' : '') + '</p>';
@@ -454,6 +518,16 @@
     'legal': function (el) { snd('tap'); openSheet(legalSheet(el.dataset.page)); },
     'open-door': function () { snd('tap'); setTab('door'); openSheet(doorSheet()); },
     close: function () { snd('tap'); closeSheet(); },
+    forage: function () {
+      var r = S.forage(st, now());
+      if (!r.ok) { snd('tap'); toast('Nothing to find just now. More leaves in <b>' + mmss(r.nextAt - now()) + '</b>.'); return; }
+      snd('collect'); hudBump('acorn'); floatText($('btn-forage'), '+' + r.acorns + ' 🌰'); dirtyUp(); refreshHud();
+    },
+    'quest-claim': function () {
+      var r = S.claimQuest(st); if (!r.ok) return; var rw = r.reward; snd('gift'); hudBump('acorn');
+      toast('🎯 Goal done! +' + rw.acorns + ' 🌰' + (rw.berries ? ' +' + rw.berries + ' 🫐' : '') + (r.next ? '<br><span style="opacity:.85">Next: ' + esc(r.next.q.text) + '</span>' : '<br><span style="opacity:.85">That was the last goal. Lovely.</span>'));
+      if (!calm()) fx('fly', DOOR_X, GROUND - 40, { n: 5 }); dirtyUp(); checkLevel(); refreshHud(); if (sheet) renderSheet();
+    },
     collect: function (el) { doCollect(+el.dataset.x, +el.dataset.y); },
     gift: function (el) {
       var x = +el.dataset.x, y = +el.dataset.y, r = S.collectGift(st, x, y, now()); if (!r.ok) return;
@@ -495,7 +569,7 @@
     'set-sound': function () { st.settings.sound = !st.settings.sound; AU.setSfx(st.settings.sound); dirtyUp(); renderSheet(); },
     'set-music': function () { st.settings.music = !st.settings.music; AU.setMusic(st.settings.music); dirtyUp(); renderSheet(); },
     'set-south': function () { st.settings.southern = !st.settings.southern; dirtyUp(); renderSheet(); },
-    'set-motion': function () { st.settings.reduceMotion = !st.settings.reduceMotion; dirtyUp(); renderSheet(); },
+    'set-motion': function () { st.settings.reduceMotion = !st.settings.reduceMotion; doc.body.classList.toggle('calm', calm()); dirtyUp(); renderSheet(); },
     'set-notif': function () { if (st.settings.notifications) { st.settings.notifications = false; P.Notify.schedule([]); dirtyUp(); renderSheet(); } else if (!P.Notify.supported) { toast('Reminders work in the phone app.'); } else P.Notify.request().then(function (ok) { st.settings.notifications = ok; dirtyUp(); renderSheet(); }); },
     'notif-on': function () { P.Notify.request().then(function (ok) { st.settings.notifications = ok; dirtyUp(); closeSheet(); toast(ok ? 'Reminders are on, gently.' : 'No problem.'); }); },
     export: function () { $('codebox').innerHTML = '<textarea class="code" readonly>' + esc(btoa(unescape(encodeURIComponent(S.serialize(st))))) + '</textarea><p class="mut" style="font-size:12px">Copy this code somewhere safe.</p>'; },
@@ -511,13 +585,13 @@
     fx('text', wx, wy, { text: '+' + fmtN(r.goods) + ' ' + G[r.good].icon, col: '#fff' }); fx('burst', wx, wy, { n: 8 });
     if (!calm()) fx('fly', wx, wy + 8, { n: Math.min(8, 2 + Math.floor(r.acorns / 60)) }); else fx('text', wx, wy + 14, { text: '+' + fmtN(r.acorns) + ' 🌰', col: '#ffe58a' });
   }
-  function doCollect(x, y) { var r = S.collect(st, x, y, now()); if (!r.ok) return false; collectFx(x, y, r); dirtyUp(); handleEvents(S.tutorialAdvance(st, now())); refreshHud(); if (sheet) renderSheet(); return true; }
+  function doCollect(x, y) { var r = S.collect(st, x, y, now()); if (!r.ok) return false; collectFx(x, y, r); dirtyUp(); handleEvents(S.tutorialAdvance(st, now())); refreshHud(); refTick(); if (sheet) renderSheet(); return true; }
   function collectAllNow() {
     var any = false, tr = totalReady(), lvl = null; S.eachRoom(st, function (r, x, y) { if (S.collect(st, x, y, now()).ok) { any = true; bump(x, y); } });
     var gifts = 0; S.eachRoom(st, function (r, x, y) { if (r.giftReady) { var g = S.collectGift(st, x, y, now()); if (g.ok) { gifts++; bump(x, y); fx('burst', cellX(x) + 20, cellY(y) + 20, { n: 8, col: '#ffb6c9' }); if (g.levelUp && !lvl) lvl = g; } } });
     if (any || gifts) {
       snd('collect'); var cy0 = view.cam + view.h / view.scale * .5; fx('text', 195, cy0, { text: '+' + fmtN(tr.acorns) + ' 🌰', col: '#ffe58a' }); if (!calm()) fx('fly', 195, cy0 + 10, { n: 8 });
-      handleEvents(S.tutorialAdvance(st, now())); dirtyUp(); refreshHud();
+      handleEvents(S.tutorialAdvance(st, now())); dirtyUp(); refreshHud(); refTick();
       if (lvl) setTimeout(function () { friendCard(lvl.critter, lvl.levelUp); }, 500);
       else if (st.tut >= 5) { var tl = teaserLine(now()); if (tl) setTimeout(function () { toast('See you soon!<br>' + tl); }, 900); }
     }
@@ -675,11 +749,107 @@
   $('chip-level').addEventListener('click', function () { var lp = S.levelProgress(st); toast('Burrow Level <b>' + lp.level + '</b> · cosiness ' + lp.cur + (lp.next ? ' / ' + lp.next : '') + '. Rooms, residents, friends and decorations all add cosiness.'); });
   doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 
+  // ---------- invite a friend (optional; PB_CONFIG.features.referrals, OFF by default; see docs/REFERRALS.md) ----------
+  // Never a gate, never a nag: it lives in More, plus one skippable "Have a friend's code?" card on the very first launch (or when a link pre-fills a code).
+  // The friend gets nothing extra. The inviter gets Glowberries after the friend has played a few days (Reward A, then B), up to 10 friends.
+  var REF = null, refUnitSig = 0, refPrefillShown = null, refLastFlush = 0;
+  function refOn() { return !!(CFG.features && CFG.features.referrals && PREF); }
+  function unitSig() { var n = st.stats.collects + st.stats.requestsDone + S.dugCount(st); S.eachRoom(st, function () { n++; }); return n; }
+  function refCopy(text) {
+    var nav = root.navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) return nav.clipboard.writeText(text).then(function () { return true; }, function () { return refCopyOld(text); });
+    return Promise.resolve(refCopyOld(text));
+  }
+  function refCopyOld(text) { try { var t = doc.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; doc.body.appendChild(t); t.select(); var ok = doc.execCommand('copy'); t.remove(); return !!ok; } catch (e) { return false; } }
+  function refGrant(it) {
+    S.grantInvite(st, it.kind, it.amount); dirtyUp(); save(); refreshHud(); snd('chime');
+    toast(it.kind === 'A' ? '🫐 Your friend has settled in: <b>+' + it.amount + '</b> Glowberries. Thank you for sharing!' : '🫐 Your friend is really at home now: <b>+' + it.amount + '</b> Glowberries. Thank you for sharing!');
+    if (sheet && sheet.kind === 'settings') renderSheet();
+  }
+  function inviteHtml() {
+    if (!REF || !REF.enabled) return '';
+    var info = REF.status(), c = REF.cfg, html = '<div class="sec">Invite a friend</div><div class="card col invite">';
+    html += '<p style="margin:0">Share your burrow if you like. When a friend you invited has played for a few days, you get Glowberries. Totally optional.</p>';
+    html += '<div class="codebig" aria-label="Your invite code">' + esc(info.code) + '</div>';
+    html += '<div class="row"><button class="btn plain small" data-act="ref-copy">Copy code</button><button class="btn gold small" data-act="ref-share">Share</button></div>';
+    html += '<p class="mut" style="margin:0"><b>' + info.successfulInvites + ' of ' + info.cap + '</b> invites used</p>';
+    html += '<p class="mut" style="margin:0;font-size:13px">How it works: a friend enters your code and plays a few days. You get <b>' + c.rewardA + ' 🫐</b>, and <b>' + c.rewardB + ' 🫐</b> more once they have settled in. Up to ' + info.cap + ' friends. Your friend gets nothing extra for installing.</p>';
+    if (info.waiting && info.hasBackend) html += '<p class="mut" style="margin:0;font-size:13px">We\'ll finish this and add any invite reward when you\'re back online.</p>';
+    html += '</div><div class="card col invite"><b>Have a friend\'s code?</b>';
+    var rd = info.redeem;
+    if (rd && rd.state !== 'rejected') html += '<p style="margin:0">✅ Code <b>' + esc(rd.code) + '</b> is saved. ' + (rd.state === 'queued' ? 'We\'ll check it when you\'re online. ' : '') + 'Your friend gets a thank-you after you\'ve played a few days.</p>';
+    else {
+      if (rd && rd.state === 'rejected') html += '<p class="mut" style="margin:0">' + (rd.reason === 'cap' ? 'That friend\'s invite list is full, but thanks for trying.' : 'That code didn\'t work. You can try another.') + '</p>';
+      html += '<div class="row"><input id="ref-input" class="field" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="80" placeholder="Enter a code" aria-label="Friend\'s code" value="' + esc(info.prefill || '') + '"><button class="btn plain small" data-act="ref-paste">Paste</button><button class="btn small" data-act="ref-apply">Use</button></div><div id="ref-msg" class="mut" style="font-size:13px;min-height:0"></div>';
+    }
+    return html + '</div>';
+  }
+  function refMsg(text) { var m = $('ref-msg'); if (m) m.textContent = text; else toast(esc(text)); }
+  var REF_REASON = { format: 'That doesn\'t look like a code (6 letters and numbers).', self: 'That\'s your own code. Share it with a friend instead.', already: 'You\'ve already added a friend\'s code.', rate: 'Lots of tries today. Please try again tomorrow.', off: '' };
+  actions['ref-copy'] = function () { if (!REF) return; refCopy(REF.myCode()).then(function (ok) { toast(ok ? 'Code copied. Paste it to a friend.' : 'Your code is <b>' + esc(REF.myCode()) + '</b>'); }); };
+  actions['ref-share'] = function () {
+    if (!REF) return; var N = root.PocketNative;
+    REF.share({ nativeShare: N && N.isNative && N.Share ? function (o) { return N.Share.share(o); } : null,
+      webShare: root.navigator && root.navigator.share ? function (o) { return root.navigator.share(o); } : null, copy: refCopy }).then(function (r) {
+      if (r.ok && r.via === 'copy') toast('Invite text copied. Paste it to a friend.'); else if (!r.ok && !r.cancelled) toast('Couldn\'t open sharing just now. Your code is <b>' + esc(REF.myCode()) + '</b>');
+    });
+  };
+  actions['ref-paste'] = function () {
+    var nav = root.navigator; if (!(nav && nav.clipboard && nav.clipboard.readText)) return refMsg('Long-press the box to paste.');
+    nav.clipboard.readText().then(function (t) { var i = $('ref-input'); if (i) { i.value = t || ''; var c = REF && REF.cfg && PREF.parseInput(t); if (c) i.value = c; } }, function () { refMsg('Long-press the box to paste.'); });
+  };
+  actions['ref-apply'] = function () {
+    if (!REF) return; var i = $('ref-input'), res = REF.applyCode(i ? i.value : '');
+    if (!res.ok) return refMsg(REF_REASON[res.reason] || 'That code didn\'t work.');
+    REF.flush({ force: true }); toast('Code saved. Your friend gets a thank-you after you\'ve played a few days.'); if (sheet && (sheet.kind === 'settings' || sheet.kind === 'ref-first')) { if (sheet.kind === 'ref-first') closeSheet(); else renderSheet(); }
+  };
+  actions['ref-confirm'] = function () { if (!REF) return; var r = REF.confirmPrefill(); if (r.ok) { REF.flush({ force: true }); toast('Code saved. Your friend gets a thank-you after you\'ve played a few days.'); } closeSheet(); };
+  actions['ref-notnow'] = function () { if (REF) { REF.dismissPrefill(); } closeSheet(); };
+  function refFirstSheet() {
+    return { title: 'Have a friend\'s code?', kind: 'ref-first', live: false, render: function () {
+      var pre = REF.status().prefill;
+      if (pre) return '<p style="margin:0">A friend invited you. Add their code if you like. It\'s optional, and nothing changes for you.</p><div class="codebig">' + esc(pre) + '</div><div class="row"><button class="btn gold" data-act="ref-confirm">Confirm</button><button class="btn plain" data-act="ref-notnow">Not now</button></div>';
+      return '<p style="margin:0">Optional. If a friend gave you an invite code, you can add it here (or later in More). You won\'t get anything extra; your friend gets a small thank-you after you\'ve played a few days.</p><div class="row"><input id="ref-input" class="field" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="80" placeholder="Enter a code" aria-label="Friend\'s code"><button class="btn plain small" data-act="ref-paste">Paste</button></div><div id="ref-msg" class="mut" style="font-size:13px"></div><div class="row"><button class="btn" data-act="ref-apply">Use code</button><button class="btn plain" data-act="ref-notnow">Not now</button></div>';
+    } };
+  }
+  function maybeRefCard() {
+    if (!REF || sheet || introOpen() || !st) return;
+    var info = REF.status();
+    if (info.prefill && refPrefillShown !== info.prefill) { refPrefillShown = info.prefill; REF.markPromptSeen(); openSheet(refFirstSheet()); return; }
+    if (!info.promptSeen && st.tut === 0 && !info.redeem) { REF.markPromptSeen(); openSheet(refFirstSheet()); }
+  }
+  function refDayOpen() { if (REF && st.tut >= 5) REF.recordDayOpen(); }
+  function refTick() {
+    if (!REF || !st) return;
+    var sig = unitSig(); if (sig > refUnitSig && st.tut >= 5) REF.recordPlayUnit(); refUnitSig = sig;
+    if (REF.status().waiting && st.tut >= 5 && Date.now() - refLastFlush > 15000) { refLastFlush = Date.now(); REF.flush(); }
+  }
+  function initInvites() {
+    if (!refOn()) return;
+    var store = P.makeStore((CFG.referrals || {}).storageKey || 'pocketburrow:ref:v1');
+    store.whenReady(function () {
+      var backend = PREF.backendFromConfig(root.PB_FIREBASE_CONFIG, root);       // null without a Firebase config: local-only, no network
+      REF = PREF.init(CFG.referrals, { store: store, backend: backend, online: function () { return !root.navigator || root.navigator.onLine !== false; }, onGrant: refGrant });
+      if (!REF.enabled) { REF = null; return; }
+      var link = params.get('invite'); if (link) REF.ingestLaunch({ url: '?invite=' + link });
+      var N = root.PocketNative;
+      if (N && N.isNative) {
+        if (N.App && N.App.addListener) N.App.addListener('appUrlOpen', function (e) { if (e && e.url && REF.ingestLaunch({ url: e.url })) maybeRefCard(); });
+        if (N.platform === 'android' && N.InstallReferrer && !REF._state().referrerRead) N.InstallReferrer.getInstallReferrer().then(function (r) { if (REF.ingestLaunch({ playReferrer: (r && r.referrer) || '' })) maybeRefCard(); }, function () {});
+      }
+      refUnitSig = unitSig(); refDayOpen(); REF.flush();
+      root.addEventListener('online', function () { REF.flush({ force: true }); });
+      setInterval(refTick, 4000);
+      root.PB.ref = REF;
+      setTimeout(maybeRefCard, 700);
+    });
+  }
+
   // ---------- save / lifecycle ----------
   function save() { if (!st) return; st.lastSeen = Math.max(st.lastSeen, now()); P.Store.write(S.serialize(st)); dirty = false; lastSave = clock; if (st.settings.notifications && P.Notify.supported) P.Notify.schedule(REM.plan(st, now())); }
   doc.addEventListener('visibilitychange', function () {
     if (doc.hidden) { save(); AU.pause(); }
-    else { AU.resume(); if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
+    else { AU.resume(); if (REF) { refDayOpen(); REF.flush(); } if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
   });
   root.addEventListener('pagehide', save);
 
@@ -718,12 +888,13 @@
       $('intro-test').innerHTML = ADS.simulated ? '<span class="test-badge">web test build</span>' : '';
       var needIntro = (fresh || (!st.settings.introSeen && st.tut === 0)) && !params.get('skipintro');
       if (needIntro) { $('intro').classList.remove('hidden'); introArt(); } else st.settings.introSeen = true;
-      $('intro-go').onclick = function () { AU.unlock(); snd('chime'); $('intro').classList.add('hidden'); st.settings.introSeen = true; dirtyUp(); save(); };
+      $('intro-go').onclick = function () { AU.unlock(); snd('chime'); $('intro').classList.add('hidden'); st.settings.introSeen = true; dirtyUp(); save(); setTimeout(maybeRefCard, 400); };
       if (!needIntro) root.addEventListener('pointerdown', function once() { AU.unlock(); root.removeEventListener('pointerdown', once); });
       if (!fresh) setTimeout(function () { greetAll(); if (!sheet && !introOpen()) { maybeWelcome(before); if (!sheet && st.tut >= 5 && S.dailyAvailable(st, now())) { setTab('door'); openSheet(doorSheet()); } } }, 500);
       (doc.fonts && doc.fonts.load ? Promise.all([doc.fonts.load('600 12px Fredoka'), doc.fonts.load('400 20px "Lilita One"')]) : Promise.resolve()).catch(function () {}).then(function () { root.requestAnimationFrame(frame); });
       setInterval(function () { if (dirty) save(); }, 10000);
-      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      initInvites();
     });
   }
   function introArt() {

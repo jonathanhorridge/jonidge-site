@@ -30,7 +30,9 @@
       cells: {}, digs: [], tut: 0,
       album: {},                       // id -> { met: ts, resident: bool, since: ts|null, visits: n }
       visitors: [],                    // [{ id, critter, good, n, arrivedAt, expiresAt, wanderer, rare }]
-      vis: { lastSlot: now, lastRareDay: dayKey(now), uid: 1 },
+      vis: { lastSlot: now, lastRareDay: dayKey(now), uid: 1, earlyLeft: 0, earlyAt: 0 },
+      forage: { n: D.FORAGE.max, at: now },   // charges stored at time `at` (see forageInfo)
+      quest: { i: 0 },                       // index of the current starter goal (D.QUESTS)
       daily: { lastDay: null, index: 0 },
       visitDays: 0, lastVisitDay: null,
       season: { key: null, days: 0, claimed: false },
@@ -39,7 +41,7 @@
       iap: { tx: [] },                 // store transaction ids already granted (a purchase is never granted twice)
       supporter: false, albumClaimed: {},
       settings: { sound: true, music: true, notifications: false, southern: false, reduceMotion: false },
-      stats: { collects: 0, acornsEarned: 0, requestsDone: 0 }
+      stats: { collects: 0, acornsEarned: 0, requestsDone: 0, forages: 0, gifts: 0 }
     };
     // the entrance hall under the front door is already dug (not counted for dig costs)
     s.cells[key(D.GRID.entranceCol, 0)] = { dug: true, foyer: true };
@@ -121,6 +123,7 @@
       if (r.critters.length && r.giftAt != null && now >= r.giftAt && !r.giftReady) { r.giftReady = true; ev.push({ t: 'giftReady', x: x, y: y }); }
     });
     spawnVisitors(s, now, ev);
+    spawnEarly(s, now, ev);
     s.visitors = s.visitors.filter(function (v) { if (now >= v.expiresAt) { ev.push({ t: 'visitorLeft', v: v }); return false; } return true; });
     // visit days / season
     var dk = dayKey(now);
@@ -210,6 +213,19 @@
     }
     if (s.vis.lastSlot < now - 3 * DAY) s.vis.lastSlot = now - 3 * DAY;
   }
+  /** the first hour after the tutorial: a few extra guests so there is always somebody to help (they never pile up: at most 2 wait) */
+  function spawnEarly(s, now, ev) {
+    var E = D.VISITORS.early;
+    // catches up while the player was away (they arrive when they would have), but never more than E.maxWaiting at the door
+    for (var guard = 0; guard < E.count; guard++) {
+      if (s.tut < 5 || !(s.vis.earlyLeft > 0) || now < s.vis.earlyAt || s.visitors.length >= E.maxWaiting) return;
+      var at = s.vis.earlyAt, pick = pickWeighted(s, eligibleCritters(s, false, now));
+      s.vis.earlyAt = at + E.gapMin * 60000;
+      if (!pick) return;
+      var v = addVisitor(s, pick.c, pick.wanderer, at, false);
+      s.vis.earlyLeft--; ev.push({ t: 'visitor', v: v, rare: false });
+    }
+  }
   /** player summoned an extra guest (rewarded bell) */
   function summonVisitor(s, now) {
     var list = eligibleCritters(s, false, now);
@@ -265,8 +281,13 @@
   function maxDigs(s) { return level(s) >= 6 ? 2 : 1; }
   function digInfo(s, x, y) {
     var n = dugCount(s);
-    return { cost: n < D.DIG.freeTapDigs ? 0 : D.digCost(n), seconds: D.digSeconds(n), tap: n < D.DIG.freeTapDigs, stratum: D.stratumForRow(y) };
+    var cost = n < D.DIG.freeTapDigs ? 0 : D.digCost(n), stratum = D.stratumForRow(y);
+    // `cost` is exactly what startDig charges for this cell right now; the on-screen label is digLabel(info), so the two can never disagree.
+    // While a tunnel is being dug it counts in n, so other cells show the price they will really cost once you start them.
+    return { cost: cost, free: cost === 0, seconds: D.digSeconds(n), tap: n < D.DIG.freeTapDigs, stratum: stratum,
+             locked: level(s) < stratum.level, busy: s.digs.length >= maxDigs(s), afford: s.acorns >= cost, label: digLabel(cost) };
   }
+  function digLabel(cost) { return cost > 0 ? String(cost) : 'Free'; }
   function startDig(s, x, y, now) {
     if (!canDigCell(s, x, y)) return { ok: false, reason: 'invalid' };
     var st = D.stratumForRow(y);
@@ -372,7 +393,7 @@
         out.levelUp = { level: lvl, name: D.FRIENDSHIP.names[lvl], acorns: ra, berries: rw.berries || 0, story: storyLine(who, lvl) };
       }
     }
-    s.acorns += acorns; s.berries += berries; s.stats.acornsEarned += acorns;
+    s.acorns += acorns; s.berries += berries; s.stats.acornsEarned += acorns; s.stats.gifts = (s.stats.gifts || 0) + 1;
     r.giftReady = false; r.giftAt = now + D.GIFTS.everyHours * HOUR;
     return out;
   }
@@ -462,7 +483,7 @@
       // Truffle the mole is the very first resident; the first basket starts half full so step 3 is immediate
       s.album.truffle = { met: now, resident: false, since: null, visits: 1 };
       moveIn(s, 'truffle', now);
-      f.room.stock = roomCap(f.room) * 0.5; f.room.at = now;
+      f.room.stock = Math.min(roomCap(f.room), D.START.starterBasket); f.room.at = now;
       ev.push({ t: 'tutMoveIn', x: f.x, y: f.y });
     }
     if (s.tut === 2 && s.stats.collects > 0) {
@@ -472,8 +493,77 @@
       ev.push({ t: 'tutVisitor' });
     }
     if (s.tut === 3 && s.album.crumb) { s.tut = 4; }
-    if (s.tut === 4 && dugCount(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; ev.push({ t: 'tutDone' }); }
+    if (s.tut === 4 && dugCount(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; s.vis.earlyLeft = D.VISITORS.early.count; s.vis.earlyAt = now + D.VISITORS.early.afterMin * 60000; s.forage = { n: D.FORAGE.max, at: now }; ev.push({ t: 'tutDone' }); }
     return ev;
+  }
+
+  // ---------- foraging: a free action that is never gated behind acorns ----------
+  /** Inviter reward (the only way invites touch the economy): Glowberries only, never acorns, never anything bought. */
+  function grantInvite(s, kind, amount) {
+    amount = Math.max(0, Math.floor(amount) || 0); if (!amount) return 0;
+    s.berries += amount; s.stats.inviteBerries = (s.stats.inviteBerries || 0) + amount; s.stats['invite' + kind] = (s.stats['invite' + kind] || 0) + 1; return amount;
+  }
+  function forageNorm(s, now) {
+    var F = D.FORAGE, f = s.forage, step = F.everyMin * 60000;
+    if (f.n >= F.max) { f.n = F.max; f.at = now; return f; }
+    if (now < f.at) { f.at = now; return f; }                               // clock moved back: never grants charges
+    var k = Math.floor((now - f.at) / step);
+    if (k > 0) { f.n = Math.min(F.max, f.n + k); f.at += k * step; if (f.n >= F.max) f.at = now; }
+    return f;
+  }
+  function forageReward(s) { return D.FORAGE.base + D.FORAGE.perLevel * (level(s) - 1); }
+  function forageInfo(s, now) { var f = forageNorm(s, now); return { charges: f.n, max: D.FORAGE.max, reward: forageReward(s), nextAt: f.n >= D.FORAGE.max ? null : f.at + D.FORAGE.everyMin * 60000 }; }
+  function forage(s, now) {
+    var f = forageNorm(s, now);
+    if (f.n < 1) return { ok: false, reason: 'empty', nextAt: f.at + D.FORAGE.everyMin * 60000 };
+    var acorns = forageReward(s);
+    f.n--; s.acorns += acorns; s.stats.acornsEarned += acorns; s.stats.forages = (s.stats.forages || 0) + 1;
+    return { ok: true, acorns: acorns, charges: f.n, nextAt: f.at + D.FORAGE.everyMin * 60000 };
+  }
+
+  // ---------- starter goals (a short chain, one at a time, never expire) ----------
+  function dugDone(s) { var n = 0; for (var k in s.cells) if (s.cells[k].dug && !s.cells[k].foyer) n++; return n; }
+  function questProgress(s, q) {
+    switch (q.kind) {
+      case 'forages': return s.stats.forages || 0;
+      case 'room': return hasRoom(s, q.room) ? 1 : 0;
+      case 'album': return albumCount(s);
+      case 'upgrade': var m = 0; eachRoom(s, function (r) { m = Math.max(m, r.lvl); }); return m >= 2 ? 1 : 0;
+      case 'digs': return dugDone(s);
+      case 'gifts': return s.stats.gifts || 0;
+    }
+    return 0;
+  }
+  /** the current goal, or null before the tutorial ends / after the last one */
+  function questInfo(s) {
+    var q = D.QUESTS[s.quest.i]; if (!q || s.tut < 5) return null;
+    var p = Math.min(q.target, questProgress(s, q));
+    return { q: q, index: s.quest.i, total: D.QUESTS.length, progress: p, target: q.target, ready: p >= q.target };
+  }
+  function claimQuest(s) {
+    var qi = questInfo(s); if (!qi || !qi.ready) return { ok: false };
+    var r = qi.q.reward; s.acorns += r.acorns || 0; s.berries += r.berries || 0; s.stats.acornsEarned += r.acorns || 0; s.quest.i++;
+    return { ok: true, quest: qi.q, reward: r, next: questInfo(s) };
+  }
+
+  /** Free things the player can do right now (never needs acorns), and when the next one arrives: the "never stuck" guarantee (tests/economy.test.js). */
+  function freeActions(s, now) {
+    var out = [];
+    if (s.tut < 5) return out;
+    if (forageInfo(s, now).charges >= 1) out.push('forage');
+    var worth = 0, gifts = 0; eachRoom(s, function (r) { worth += Math.floor(ready(r, now)) * D.GOODS[D.ROOM_BY_ID[r.id].good].value; if (r.giftReady) gifts++; });
+    if (worth >= 5) out.push('collect'); if (gifts) out.push('gift');
+    var qi = questInfo(s); if (qi && qi.ready) out.push('quest');
+    if (dailyAvailable(s, now)) out.push('daily');
+    if (albumMilestones(s).some(function (m) { return m.ready; })) out.push('album');
+    if (s.visitors.some(function (v) { return (s.goods[v.good] || 0) >= v.n; })) out.push('visitor');
+    return out;
+  }
+  function nextFreeAt(s, now) {
+    var t = null; function up(x) { if (x != null && (t == null || x < t)) t = x; }
+    up(forageInfo(s, now).nextAt);
+    eachRoom(s, function (r) { var rate = roomRate(r), cap = roomCap(r), need = 5 / D.GOODS[D.ROOM_BY_ID[r.id].good].value; if (r.stock < cap) up(now + Math.max(0, (Math.ceil(need) - ready(r, now)) / rate * HOUR)); });
+    return t;
   }
 
   // ---------- save / load ----------
@@ -552,10 +642,10 @@
   }
 
   return {
-    SAVE_VERSION: SAVE_VERSION, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
+    SAVE_VERSION: SAVE_VERSION, grantInvite: grantInvite, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
     roomRate: roomRate, roomCap: roomCap, roomBeds: roomBeds, ready: ready, timeToFull: timeToFull, accrue: accrue,
     cozy: cozy, level: level, levelProgress: levelProgress, dugCount: dugCount,
-    canDigCell: canDigCell, digInfo: digInfo, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,
+    canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,
     buildInfo: buildInfo, buildRoom: buildRoom, upgradeInfo: upgradeInfo, upgradeRoom: upgradeRoom,
     collect: collect, collectAll: collectAll, collectGift: collectGift,
     fulfillVisitor: fulfillVisitor, dismissVisitor: dismissVisitor, visitorById: visitorById, summonVisitor: summonVisitor, moveIn: moveIn, settleFriends: settleFriends,

@@ -137,3 +137,48 @@ html,body{background:#1d1524}
 .intro-card{background:var(--paper-cream);border:1.5px solid var(--paper-ink);border-radius:20px 26px 22px 18px;box-shadow:4px 6px 0 rgba(10,4,14,.5);outline:1.5px dashed var(--stitch);outline-offset:-8px;padding:18px 16px 20px}
 .intro-card h1{color:var(--paper-plum);text-shadow:2px 3px 0 #ffd98a}
 .intro-card p{color:#4a3442}
+
+/* ---------- QA round 1 (v0.3.1): touch targets, free actions, sheet polish, reduce motion ---------- */
+.chip{min-height:40px}
+.chip-level{min-height:44px;padding:5px 12px}
+.x{width:44px;height:44px;flex:none}
+.btn{min-height:44px}
+.btn.small{min-height:44px;min-width:56px;padding:8px 14px}
+.chip2{min-height:44px;display:inline-flex;align-items:center;padding:4px 14px}
+.hint.soft{min-height:44px;padding-top:14px;padding-bottom:14px}
+.switch{padding:2px 2px}
+.tog{width:50px;height:28px;padding:8px 3px;box-sizing:content-box;background-clip:content-box;flex:none}
+.tog::after{top:11px;left:6px}
+.tog.on::after{left:28px}
+.sheet-body{padding-bottom:calc(40px + var(--safe-b))}
+.sheet-fade{position:absolute;left:0;right:0;bottom:var(--safe-b);height:46px;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(rgba(246,231,203,0),#f6e7cb 78%);pointer-events:none;opacity:0;transition:opacity .2s}
+.sheet-fade span{font-size:20px;line-height:1;margin-bottom:6px;color:var(--ink2);animation:nudge 1.8s ease-in-out infinite}
+.sheet.more .sheet-fade{opacity:1}
+@keyframes nudge{50%{transform:translateY(3px)}}
+.free{color:#3f8a34}
+/* forage button (top right) and the little-goal chip (top left, under the counters) */
+.forage{position:absolute;right:10px;top:calc(var(--safe-t) + 60px);z-index:5;width:64px;height:64px;padding:0;border-radius:50%;border:1.5px solid var(--paper-ink);background:var(--paper-cream);box-shadow:2px 3px 0 rgba(16,6,20,.45);outline:1.5px dashed var(--stitch);outline-offset:-5px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 11px "Fredoka",sans-serif;color:var(--paper-ink);cursor:pointer}
+.forage:active{transform:translateY(2px)}
+.forage .fi{font-size:23px;line-height:1}
+.forage .fl{line-height:1.1}
+.forage .pips{display:flex;gap:3px;margin-top:2px}
+.forage .pips i{width:7px;height:7px;border-radius:50%;background:rgba(42,27,46,.2)}
+.forage .pips i.on{background:#5fb84a}
+.forage.empty{background:#e6d6b6}
+.goal-chip{position:absolute;left:10px;top:calc(var(--safe-t) + 60px);z-index:5;max-width:calc(100% - 96px);min-height:44px;padding:6px 12px;border-radius:12px 16px 12px 14px;background:var(--paper-cream);border:1.5px solid var(--paper-ink);box-shadow:2px 3px 0 rgba(16,6,20,.45);color:var(--paper-ink);font:600 13px "Fredoka",sans-serif;line-height:1.15;text-align:left;cursor:pointer}
+.goal-chip.ready{background:#ffe6a8;animation:pulse 2.4s infinite}
+.card.goal.ready{background:#fff0bd;border-color:#e2b85a}
+.ffloat{position:absolute;z-index:25;pointer-events:none;font:700 17px "Fredoka",sans-serif;color:#ffe58a;text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 2px #000;transform:translateX(-50%);animation:ffl 1s ease-out forwards}
+@keyframes ffl{from{opacity:1}to{opacity:0;transform:translate(-50%,-44px)}}
+/* Reduce motion (More > Reduce motion) also stills the interface */
+.calm .badge,.calm .fab,.calm .day.today,.calm .chip.bump,.calm .goal-chip,.calm .sheet-fade span{animation:none}
+.calm .sheet,.calm .scrim,.calm .toast{animation-duration:.01s}
+.calm .ffloat{animation:ffl-calm 1s linear forwards}
+@keyframes ffl-calm{to{opacity:0}}
+
+/* ---- Invite a friend (optional, features.referrals) ---- */
+.invite{gap:8px}
+.codebig{align-self:center;font:400 32px "Lilita One","Fredoka",sans-serif;letter-spacing:.22em;padding:6px 8px 6px 18px;border-radius:14px;background:#fff;border:2px dashed var(--line);color:var(--brown2);user-select:text;-webkit-user-select:text}
+.field{flex:1;min-width:0;min-height:44px;box-sizing:border-box;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 16px "Fredoka",sans-serif;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+.field::placeholder{text-transform:none;letter-spacing:0;color:#b79f84;font-weight:500}
+.field:focus{outline:2px solid #f2a93a;outline-offset:1px}

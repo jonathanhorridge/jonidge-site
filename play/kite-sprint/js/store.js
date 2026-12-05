@@ -33,9 +33,21 @@
     data.gear = Object.assign({ owned: ['breeze'], equipped: 'breeze', tiers: {} }, data.gear || {}); data.gear.tiers = data.gear.tiers || {};
     if (data.gear.owned.indexOf('breeze') < 0) data.gear.owned.unshift('breeze');
     data.endless = Object.assign({ best: 0, runs: 0, perks: {}, armed: [], bestBiome: 'coast' }, data.endless || {}); data.endless.perks = data.endless.perks || {}; data.endless.armed = data.endless.armed || [];
+    // cloud save bookkeeping (inert unless KCCloud is on): this device's random id, and when the synced part of the save last changed
+    if (!data.deviceId) data.deviceId = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    data.updatedAt = data.updatedAt || 0; lastSig = cloudSig();
   }
+  var lastSig = '';
+  function cloudSig() { var CS = root.KCCloud; return CS ? CS.sig(CS.pack(data)) : ''; }
   hydrate();
-  function save() { var v = JSON.stringify(data); if (PF) PF.write(KEY, v); else { try { localStorage.setItem(KEY, v); } catch (e) {} } }
+  function persist() { var v = JSON.stringify(data); if (PF) PF.write(KEY, v); else { try { localStorage.setItem(KEY, v); } catch (e) {} } }
+  /** Save locally. updatedAt moves only when the part that the cloud save carries really changed (a new day's quest roll must not make a stale device look newer).
+   * urgent = true for purchases and level results: the cloud copy is pushed right away instead of after the ~5 s debounce. */
+  function save(urgent) {
+    var CS = root.KCCloud;
+    if (CS) { var s = cloudSig(); if (s !== lastSig) { lastSig = s; data.updatedAt = Date.now(); persist(); if (CS.changed) CS.changed(!!urgent); return; } }
+    persist();
+  }
   function dayKey(seed) { return seed.replace('gustrally-', ''); }
   function addDays(day, n) { return new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function utcToday() { return new Date().toISOString().slice(0, 10); }
@@ -86,7 +98,33 @@
   function onlineOn() { return !!root.KCOnline && root.KCOnline.enabled(); }
   function dailyDay(seed) { var m = /^gustrally-(\d{4}-\d{2}-\d{2})$/.exec(seed); return m ? m[1] : null; }
 
+  // ---------- cloud save glue (see cloud.js) ----------
+  function known(slot, id) { var l = Cos && Cos[{ kite: 'KITES', tail: 'TAILS', trail: 'TRAILS' }[slot]]; return !l || l.some(function (x) { return x.id === id; }); }
+  function knownKite(id) { var Wd = root.KCWorld; return !Wd || !Wd.KITE_BY || !!Wd.KITE_BY[id]; }
+  function snapshot() { return root.KCCloud.pack(data, { deviceId: data.deviceId }); }
+  /** Apply a merged cloud snapshot to the live save. Local-only data (ghosts, quests, ad counters, settings, invite data) is left alone. Ids this build does not know are dropped. */
+  function applyCloud(m) {
+    var d = Cos ? Cos.defaults() : {}, s;
+    data.rings = m.currency.rings; data.breeze = m.currency.breeze;
+    ['kite', 'tail', 'trail'].forEach(function (slot) {
+      var own = m.owned[slot].filter(function (id) { return known(slot, id); }); if (d[slot] && own.indexOf(d[slot]) < 0) own.unshift(d[slot]);
+      data.owned[slot] = own; var e = m.equip[slot] || data.equip[slot]; data.equip[slot] = e && own.indexOf(e) >= 0 ? e : d[slot];
+    });
+    data.packs = Object.assign({}, m.packs);
+    data.gear.owned = m.gear.owned.filter(knownKite); if (data.gear.owned.indexOf('breeze') < 0) data.gear.owned.unshift('breeze');
+    data.gear.equipped = data.gear.owned.indexOf(m.gear.equipped) >= 0 ? m.gear.equipped : 'breeze';
+    data.gear.tiers = JSON.parse(JSON.stringify(m.gear.tiers));
+    data.endless.perks = Object.assign({}, m.perks.stock); data.endless.armed = m.perks.armed.slice();
+    data.endless.best = m.progress.endlessBest; data.endless.runs = m.progress.endlessRuns; if (m.progress.endlessBiome) data.endless.bestBiome = m.progress.endlessBiome;
+    data.world.stars = Object.assign({}, m.progress.stars); data.world.best = JSON.parse(JSON.stringify(m.progress.best));
+    data.tutDone = !!(data.tutDone || m.progress.tutDone || m.lifetime.runs > 0);
+    data.streak = m.streak.n; data.lastDaily = m.streak.last || data.lastDaily || null; data.freezes = m.streak.freezes;
+    data.runs = Math.max(m.lifetime.runs, 0);
+    data.updatedAt = Math.max(Date.now(), m.updatedAt); lastSig = cloudSig(); persist();
+  }
+
   var Store = {
+    snapshot: snapshot, applyCloud: applyCloud,
     _applyDaily: applyDaily, _questsFor: questsFor, hydrate: hydrate, data: data, save: save, questState: questState, streakShown: streakShown, online: onlineOn,
     best: function (seed) { var b = data.best[seed]; return b && b.ghost && b.ghost.v === root.KCSim.VERSION ? b : null; }, // ghosts from older physics versions are ignored
     set: function (k, v) { data.settings[k] = v; save(); },
@@ -106,7 +144,7 @@
       if (!run.birdHits) bump('clean', 1);
       if (run.hits <= 2) bump('smooth', 1);
       if (ctx.par && run.time <= ctx.par * 1.08) bump('nearPar', 1);
-      save();
+      save(true);
       if (onlineOn() && daily && dailyDay(seed)) root.KCOnline.submitRun(dailyDay(seed), run.ghost).catch(function () {}); // best-effort; queued for retry when offline
       return { improved: improved, prev: prev, freezeUsed: info.freezeUsed, freezeGained: info.freezeGained, ringsEarned: ringsEarned };
     },
@@ -132,7 +170,7 @@
       data.runs++; data.rings += pay; Store.quests(res);
       var newKites = Wd.KITES.filter(function (k) { return Wd.kiteUnlocked(data.world, k.id); }).length - beforeK, newRegions = Wd.REGIONS.filter(function (r) { return Wd.regionUnlocked(data.world, r.id); }).length - beforeR;
       var kiteNow = null; if (newKites > 0) kiteNow = Wd.KITES.filter(function (k) { return k.region === course.region && Wd.kiteUnlocked(data.world, k.id); })[0] || null;
-      save(); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings, pay: pay, boosted: boosted };
+      save(true); return { stars: st, prevStars: prev, gained: gained, bonus: bonus, newRegion: newRegions > 0, newKite: kiteNow, rings: res.rings, pay: pay, boosted: boosted };
     },
     // ---- workshop: kites with stats, upgrade tiers (rings) ----
     ownsKite: function (id) { return data.gear.owned.indexOf(id) >= 0; },
@@ -141,7 +179,7 @@
     buyKite: function (id) {
       var Wd = root.KCWorld, k = Wd.KITE_BY[id]; if (!k) return 'none'; if (Store.ownsKite(id)) return 'owned';
       if (!Wd.kiteUnlocked(data.world, id)) return 'locked'; if (data.rings < k.price) return 'poor';
-      data.rings -= k.price; data.gear.owned.push(id); save(); return 'ok';
+      data.rings -= k.price; data.gear.owned.push(id); save(true); return 'ok';
     },
     equipKite: function (id) { if (!Store.ownsKite(id)) return false; data.gear.equipped = id; save(); return true; },
     /** Upgrade one stat of an owned kite by a tier. 'ok' | 'max' | 'poor' | 'notowned'. */
@@ -162,13 +200,13 @@
     upgrade: function (id, stat) {
       var Wd = root.KCWorld; if (!Store.ownsKite(id)) return 'notowned';
       var cost = Store.upgradeCost(id, stat); if (cost == null) return 'max'; if (data.rings < cost) return 'poor';
-      data.rings -= cost; var t = data.gear.tiers[id] = data.gear.tiers[id] || {}; t[stat] = (t[stat] || 0) + 1; save(); return 'ok';
+      data.rings -= cost; var t = data.gear.tiers[id] = data.gear.tiers[id] || {}; t[stat] = (t[stat] || 0) + 1; save(true); return 'ok';
     },
     /** Stats of the equipped kite as sim modifiers. Used in region and endless runs only: the daily course and ghost races always use none. */
     gear: function () { var Wd = root.KCWorld, id = data.gear.equipped, lv = Wd.levels(id, data.gear.tiers); return { id: id, kite: Wd.KITE_BY[id], levels: lv, mods: Wd.modsFor(lv), hp: Wd.maxHp(lv) }; },
     // ---- endless: perk stock, armed perks, best distance ----
     perkCount: function (id) { return data.endless.perks[id] || 0; },
-    buyPerk: function (id) { var p = root.KCWorld.PERK_BY[id]; if (data.rings < p.price) return 'poor'; data.rings -= p.price; data.endless.perks[id] = (data.endless.perks[id] || 0) + 1; save(); return 'ok'; },
+    buyPerk: function (id) { var p = root.KCWorld.PERK_BY[id]; if (data.rings < p.price) return 'poor'; data.rings -= p.price; data.endless.perks[id] = (data.endless.perks[id] || 0) + 1; save(true); return 'ok'; },
     armPerk: function (id, on) { var a = data.endless.armed, i = a.indexOf(id); if (on && i < 0 && Store.perkCount(id) > 0) a.push(id); else if (!on && i >= 0) a.splice(i, 1); save(); },
     /** Take the armed perks out of stock for this run and return their ids. */
     takeArmed: function () { var used = []; data.endless.armed.slice().forEach(function (id) { if (Store.perkCount(id) > 0) { data.endless.perks[id]--; used.push(id); } }); data.endless.armed = data.endless.armed.filter(function (id) { return Store.perkCount(id) > 0; }); save(); return used; },
@@ -176,7 +214,7 @@
       var Wd = root.KCWorld, m = Wd.metres(res.x), bank = Wd.endlessBank(res.rings, res.x), prev = data.endless.best, nb = m > prev, boosted = Store.earlyBoost();
       if (boosted) bank = Math.round(bank * 1.5);
       if (nb) { data.endless.best = m; data.endless.bestBiome = Wd.biomeAt(res.x).id; }
-      data.endless.runs++; data.runs++; data.rings += bank; Store.quests(res); save();
+      data.endless.runs++; data.runs++; data.rings += bank; Store.quests(res); save(true);
       return { metres: m, best: data.endless.best, newBest: nb, bank: bank, prevBest: prev, boosted: boosted };
     },
     /** Rewarded "double Breeze" uses left today (cap from config; resets at 00:00 UTC). */
@@ -190,12 +228,12 @@
     buy: function (slot, id) {
       var it = Cos.find(slot, id); if (Store.owns(slot, id)) return 'owned';
       if (data.breeze < it.price) return 'poor';
-      data.breeze -= it.price; data.owned[slot].push(id); save(); return 'ok';
+      data.breeze -= it.price; data.owned[slot].push(id); save(true); return 'ok';
     },
     /** Grant a cosmetic pack (IAP or test mode): unlocks items directly, no currency involved. */
     grantItems: function (items, packId) {
       items.forEach(function (x) { if (!Store.owns(x[0], x[1])) data.owned[x[0]].push(x[1]); });
-      if (packId) data.packs[packId] = 1; save();
+      if (packId) data.packs[packId] = 1; save(true);
     },
     /** Ghost API: [my best, friends, 2 players just above my rank]. Local mode returns only my best. */
     ghostsFor: function (seed) {

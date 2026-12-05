@@ -41,6 +41,11 @@
       currencyName: 'Breeze', rewardA: 50, rewardB: 150, playUnitName: 'finished run', qualifyUnits: 3, bonusUnits: 10, cap: 10,
       firebase: { apiKey: 'AIzaSyDhsU47fsRBVTf8qocTm0C7rzMjHBHPRW0', authDomain: 'jonidge-referrals.firebaseapp.com', projectId: 'jonidge-referrals', storageBucket: 'jonidge-referrals.firebasestorage.app', messagingSenderId: '1016224533613', appId: '1:1016224533613:web:343735acda0f1bf2a10364', sdkVersion: '13.4.0' }   // public web client config of the shared jonidge-referrals project (not a secret; copy in firebase/web-config.json). Inert while mode is 'off'. Tests never use it.
     },
+    // Cloud save + restore (spec: /workspace/cloud-save/SPEC.md). OFF until the store capabilities exist: iOS needs the iCloud "Key-value storage" capability on the app id,
+    // Android needs Play Games Services configured in Play Console for the package (see native/cloud-save/README.md and launch/IDS-NEEDED.md). No accounts, no servers of ours.
+    // The web build never syncs. ?cloud=mock enables a pretend cloud in browser tests only.
+    CLOUD_SAVE_ENABLED: false,
+    cloudSave: { pluginName: 'KiteCloudSave', debounceMs: 5000 },
     backend: { mode: 'local', url: '' }   // online ghosts/leaderboard stay OFF until mode='worker' AND url is the deployed kite-sprint-api Worker (server/README.md)
   };
 })(this);

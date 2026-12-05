@@ -18,6 +18,9 @@
   var EU = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE ISL LIE NOR GBR CHE';
   var EU_SET = {}; EU.split(' ').forEach(function (c) { EU_SET[c] = 1; });
   var PACKS = [{ sku: 'cosmetic_pack_sky', name: 'Sky Pack', blurb: 'Aurora kite, Stars tail, Rainbow trail', items: [['kite', 'aurora'], ['tail', 'stars'], ['trail', 'rainbow']] }];
+  // Mock mode only: the pretend "store account" survives clearing the game save, so Restore purchases can be tested end to end.
+  function mockOwned() { try { return JSON.parse(root.localStorage.getItem('kitesprint:iapmock') || '[]'); } catch (e) { return []; } }
+  function mockOwn(sku) { try { var a = mockOwned(); if (a.indexOf(sku) < 0) { a.push(sku); root.localStorage.setItem('kitesprint:iapmock', JSON.stringify(a)); } } catch (e) {} }
   var IAP = {
     mode: MODE, PACKS: PACKS, ready: false, products: {}, storefront: null, error: null,
     /** Optional hook: function (packSku) {} called when the store reports an owned pack (restore / entitlement refresh). */
@@ -52,7 +55,7 @@
     needsWithdrawalNote: function () { return !!(IAP.storefront && EU_SET[IAP.storefront]); },
     /** Resolves { ok, cancelled, pending, alreadyOwned, mock, error } */
     purchase: function (p, confirmMock) {
-      if (MODE === 'mock') return Promise.resolve(confirmMock ? confirmMock() : true).then(function (ok) { return { ok: !!ok, cancelled: !ok, mock: true }; });
+      if (MODE === 'mock') return Promise.resolve(confirmMock ? confirmMock() : true).then(function (ok) { if (ok) mockOwn(p.sku); return { ok: !!ok, cancelled: !ok, mock: true }; });
       if (MODE !== 'store' || !RC) return Promise.resolve({ ok: false, error: 'unavailable' });
       var sp = IAP.products[IAP.storeId(p)]; if (!sp) return Promise.resolve({ ok: false, error: 'product_not_loaded' });
       return RC.purchaseStoreProduct({ product: sp }).then(function (r) { return { ok: true, customerInfo: r.customerInfo }; }).catch(function (e) {
@@ -60,11 +63,20 @@
         return { ok: false, cancelled: code === '1' || !!(e && e.userCancelled), pending: code === '20', alreadyOwned: code === '6', error: (e && e.message) || 'error' };
       });
     },
-    /** "Restore purchases" (required by App Store review). Resolves true when the request succeeded. */
+    /** "Restore purchases" (required by App Store review). Non-consumables are always re-granted from the store, independent of the cloud save.
+     * Resolves true when the request succeeded; IAP.lastRestored lists the pack skus the store reported (also for packs already owned). */
     restore: function () {
-      if (MODE === 'mock') return Promise.resolve(true);
-      if (!RC) return Promise.resolve(false);
-      return RC.restorePurchases().then(function (r) { IAP._owned(r.customerInfo); return true; }).catch(function () { return false; });
+      IAP.lastRestored = [];
+      var hook = IAP.onOwned;
+      function collect(fn) { IAP.onOwned = function (s) { if (IAP.lastRestored.indexOf(s) < 0) IAP.lastRestored.push(s); if (hook) hook(s); }; return fn().then(function (v) { IAP.onOwned = hook; return v; }, function (e) { IAP.onOwned = hook; throw e; }); }
+      if (MODE === 'mock') { mockOwned().forEach(function (s) { if (IAP.lastRestored.indexOf(s) < 0) IAP.lastRestored.push(s); if (hook) hook(s); }); return Promise.resolve(true); }   // the pretend store remembers mock buys, like a real store account does after a reinstall
+      if (!RC || MODE !== 'store') return Promise.resolve(false);   // flag off: never touch the store SDK
+      return collect(function () { return RC.restorePurchases().then(function (r) { IAP._owned(r.customerInfo); return true; }); }).catch(function () { return false; });
+    },
+    /** Re-read what the store says the player owns (on launch and when the app comes back to the foreground). Silent. */
+    refresh: function () {
+      if (MODE !== 'store' || !RC || !IAP.ready) return Promise.resolve(false);
+      return RC.getCustomerInfo().then(function (r) { IAP._owned(r.customerInfo); return true; }).catch(function () { return false; });
     }
   };
   root.IAP = IAP;

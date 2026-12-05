@@ -145,6 +145,53 @@
     if (root.open) root.open(url, '_blank', 'noopener'); else location.href = url;
   }
 
+  // ---------- cloud save + Restore purchases (Settings) ----------
+  var CLOUD_NAMES = { icloud: 'iCloud', playgames: 'Google Play Games', mock: 'the test cloud' };
+  function cloudHtml() {
+    if (!root.KCCloud || !root.KCCloud.enabled()) return '';
+    var nm = CLOUD_NAMES[root.KCCloud.backendName()] || 'your cloud account';
+    return '<div class="cloudbox" id="cloudbox"><p class="fine"><b>Progress backup.</b> Your rings, Breeze, purchases and progress are backed up to your own ' + nm + ' account, so they come back after a reinstall or on a new phone. Jonidge cannot see this data. If ' + nm + ' is not available, the save stays on this device.</p>' +
+      '<button class="btn mini" id="b-cloudsync">Back up now</button> <span class="fine" id="cloud-msg" role="status"></span></div>';
+  }
+  function restoreHtml() {
+    if (!(IAP.mode === 'store' || IAP.mode === 'mock')) return '';   // web / purchases off: nothing to restore
+    return '<div class="restorebox"><button class="btn mini" id="b-restore2">Restore purchases</button> <span class="fine" id="restore-msg" role="status"></span></div>';
+  }
+  function wireCloudSettings(m) {
+    var cs = m.querySelector('#b-cloudsync');
+    if (cs) cs.onclick = function () {
+      var msg = m.querySelector('#cloud-msg'); cs.disabled = true; msg.textContent = 'Syncing...';
+      root.KCCloud.sync('manual').then(function (r) { cs.disabled = false; msg.textContent = r && r.ok ? (r.restored ? 'Progress restored' : 'Backed up') : (r && r.skipped ? 'Backup is not available on this device right now' : 'Could not sync, try again later'); });
+    };
+    var rs = m.querySelector('#b-restore2');
+    if (rs) rs.onclick = function () {
+      var msg = m.querySelector('#restore-msg'); rs.disabled = true; msg.textContent = 'Checking...';
+      IAP.restore().then(function (ok) {
+        rs.disabled = false;
+        var names = (IAP.lastRestored || []).map(function (s) { var pk = IAP.PACKS.filter(function (x) { return x.sku === s; })[0]; return pk ? pk.name : null; }).filter(Boolean);
+        msg.textContent = !ok ? 'Could not reach the store' : names.length ? 'Restored: ' + names.join(', ') : 'Nothing to restore';
+        if (ok && names.length && root.KCCloud) root.KCCloud.changed(true);
+      });
+    };
+  }
+  function cloudToast(text) {
+    var t = document.createElement('div'); t.className = 'ref-toast cloud-toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }, 4200);
+  }
+  function inRun() { return !!(game && !game.ended && !(game.s && game.s.finished)); }
+  function wireCloud() {
+    var CS = root.KCCloud; if (!CS) return; CS.attach(Store);
+    CS.onChange = function (kind) {
+      if (kind === 'restored') cloudToast('Progress restored');
+      if (!inRun() && document.getElementById('b-daily')) root.KC.home();   // refresh the wallet on the title screen; never interrupt a run
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (CS.enabled()) CS.push('background'); }
+      else { if (CS.enabled()) CS.sync('resume'); if (IAP.refresh) IAP.refresh(); }
+    });
+    root.addEventListener && root.addEventListener('pagehide', function () { if (CS.enabled()) CS.push('background'); });
+  }
+
   function settings() {
     var m = document.createElement('div'); m.className = 'modal'; m.id = 'settings';
     function row(key, label, val) { return '<label class="set"><span>' + label + '</span><input type="checkbox" data-k="' + key + '"' + (val ? ' checked' : '') + '><i class="sw"></i></label>'; }
@@ -154,12 +201,14 @@
       (root.KCOnline && root.KCOnline.enabled() ? '<button class="btn mini" id="b-delonline">Delete my online data</button>' : '') +
       root.KCReferralsUI.settingsHtml() +
       (Ads.mode === 'live' && Ads.privacyRequired ? '<button class="btn mini" id="b-privopts">Ad privacy choices</button>' : '') +
+      cloudHtml() + restoreHtml() +
       '<button class="btn" id="b-howto2">▶ How to play: guided flight (20 s)</button><p class="fine">Contact: ' + C.supportEmail + '</p><button class="btn primary" id="b-close">Done</button></div>';
     document.body.appendChild(m);
     m.addEventListener('change', function (e) { var k = e.target.getAttribute('data-k'); if (!k) return; Store.set(k, e.target.checked); applyAudio(); if (k === 'haptics' && e.target.checked) haptic('hit'); });
     var del = $('b-delonline'); if (del) del.onclick = function () { root.KCOnline.deleteAccount().then(function () { del.textContent = 'Online data deleted'; del.disabled = true; }).catch(function () { del.textContent = 'Could not reach the server, try again later'; }); };
     m.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-legal]'); if (a) openLegal(a.getAttribute('data-legal'), e); });
     root.KCReferralsUI.wireSettings(m);
+    wireCloudSettings(m);
     var po = $('b-privopts'); if (po) po.onclick = function () { Ads.showPrivacyOptions(); };
     $('b-howto2').onclick = function () { tap(); startTutorial(); };
     $('b-close').onclick = function () { m.remove(); Sfx.play('click', 0.5); };
@@ -324,5 +373,12 @@
   var _play = play; play = function (sd) { if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; } _play(sd); };
   root.KC.home = home; root.KC.play = play;
   // durable storage first (native Preferences -> localStorage mirror), then start
-  KCPlatform.whenReady(function () { Store.hydrate(); applyAudio(); Ads.start(); root.KCReferralsUI.start(); IAP.onOwned = function (sku) { var pk = IAP.PACKS.filter(function (x) { return x.sku === sku; })[0]; if (pk && !Store.data.packs[sku]) Store.grantItems(pk.items, pk.sku); }; IAP.init(); home(); });
+  KCPlatform.whenReady(function () {
+    Store.hydrate(); applyAudio(); Ads.start(); root.KCReferralsUI.start();
+    IAP.onOwned = function (sku) { var pk = IAP.PACKS.filter(function (x) { return x.sku === sku; })[0]; if (pk && !Store.data.packs[sku]) Store.grantItems(pk.items, pk.sku); };
+    IAP.init(); wireCloud();
+    // Restore from the cloud before the title screen when it answers quickly (fresh install on a new phone); otherwise the merge lands a moment later.
+    var started = false, go = function () { if (started) return; started = true; home(); };
+    if (root.KCCloud && root.KCCloud.enabled()) { setTimeout(go, 1500); root.KCCloud.sync('launch').then(go, go); } else go();
+  });
 })(this);

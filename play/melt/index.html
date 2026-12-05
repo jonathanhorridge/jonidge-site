@@ -449,7 +449,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
  * (cordova-plugin-purchase) and to AdMob (Capacitor plugin, Google test ids until real ids are filled in ads-config.js).
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.6.3',
+  version: '0.6.4',
   name: 'Meltpup',
   monetisation: false,          // IAP (early region unlocks). Web must stay false.
   ads: false,                   // Rewarded + interstitial ads. Web must stay false.
@@ -9306,8 +9306,17 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   /* Sizing is re-checked EVERY frame (see ensureSize), not only on 'resize' events: iOS orientation changes,
    * hidden iframes and late CSS can all leave a stale or zero-sized canvas, which used to put the whole board
    * (Puck included) off-screen until the next resize event. */
+  /* Total canvas pixel budget: DPR is capped at 2, and lowered further when the backing store would exceed
+   * MAX_PIXELS (big tablets / desktop windows), because oversized canvases are what crash weak WebViews ('Page crashed'). */
+  var MAX_DPR = 2, MAX_PIXELS = 2400000;
+  R.pickDpr = function (cssW, cssH, devDpr) {
+    var d = Math.min(devDpr || 1, MAX_DPR), area = Math.max(1, cssW * cssH);
+    if (area * d * d > MAX_PIXELS) d = Math.max(1, Math.sqrt(MAX_PIXELS / area));
+    return Math.round(d * 100) / 100;
+  };
+  R.MAX_PIXELS = MAX_PIXELS; R.MAX_DPR = MAX_DPR;
   P.resize = function () {
-    var dpr = Math.min(root.devicePixelRatio || 1, 2.5), r = this.c.getBoundingClientRect();
+    var r = this.c.getBoundingClientRect(), dpr = R.pickDpr(r.width, r.height, root.devicePixelRatio);
     this.dpr = dpr; this.mw = r.width; this.mh = r.height;
     if (r.width < 2 || r.height < 2) { this.valid = false; return false; } // not laid out yet: try again next frame
     this.w = r.width; this.h = r.height; this.valid = true;
@@ -9317,7 +9326,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     return true;
   };
   P.ensureSize = function () {
-    var dpr = Math.min(root.devicePixelRatio || 1, 2.5), cw = this.c.clientWidth, ch = this.c.clientHeight;
+    var cw = this.c.clientWidth, ch = this.c.clientHeight, dpr = R.pickDpr(cw, ch, root.devicePixelRatio);
     if (!this.valid || Math.abs(cw - this.w) > 0.5 || Math.abs(ch - this.h) > 0.5 || dpr !== this.dpr) return this.resize();
     return true;
   };
@@ -10239,8 +10248,10 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   };
   P.resize = function (w, h, dpr) {
     if (w < 2 || h < 2) return;
-    var changed = w !== this.w || dpr !== this.dpr || !this.layer;
+    var changed = w !== this.w || Math.min(dpr || 1, 2) !== this.reqDpr || !this.layer; this.reqDpr = Math.min(dpr || 1, 2);
     this.w = w; this.h = h; this.k = w / 100; this.dpr = Math.min(dpr || 1, 2);
+    // the static map layer is tall (whole scrolling map): keep its backing store under ~4.5 MP
+    var area = w * Math.ceil(this.D.h * this.k); if (area * this.dpr * this.dpr > 4500000) this.dpr = Math.max(1, Math.round(Math.sqrt(4500000 / area) * 100) / 100);
     if (changed) this.buildLayer();
     this.clampCam();
   };
@@ -10842,7 +10853,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
   var REGIONS = RG.setCounts(LEVELS); META.setRegions(REGIONS); META.setLevelIds(LEVELS.files);
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('game'), R = new MeltRenderer(canvas);
-  var STEP = 1 / CFG.tickHz, SNAP_EVERY = 5, SNAP_MAX = 120;
+  var STEP = 1 / CFG.tickHz, SNAP_EVERY = 5, SNAP_MAX = 120, MAX_CATCHUP = 4;
   var store = null; try { store = window.localStorage; store.getItem('x'); } catch (e) { store = null; } // private mode / sandboxed iframes
   var save = META.load(store);
   function persist() { META.save(store, save); }
@@ -11595,7 +11606,12 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
     try { tick(now); } catch (e) { S.errors++; if (S.errors < 5) console.error('[melt] frame error', e); }
   }
   function tick(now) {
-    var dt = Math.min(0.05, (now - (S.last || now)) / 1000); S.last = now;
+    // Frame-rate independence: the sim runs on a fixed-step accumulator. Raw frame time is fed in (clamped to
+    // MAX_CATCHUP ticks so a stalled tab cannot spiral); only render/visual effects use the short 0.05 s dt.
+    var raw = Math.max(0, (now - (S.last || now)) / 1000); S.last = now;
+    var dt = Math.min(0.05, raw), simDt = Math.min(raw, 0.5);
+    S.frameMs = (S.frameMs || 16.7) * 0.9 + Math.min(raw, 0.25) * 1000 * 0.1; S.frames = (S.frames || 0) + 1;
+    if (S.frames > 20) { if (!S.lowFps && S.frameMs > 50) S.lowFps = true; else if (S.lowFps && S.frameMs < 34) S.lowFps = false; }
     if (!R.ensureSize()) return; // canvas not laid out yet (hidden iframe, background tab, mid-rotation)
     var g = R.g;
     if (S.screen === 'play' && S.sim) {
@@ -11603,10 +11619,11 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (S.paused) { /* hidden tab */ }
       else if (S.rewinding) { if (S.snaps.length > 1) { rewindBy(1); if (Math.random() < 0.5) A.rewind(); } }
       else if (!S.ended && !S.trans) {
-        advanceLamp(dt);
-        S.acc += dt;
-        while (S.acc >= STEP) {
-          S.acc -= STEP;
+        advanceLamp(simDt);
+        S.acc += simDt;
+        var catchUp = 0;
+        while (S.acc >= STEP && catchUp < MAX_CATCHUP) {
+          S.acc -= STEP; catchUp++;
           S.prevPuck = sim.puck ? { x: sim.puck.x, y: sim.puck.y } : null;
           var ev = sim.step(S.input);
           var why = sim.ensurePuck(); if (why) { S.guardHits++; S.prevPuck = null; console.warn('[melt] Puck guard: respawned (' + why + ') in ' + sim.meta.name); }
@@ -11618,6 +11635,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
           if (sim.state === 'win') { onWin(); break; }
           if (sim.state === 'fail') { onFail(); break; }
         }
+        if (S.acc >= STEP) { S.dropped = (S.dropped || 0) + Math.floor(S.acc / STEP); S.acc %= STEP; } // more than ~4 ticks behind: drop the excess
       }
       var lerp = null;
       if (sim.puck) { var a = S.acc / STEP, pp = S.prevPuck || sim.puck; lerp = { x: pp.x + (sim.puck.x - pp.x) * a, y: pp.y + (sim.puck.y - pp.y) * a }; }
@@ -11638,10 +11656,14 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       if (S.screen === 'map') { A.musicTick(); map.resize(R.w, R.h, R.dpr); g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); map.frame(g, dt); syncMapHud(); }
       if (S.screen === 'shop') drawShopPreview(dt);
     } else if (S.demo) {
-      var d = S.demo; d.acc = (d.acc || 0) + dt;
-      while (d.acc >= STEP) { d.acc -= STEP; var inp = demoInput(d.t); var e = d.sim.step(inp); if (e.melt.length || e.freeze.length) R.spawn(e, d.sim); d.t++; d.lamp = inp.on ? (function () { var p = R.toPx(inp.x, inp.y); return { px: p.x, py: p.y, on: true }; })() : null; if (d.sim.state !== 'play' || d.t > 30 * 9) { d.sim = new Sim(DEMO); d.t = 0; demoLayout(); } }
+      var d = S.demo;
+      // Weak device (measured frame time > 50 ms): freeze the demo sim and redraw the still scene at a reduced rate.
+      var skipDraw = false;
+      if (S.lowFps) { S.demoSkip = (S.demoSkip || 0) + 1; skipDraw = !!(S.demoSkip % 3); d.acc = 0; }
+      else d.acc = Math.min((d.acc || 0) + dt, 2 * STEP);
+      while (!S.lowFps && d.acc >= STEP) { d.acc -= STEP; var inp = demoInput(d.t); var e = d.sim.step(inp); if (e.melt.length || e.freeze.length) R.spawn(e, d.sim); d.t++; d.lamp = inp.on ? (function () { var p = R.toPx(inp.x, inp.y); return { px: p.x, py: p.y, on: true }; })() : null; if (d.sim.state !== 'play' || d.t > 30 * 9) { d.sim = new Sim(DEMO); d.t = 0; demoLayout(); } }
       if (R.sim !== d.sim || R.layoutW !== R.w || R.layoutH !== R.h) { demoLayout(); R.layoutW = R.w; R.layoutH = R.h; }
-      R.frame(d.sim, { lamp: d.lamp, puck: null }, dt);
+      if (!skipDraw) R.frame(d.sim, { lamp: d.lamp, puck: null }, dt);
     } else R.frame(null, {}, dt);
     if (S.trans) { g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); drawTrans(g, dt); }
   }

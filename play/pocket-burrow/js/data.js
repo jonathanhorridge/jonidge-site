@@ -142,9 +142,11 @@
   }
 
   // ---------- burrow level ("cosy") ----------
-  var COZY = { perRoom: 10, perRoomLevel: 5, perResident: 3, perMet: 1, perDecor: 2, thresholds: [0, 10, 30, 60, 100, 150, 210, 265, 320, 370] };
+  var COZY = { perRoom: 10, perRoomLevel: 5, perResident: 3, perMet: 1, perDecor: 2, thresholds: [0, 10, 30, 62, 102, 152, 212, 267, 322, 372] };
+  // Level 3 stays at 30 so the Welcome Lantern (+2) plus the Bakery chain unlocks the Library in session 1.
+  // Thresholds from level 4 on are +2, cancelling that lantern so late-game unlocks stay on the same curve.
   // The old top thresholds (470, 640) were above the 442 cosiness that a fully maxed burrow can reach, so the Music Hall and the Stargazer Loft
-  // could never unlock. Before the Loft exists the most you can have is ~403 (9 rooms maxed, 27 residents, 30 friends met, 10 decorations).
+  // could never unlock. Before the Loft exists the most you can have is ~405 (9 rooms maxed, 27 residents, 30 friends met, 11 decorations).
 
   // ---------- visitors ----------
   var VISITORS = {
@@ -198,6 +200,7 @@
     { id: 'sunflower', name: 'Sunflower Row',    season: 'summer', price: 6, icon: '🌻' },
     { id: 'jar',       name: 'Firefly Jar',      season: 'summer', price: 9, icon: '🫙' },
     { id: 'chimes',    name: 'Wind Chimes',      season: 'any',    price: 8, icon: '🎐' },
+    { id: 'welcome',   name: 'Welcome Lantern',  season: 'any',    price: 0,  icon: '🪔', starter: true },
     { id: 'goldframe', name: 'Golden Acorn Sign', season: 'any',   price: 0,  icon: '🌰', supporter: true }
   ];
   function seasonOf(date, southern) {

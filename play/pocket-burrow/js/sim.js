@@ -429,6 +429,15 @@
   }
 
   // ---------- decor / shop / ads ----------
+  /** Free first-session decoration (+2 cozy). After the Bakery chain that brings the burrow to 30 cozy, so the Library unlocks in session 1. */
+  function grantStarterDecor(s) {
+    var n = 0;
+    D.DECOR.forEach(function (d) {
+      if (!d.starter || s.decor.owned[d.id]) return;
+      s.decor.owned[d.id] = true; s.decor.placed[d.id] = true; n++;
+    });
+    return n;
+  }
   function buyDecor(s, id) {
     var d = D.DECOR.filter(function (q) { return q.id === id; })[0];
     if (!d || s.decor.owned[id]) return { ok: false, reason: 'owned' };
@@ -508,7 +517,7 @@
     if (s.tut === 3 && s.album.crumb) { s.tut = 4; }
     // dugDone counts finished tunnels only. dugCount also includes in-progress digs, which used to fire
     // tutDone (and the "See you soon" finale) in the middle of the second tunnel.
-    if (s.tut === 4 && dugDone(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; s.vis.earlyLeft = D.VISITORS.early.count; s.vis.earlyAt = now + D.VISITORS.early.afterMin * 60000; s.forage = { n: D.FORAGE.max, at: now, earlyLeft: D.FORAGE.earlyRefills || 0 }; ev.push({ t: 'tutDone' }); }
+    if (s.tut === 4 && dugDone(s) >= 2) { s.tut = 5; s.vis.lastSlot = now; s.vis.earlyLeft = D.VISITORS.early.count; s.vis.earlyAt = now + D.VISITORS.early.afterMin * 60000; s.forage = { n: D.FORAGE.max, at: now, earlyLeft: D.FORAGE.earlyRefills || 0 }; grantStarterDecor(s); ev.push({ t: 'tutDone' }); }
     return ev;
   }
 
@@ -624,6 +633,7 @@
     var hadGoalHint = !!(o.settings && Object.prototype.hasOwnProperty.call(o.settings, 'goalHintSeen'));
     ['ads', 'iap', 'settings', 'stats', 'vis', 'daily', 'season', 'decor', 'albumClaimed', 'quest'].forEach(function (g) { o[g] = Object.assign({}, base[g], o[g]); });
     if (o.tut >= 5 && !hadGoalHint) o.settings.goalHintSeen = true;   // existing burrows: don't replay the new post-tutorial hint
+    if (o.tut >= 5) grantStarterDecor(o);                             // welcome lantern for burrows that finished the tutorial before it existed
     if (!isFinite(o.lastSeen)) o.lastSeen = now;
     return o;
   }
@@ -689,7 +699,7 @@
     SAVE_VERSION: SAVE_VERSION, grantInvite: grantInvite, restoreSupporter: restoreSupporter, dayKey: dayKey, newState: newState, tick: tick, key: key, cellAt: cellAt, eachRoom: eachRoom, hasRoom: hasRoom, findRoom: findRoom,
     roomRate: roomRate, roomCap: roomCap, roomBeds: roomBeds, ready: ready, timeToFull: timeToFull, accrue: accrue,
     cozy: cozy, level: level, levelProgress: levelProgress, dugCount: dugCount,
-    canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, questProgressLabel: questProgressLabel, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs,
+    canDigCell: canDigCell, digInfo: digInfo, digLabel: digLabel, forageInfo: forageInfo, forage: forage, questInfo: questInfo, questProgressLabel: questProgressLabel, claimQuest: claimQuest, freeActions: freeActions, nextFreeAt: nextFreeAt, dugDone: dugDone, startDig: startDig, tapDig: tapDig, digBerryCost: digBerryCost, skipDigWithBerries: skipDigWithBerries, maxDigs: maxDigs, grantStarterDecor: grantStarterDecor,
     buildInfo: buildInfo, buildRoom: buildRoom, upgradeInfo: upgradeInfo, upgradeRoom: upgradeRoom,
     collect: collect, collectAll: collectAll, collectGift: collectGift,
     fulfillVisitor: fulfillVisitor, dismissVisitor: dismissVisitor, visitorById: visitorById, summonVisitor: summonVisitor, moveIn: moveIn, settleFriends: settleFriends,

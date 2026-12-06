@@ -371,10 +371,13 @@
     else if (st.tut === 3) { tx = DOOR_X + 40; ty = GROUND - 62; }
     if (tx != null) { tutArrow = { x: tx, y: ty, side: side }; var key = st.tut + ':' + ty; if (view.followed !== key) { view.followed = key; scrollTo(ty - 40); } }
   }
+  var pendingFinale = false;
   function tutorialFinale() {
     // Never open a goodbye modal while the game is in the foreground, and never during the tutorial.
     // The away summary is maybeWelcome(), and only after a real absence (hidden >= 10 minutes).
-    if (!st || st.tut < 5 || introOpen() || (doc && doc.hidden)) return;
+    if (!st || st.tut < 5 || introOpen()) return;
+    if (doc && doc.hidden) { pendingFinale = true; return; }
+    pendingFinale = false;
     if (sheet && sheet.kind === 'finale') closeSheet(true);
     dirtyUp(); updateHint(); refreshHud();
     toast('Your burrow is ready. Goals give rewards — tap the chip!');
@@ -524,7 +527,7 @@
       var html = '<div class="row sp"><span class="mut">' + ic('berry') + ' Glowberries are for cosy extras. Nothing here is needed to progress.</span></div>';
       if (ADS.available()) html += '<div class="sec">Sunny breaks (optional)</div>' + '<div class="card"><div class="grow"><h3>' + ic('berry') + ' A free Glowberry</h3><p>Watch a short break · ' + (D.ADS.berryPerDay - st.ads.berry) + ' left today</p></div><button class="btn sky small ' + (st.ads.berry >= D.ADS.berryPerDay || S.adsLeft(st) < 1 ? 'off' : '') + '" data-act="ad-berry">▶ Watch</button></div>';
       html += '<div class="sec">Decorations</div><p class="mut" style="margin:0 0 4px">Purely cosmetic. They show up above ground and add a little cosiness.</p>';
-      D.DECOR.forEach(function (d) { var own = st.decor.owned[d.id], placed = st.decor.placed[d.id], cur = d.season === seasonNow; html += '<div class="card"><div class="cv sm" style="display:flex;align-items:center;justify-content:center;font-size:26px">' + d.icon + '</div><div class="grow"><h3>' + esc(d.name) + (cur ? ' <span class="pill" style="background:#e08a3a">in season</span>' : '') + '</h3><p>' + (d.season === 'any' ? 'Any time' : d.season[0].toUpperCase() + d.season.slice(1)) + (d.supporter ? ' · Supporter gift' : '') + '</p></div>' + (own ? '<button class="btn plain small" data-act="decor-toggle" data-id="' + d.id + '">' + (placed ? 'Hide' : 'Show') + '</button>' : d.supporter ? '<span class="mut">🔒</span>' : '<button class="btn gold small ' + (st.berries >= d.price ? '' : 'off') + '" data-act="decor-buy" data-id="' + d.id + '">' + ic('berry') + ' ' + d.price + '</button>') + '</div>'; });
+      D.DECOR.forEach(function (d) { var own = st.decor.owned[d.id], placed = st.decor.placed[d.id], cur = d.season === seasonNow; html += '<div class="card"><div class="cv sm" style="display:flex;align-items:center;justify-content:center;font-size:26px">' + d.icon + '</div><div class="grow"><h3>' + esc(d.name) + (cur ? ' <span class="pill" style="background:#e08a3a">in season</span>' : '') + '</h3><p>' + (d.starter ? 'Welcome gift' : (d.season === 'any' ? 'Any time' : d.season[0].toUpperCase() + d.season.slice(1)) + (d.supporter ? ' · Supporter gift' : '')) + '</p></div>' + (own ? '<button class="btn plain small" data-act="decor-toggle" data-id="' + d.id + '">' + (placed ? 'Hide' : 'Show') + '</button>' : d.supporter || d.starter ? '<span class="mut">' + (d.starter ? 'Gift' : '🔒') + '</span>' : '<button class="btn gold small ' + (st.berries >= d.price ? '' : 'off') + '" data-act="decor-buy" data-id="' + d.id + '">' + ic('berry') + ' ' + d.price + '</button>') + '</div>'; });
       if (!IAP.shopVisible()) return html;
       html += '<div class="sec">Glowberry baskets' + (IAP.simulated ? ' <span class="test-badge">Test mode: no real payment</span>' : '') + '</div>';
       if (IAP.mode === 'unavailable' || (IAP.mode === 'store' && !IAP.ready)) return html + '<p class="mut">The shop isn\'t available right now. Your burrow works the same without it.</p>';
@@ -623,7 +626,7 @@
     import: function () { $('codebox').innerHTML = '<textarea class="code" id="code-in" placeholder="Paste your code"></textarea><button class="btn small" data-act="import-go">Restore</button>'; },
     'import-go': function () { try { var s = S.deserialize(decodeURIComponent(escape(atob($('code-in').value.trim()))), now()); if (!s) throw 0; st = s; save(); location.reload(); } catch (e) { toast('That code did not work.'); } },
     reset: function () { showWipeDlg(); },
-    'reset-go': function () { hideWipeDlg(); startWipe(); },
+    'reset-go': function (el) { if (wipeGuard(el)) return; hideWipeDlg(); startWipe(); },
     'reset-cancel': function (el) { if (wipeGuard(el)) return; hideWipeDlg(); }
   };
   function afterMoves(moved) { (moved || []).forEach(function (m) { var cr = D.CRITTER_BY_ID[m.id]; toast('🏠 <b>' + esc(cr.name) + '</b> moved into the ' + D.ROOM_BY_ID[cr.room].name + '!'); fx('heart', cellX(m.x) + 45, cellY(m.y) + 40, { n: 4 }); fx('burst', cellX(m.x) + 45, cellY(m.y) + 50, { n: 12 }); }); }
@@ -641,7 +644,7 @@
       snd('collect'); var cy0 = view.cam + view.h / view.scale * .5; fx('text', 195, cy0, { text: '+' + fmtN(tr.acorns) + ' 🌰', col: '#ffe58a' }); if (!calm()) fx('fly', 195, cy0 + 10, { n: 8 });
       handleEvents(S.tutorialAdvance(st, now())); dirtyUp(); refreshHud(); refTick();
       if (lvl) setTimeout(function () { friendCard(lvl.critter, lvl.levelUp); }, 500);
-      else if (st.tut >= 5) { var tl = teaserLine(now()); if (tl) setTimeout(function () { toast('See you soon!<br>' + tl); }, 900); }
+      else if (st.tut >= 5) { var nxt = S.comeBack(st, now()); if (nxt) setTimeout(function () { toast('All collected · next ' + whenLabel(nxt.at, now())); }, 900); }
     }
   }
 
@@ -915,7 +918,7 @@
   }
   function onVis() {
     if (doc.hidden) { onHide(); AU.pause(); }
-    else { AU.resume(); if (cloud) cloud.sync(); if (REF) { refDayOpen(); REF.flush(); } if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
+    else { AU.resume(); if (cloud) cloud.sync(); if (REF) { refDayOpen(); REF.flush(); } if (pendingFinale) tutorialFinale(); if (st) { var before = st.lastSeen; var ev = S.tick(st, now()); handleEvents(ev); maybeWelcome(before); if (now() - before > 10 * 60000) setTimeout(greetAll, 700); } }
   }
   function onHide() { save(); if (cloud) cloud.flush(); }
   doc.addEventListener('visibilitychange', onVis);
@@ -946,15 +949,16 @@
   }
   function showWipeDlg() { var d = $('wipe-dlg'); if (!d) return; var m = $('wipe-msg'); if (m) m.textContent = cloud ? 'This erases your burrow on this device and its ' + cloudName() + ' backup.' : 'This erases your burrow on this device.'; wipeOpenedAt = root.performance.now(); d.classList.remove('hidden'); }
   function hideWipeDlg() { var d = $('wipe-dlg'); if (d) d.classList.add('hidden'); }
-  // Modal hardening: the buttons fire on pointerup (a slightly dragged or laggy tap still counts), and scrim taps are ignored for
-  // 300 ms after the dialog opens so the tap that opened it (or a lagging second tap) cannot cancel it.
+  // Modal hardening: the buttons fire on pointerup (a slightly dragged or laggy tap still counts). Scrim taps and the
+  // Erase / Keep buttons are ignored for 300 ms after the dialog opens so the tap that opened it cannot cancel or confirm it.
   var wipeOpenedAt = 0, wipeHandledAt = -1e9, SCRIM_GUARD_MS = 300;
-  function wipeGuard(el) { return el && el.classList && el.classList.contains('dlg-scrim') && root.performance.now() - wipeOpenedAt < SCRIM_GUARD_MS; }
+  function wipeGuard(el) { return root.performance.now() - wipeOpenedAt < SCRIM_GUARD_MS; }
   (function () {
     var d = $('wipe-dlg'); if (!d) return;
     d.addEventListener('pointerup', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       var t = e.target.closest('[data-act]'); if (!t || !actions[t.dataset.act]) return;
+      if (wipeGuard(t)) return;
       wipeHandledAt = root.performance.now(); AU.unlock(); actions[t.dataset.act](t);
     });
   })();
@@ -1027,7 +1031,7 @@
       if (!fresh) setTimeout(function () { greetAll(); if (!sheet && !introOpen()) { maybeWelcome(before); if (!sheet && st.tut >= 5 && S.dailyAvailable(st, now())) { setTab('door'); openSheet(doorSheet()); } } }, 500);
       (doc.fonts && doc.fonts.load ? Promise.all([doc.fonts.load('600 12px Fredoka'), doc.fonts.load('400 20px "Lilita One"')]) : Promise.resolve()).catch(function () {}).then(function () { root.requestAnimationFrame(frame); });
       setInterval(function () { if (dirty) save(); }, 10000);
-      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, wiping: function () { return wiping; }, startWipe: startWipe, cloud: function () { return cloud; }, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, ready: true };
+      root.PB = { TAP_SLOP: TAP_SLOP, state: function () { return st; }, S: S, D: D, now: now, advance: function (ms) { timeOffset += ms; var e2 = S.tick(st, now()); handleEvents(e2); refreshHud(); return e2; }, save: save, wiping: function () { return wiping; }, startWipe: startWipe, cloud: function () { return cloud; }, tap: tap, hits: function () { return hits; }, cellTap: cellTap, openSheet: openSheet, actions: actions, sheet: function () { return sheet; }, collectAll: collectAllNow, view: view, cellCenter: function (x, y) { return { x: cellX(x) + CW / 2, y: cellY(y) + CH / 2 }; }, friendCard: friendCard, meetCard: meetCard, greetAll: greetAll, whenLabel: whenLabel, doorSheet: doorSheet, albumSheet: albumSheet, nookSheet: nookSheet, settingsSheet: settingsSheet, legalSheet: legalSheet, digLabel: function (x, y) { return digLabelText(S.digInfo(st, x, y)); }, calm: calm, ads: ADS, iap: IAP, roomSheet: roomSheet, buildSheet: buildSheet, scrollTo: scrollTo, tutorialFinale: tutorialFinale, pendingFinale: function () { return pendingFinale; }, ready: true };
       initInvites();
       if (restored) { dirtyUp(); save(); setTimeout(function () { toast('Progress restored'); }, 900); }
       if (cloud) setTimeout(function () { cloud.sync(); }, 1500);

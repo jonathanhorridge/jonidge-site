@@ -7,12 +7,21 @@
   root.SUNPLOP_CONFIG = {
     version: '1.0.1',                              // keep in sync with android versionName / iOS MARKETING_VERSION
     versionCode: 6,                                // Android versionCode (keep in sync); native copies get the platform's real build number from tools/stamp-build.py
-    build: '997a685',                                  // git short hash, stamped into the build copies by tools/stamp-build.py (web + native)
+    build: '99320f5',                                  // git short hash, stamped into the build copies by tools/stamp-build.py (web + native)
     brand: 'Sunplop',
     copyrightYear: 2026,
     supportEmail: 'jonidge@yahoo.com',
     // Hosted policy pages on jonidge.com. Bundled copies in www/legal/ are used when policyBase is null (offline).
     policyBase: 'https://jonidge.com/sunplop/',
+    // Cloud save (shared Jonidge spec /workspace/cloud-save/SPEC.md, see CLOUD_SAVE.md): iCloud key-value storage on iOS,
+    // Play Games Services v2 Saved Games on Android, nothing on the web. No accounts, no servers. OFF until Jonathan has
+    // enabled the iCloud capability and Play Games Services (CLOUD_SAVE.md "Enable later"). While false: no plugin call,
+    // nothing extra stored. Restore purchases works independently of this flag.
+    CLOUD_SAVE_ENABLED: false,
+    cloudSave: {
+      backend: 'auto',                             // 'auto' = native plugin on iOS / Android, none on the web; 'stub' = local test stub only
+      debounceMs: 5000                             // currency changes are pushed at most every 5 s
+    },
     purchases: {
       // 'auto': RevenueCat when this platform has a real public key. If the key is still a placeholder: simulated
       // test mode in web / native debug only; native release shows the shop as unavailable (never free grants).

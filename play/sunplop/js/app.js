@@ -86,7 +86,19 @@ SunplopStore.whenReady(function () {
   db.settings = Object.assign(fresh().settings, db.settings || {});
   // seenIntro used to be keyed by chapter number; it is now keyed by feature ('size5', 'cloud', 'plus').
   Object.keys(db.seenIntro || {}).forEach(function (k) { if (/^\d+$/.test(k)) { introKeys(E.chapterInfo(+k)).forEach(function (f) { db.seenIntro[f] = true; }); delete db.seenIntro[k]; } });
-  function save() { if (deleting) return; try { SunplopStore.write(STORE_KEY, JSON.stringify(db)); } catch (e) {} }
+  function save() { if (deleting) return; if (Cloud) Cloud.touch(db); try { SunplopStore.write(STORE_KEY, JSON.stringify(db)); } catch (e) {} }
+  // ---------- cloud save (js/cloudsave.js, CLOUD_SAVE.md) ----------
+  // Behind SUNPLOP_CONFIG.CLOUD_SAVE_ENABLED (false): then Cloud is inert (no plugin call, db.cloud never created).
+  var CLOUD_ON = SUNPLOP_CONFIG.CLOUD_SAVE_ENABLED === true && !!window.CloudSave;
+  var Cloud = window.CloudSave ? CloudSave.create({
+    enabled: CLOUD_ON, backend: CLOUD_ON ? CloudSave.backendFor(SUNPLOP_CONFIG.cloudSave, Platform) : null,
+    getDb: function () { return db; }, save: save, debounceMs: (SUNPLOP_CONFIG.cloudSave || {}).debounceMs,
+    onApplied: function (info) {
+      if (info.changedLocal) { render(); updateChips(true); }
+      if (info.restored) toast(T('cloud_restored'), 2600);
+    }
+  }) : null;
+  function cloudPush(kind) { if (Cloud) Cloud.push(kind); }
   I18N.setLang(db.settings.lang || I18N.detect());
   var COUNTRY = Economy.detectCountry();
   // Invite a friend (js/referrals.js + js/referrals-ui.js). Off unless SUNPLOP_CONFIG.referrals.enabled: then nothing is
@@ -227,6 +239,7 @@ SunplopStore.whenReady(function () {
   var lastView = null;
   function render() {
     document.body.classList.toggle('in-game', !!G);
+    layoutChrome();
     if (bannerGrace) { var vk = G ? 'game:' + G.id : tab; if (firstViewKey === null) firstViewKey = vk; else if (vk !== firstViewKey) bannerGrace = false; }
     renderTabs(); updateChips();
     var v = $('#view'); v.style.animation = 'none'; void v.offsetWidth; v.style.animation = '';
@@ -352,7 +365,7 @@ SunplopStore.whenReady(function () {
     if (p.jokers) db.jokers += p.jokers;
     if (p.oneTime) db.owned[sku] = true;
     if (txId) db.iap.granted[txId] = { sku: sku, coins: p.coins || 0, jokers: p.jokers || 0, at: Date.now() };
-    save(); return true;
+    save(); cloudPush('purchase'); return true;
   }
   /** EU/UK storefronts: separate consent to immediate delivery (withdrawal-right waiver) before the store sheet. */
   function waiverStep(sku, name, priceTxt) {
@@ -418,7 +431,7 @@ SunplopStore.whenReady(function () {
         var g = db.iap.granted[k]; g.refunded = true; db.wallet -= g.coins; db.jokers = Math.max(0, db.jokers - g.jokers); changed = true; toast(T('refunded'));
       });
     });
-    if (changed) { save(); render(); updateChips(true); }
+    if (changed) { save(); cloudPush('purchase'); render(); updateChips(true); }
   }
   IAP.onChange = onCustomerInfo;
   function restorePurchases() {
@@ -580,7 +593,7 @@ SunplopStore.whenReady(function () {
   }
   function renderGame() {
     var p = G.p, n = p.n;
-    var h = '<div class="game-head"><button class="back" data-act="back">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div></div>';
+    var h = '<div class="game-head"><button class="back" data-act="back" aria-label="' + T('back') + '">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div></div>';
     h += '<div class="par-hint">' + (G.mode === 'level' ? T('par_hint', { t: fmtTime(starTarget(p)) }) : T('daily_target', { t: fmtTime(EC.daily.par) })) + '</div>';
     h += '<div class="board-wrap"><div class="board n' + n + '" id="board" style="grid-template-columns:repeat(' + n + ',1fr) 12px">';
     for (var r = 0; r < n; r++) {
@@ -688,7 +701,7 @@ SunplopStore.whenReady(function () {
     var m = EC.streakMilestones[s] || (s > 100 && (s - 100) % 30 === 0 ? 300 : 0);
     if (m && !db.milestones[G.date]) { db.milestones[G.date] = s; lines.push([T('reward_streak', { n: s }), m]); }
     var total = lines.reduce(function (a, l) { return a + l[1]; }, 0);
-    db.wallet += total; save(); syncReminders();
+    db.wallet += total; save(); cloudPush('level'); syncReminders();
     if (RefUI) RefUI.recordPlayUnit();   // play unit: a solved Daily Sun
     return { lines: lines, total: total, streak: s };
   }
@@ -710,7 +723,7 @@ SunplopStore.whenReady(function () {
       db.sinceAd++;
       if (db.sinceAd >= EC.interstitial.everyLevels && Date.now() - (db.lastAdAt || 0) >= EC.interstitial.minSeconds * 1000) { db.sinceAd = 0; db.lastAdAt = Date.now(); adDue = true; }
     }
-    save();
+    save(); cloudPush('level');
     if (RefUI) RefUI.recordPlayUnit();   // play unit: a completed or (paid) skipped level
     return { lines: lines, total: total, stars: stars, adDue: adDue };
   }
@@ -962,8 +975,9 @@ SunplopStore.whenReady(function () {
     });
   }
   function openDelete() {
-    modal('<h2>' + T('delete_data') + '</h2><p>' + T('delete_body') + '</p><div class="actions"><button class="btn red block" data-y>' + T('delete_confirm') + '</button><button class="btn ghost block" data-n>' + T('cancel') + '</button></div>', function (el, close) {
-      el.querySelector('[data-y]').onclick = function () { close(); deleting = true; leaveGame(); R.cancelAll().then(function () { return SunplopStore.clearAll(); }).then(function () { toast(T('deleted')); setTimeout(function () { location.reload(); }, 600); }); };
+    modal('<h2>' + T('delete_data') + '</h2><p>' + T('delete_body') + (Cloud && Cloud.enabled ? ' ' + T('delete_cloud') : '') + '</p><div class="actions"><button class="btn red block" data-y>' + T('delete_confirm') + '</button><button class="btn ghost block" data-n>' + T('cancel') + '</button></div>', function (el, close) {
+      // cloud save on: the copy in the player's iCloud / Play Games is deleted first (cloud off: no-op)
+      el.querySelector('[data-y]').onclick = function () { close(); deleting = true; leaveGame(); R.cancelAll().then(function () { return Cloud ? Cloud.clear() : null; }).then(function () { return SunplopStore.clearAll(); }).then(function () { toast(T('deleted')); setTimeout(function () { location.reload(); }, 600); }); };
       el.querySelector('[data-n]').onclick = close;
     }, { sticky: true });
   }
@@ -1067,14 +1081,15 @@ SunplopStore.whenReady(function () {
     var b = e.target.closest('button, .lvl, [data-tab], [data-ch], select');
     if (b && !b.closest('#board') && !b.matches('[data-act="undo"], [data-act="clear"], [data-act="hint"], #snd')) snd('ui_click');
   }, true);
-  document.addEventListener('visibilitychange', function () { Snd.setHidden(document.hidden); syncClock(); if (document.hidden) persist(); });
+  document.addEventListener('visibilitychange', function () { Snd.setHidden(document.hidden); syncClock(); if (document.hidden) { persist(); cloudPush('background'); } });
   // Escape closes the top closable popup (same rule as Back: sticky popups need their own button)
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     var top = topModal(); if (top && !top.dataset.sticky && top._close) { e.preventDefault(); top._close(); }
   });
-  window.addEventListener('resize', function () { Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { Ads.layoutBanner(); });
+  function layoutChrome() { var tb = document.querySelector('.topbar'); document.documentElement.style.setProperty('--topbar-h', (tb ? Math.round(tb.getBoundingClientRect().height) : 0) + 'px'); }
+  window.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });
   window.addEventListener('pagehide', function () { pageGone = true; syncClock(); if (!deleting) persist(); });
   window.addEventListener('pageshow', function () { pageGone = false; syncClock(); });
   window.addEventListener('blur', function () { winBlurred = true; syncClock(); });
@@ -1085,7 +1100,7 @@ SunplopStore.whenReady(function () {
   document.addEventListener('resume', function () { pageGone = false; syncClock(); });
 
   // test hooks (automated tests / screenshots only)
-  window.__sunplop = { audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
+  window.__sunplop = { cloud: function () { return Cloud; }, audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
     solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { if (isHinted(i)) { G.board[i] = 1; continue; } G.board[i] = cnt >= left ? 1 : 0; cnt++; } else if (!isHinted(i)) G.board[i] = 2; } paintBoard(); persist(); },   // never leaves a locked hint cell as the one to tap
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
     setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
@@ -1099,8 +1114,8 @@ SunplopStore.whenReady(function () {
   try { history.replaceState({ sunplopRoot: 1 }, ''); } catch (e) {} armBack();
   if (Platform.native && Platform.N.App) {
     Platform.N.App.addListener('backButton', function () { if (!handleBack()) Platform.N.App.exitApp(); });   // Android back: same rules as the browser Back
-    Platform.N.App.addListener('pause', function () { appPaused = true; syncClock(); persist(); });   // the puzzle clock stops in the background
-    Platform.N.App.addListener('resume', function () { appPaused = false; syncClock(); checkDay(); syncReminders(); });   // re-plan: solved today? new day? streak?
+    Platform.N.App.addListener('pause', function () { appPaused = true; syncClock(); persist(); cloudPush('background'); });   // the puzzle clock stops in the background
+    Platform.N.App.addListener('resume', function () { appPaused = false; syncClock(); checkDay(); syncReminders(); if (Cloud) Cloud.sync('resume'); });   // re-plan: solved today? new day? streak?
   }
   R.onTap(openTodayFromReminder);
   Platform.Age.check().then(function () { syncReminders(); });   // also on every launch (age flag decides the wording)
@@ -1108,6 +1123,7 @@ SunplopStore.whenReady(function () {
   // store + ads start in the background; the game is playable right away (consent pending = no ads yet)
   IAP.init(Economy.PRODUCTS).then(function () { if (tab === 'shop' && !G && !document.querySelector('#modal-root > .backdrop')) render(); });
   Ads.start().then(function () { updateChips(); });
+  if (Cloud) Cloud.sync('launch');   // fresh install with cloud data: restored silently + "Progress restored" toast
   if (RefUI) {
     RefUI.start({ modal: modal, toast: toast, share: copy, celebrate: confetti, isChild: function () { return Platform.Age.flag === 'child'; },
       grant: function (n) { addCoins(n); snd('coins'); },

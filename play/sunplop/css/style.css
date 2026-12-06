@@ -5,6 +5,7 @@
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scrollbar-gutter:stable;background-color:var(--bg2)} /* stable width when a classic scrollbar appears; solid colour fills the gutter */
 html,body{margin:0;height:100%}
 body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);
   background:radial-gradient(120% 80% at 50% -10%,#FFF1C9 0%,var(--bg1) 45%,var(--bg2) 100%) fixed;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
@@ -32,7 +33,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .icon-btn svg{width:18px;height:18px}
 #view{flex:1;padding:6px 14px 16px;animation:fadein .25s}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
-.dock{position:fixed;bottom:0;left:0;right:0;z-index:5;width:100%;max-width:520px;margin:0 auto;background:#fffdf8}
+/* width comes from left/right of the ICB (same box as #app), not width:100% of the body, so a page scrollbar cannot shift the icons */
+.dock{position:fixed;bottom:0;left:0;right:0;z-index:5;width:auto;max-width:520px;margin:0 auto;background:#fffdf8}
 .in-game .dock{padding-bottom:var(--safe-b)}
 .tabbar{display:grid;grid-template-columns:repeat(3,1fr);background:#fffdf8ee;backdrop-filter:blur(10px);
   border-top:1px solid var(--line);padding:6px 6px calc(6px + var(--safe-b));z-index:5}
@@ -85,6 +87,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* game */
 .game-head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}
+/* the tab bar is hidden during a puzzle, so the header back button must stay on screen even if the board scrolls */
+.in-game .game-head{position:sticky;top:var(--topbar-h, 0px);z-index:6;background:linear-gradient(var(--bg1) 80%,transparent);margin-left:-14px;margin-right:-14px;padding:2px 14px 8px}
 .game-title{font-weight:900;font-size:19px;display:flex;align-items:center;gap:6px}
 .timer{font-variant-numeric:tabular-nums;font-weight:900;font-size:18px;background:#fff;padding:6px 12px;border-radius:12px;box-shadow:0 2px 8px #c98a3a1a;min-width:72px;text-align:center}
 .back{width:44px;height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 8px #c98a3a1a}

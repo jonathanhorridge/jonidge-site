@@ -346,8 +346,13 @@
   }
   function hideSheetPointer() {
     var ptr = $('#sheet-ptr');
-    if (ptr) { ptr.hidden = true; ptr.className = ''; ptr.style.transform = ''; }
+    if (ptr) {
+      ptr.hidden = true; ptr.className = '';
+      ptr.style.transform = ''; ptr.style.transformOrigin = '';
+      ptr.style.left = ''; ptr.style.top = ''; ptr.style.margin = '';
+    }
     if (sheetPtrTimer) { clearTimeout(sheetPtrTimer); sheetPtrTimer = 0; }
+    if (R) R.selPtr = null;
   }
   var sheetPtrTimer = 0;
   function scheduleSheetPointer(sheet, pad) {
@@ -382,23 +387,75 @@
     if (!sheet || !sheet.classList.contains('open') || !pad || !G) { hideSheetPointer(); return; }
     var sr = sheet.getBoundingClientRect(), v = R.view;
     var px = v.ox + pad.x * v.ts, py = v.oy + pad.y * v.ts;
-    var fromLeft = sheet.classList.contains('side-left');
-    var x = fromLeft ? sr.right : sr.left;
-    var y = Math.max(sr.top + 24, Math.min(sr.bottom - 24, py));
-    var ang = Math.atan2(py - y, px - x);
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var TIP = 14, HALF = 11, MARGIN = 2;
+    function closestOnRect(x, y, r) {
+      var cx = Math.max(r.left, Math.min(r.right, x));
+      var cy = Math.max(r.top, Math.min(r.bottom, y));
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        var dl = x - r.left, dr = r.right - x, dt = y - r.top, db = r.bottom - y, m = Math.min(dl, dr, dt, db);
+        if (m === dl) cx = r.left;
+        else if (m === dr) cx = r.right;
+        else if (m === dt) cy = r.top;
+        else cy = r.bottom;
+      }
+      return { x: cx, y: cy };
+    }
+    function outward(ax, ay, r) {
+      var dx = px - ax, dy = py - ay, len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 4) return false;
+      var tx = ax + dx / len * TIP, ty = ay + dy / len * TIP, inset = 4;
+      return !(tx > r.left + inset && tx < r.right - inset && ty > r.top + inset && ty < r.bottom - inset);
+    }
+    function verts(ax, ay, ang) {
+      var c = Math.cos(ang), s = Math.sin(ang);
+      return [
+        { x: ax + c * TIP, y: ay + s * TIP },
+        { x: ax - s * HALF, y: ay + c * HALF },
+        { x: ax + s * HALF, y: ay - c * HALF }
+      ];
+    }
+    function fullyVisible(vs) {
+      var i, p;
+      for (i = 0; i < vs.length; i++) {
+        p = vs[i];
+        if (p.x < MARGIN || p.y < MARGIN || p.x > vw - MARGIN || p.y > vh - MARGIN) return false;
+      }
+      return true;
+    }
+    function perimeter(r, step) {
+      var pts = [], x, y;
+      for (x = r.left; x <= r.right; x += step) { pts.push({ x: x, y: r.top }); pts.push({ x: x, y: r.bottom }); }
+      for (y = r.top + step; y < r.bottom; y += step) { pts.push({ x: r.left, y: y }); pts.push({ x: r.right, y: y }); }
+      return pts;
+    }
+    var anchor = closestOnRect(px, py, sr), ang = Math.atan2(py - anchor.y, px - anchor.x), picked = null, peri, i, a, a2, score, best;
+    if (outward(anchor.x, anchor.y, sr) && fullyVisible(verts(anchor.x, anchor.y, ang))) {
+      picked = { x: anchor.x, y: anchor.y, ang: ang };
+    } else {
+      peri = perimeter(sr, 4); best = -1;
+      for (i = 0; i < peri.length; i++) {
+        a = peri[i]; a2 = Math.atan2(py - a.y, px - a.x);
+        if (!outward(a.x, a.y, sr) || !fullyVisible(verts(a.x, a.y, a2))) continue;
+        score = 1000 - Math.sqrt((a.x - anchor.x) * (a.x - anchor.x) + (a.y - anchor.y) * (a.y - anchor.y));
+        if (score > best) { best = score; picked = { x: a.x, y: a.y, ang: a2 }; }
+      }
+    }
+    if (!picked) { hideSheetPointer(); return; }
     ptr.hidden = false;
     ptr.className = 'ptr-aim';
-    ptr.style.left = Math.round(x) + 'px';
-    ptr.style.top = Math.round(y) + 'px';
+    ptr.style.left = Math.round(picked.x) + 'px';
+    ptr.style.top = Math.round(picked.y) + 'px';
     ptr.style.margin = '0';
-    ptr.style.transform = 'translate(-50%,-50%) rotate(' + ang + 'rad)';
-    R.selPtr = { x: x, y: y, px: px, py: py, ang: ang };
+    ptr.style.transformOrigin = '0 50%';
+    ptr.style.transform = 'rotate(' + picked.ang + 'rad) translateY(-50%)';
+    R.selPtr = { x: picked.x, y: picked.y, px: px, py: py, ang: picked.ang };
   }
   function refreshSheetAfford() {
     $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });
   }
   $('#sheet').addEventListener('click', function (ev) {
-    if (adShowing()) return;
+    if (adShowing() || bugCardOpen()) return;
     var b = ev.target.closest('button'); if (!b || !G) return;
     if (b.dataset.act === 'close') return closeSheet();
     if (b.dataset.build) {
@@ -453,6 +510,8 @@
       if (G) G.holdWave = false;
       var fn = bugAfter; bugAfter = null;
       if (fn) fn();
+      if (G && R && R.consume) R.consume(G);
+      if (R && R.flushEarlyBonus) R.flushEarlyBonus();
       return;
     }
     var k = bugQueue.shift(), en = D.ENEMIES[k], ck = suggestedCounter(k), T = D.TOWERS[ck];

@@ -439,6 +439,34 @@
     }
   };
   R.text = function (x, y, str, col, big) { R.texts.push({ x: x, y: y, str: str, col: col, life: 1, big: !!big }); };
+  R.earlyBonusY = function () {
+    var v = R.view, ts = v.ts || 32;
+    var hud = 64;
+    var y = Math.max(hud + 18, (v.oy || 0) + ts * 2);
+    if (typeof document !== 'undefined') {
+      var card = document.getElementById('bug-card');
+      var box = card && !card.hidden && (card.querySelector('.bug-card') || card);
+      if (box) {
+        var top = box.getBoundingClientRect().top;
+        if (y + 24 > top - 8) y = Math.max(hud + 18, top - 48);
+      }
+    }
+    return Math.min(y, (v.H || 844) * 0.32);
+  };
+  R.showEarlyBonus = function (bonus) {
+    if (!bonus) return;
+    if (typeof document !== 'undefined') {
+      var card = document.getElementById('bug-card');
+      if (card && !card.hidden) { R.pendingBonus = bonus; return; }
+    }
+    var v = R.view;
+    R.texts.push({ x: (v.W || 0) / 2, y: R.earlyBonusY(), str: 'Early bonus +' + bonus, col: '#FFE14D', life: 1.7, big: true });
+  };
+  R.flushEarlyBonus = function () {
+    if (R.pendingBonus == null) return;
+    var b = R.pendingBonus; R.pendingBonus = null;
+    R.showEarlyBonus(b);
+  };
   R.ring = function (x, y, r, col, life) { life = life || 0.5; R.rings.push({ x: x, y: y, r: r, col: col, life: life, max: life }); };
 
   /** Convert engine events into juice. Returns nothing; also triggers sounds. */
@@ -481,7 +509,7 @@
           }
           R.text(v.W / 2, v.H * 0.42, 'CROAK!', '#C8FF7A', true); S.play('croak'); break;
         case 'swat': R.spawnParticles(px, py, 6, '#FFFFFF', ts * 2, ts * 0.06); R.ring(px, py, ts * 0.4, '#FFFFFF'); S.play('swat'); break;
-        case 'wave': S.play(e.boss ? 'boss' : 'wave'); if (e.bonus) R.text(v.W / 2, v.oy + ts * 2, 'Early bonus +' + e.bonus, '#FFE14D', true); break;
+        case 'wave': S.play(e.boss ? 'boss' : 'wave'); if (e.bonus) R.showEarlyBonus(e.bonus); break;
       }
     });
     s.events.length = 0;

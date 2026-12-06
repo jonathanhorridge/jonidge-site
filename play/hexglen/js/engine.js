@@ -249,9 +249,44 @@
   /* ---------- game state ---------- */
   // state: { daily, board:{k:type}, queue:[types] (remaining incl. current), stash:null|type, history:[], undosLeft, stashUsed }
   var DAILY_UNDOS = 1, PRACTICE_UNDOS = 3;
+  /* Deterministic tray order, applied the same way for every player.
+     generateDaily.tiles (the seeded bag, frozen in tests/seed-golden.json) is left untouched.
+     If the first two tiles already allow a 2-placement score of 3 or more, the deal is left as shuffled.
+     Otherwise the earliest pair that can (two Forests, two Fields, or Field+Windmill) is pulled to the front,
+     keeping the relative order of everything else. First tile alone cannot score +3; the 2nd can make the total >= 3. */
+  function openingDelta(a, b, weather) {
+    var board = {}; board[key(0, 0)] = a; board[key(1, 0)] = b;
+    return score(board, { weather: weather }).total;
+  }
+  function pullPairToFront(tiles, a, b) {
+    var first = null, second = null, rest = [];
+    tiles.forEach(function (t) {
+      if (first === null && t === a) first = t;
+      else if (second === null && t === b) second = t;
+      else rest.push(t);
+    });
+    return (first && second) ? [first, second].concat(rest) : tiles.slice();
+  }
+  function secondIndex(tiles, type) {
+    var n = 0, i;
+    for (i = 0; i < tiles.length; i++) if (tiles[i] === type) { n++; if (n === 2) return i; }
+    return -1;
+  }
+  function openingDeal(tiles, weather) {
+    var bag = tiles.slice();
+    if (bag.length < 2) return bag;
+    if (openingDelta(bag[0], bag[1], weather) >= 3) return bag;
+    var f2 = secondIndex(bag, 'forest'), d2 = secondIndex(bag, 'field'), type = null;
+    if (f2 >= 0 && d2 >= 0) type = f2 <= d2 ? 'forest' : 'field';
+    else if (f2 >= 0) type = 'forest';
+    else if (d2 >= 0) type = 'field';
+    if (type) return pullPairToFront(bag, type, type);
+    if (bag.indexOf('field') >= 0 && bag.indexOf('windmill') >= 0) return pullPairToFront(bag, 'field', 'windmill');
+    return bag;
+  }
   function newGame(daily, opts) {
     var undos = opts && opts.undos != null ? opts.undos : DAILY_UNDOS;
-    return { daily: daily, board: {}, queue: daily.tiles.slice(), stash: null, history: [], undosLeft: undos, undosMax: undos, placed: 0 };
+    return { daily: daily, board: {}, queue: openingDeal(daily.tiles, daily.weather), stash: null, history: [], undosLeft: undos, undosMax: undos, placed: 0 };
   }
   function current(g) { return g.queue.length ? g.queue[0] : (g.stash || null); }
   function isOver(g) { return g.queue.length === 0 && g.stash === null; }
@@ -379,6 +414,7 @@
     seedString: seedString, generateDaily: generateDaily, weatherById: weatherById, requestDef: requestDef,
     components: components, analyse: analyse, score: score, diffParts: diffParts, partCounts: partCounts, tileTip: tileTip, questProgress: questProgress,
     DAILY_UNDOS: DAILY_UNDOS, PRACTICE_UNDOS: PRACTICE_UNDOS,
+    openingDeal: openingDeal, openingDelta: openingDelta,
     newGame: newGame, current: current, isOver: isOver, place: place, stash: stash, undo: undo, gameScore: gameScore,
     stars: stars, rank: rank, villageReward: villageReward, shareString: shareString,
     emptyStreak: emptyStreak, streakOnComplete: streakOnComplete, streakAlive: streakAlive

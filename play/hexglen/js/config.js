@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   return {
-    version: '0.4.0',
+    version: '0.4.1',
     brand: 'Hexglen',
     supportEmail: 'jonidge@yahoo.com',
     policyBase: 'https://jonidge.com/hexglen/',           // privacy, terms, support, data-deletion (legal-drop/hexglen)

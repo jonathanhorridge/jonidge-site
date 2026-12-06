@@ -387,20 +387,28 @@
       '<rect x="52" y="-34" width="48" height="17" rx="8.5" fill="#fffaf0" stroke="#e07a5f" stroke-width="1.5"/><text x="76" y="-22" font-size="11" font-weight="800" text-anchor="middle" fill="#c4553f">+3</text></svg>';
   }
   function tutSteps() {
-    var tiles = H.TYPES.map(function (t) { return '<li><span class="tico">' + A.iconSVG(t, 30) + '</span><span>' + esc(H.tileTip(t)) + '</span></li>'; }).join('');
+    var shortTip = {
+      forest: 'Forest: groves score 1, 3, 6, 10… keep them together.',
+      field: 'Field: patches score 1, 3, 6, 10… keep them together.',
+      river: 'River: 1 per tile, plus a bonus when it stretches 2 / 3 / 4+ hexes.',
+      house: 'House: +1 per different neighbour kind, +3 more at 4 kinds.',
+      windmill: 'Windmill: +2 per touching Field (+3 in Clear Skies), doubled with a River.',
+      market: 'Market: +2 per touching House.'
+    };
+    var tiles = H.TYPES.map(function (t) { return '<li><span class="tico">' + A.iconSVG(t, 30) + '</span><span>' + esc(shortTip[t]) + '</span></li>'; }).join('');
     var thr = H.STAR_THRESHOLDS;
     return [
       { title: 'Tap a hex, then confirm', html: tutIllustration() +
         '<ul class="tutlist"><li><span>Everyone gets the same <b>15 tiles</b> each day. The tile in <b>NOW</b> goes on the board.</span></li>' +
-        '<li><span><b>Tap an empty hex</b> to preview it. The badge shows the points you would gain. <b>Tap it again</b> (or press <b>Place</b>) to confirm. You can also drag the NOW tile onto a hex.</span></li>' +
+        '<li><span><b>Tap an empty hex</b> to preview it. The badge shows the points you would gain. <b>Tap it again</b> (or press <b>Place</b>) to confirm. Drag the NOW tile onto a hex to place it at once.</span></li>' +
         '<li><span>The board has <b>19 hexes</b> for 15 tiles, so <b>4 stay empty</b> on purpose. Choosing which ones is part of the puzzle.</span></li></ul>' },
-      { title: 'Neighbours make the points', html: '<p class="tutlead">Touching tiles are what score. Your score is simply what the finished board is worth, and it only ever goes up as you place.</p><ul class="tutlist icons">' + tiles + '</ul>' },
+      { title: 'Neighbours make the points', html: '<p class="tutlead">Touching tiles are what score. Your total only ever goes up.</p><ul class="tutlist icons">' + tiles + '</ul>' },
       { title: 'Your tray, Pip\'s quests and stars', html: '<ul class="tutlist">' +
-        '<li><span><b>NEXT</b> shows the next two tiles so you can plan ahead.</span></li>' +
-        '<li><span><b>STASH</b> parks the NOW tile and swaps it back later. Every tile still has to be placed.</span></li>' +
-        '<li><span><b>Undo</b>: the daily puzzle allows ' + H.DAILY_UNDOS + ', practice allows ' + H.PRACTICE_UNDOS + '.</span></li>' +
-        '<li><span><b>Pip and friends</b> (the two chips at the top) ask for something worth <b>+6</b> or <b>+12</b>. The chips show your progress; tap one to light up its hexes.</span></li>' +
-        '<li><span><b>Stars:</b> ★ at ' + thr[0] + ' points, ★★ at ' + thr[1] + ', ★★★ at ' + thr[2] + '. The score box shows how far the next star is.</span></li></ul>' }
+        '<li><span><b>NEXT</b> shows the next two tiles.</span></li>' +
+        '<li><span><b>STASH</b> parks the NOW tile to swap back later.</span></li>' +
+        '<li><span><b>Undo</b>: 1 on the daily, ' + H.PRACTICE_UNDOS + ' in practice.</span></li>' +
+        '<li><span><b>Pip</b> and friends (the two chips) ask for something worth <b>+6</b> or <b>+12</b>. Tap a chip to light up its hexes.</span></li>' +
+        '<li><span><b>Stars</b> at ' + thr[0] + ' / ' + thr[1] + ' / ' + thr[2] + '. The score box shows the next one.</span></li></ul>' }
     ];
   }
   function closeTutorial() {
@@ -468,7 +476,48 @@
     if (!hit) return null; var p = hit.getAttribute('data-cell').split(',');
     return { q: +p[0], r: +p[1] };
   }
-  function wireDrag() { // drag the NOW tile onto a hex: the drop previews it there (confirm with a tap or Place)
+  function nearPreview(x, y, slop) {
+    slop = slop == null ? 10 : slop;
+    if (!preview) return false;
+    var n = document.querySelector('[data-testid=cell-' + preview.q + '_' + preview.r + ']');
+    if (!n) return false;
+    var r = n.getBoundingClientRect();
+    return x >= r.left - slop && x <= r.right + slop && y >= r.top - slop && y <= r.bottom + slop;
+  }
+  function cellFromEvent(e) {
+    var hit = e.target && e.target.closest ? e.target.closest('.hit') : null;
+    if (hit) { var p = hit.getAttribute('data-cell').split(','); return { q: +p[0], r: +p[1] }; }
+    return cellFromPoint(e.clientX, e.clientY);
+  }
+  /* Board taps live on the svg, not on each hex: redrawing a cell (preview / place / drop animation)
+     must not drop the pointer listener or swallow a second tap. A ~10 px slop still counts as the same hex. */
+  function wireBoardPointers() {
+    var svg = svgEl, ptr = { down: false, x: 0, y: 0, q: 0, r: 0, placed: false };
+    function onDown(e) {
+      if (busy || !g || H.isOver(g) || screen !== 'game') return;
+      var c = cellFromEvent(e);
+      if (!c && nearPreview(e.clientX, e.clientY, 10)) c = { q: preview.q, r: preview.r };
+      if (!c) return;
+      e.preventDefault();
+      ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.q = c.q; ptr.r = c.r; ptr.placed = false;
+      try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    function onUp(e) {
+      if (!ptr.down) return;
+      ptr.down = false;
+      if (ptr.placed || busy || !g) return;
+      if (Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 10) return;  // a real drag across hexes is not a tap
+      var c = cellFromEvent(e) || cellFromPoint(e.clientX, e.clientY) || { q: ptr.q, r: ptr.r };
+      if (preview && (nearPreview(e.clientX, e.clientY, 10) || nearPreview(ptr.x, ptr.y, 10) || (preview.q === ptr.q && preview.r === ptr.r))) {
+        confirmPlace(); ptr.placed = true; return;
+      }
+      onCell(c.q, c.r);
+    }
+    svg.addEventListener('pointerdown', onDown);
+    svg.addEventListener('pointerup', onUp);
+    svg.addEventListener('pointercancel', function () { ptr.down = false; });
+  }
+  function wireDrag() { // drag the NOW tile onto a hex: releasing on a valid empty hex places it at once
     var cur = $('#cur'), ghost = null, down = false, sx = 0, sy = 0, lastHot = null;
     function hot(c) { var key = c && !g.board[H.key(c.q, c.r)] ? H.key(c.q, c.r) : null; if (key === lastHot) return; lastHot = key; Array.prototype.forEach.call(document.querySelectorAll('.hit.hot'), function (n) { n.classList.remove('hot'); }); if (key) { var n = document.querySelector('[data-testid=cell-' + c.q + '_' + c.r + ']'); if (n) n.classList.add('hot'); } }
     cur.addEventListener('pointerdown', function (e) { if (busy || !g || !H.current(g)) return; down = true; sx = e.clientX; sy = e.clientY; try { cur.setPointerCapture(e.pointerId); } catch (x) {} });
@@ -479,7 +528,7 @@
     });
     function end(e, drop) {
       if (!down) return; down = false; cur.classList.remove('dragging');
-      if (ghost) { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); ghost = null; hot(null); if (drop) { var c = cellFromPoint(e.clientX, e.clientY); if (c) setPreview(c.q, c.r); } }
+      if (ghost) { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); ghost = null; hot(null); if (drop) { var c = cellFromPoint(e.clientX, e.clientY); if (c && g && !g.board[H.key(c.q, c.r)]) { setPreview(c.q, c.r); confirmPlace(); } } }
     }
     cur.addEventListener('pointerup', function (e) { end(e, true); }); cur.addEventListener('pointercancel', function (e) { end(e, false); });
   }
@@ -516,6 +565,7 @@
     sec.addEventListener('pointerdown', function (e) { var t = e.target.closest ? e.target.closest('[data-tile]') : null; if (!t) return; clearTimeout(showTip._h); showTip._h = setTimeout(function () { showTip(t.getAttribute('data-tile')); }, 380); });
     sec.addEventListener('pointerup', function () { clearTimeout(showTip._h); });
     wireDrag();
+    wireBoardPointers();
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) Array.prototype.forEach.call(view.querySelectorAll('svg'), function (s) { if (s.pauseAnimations) s.pauseAnimations(); });
     lastScoreShown = 0; refreshHud(true);
   }
@@ -528,7 +578,6 @@
     if (hl[k]) html += '<polygon class="qhl" points="' + A.pts(A.hexPts(c.x, c.y, A.S * 0.93, A.K)) + '"/>';
     html += '<polygon class="hit" data-cell="' + q + ',' + r + '" data-testid="cell-' + q + '_' + r + '" points="' + A.pts(hp) + '" fill="transparent"/>';
     el.innerHTML = html;
-    el.querySelector('.hit').addEventListener('pointerdown', function (e) { e.preventDefault(); onCell(q, r); });
   }
   function deltaBadge(c) {
     var before = H.gameScore(g), t = H.current(g), tmp = Object.assign({}, g.board); tmp[H.key(preview.q, preview.r)] = t;
@@ -678,7 +727,7 @@
       '<section class="screen summary">' +
       '<header class="shead"><div class="dnum">Puzzle #' + info.number + (info.practice ? ' <em>practice</em>' : '') + '</div><div class="ddate">' + info.date + ' · ' + w.icon + ' ' + w.name + '</div></header>' +
       '<div class="bigscore"><div class="bs" id="bs" data-testid="final-score">0</div><div class="rank" data-testid="rank">' + esc(info.rank) + '</div>' + starStr(0) + '<div class="muted starnote" data-testid="star-note">' + starNote(info.score) + '</div></div>' +
-      '<div class="card"><ul class="breakdown">' + rows + '</ul><div class="reqsum">' + daily.requests.map(function (r, i) { return '<div>' + (info.requestsDone[i] ? '✅' : '▫️') + ' <b>' + vname(r.id) + ':</b> ' + esc(H.requestDef(r.tier, r.id).text) + '</div>'; }).join('') + '</div></div>' +
+      '<div class="card"><ul class="breakdown">' + rows + '</ul><div class="reqsum" data-testid="result-quests">' + daily.requests.map(function (r, i) { var ok = info.requestsDone[i]; return '<div class="reqrow ' + (ok ? 'done' : 'missed') + '" data-testid="result-quest-' + i + '" data-status="' + (ok ? 'done' : 'missed') + '"><span class="reqmark" aria-label="' + (ok ? 'Done' : 'Missed') + '">' + (ok ? '✓' : '✗') + '</span> <b>' + vname(r.id) + ':</b> ' + esc(H.requestDef(r.tier, r.id).text) + '</div>'; }).join('') + '</div></div>' +
       (info.assisted ? '<div class="card assist" data-testid="assisted"><b>Assisted run</b><p class="muted">You used a video bonus (extra undo). It still counts for your streak and village, but stays off the global ranking.</p></div>' : '') +
       (moments ? '<div class="card"><h2>Today in the glen</h2><ul class="moments" data-testid="moments">' + moments + '</ul></div>' : '') +
       (items ? '<div class="card"><h2>Added to your village</h2><div class="village got-row">' + items + '</div><button class="btn primary" id="seev" data-testid="see-village">See your village grow</button></div>' : (info.practice ? '<div class="card"><p class="muted">Practice runs don\'t score for the leaderboard, streak or village.</p></div>' : '')) +

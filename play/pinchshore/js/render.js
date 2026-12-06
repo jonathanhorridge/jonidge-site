@@ -34,7 +34,7 @@
     var top = 56, bottom = 8, band = 46;
     // Rows, top to bottom (each has its own space, nothing shares a row):
     //   flag bar | back-slot clearance | castle (3 slots) | moat | battlefield | lane numbers | callout band | board
-    function capPad(t) { return Math.ceil(0.16 * t) + 8; }          // keeps a back-slot Flag Tower's art below the bar
+    function capPad(t) { return Math.ceil(0.16 * t) + 9; }          // keeps a back-slot Flag Tower's art below the bar
     function cbOf(t) { return Math.max(24, Math.round(t * 0.55)); }
     function content(t) { return band + 2 + capPad(t) + t * 0.82 * 3 + 20 + t * 0.62 * 3 + 8 + 22 + cbOf(t) + 16 + t * COLS; }
     var ts = Math.floor(Math.min((W - 12) / COLS, 74));
@@ -276,7 +276,7 @@
     var bw = w / (n * 2 - 1);
     for (var i = 0; i < n; i++) sandBlock(c, x + i * 2 * bw, y - h, bw, h + 2, 1);
   }
-  R.drawBuilding = function (c, k, x, y, w, h, t, opt) {
+  function drawBuildingRaw(c, k, x, y, w, h, t, opt) {
     opt = opt || {};
     var L = x - w / 2, T = y - h / 2;
     c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
@@ -328,16 +328,33 @@
       crenel(c, L + w * 0.08, T - h * 0.08, w * 0.84, 3, h * 0.2);
       c.fillStyle = '#5D3A1A'; rr(c, x - w * 0.12, T + h * 0.5, w * 0.24, h * 0.4, w * 0.12); c.fill();
       c.fillStyle = '#3E2723'; rr(c, x - w * 0.07, T + h * 0.15, w * 0.14, h * 0.18, w * 0.07); c.fill();
-      c.strokeStyle = '#6D4C41'; c.lineWidth = w * 0.04; c.beginPath(); c.moveTo(x, T - h * 0.3); c.lineTo(x, T - h * 0.95); c.stroke();
+      c.strokeStyle = '#6D4C41'; c.lineWidth = w * 0.04; c.beginPath(); c.moveTo(x, T - h * 0.3); c.lineTo(x, T - h * R.FLAG_POLE); c.stroke();
       c.fillStyle = '#E53935'; c.strokeStyle = '#8E1B1B'; c.lineWidth = w * 0.025;
-      c.beginPath(); c.moveTo(x, T - h * 0.95);
-      for (var f = 0; f <= 6; f++) c.lineTo(x + f * w * 0.075, T - h * 0.95 + Math.sin(t * 6 - f * 0.9) * h * 0.04);
-      for (f = 6; f >= 0; f--) c.lineTo(x + f * w * 0.075, T - h * 0.62 + Math.sin(t * 6 - f * 0.9) * h * 0.04);
+      c.beginPath(); c.moveTo(x, T - h * R.FLAG_POLE);
+      for (var f = 0; f <= 6; f++) c.lineTo(x + f * w * 0.075, T - h * R.FLAG_POLE + Math.sin(t * 6 - f * 0.9) * h * 0.04);
+      for (f = 6; f >= 0; f--) c.lineTo(x + f * w * 0.075, T - h * (R.FLAG_POLE - 0.3) + Math.sin(t * 6 - f * 0.9) * h * 0.04);
       c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#FFD23F'; c.beginPath(); c.arc(x + w * 0.22, T - h * 0.78 + Math.sin(t * 6 - 2.7) * h * 0.04, w * 0.06, 0, 7); c.fill();
+      c.fillStyle = '#FFD23F'; c.beginPath(); c.arc(x + w * 0.22, T - h * (R.FLAG_POLE - 0.16) + Math.sin(t * 6 - 2.7) * h * 0.04, w * 0.06, 0, 7); c.fill();
     }
-    if (opt.flash > 0) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, opt.flash * 3) + ')'; c.fillRect(L - w, T - h * 1.2, w * 3, h * 3); }
     c.restore();
+  };
+
+  // Flag art: pole top = body top - h*FLAG_POLE (+ h*FLAG_WAVE of cloth wave). Layout + tests use the same numbers.
+  R.FLAG_POLE = 0.55; R.FLAG_WAVE = 0.04;
+  var flashCv = null;
+  // The hit flash tints the SPRITE only: it is drawn on a scratch canvas and tinted with source-atop there, so it can never wash out the scene behind the building.
+  R.drawBuilding = function (c, k, x, y, w, h, t, opt) {
+    opt = opt || {};
+    if (!(opt.flash > 0)) { drawBuildingRaw(c, k, x, y, w, h, t, opt); return; }
+    var pad = 1.0, sw = Math.ceil(w * (1 + pad)), shh = Math.ceil(h * 3), sc = dpr;
+    flashCv = flashCv || document.createElement('canvas');
+    flashCv.width = Math.ceil(sw * sc); flashCv.height = Math.ceil(shh * sc);
+    var f = flashCv.getContext('2d'); f.setTransform(sc, 0, 0, sc, 0, 0); f.clearRect(0, 0, sw, shh);
+    var ox = sw / 2, oy = h * 2;
+    drawBuildingRaw(f, k, ox, oy, w, h, t, { flash: 0 });
+    f.globalCompositeOperation = 'source-atop'; f.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, opt.flash * 3) + ')'; f.fillRect(0, 0, sw, shh);
+    f.globalCompositeOperation = 'source-over';
+    c.drawImage(flashCv, x - ox, y - oy, sw, shh);
   };
 
   // ---------- background ----------
@@ -482,24 +499,37 @@
     });
     ctx.restore();
   }
-  // what you destroyed stays visible for the rest of the siege: a low rubble mound per fallen building, at the lane's moat edge
+  // What you destroyed stays visible for the rest of the siege: a clearly brown rubble mound per lane at the moat edge
+  // (up to 3 side by side, one per fallen building), drawn after the buildings and before the crabs.
+  R.rubbleRect = function (lane) {
+    var v = R.view, x = R.laneX(lane), w = v.ts * 0.84, hm = v.ts * 0.26;
+    return { x: x - w / 2, y: v.bfTop + 3 - hm * 1.1, w: w, h: hm * 1.1 + 2, cx: x, cy: v.bfTop + 3 - hm * 0.35 };
+  };
   function drawRubble() {
     var v = R.view, r = R.rubble; if (!r) return;
+    var ts = v.ts, hm = ts * 0.26;
     Object.keys(r).forEach(function (ln) {
-      var n = Math.min(3, r[ln]), x = R.laneX(+ln), y = v.bfTop + 7, w = v.ts * 0.5;
-      ctx.save(); ctx.globalAlpha = 0.9;
+      var n = Math.min(3, r[ln]), x = R.laneX(+ln), yb = v.bfTop + 3, wm = ts * (n > 1 ? 0.58 : 0.84);
+      ctx.save(); ctx.lineJoin = 'round';
       for (var i = 0; i < n; i++) {
-        var ox = (i - (n - 1) / 2) * w * 0.34;
-        ctx.fillStyle = i % 2 ? '#B98A4A' : '#D9B46E'; ctx.beginPath(); ctx.ellipse(x + ox, y - i % 2 * 1.5, w * 0.24, w * 0.12, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#8F6A38'; ctx.beginPath(); ctx.arc(x + ox - w * 0.08, y - w * 0.07, 1.6, 0, 7); ctx.fill();
+        var cx = n === 1 ? x : x + (i - (n - 1) / 2) * (ts * 0.27), k = n === 1 ? 1 : 0.9 - (i === 1 ? 0 : 0.08);
+        var hh = hm * k * (i === 1 && n === 3 ? 1.1 : 1);
+        var g = ctx.createLinearGradient(0, yb - hh, 0, yb); g.addColorStop(0, '#B98A4A'); g.addColorStop(1, '#8F6A38');
+        ctx.beginPath(); ctx.moveTo(cx - wm / 2, yb); ctx.bezierCurveTo(cx - wm * 0.3, yb - hh * 1.45, cx + wm * 0.3, yb - hh * 1.45, cx + wm / 2, yb); ctx.closePath();
+        ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#5C3D1A'; ctx.lineWidth = 1.6; ctx.stroke();
+        // broken sand-bricks on top of the pile
+        ctx.fillStyle = '#F2D497'; ctx.strokeStyle = '#7A5527'; ctx.lineWidth = 1;
+        [[-0.2, -0.55, 0.2, 0.55], [0.12, -0.72, 0.18, -0.4], [0.02, -0.28, 0.16, 0.2]].forEach(function (b) {
+          ctx.save(); ctx.translate(cx + b[0] * wm, yb + b[1] * hh); ctx.rotate(b[3]);
+          var bw2 = Math.max(4, wm * 0.2), bh2 = Math.max(3, hh * 0.38); ctx.beginPath(); ctx.rect(-bw2 / 2, -bh2 / 2, bw2, bh2); ctx.fill(); ctx.stroke(); ctx.restore();
+        });
       }
       ctx.restore();
     });
   }
   function drawCastle(s, t, dt) {
     var v = R.view, w = v.ts * 0.86, h = v.sh * 0.78, seen = {};
-    R.dbg2 = { goal: [], flagArtTop: null, badges: [] };
-    drawRubble();
+    R.dbg2 = { goal: [], flagArtTop: null, badges: [], chips: [] };
     for (var c = 0; c < COLS; c++) {
       s.lanes[c].forEach(function (b, i) {
         seen[b.id] = 1;
@@ -511,7 +541,8 @@
     var list = Object.keys(R.svis).map(function (id) { var vs = R.svis[id]; vs.id = +id; return vs; });
     list.forEach(function (vs) {
       if (!seen[vs.id]) { vs.gone = (vs.gone || 0) + dt; if (vs.dead && vs.deadT > 1.15 && !vs.rubbled) { vs.rubbled = 1; (R.rubble = R.rubble || {})[vs.lane] = ((R.rubble || {})[vs.lane] || 0) + 1; }
-      if (vs.gone > 3 || (vs.dead && vs.deadT > 1.15)) delete R.svis[vs.id]; }
+      if (vs.gone > 3 && !vs.dead) { vs.dead = true; vs.deadT = 0; }
+      if (vs.dead && vs.deadT > 1.15) delete R.svis[vs.id]; }
     });
     list.sort(function (a, b) { return b.slot - a.slot; });
     var late = [];
@@ -531,7 +562,6 @@
         ctx.beginPath(); ctx.arc(x, vs.y, w * 0.62, 0, 7); ctx.stroke(); ctx.restore();
       }
       R.drawBuilding(ctx, vs.k, x + wob, vs.y - 4, w, h, t + vs.id, { flash: vs.flash });
-      if (vs.flash > 0.05) { ctx.save(); ctx.globalAlpha = Math.min(0.55, vs.flash * 1.6); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(x, vs.y - 4, w * 0.5, h * 0.5, 0, 0, 7); ctx.fill(); ctx.restore(); }
       if (vs.fire > 0) {
         vs.fire = Math.max(0, vs.fire - dt);
         var fk = vs.fire / 0.45, fy = vs.y - h * 0.55;
@@ -547,28 +577,35 @@
       var bw = w * 0.9, bh = 11, bx = x - bw / 2, byy = vs.y + h * 0.42;
       var f = vs.hp / vs.max, g = (vs.ghost || vs.hp) / vs.max;
       R.hpBar(ctx, bx, byy, bw, bh, f, g, R.hpColor(f, vs.k === 'flag'), Math.max(0, Math.ceil(vs.hp)));
+      R.dbg2.chips.push({ x: bx - 1.5, y: byy - 1.5, w: bw + 3, h: bh + 3, lane: vs.lane, slot: vs.slot, id: vs.id, flag: vs.k === 'flag' });
       if (vs.k === 'flag') { // GOAL tag sits on the flag's own HP chip (not over the tower, the bar or the countdown badge)
         ctx.save(); ctx.font = 'bold 9px "Fredoka",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         var gw = 30, gh = 11, gx = x - gw / 2, gy = byy - gh - 3;   // 3 px above the chip: clear of the neighbouring slot's countdown badge
         ctx.fillStyle = '#FFD23F'; rr(ctx, gx, gy, gw, gh, 5); ctx.fill(); ctx.strokeStyle = '#8A5A00'; ctx.lineWidth = 1.2; ctx.stroke();
         ctx.fillStyle = '#6B4300'; ctx.fillText('GOAL', x, gy + gh / 2 + 0.5); ctx.restore();
-        (R.dbg2 = R.dbg2 || {}).goal = (R.dbg2.goal || []); R.dbg2.goal.push({ x: gx, y: gy, w: gw, h: gh, lane: vs.lane, slot: vs.slot });
-        R.dbg2.flagArtTop = Math.min(R.dbg2.flagArtTop == null ? 1e9 : R.dbg2.flagArtTop, vs.y - 4 - h * 0.95);
+        R.dbg2.goal.push({ x: gx, y: gy, w: gw, h: gh, lane: vs.lane, slot: vs.slot, id: vs.id });
+        R.dbg2.flagArtTop = Math.min(R.dbg2.flagArtTop == null ? 1e9 : R.dbg2.flagArtTop, vs.y - 4 - h / 2 - h * (R.FLAG_POLE + R.FLAG_WAVE));
       }
       if (vs.b && vs.b.cd) {
-        var urgent = vs.b.t <= 1, rad = 11;
-        var bx2 = x + w * 0.4, by2 = vs.y - h * 0.42 - (vs.k === 'flag' ? 8 : 0); // the Flag Tower's badge rides higher so the GOAL tag has room
-        (R.dbg2.badges = R.dbg2.badges || []).push({ x: bx2 - 12, y: by2 - 12, w: 24, h: 24, flag: vs.k === 'flag' });
-        ctx.beginPath(); ctx.arc(bx2, by2, rad * (urgent ? 1 + 0.1 * Math.sin(t * 10) : 1), 0, 7);
+        // Badge sits in the free band of the building's body: below the chip of the building BEHIND it, above its own chip
+        // (the Flag Tower has nothing behind it, so its badge rides above the GOAL tag instead). Never on another HP chip.
+        var urgent = vs.b.t <= 1, shs = v.sh;
+        var radB = Math.max(6, Math.min(11, (shs - 16) / 2)), cyl;
+        if (vs.k === 'flag') cyl = h * 0.42 - 15.5 - radB;
+        else cyl = ((-shs + h * 0.42 + 13.5) + (h * 0.42 - 2.5)) / 2;
+        var bx2 = x + w * 0.4, by2 = vs.y + cyl, rad = radB * (urgent ? 1 + 0.1 * Math.sin(t * 10) : 1);
+        R.dbg2.badges.push({ x: bx2 - radB - 1, y: by2 - radB - 1, w: 2 * radB + 2, h: 2 * radB + 2, lane: vs.lane, slot: vs.slot, id: vs.id, flag: vs.k === 'flag' });
+        ctx.beginPath(); ctx.arc(bx2, by2, rad, 0, 7);
         ctx.fillStyle = urgent ? '#FF3D3D' : '#2E3A42'; ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 14px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(radB * 1.3) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(vs.b.t, bx2, by2 + 0.5);
       }
       };
       if (vs.k === 'flag') late.push(chips); else chips();
     });
     late.forEach(function (fn) { fn(); });
+    drawRubble();
   }
 
   function drawBoard(s, t, dt) {
@@ -635,7 +672,7 @@
       cl.members.push(vt); vt._cl = cl;
     });
     R.dbg = { pills: [], bars: [] };
-    var fieldTop = v.bfTop + 2, rowH = (v.fieldBot - v.bfTop - 6) / 3;
+    var fieldTop = v.bfTop + 5, rowH = (v.fieldBot - v.bfTop - 9) / 3;
     Object.keys(lanesC).forEach(function (ln) {
       var lc = lanesC[ln], posCount = {}, shared = false;
       lc.forEach(function (cl) { posCount[cl.pos] = (posCount[cl.pos] || 0) + 1; if (posCount[cl.pos] > 1) shared = true; });
@@ -657,12 +694,12 @@
       if (!seen[tr.id] && !vt.dying) { vt.gone += dt; if (vt.gone > 1.4) vt.dying = 'fade'; }
       var tx = R.laneX(tr.lane), ty = R.posY(tr.pos);
       if (cl && cl.listMode) ty = fieldTop + rowH * (cl.row + 0.5);
-      if (vt.dying === 'home') { ty = v.by + v.ts * 0.2; }
+      if (vt.dying === 'home') { ty = v.fieldBot - 4; }
       var sp = vt.dying ? 3 : 6;
       vt.x += (tx - vt.x) * Math.min(1, dt * sp); vt.y += (ty - vt.y) * Math.min(1, dt * sp);
       if (vt.lunge > 0) vt.lunge = Math.max(0, vt.lunge - dt * 4);
       if (vt.hurt > 0) vt.hurt = Math.max(0, vt.hurt - dt * 3);
-      if (vt.dying) { vt.a -= dt * (vt.dying === 'home' ? 1.2 : 3); if (vt.a <= 0) { delete R.tvis[tr.id]; return; } }
+      if (vt.dying) { vt.a -= dt * (vt.dying === 'home' ? 2.2 : 3); if (vt.a <= 0) { delete R.tvis[tr.id]; return; } }
       vt.hp += (bHp('t' + tr.id, seen[tr.id] ? tr.hp : vt.hp) - vt.hp) * Math.min(1, dt * 6);
     });
     list.sort(function (a, b) { return a.y - b.y; });
@@ -677,7 +714,7 @@
       R.drawTroop(ctx, tr.k, vt.x + (vt.hurt ? Math.sin(vt.hurt * 50) * 3 : 0), vt.y - ly, S, t, { brute: tr.brute, seed: vt.seed });
       ctx.restore();
       if (!vt.dying && cl) {
-        var bw = Math.max(26, S * 0.95), bh = 9, byy = vt.y - S * (tr.brute ? 0.86 : 0.66);
+        var bw = Math.max(26, S * 0.95), bh = 9, byy = Math.max(v.bfTop + 3, vt.y - S * (tr.brute ? 0.86 : 0.66)); // never up into the moat / the wall's HP chip
         var hpv = cl.hp, f = Math.max(0, hpv / cl.max), g = Math.max(hpv, vt.cghost == null ? hpv : vt.cghost);
         R.hpBar(ctx, vt.x - bw / 2, byy, bw, bh, f, g / cl.max, R.hpColor(f, false), Math.max(0, Math.ceil(hpv)));
         R.dbg.bars.push({ x: vt.x - bw / 2 - 1.5, y: byy - 1.5, w: bw + 3, h: bh + 3, lane: tr.lane });
@@ -740,25 +777,46 @@
       ctx.globalAlpha = 1; return true;
     });
   }
-  // opts.merge = { key, fmt(n) }: floats with the same key near the same spot become ONE float whose count grows
-  // ("Home!" -> "Home! x2" -> ...). Any other float that would land on top of a live one is stacked above it instead.
+  // Floats: the rect a float sweeps while it drifts up (40 px/s), used for global overlap avoidance.
+  R.floatRect = function (f, life) {
+    var drift = 40 * Math.max(0, life == null ? f.life : life);
+    ctx.save(); ctx.font = f.size + 'px ' + FONT; var tw = ctx.measureText(f.text).width; ctx.restore();
+    return { x: f.x - tw / 2 - 3, y: f.y - f.size * 0.62 - drift, w: tw + 6, h: f.size * 1.24 + drift };
+  };
+  function hit2(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+  function floatObstacles() {
+    var o = [], d = R.dbg2 || {}, p = R.dbg || {};
+    [d.chips, d.badges, d.goal, p.pills, p.bars].forEach(function (a) { (a || []).forEach(function (r) { o.push(r); }); });
+    return o;
+  }
+  // opts.merge = { key, fmt(n) }: floats with the same key become ONE float whose count grows ("Home!" -> "Home! x2" ...), whatever lane
+  // they are in, while the first one is still fresh. Every other float is placed by rect: it must not land on a live float,
+  // an HP chip, a countdown badge, the GOAL tag or a crab pill (it tries up, then sideways, and keeps the least-bad spot).
   R.float = function (x, y, text, color, size, opts) {
     size = size || 20;
     if (opts && opts.merge) {
       for (var i = 0; i < R.floats.length; i++) {
         var g = R.floats[i];
-        if (g.mkey === opts.merge.key && Math.abs(g.x - x) < 34 && Math.abs(g.y0 - y) < 60 && g.life > g.max * 0.35) {
-          g.n++; g.text = opts.merge.fmt(g.n); g.life = g.max; return g;
-        }
+        if (g.mkey === opts.merge.key && g.max - g.life < 0.55) { g.n++; g.text = opts.merge.fmt(g.n); g.life = g.max; return g; }
       }
     }
-    for (var tries = 0; tries < 5; tries++) {
-      var hit = R.floats.some(function (g) { return Math.abs(g.x - x) < 36 && Math.abs(g.y - y) < Math.max(g.size, size) * 0.9; });
-      if (!hit) break; y -= size * 0.95;
+    var life = 0.8 * Math.max(0.4, R.speed), f = { x: x, y: y, y0: y, text: opts && opts.merge ? opts.merge.fmt(1) : text, col: color || '#fff', size: size, life: life, max: life, n: 1, mkey: opts && opts.merge ? opts.merge.key : null };
+    var obs = floatObstacles(), live = R.floats.map(function (g) { return R.floatRect(g); });
+    var W = R.view.W || 400, best = null, bestCost = 1e9, step = size * 0.95;
+    var cands = [[0, 0], [0, -1], [0, 1], [0, -2], [-1, -1], [1, -1], [-1, 0], [1, 0], [0, -3], [-1, -2], [1, -2], [0, 2], [-2, -1], [2, -1]];
+    for (var ci = 0; ci < cands.length; ci++) {
+      var f2 = { x: f.x, y: f.y, text: f.text, size: size, life: life };
+      var tw = R.floatRect(f2, 0).w;
+      f2.x += cands[ci][0] * (tw * 0.75 + 4); f2.y += cands[ci][1] * step;
+      f2.x = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, f2.x));
+      var rc = R.floatRect(f2, life), cost = Math.abs(cands[ci][0]) * 1.2 + Math.abs(cands[ci][1]) + ci * 0.01, bad = 0;
+      live.forEach(function (r) { if (hit2(rc, r)) bad += 3; });
+      obs.forEach(function (r) { if (hit2(rc, r)) bad += 2; });
+      if (bad === 0) { best = f2; break; }
+      if (bad * 10 + cost < bestCost) { bestCost = bad * 10 + cost; best = f2; }
     }
+    f.x = best.x; f.y = best.y;
     if (R.floats.length > 14) R.floats.shift();
-    var life = 0.8 * Math.max(0.4, R.speed), f = { x: x, y: y, y0: y, text: text, col: color || '#fff', size: size, life: life, max: life, n: 1, mkey: opts && opts.merge ? opts.merge.key : null };
-    if (f.mkey) f.text = opts.merge.fmt(1);
     R.floats.push(f); return f;
   };
   // Big callouts ("BRUTE Spinner!", "Combo x2!") share one slot above the board, one at a time, short-lived.
@@ -774,7 +832,8 @@
   function drawCallouts(dt) {
     var q = R.callouts, v = R.view;
     if (!q.length) { // idle: a quiet hint in the band (replaces the old "YOUR CRABS" label that sat under the stacks)
-      if (!R.banner && !R.spotlight && R.hintText !== false) {
+      var crossing = Object.keys(R.tvis).some(function (k) { return R.tvis[k].y > v.fieldBot - 2; });
+      if (!R.banner && !R.spotlight && R.hintText !== false && !crossing) {
         ctx.save(); ctx.font = 'bold ' + Math.max(11, Math.round(v.cbH * 0.5)) + 'px "Fredoka",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(110,70,20,.62)'; ctx.fillText('Each match sends a crab up its lane', v.W / 2, v.cbY + v.cbH / 2 + 1); ctx.restore();
       }

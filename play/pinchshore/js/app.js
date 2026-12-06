@@ -871,7 +871,7 @@
     if (!fromReplay) { s.moveLog = s.moveLog || []; s.moveLog.push([a, b]); }
     R.holdHp(s); // HP bars only drop when the hit is shown
     E.swap(s, a, b); s.moves--; hud(); Sfx.play('swap');
-    await wait(100);
+    await wait(80);
     var combo = 0, hint = b;
     for (;;) {
       var st = E.resolveStep(s, hint, combo);
@@ -891,9 +891,9 @@
       if (st.events.some(function (e) { return e.type === 'hit'; }) && tutStep === 2) { tutStep = 3; if (!save.seen.tutorial) showTut(); }
       if (combo >= 1) R.callout('Combo x' + (combo + 1) + '!', '#FF8A2B', 24 + Math.min(6, combo * 2));
       // later cascade steps speed up, so a long chain stays snappy
-      await wait(Math.max(70, 130 - combo * 20));
+      await wait(Math.max(45, 100 - combo * 20));
       E.gravity(s);
-      await wait(Math.max(100, 150 - combo * 15));
+      await wait(Math.max(60, 120 - combo * 20));
       hint = null; combo++;
       if (combo > 40) break;
     }
@@ -919,12 +919,12 @@
   async function enemy(ev) {
     var marched = false;
     for (var i = 0; i < ev.length; i++) { if (ev[i].type === 'move' || ev[i].type === 'scuttle') { if (!marched) { Sfx.play('march'); marched = true; } } }
-    if (marched) await wait(170);
+    if (marched) await wait(110);
     // all crabs lunge together, then every hit lands at once (with flash + damage number + HP drop)
     var homes = {};
     var lunges = ev.filter(function (x) { return x.type === 'attack'; });
     lunges.forEach(function (x) { var vt = R.tvis[x.id]; if (vt) vt.lunge = 1; });
-    if (lunges.length) await wait(100);
+    if (lunges.length) await wait(70);
     for (i = 0; i < ev.length; i++) {
       var e = ev[i];
       if (e.type === 'attack') continue;
@@ -936,7 +936,7 @@
     Object.keys(homes).forEach(function (k) { var h = homes[k]; for (var q = 0; q < h.n; q++) R.float(h.x, h.y - 20, 'Home!', '#BFF0FF', 13, { merge: { key: 'home', fmt: function (n) { return n > 1 ? 'Home! \u00D7' + n : 'Home!'; } } }); });
     if (s.status === 'won') return;
     var shots = ev.filter(function (x) { return ['shoot', 'lob', 'gull', 'glue'].indexOf(x.type) >= 0; });
-    if (shots.length) await wait(60);
+    if (shots.length) await wait(40);
     for (i = 0; i < shots.length; i++) {
       (function (e) {
         var from = structPos(e.from, e.lane);
@@ -945,7 +945,7 @@
           var ids = e.all || [e.to];
           var to = troopPos(ids[0]) || { x: R.laneX(e.lane), y: R.posY(1) };
           Sfx.play('cannon');
-          fire(e.k === 'cat' ? 'coco' : 'ball', from, to, 0.28, function () {
+          fire(e.k === 'cat' ? 'coco' : 'ball', from, to, 0.22, function () {
             ids.forEach(function (id) {
               var vt2 = R.tvis[id], p = troopPos(id);
               R.hitHp(id, e.dmg, true);
@@ -974,10 +974,10 @@
           });
         }
       })(shots[i]);
-      if (i < shots.length - 1) await wait(50);
+      if (i < shots.length - 1) await wait(40);
     }
     await waitProj();
-    await wait(40);
+    await wait(20);
   }
 
   function result() {

@@ -451,7 +451,7 @@ body.map-at-summit .region-name,body.map-at-summit .map-goal{opacity:0;pointer-e
  * (cordova-plugin-purchase) and to AdMob (Capacitor plugin, Google test ids until real ids are filled in ads-config.js).
  * Save keys stay on the melt.save.* prefix so existing progress is kept. */
 var MELT_CONFIG = {
-  version: '0.6.5',
+  version: '0.6.6',
   name: 'Meltpup',
   monetisation: false,          // IAP (early region unlocks). Web must stay false.
   ads: false,                   // Rewarded + interstitial ads. Web must stay false.
@@ -10432,7 +10432,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
       for (var m2 = 0; m2 < path.length; m2 += 3) if (Math.hypot(path[m2][0] - dx, path[m2][1] - dy) < 10) { ok2 = false; break; }
       if (ok2) this.decor.push([dx, dy, d]);
     }
-    this.layer = null; if (this.w > 1) this.buildLayer();
+    // layer stays null; the next resize() rebuilds it at this region's capped DPR
     this.camTarget = null; this.cam = Math.max(0, D.h - (this.viewH ? this.viewH() : D.h));
   };
   P.posAt = function (s) {
@@ -11841,7 +11841,7 @@ if (typeof module === 'object' && module.exports) module.exports = LEVELS; else 
           if (sim.state === 'win') { onWin(); break; }
           if (sim.state === 'fail') { onFail(); break; }
         }
-        if (S.acc >= STEP) { S.dropped = (S.dropped || 0) + Math.floor(S.acc / STEP); S.acc %= STEP; } // more than ~4 ticks behind: drop the excess
+        if (S.acc >= STEP) { S.dropped = (S.dropped || 0) + Math.floor(S.acc / STEP); S.acc %= STEP; } // more than MAX_CATCHUP (8) ticks behind: drop the excess
       }
       var lerp = null;
       if (sim.puck) { var a = S.acc / STEP, pp = S.prevPuck || sim.puck; lerp = { x: pp.x + (sim.puck.x - pp.x) * a, y: pp.y + (sim.puck.y - pp.y) * a }; }

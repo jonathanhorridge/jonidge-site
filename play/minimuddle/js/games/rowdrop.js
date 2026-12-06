@@ -1,5 +1,6 @@
 /* Rowdrop (original presentation of the public-domain "four in a line" gravity game): drop pebbles into a 7x6 rack,
- * first to line up four in any direction wins. Pass-and-play or vs computer (alpha-beta search). */
+ * first to line up four in any direction wins. Pass-and-play or vs computer (alpha-beta search).
+ * M2 twist: Topsy-turvy mode - after every 6th pebble the rack turns upside down and everything falls the other way. */
 (function () {
   'use strict';
   var U = MG_U, C = 7, R = 6;
@@ -13,6 +14,11 @@
         for (var k = 0; k < 4; k++) { var cells = [[c, r]], ok = true; for (var i = 1; i < 4; i++) { var cc = c + D[k][0] * i, rr = r + D[k][1] * i; if (cc < 0 || cc >= C || rr < 0 || rr >= R || b[cc][rr] !== p) { ok = false; break; } cells.push([cc, rr]); } if (ok) return { p: p, cells: cells }; } }
       return null;
     },
+    /** Topsy-turvy: turn the rack over; each column's pebbles fall to the new bottom in reverse order */
+    flip: function (b) { for (var c = 0; c < C; c++) { var col = b[c].filter(function (x) { return x; }).reverse(); for (var r = 0; r < R; r++) b[c][r] = col[r] || 0; } return b; },
+    /** after a flip both players can have a line: returns [p1 has four, p2 has four] */
+    lines: function (b) { return [1, 2].map(function (p) { var m = b.map(function (col) { return col.map(function (x) { return x === p ? p : 0; }); }); return L.win(m); }); },
+    FLIP_EVERY: 6,
     full: function (b) { for (var c = 0; c < C; c++) if (L.row(b, c) >= 0) return false; return true; },
     score: function (b, p) {
       var s = 0, o = 3 - p, D = [[1, 0], [0, 1], [1, 1], [1, -1]];
@@ -60,31 +66,39 @@
     id: 'rowdrop', name: 'Rowdrop', color: '#2F7FC1', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Drop pebbles, line up four.',
     rules: ['Tap a column to drop your pebble to the lowest free slot.', 'Take turns.', 'Four of your pebbles in a row wins: across, up or diagonal.', 'A full rack with no line is a draw.'],
+    modes: [{ id: 'classic', name: 'Classic', note: 'Line up four across, up or diagonal.' },
+      { id: 'flip', name: 'Topsy-turvy', note: 'After every 6th pebble the rack turns over and everything falls the other way. Two lines at once = draw.' }],
     icon: function (g, s, o) { g.fillStyle = '#1D3C78'; U.rr(g, s * .12, s * .2, s * .76, s * .66, s * .08); g.fill(); for (var c = 0; c < 4; c++) for (var r = 0; r < 3; r++) { var x = s * (.24 + c * .17), y = s * (.34 + r * .19), v = (c + r * 3) % 5; if (v === 1 || v === 3) U.piece(g, o.piece, x, y, s * .065, v === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(0,0,0,.35)'; U.circle(g, x, y, s * .065); g.fill(); } } },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;
       var b = L.empty(), turn = 1, falling = null, winner = null, hoverC = -1, think = 0, over = false, moves = 0;
       var cell = Math.min((W - 28) / C, (H - api.safeTop - api.safeBottom - 190) / R), bw = cell * C, bh = cell * R, bx = (W - bw) / 2, by = Math.max(api.safeTop + 130, (H - bh) / 2 + 20);
+      var topsy = api.gmode === 'flip', flipT = 0;
       function cx(c) { return bx + cell * (c + .5); } function cy(r) { return by + bh - cell * (r + .5); }
       function play(c) {
         if (falling || over) return; var r = L.row(b, c); if (r < 0) { api.sfx('bad'); return; }
         falling = { c: c, r: r, p: turn, y: by - cell * .6, v: 200, bounce: 0 }; hoverC = -1; api.sfx('drop');
       }
       function land() {
-        var f = falling; b[f.c][f.r] = f.p; falling = null; moves++; api.sfx('clack'); api.buzz(10);
+        var f = falling; b[f.c][f.r] = f.p; falling = null; moves++; api.sfx('clack'); api.haptic('light'); api.shake(2.5, .12);
         var w = L.win(b);
+        if (!w && topsy && moves % L.FLIP_EVERY === 0 && !L.full(b)) { flipT = .7; api.sfx('whoosh'); api.impact('medium'); api.popText('Topsy-turvy!', W / 2, by - 24, { color: '#FFE39A', size: 30 }); return; }
         if (w) { winner = w; over = true; var m = w.cells[1]; api.celebrate(cx(m[0]), cy(m[1]), w.p === 1 ? U.P1 : U.P2);
           api.end({ winner: duo ? w.p : (w.p === 1 ? 1 : 2), detail: 'Four in a line in ' + U.pl(moves, 'move'), delay: 1300, coins: duo ? 20 : w.p === 1 ? 35 : 10 }); return; }
         if (L.full(b)) { over = true; api.end({ winner: 0, detail: 'The rack is full', delay: 900 }); return; }
         turn = 3 - turn; if (!duo && turn === 2) think = .55;
       }
       return {
-        debug: function () { return { b: b, falling: falling, turn: turn, cell: cell, bx: bx, by: by, bh: bh }; },   // read-only test hook (headless checks)
+        debug: function () { return { b: b, falling: falling, turn: turn, cell: cell, bx: bx, by: by, bh: bh, topsy: topsy, flipT: flipT, moves: moves }; },   // read-only test hook (headless checks)
         update: function (dt) {
+          if (flipT > 0) { flipT -= dt; if (flipT <= 0) { flipT = 0; L.flip(b); api.sfx('clack'); api.shake(5, .2); var ln = L.lines(b);
+              if (ln[0] && ln[1]) { over = true; winner = ln[0]; api.end({ winner: 0, detail: 'The flip made a line for both!', delay: 1300 }); return; }
+              var ww = ln[0] || ln[1]; if (ww) { winner = ww; over = true; api.celebrate(cx(ww.cells[1][0]), cy(ww.cells[1][1]), ww.p === 1 ? U.P1 : U.P2); api.end({ winner: ww.p, detail: 'The flip lined up four!', delay: 1300, coins: duo ? 20 : ww.p === 1 ? 35 : 10 }); return; }
+              turn = 3 - turn; if (!duo && turn === 2) think = .55; } return; }
           if (falling) { var f = falling, ty = cy(f.r); f.v = Math.min(f.v + 3200 * dt, 2400); f.y += f.v * dt; if (f.y >= ty) { if (f.bounce < 1 && f.v > 300) { f.y = ty; f.v = -f.v * .28; f.bounce++; api.sfx('clack'); } else { f.y = ty; land(); } } }
           if (!duo && turn === 2 && !falling && !over) { think -= dt; if (think <= 0) play(L.cpu(b, 2, api.diff || 'medium', rnd)); }
         },
-        down: function (id, x) { if (falling || over || (!duo && turn === 2)) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
+        down: function (id, x) { if (flipT > 0 || falling || over || (!duo && turn === 2)) return; hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
         move: function (id, x) { if (hoverC >= 0) hoverC = U.clamp(Math.floor((x - bx) / cell), 0, C - 1); },
         up: function (id, x) { if (hoverC < 0) return; var c = hoverC; hoverC = -1; if (falling || (!duo && turn === 2)) return; play(c); },
         draw: function (g) {
@@ -96,6 +110,7 @@
           // rack, drawn like a real board: back + slot interiors, then the pebbles, then the front face with holes
           // punched out (evenodd), so a falling pebble is hidden behind the face and shows through hole by hole.
           var HR = cell * .38;
+          if (flipT > 0) { g.save(); g.translate(W / 2, by + bh / 2); g.rotate(Math.PI * (1 - flipT / .7)); g.translate(-W / 2, -(by + bh / 2)); }
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - 8, by - 6, bw + 16, bh + 20, 22); g.fill();
           g.fillStyle = '#0E1C40'; U.rr(g, bx - 4, by - 6, bw + 8, bh + 8, 18); g.fill();          // back panel / slot interior
           for (var c = 0; c < C; c++) for (var r = 0; r < R; r++) { var p = b[c][r]; if (p) U.piece(g, api.piece, cx(c), cy(r), cell * .4, p === 1 ? U.P1 : U.P2); }
@@ -109,6 +124,8 @@
             g.strokeStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.arc(hx, hy, HR - g.lineWidth / 2, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
             g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(hx, hy, HR - g.lineWidth / 2, Math.PI * .15, Math.PI * .85); g.stroke(); }
           g.fillStyle = '#1F468A'; g.fillRect(bx - 18, by + bh + 4, 12, 26); g.fillRect(bx + bw + 6, by + bh + 4, 12, 26);
+          if (flipT > 0) g.restore();
+          if (topsy && !over) { var left = L.FLIP_EVERY - (moves % L.FLIP_EVERY); U.text(g, flipT > 0 ? 'Flip!' : 'Flip in ' + U.pl(left, 'move'), W / 2, by + bh + 50, 14, left <= 2 ? '#FFE39A' : t.soft, 'center', 900); }
           if (winner) { g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); var a = winner.cells[0], z = winner.cells[3]; g.moveTo(cx(a[0]), cy(a[1])); g.lineTo(cx(z[0]), cy(z[1])); g.stroke(); }
           if (!duo) U.text(g, 'You', bx + 30, by + bh + 50, 14, U.P1, 'center', 800), U.text(g, 'Computer', bx + bw - 40, by + bh + 50, 14, U.P2, 'center', 800);
         }

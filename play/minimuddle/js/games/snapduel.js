@@ -1,4 +1,5 @@
 /* Snap Duel (original): wait for the lantern to glow green, then tap first. Early taps give the point away.
+ * M2 twist: Trick lantern mode - the lantern can flash green with "NO!" on it (a tap then is early); only green + "GO!" counts.
  * Duo: split screen, first to 5. Solo: 5 reaction tests, score = average reaction time in ms (lower is better). */
 (function () {
   'use strict';
@@ -16,24 +17,32 @@
     /** the round only times out GRACE after the 1 s window, so a tap made just before the deadline but delivered after the frame is not lost */
     expired: function (t) { return t > L.WINDOW + L.GRACE; },
     /** taps in the first SETTLE s of a new wait were meant for the round that just ended: ignore them instead of calling them early */
-    settling: function (t) { return t < L.SETTLE; }
+    settling: function (t) { return t < L.SETTLE; },
+    /** Trick lantern: is a fake green showing at wait-time t? */
+    fakeOn: function (fake, t) { return fake > 0 && t >= fake && t < fake + L.FAKE; }, FAKE: .5
   };
   MG.register({
     id: 'snap', name: 'Snap Duel', color: '#E0565B', duo: 'split', solo: 'score', soloNote: 'test your reflexes', lowerIsBetter: true,
     tagline: 'Wait for green… then tap first!',
+    modes: [{ id: 'classic', name: 'Classic', note: 'Tap the moment the lantern turns green. Beware amber flickers.' },
+      { id: 'trick', name: 'Trick lantern', note: 'Read it! A green lantern that says NO! is a trap. Only green + GO! counts.' }],
     rules: ['The lantern glows amber. Do not tap yet!', 'When it turns green, tap your side as fast as you can.', 'Tap too early and the point goes to the other player.', 'Watch out for flickers. First to 5 wins.', 'Solo: 5 tests, early or slower than 1 s counts as 1000 ms.'],
     bestFmt: function (v) { return v >= 1000 ? 'Too slow' : v + ' ms'; },
     icon: function (g, s) { lantern(g, s / 2, s / 2, s * .3, '#5BE37D', 1); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
       var st = { wall: 0, goWall: 0, phase: 'wait', t: 0, goAt: 0, flick: -1, score: [0, 0], msg: '', msgP: 0, msgT: 0, times: [], round: 0, react: 0, wob: 0 };
-      function arm(after) { st.phase = 'wait'; st.t = 0; st.goAt = 1.4 + R() * 3; st.flick = R() < .45 ? 0.5 + R() * (st.goAt - 0.9) : -1; st.react = 0; st.settle = !!after; }   // settle only after a finished round, never on the first wait
+      var trick = api.gmode === 'trick';
+      function arm(after) { st.phase = 'wait'; st.t = 0; st.goAt = 1.4 + R() * 3; st.flick = R() < .45 ? 0.5 + R() * (st.goAt - 0.9) : -1; st.react = 0; st.settle = !!after;
+        st.fake = -1; if (trick) { st.goAt += 1; if (R() < .7) st.fake = .7 + R() * Math.max(.1, st.goAt - 1.5 - L.FAKE); } }   // settle only after a finished round, never on the first wait
       function point(p, why) {
         st.score[p - 1]++; st.msg = why; st.msgP = p; st.msgT = 1.4; st.phase = 'show'; st.t = 0;
-        api.sfx(why === 'Too early!' ? 'bad' : 'score'); api.buzz(30);
+        api.sfx(why === 'Too early!' ? 'bad' : 'score'); api.haptic(why === 'Too early!' ? 'fail' : 'medium'); api.shake(why === 'Too early!' ? 7 : 4, .22);
+        api.popText(why === 'Too early!' ? 'Early!' : '+1', W / 2, p === 1 ? H * .62 : H * .38, { color: why === 'Too early!' ? '#FF8A7A' : p === 1 ? U.P1 : U.P2, size: 34, flip: duo && p === 2 });
         if (st.score[p - 1] >= 5) api.end({ winner: p, detail: st.score[0] + ' – ' + st.score[1] });
       }
       return {
+        tension: function () { return MG_JUICE.tension(duo || api.mode !== 'solo' || st.score[0] + st.score[1] > 0 ? { scores: st.score, goal: 5 } : { level: st.round / 5 * .7 }); },
         start: arm,
         update: function (dt) {
           st.t += dt; st.wob += dt; var w = now(); if (st.wall && w - st.wall > 250) st.goWall += w - st.wall - dt * 1000; st.wall = w;   // a pause / stall does not count as reaction time
@@ -57,12 +66,14 @@
             }
             api.P.burst(duo ? W / 2 : x, duo ? (p === 2 ? H * .25 : H * .75) : y, p === 2 ? U.P2 : U.P1, 16, 200);
             if (duo) point(p, ms + ' ms');
-            else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); next(true); }
+            else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); api.haptic(ms < 300 ? 'medium' : 'light');
+              if (ms < 300) api.popText(ms < 230 ? 'Lightning!' : 'Quick!', x, y - 40, { color: '#FFE39A', size: 28 }); next(true); }
           }
         },
         draw: function (g) {
           var cx = W / 2, cy = H / 2, r = Math.min(W, H) * .16;
-          var col = st.phase === 'go' ? '#5BE37D' : (st.phase === 'wait' && st.flick > 0 && st.t > st.flick && st.t < st.flick + .16) ? '#FFE070' : st.phase === 'show' ? '#8F86B8' : '#F2A93B';
+          var fakeNow = trick && st.phase === 'wait' && L.fakeOn(st.fake, st.t), word = !trick ? '' : st.phase === 'go' ? 'GO!' : fakeNow ? 'NO!' : st.phase === 'wait' ? '…' : '';
+          var col = st.phase === 'go' || fakeNow ? '#5BE37D' : (st.phase === 'wait' && st.flick > 0 && st.t > st.flick && st.t < st.flick + .16) ? '#FFE070' : st.phase === 'show' ? '#8F86B8' : '#F2A93B';
           if (duo) {
             g.fillStyle = U.P2; g.globalAlpha = .16; g.fillRect(0, 0, W, H / 2); g.fillStyle = U.P1; g.fillRect(0, H / 2, W, H / 2); g.globalAlpha = 1;
             for (var p = 1; p <= 2; p++) {
@@ -74,9 +85,11 @@
               else U.text(g, st.phase === 'go' ? 'TAP!' : 'wait…', W * .5, hh * .36, 26, st.phase === 'go' ? '#5BE37D' : api.theme.soft, 'center', 900);
               U.half.end(g);
             }
-            lantern(g, cx, cy, r, col, st.phase === 'go' ? 1 : .35, st.wob);
+            lantern(g, cx, cy, r, col, st.phase === 'go' || fakeNow ? 1 : .35, st.wob);
+            if (word) { U.text(g, word, cx, cy + r * .45, r * .42, '#1F1638', 'center', 900); g.save(); g.translate(cx, cy - r * .45); g.rotate(Math.PI); U.text(g, word, 0, 0, r * .42, '#1F1638', 'center', 900); g.restore(); }
           } else {
-            lantern(g, cx, H * .42, r * 1.2, col, st.phase === 'go' ? 1 : .35, st.wob);
+            lantern(g, cx, H * .42, r * 1.2, col, st.phase === 'go' || fakeNow ? 1 : .35, st.wob);
+            if (word) U.text(g, word, cx, H * .42, r * .55, '#1F1638', 'center', 900);
             U.text(g, 'Test ' + Math.min(5, st.round + 1) + ' / 5', cx, api.safeTop + 40, 18, api.theme.soft, 'center', 800);
             var txt = st.phase === 'show' ? st.msg : st.phase === 'go' ? 'TAP!' : 'Wait for green…';
             U.text(g, txt, cx, H * .7, 34, st.phase === 'go' ? '#5BE37D' : api.theme.ink, 'center', 900);

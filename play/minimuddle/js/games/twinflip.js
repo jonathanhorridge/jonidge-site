@@ -30,7 +30,7 @@
         c.up = true; open.push(i); api.sfx('flip');
         if (open.length === 2) {
           turns++; var a = cards[open[0]], b = cards[open[1]];
-          if (a.k === b.k) { a.done = b.done = true; a.owner = b.owner = turn; pairs[turn - 1]++; open = []; api.sfx('score'); api.buzz(15); var p = at(i); api.P.burst(p.x + cw / 2, p.y + ch / 2, SYM[a.k][1], 16, 180); flash = .6;
+          if (a.k === b.k) { a.done = b.done = true; a.owner = b.owner = turn; pairs[turn - 1]++; open = []; api.sfx('score'); api.haptic('medium'); var p = at(i); api.popText('Pair!', p.x + cw / 2, p.y, { color: '#FFE39A', size: 24 }); api.P.burst(p.x + cw / 2, p.y + ch / 2, SYM[a.k][1], 16, 180); flash = .6;
             if (cards.every(function (q) { return q.done; })) { over = true; api.celebrate(W / 2, gy + 2 * ch, [SYM[0][1], SYM[1][1], SYM[3][1]]);
               if (duo) api.end({ winner: pairs[0] > pairs[1] ? 1 : pairs[1] > pairs[0] ? 2 : 0, detail: pairs[0] + ' – ' + pairs[1] + ' pairs', delay: 900 });
               else api.end({ score: turns, title: U.pl(turns, 'turn'), detail: 'Cleared in ' + time.toFixed(1) + ' s' + (turns <= 12 ? ' · sharp memory!' : ''), coins: U.clamp(52 - turns * 1.5, 8, 40), delay: 900 }); } }

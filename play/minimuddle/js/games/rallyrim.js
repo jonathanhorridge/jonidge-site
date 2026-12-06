@@ -16,11 +16,12 @@
       var D = api.diff || 'medium', cpuMx = D === 'easy' ? 180 : D === 'hard' ? 580 : 340, cpuErrN = D === 'easy' ? 1.15 : D === 'hard' ? .12 : .5, cpuHome = D === 'easy' ? .7 : D === 'hard' ? 2.4 : 1.5;
       function serve(toward) { ball.x = W / 2; ball.y = mid; var a = (R() - .5) * .8; ball.vx = Math.sin(a) * speed0; ball.vy = Math.cos(a) * speed0 * (toward === 1 ? 1 : -1); wait = .9; hits = 0; star = null; last = 0; }
       function point(p) {
-        score[p - 1]++; flash = 1.1; flashP = p; shake = .35; best = Math.max(best, hits); api.sfx('score'); api.buzz(30); api.P.burst(ball.x, ball.y, p === 1 ? U.P1 : U.P2, 24, 220);
+        score[p - 1]++; flash = 1.1; flashP = p; shake = .35; best = Math.max(best, hits); api.sfx('score'); api.impact('heavy'); api.popText('Point!', W / 2, p === 1 ? mid + 60 : mid - 60, { color: p === 1 ? U.P1 : U.P2, size: 38, flip: duo && p === 2 }); api.P.burst(ball.x, ball.y, p === 1 ? U.P1 : U.P2, 24, 220);
         if (score[p - 1] >= 5) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
         else serve(p === 1 ? 2 : 1);
       }
       return {
+        tension: function () { return MG_JUICE.tension({ scores: score, goal: 5, level: Math.min(.6, hits / 20) }); },
         start: function () { serve(R() < .5 ? 1 : 2); },
         update: function (dt) {
           if (over) return; flash = Math.max(0, flash - dt);
@@ -39,12 +40,12 @@
               if (approaching && Math.abs(ball.y - face) < BR + 2 + Math.abs(ball.vy) * h && Math.abs(ball.x - p.x) < p.w / 2 + BR) {
                 var off = U.clamp((ball.x - p.x) / (p.w / 2), -1, 1), sp = Math.min(Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) * 1.07, H * 1.8), ang = U.clamp(off * 1.05 + U.clamp((p.vx || 0) / 2500, -.25, .25), -1.15, 1.15);
                 p.hit = 1; rallyPop = 1; ball.vx = Math.sin(ang) * sp; ball.vy = -dir * Math.cos(ang) * sp; ball.y = face - dir * (BR + 1);
-                last = i + 1; hits++; api.sfx('hit'); api.buzz(8); api.P.burst(ball.x, ball.y, i === 0 ? U.P1 : U.P2, 10 + Math.min(16, hits), 120 + Math.min(160, hits * 12));
+                last = i + 1; hits++; api.sfx('hit'); api.haptic(hits >= 8 ? 'medium' : 'light'); api.shake(1.5 + Math.min(5, hits * .4), .12); if (hits >= 5 && hits % 5 === 0) api.popText(hits + ' rally!', W / 2, mid, { color: '#FFE39A', size: 28 }); api.P.burst(ball.x, ball.y, i === 0 ? U.P1 : U.P2, 10 + Math.min(16, hits), 120 + Math.min(160, hits * 12));
                 cpuErr = (R() - .5) * base * (cpuErrN + Math.min(.9, hits * (D === 'hard' ? .02 : .05)));
                 if (hits % 4 === 0 && !star) star = { x: 50 + R() * (W - 100), y: mid + (R() - .5) * (bot - top) * .3, t: 0 };
               }
             }
-            if (star && last && U.dist(ball.x, ball.y, star.x, star.y) < BR + 18) { pads[last - 1].grow = 6; api.sfx('perfect'); api.P.burst(star.x, star.y, '#FFC94A', 20, 200, 'star'); star = null; }
+            if (star && last && U.dist(ball.x, ball.y, star.x, star.y) < BR + 18) { pads[last - 1].grow = 6; api.sfx('perfect'); api.haptic('success'); api.popText('Wide!', star.x, star.y, { color: '#FFC94A', flip: duo && last === 2 }); api.P.burst(star.x, star.y, '#FFC94A', 20, 200, 'star'); star = null; }
             if (ball.y > bot + 30) { point(2); return; }
             if (ball.y < top - 30) { point(1); return; }
           }

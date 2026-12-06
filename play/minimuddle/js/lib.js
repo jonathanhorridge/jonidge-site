@@ -35,7 +35,7 @@
     scoreTag: function (g, x, y, n, label, col, flip, soft) {
       g.save(); g.translate(x, y); if (flip) g.rotate(Math.PI);
       g.fillStyle = 'rgba(0,0,0,.24)'; U.rr(g, -31, -30, 62, 62, 16); g.fill();
-      U.text(g, String(n), 0, -7, 32, col, 'center', 900); U.text(g, label, 0, 19, 11, soft || 'rgba(255,255,255,.75)', 'center', 800);
+      U.text(g, String(n), 0, -7, 32, col, 'center', 900); U.text(g, label, 0, 19, 13, soft || 'rgba(255,255,255,.75)', 'center', 800);
       g.restore();
     },
     textFlip: function (g, s, x, y, size, color, flip, weight) {

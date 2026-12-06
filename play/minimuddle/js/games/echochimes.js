@@ -17,7 +17,7 @@
       function startShow() { phase = 'show'; idx = 0; t = -.5; showGap = Math.max(.32, .6 - seq.length * .02); msg = 'Listen…'; }
       function nextRound() { seq.push(Math.floor(R() * 5)); startShow(); }
       function fail(i) {
-        api.sfx('bad'); api.buzz(40); phase = 'fail'; glow[seq[idx]] = 1;
+        api.sfx('bad'); api.haptic('fail'); api.shake(8, .3); phase = 'fail'; glow[seq[idx]] = 1;
         if (duo) { over = true; api.end({ winner: 3 - turn, detail: 'Player ' + turn + ' slipped on note ' + (idx + 1) + ' of ' + seq.length, delay: 1100 }); }
         else { over = true; var sc = seq.length - 1; api.end({ score: sc, title: sc + ' notes', detail: 'You remembered ' + sc + ' in a row', canContinue: sc > 0, coins: U.clamp(sc * 3, 5, 45), delay: 1100 }); }
       }

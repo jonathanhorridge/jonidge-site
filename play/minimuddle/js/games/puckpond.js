@@ -14,7 +14,7 @@
     }
   };
   MG.register({
-    id: 'puck', name: 'Puckpond', color: '#3E8FD0', duo: 'split', solo: 'cpu',
+    id: 'puck', pillInset: 30, name: 'Puckpond', color: '#3E8FD0', duo: 'split', solo: 'cpu',
     tagline: 'Pond hockey for two thumbs.',
     rules: ['Drag your paddle around your half of the pond.', 'Knock the puck into the goal on the far side.', 'Defend your own goal.', 'First to 5 goals wins.'],
     icon: function (g, s) { g.fillStyle = 'rgba(255,255,255,.25)'; U.rr(g, s * .15, s * .1, s * .7, s * .8, s * .12); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(s * .15, s * .5); g.lineTo(s * .85, s * .5); g.stroke(); paddle(g, s * .5, s * .74, s * .11, U.P1); paddle(g, s * .5, s * .26, s * .11, U.P2); g.fillStyle = '#1F2440'; U.circle(g, s * .6, s * .5, s * .06); g.fill(); },
@@ -23,7 +23,7 @@
       var top = api.safeTop + 14, bot = H - api.safeBottom - 14, left = 12, right = W - 12, mid = (top + bot) / 2;
       var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * .4, GOAL = 5;
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
-      var owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
+      var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
       var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 980 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 70 : 40, cpuReach = D === 'easy' ? -30 : D === 'hard' ? 90 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
@@ -31,13 +31,14 @@
         p.ty = i === 0 ? U.clamp(p.ty, mid + RD * .4, bot - RD) : U.clamp(p.ty, top + RD, mid - RD * .4);
       }
       function goal(p) {
-        score[p - 1]++; flash = 1.2; flashP = p; api.sfx('score'); api.buzz(40); api.P.burst(pk.x, p === 1 ? top : bot, p === 1 ? U.P1 : U.P2, 30, 260);
+        score[p - 1]++; flash = 1.2; flashP = p; api.sfx('score'); api.impact('heavy'); api.popText('Goal!', W / 2, p === 1 ? mid + 70 : mid - 70, { color: p === 1 ? U.P1 : U.P2, size: 40, flip: duo && p === 2 }); api.P.burst(pk.x, p === 1 ? top : bot, p === 1 ? U.P1 : U.P2, 30, 260);
         if (score[p - 1] >= GOAL) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
         else reset(p === 1 ? 2 : 1);
       }
       function cpu(dt) {
         var p = pad[1], home = { x: W / 2 + (pk.x - W / 2) * .5, y: top + RD * 2.2 };
-        if (pk.y < mid + cpuReach && (pk.vy < 120 || pk.y < p.y + 30)) {
+        cpuBack = Math.max(0, cpuBack - dt);
+        if (cpuBack <= 0 && pk.y < mid + cpuReach && (pk.vy < 120 || pk.y < p.y + 30)) {
           if (pk.y < p.y) { p.tx = pk.x + (pk.x < W / 2 ? RD : -RD); p.ty = pk.y - RD * 2; }
           else { p.tx = pk.x + (pk.x - W / 2) * -.08; p.ty = pk.y - RD * .6; }
           p.tx += (R() - .5) * cpuErr;
@@ -46,6 +47,7 @@
         if (d > 0) { p.tx = p.x + dx / d * m; p.ty = p.y + dy / d * m; }
       }
       return {
+        tension: function () { return MG_JUICE.tension({ scores: score, goal: GOAL }); },
         update: function (dt) {
           if (over) return; flash = Math.max(0, flash - dt);
           if (!duo) cpu(dt);
@@ -54,7 +56,7 @@
             for (var i = 0; i < 2; i++) { var p = pad[i]; clampPad(p, i); var nx = U.lerp(p.x, p.tx, .6), ny = U.lerp(p.y, p.ty, .6); p.vx = (nx - p.x) / h; p.vy = (ny - p.y) / h; p.x = nx; p.y = ny; }
             if (wait > 0) { wait -= h; continue; }
             pk.x += pk.vx * h; pk.y += pk.vy * h;
-            for (var j = 0; j < 2; j++) if (L.collide(pk, pad[j], RK, RD, .85)) { if (s === 0) { api.sfx('hit'); api.buzz(8); } }
+            for (var j = 0; j < 2; j++) if (L.collide(pk, pad[j], RK, RD, .85)) { if (s === 0) { api.sfx('hit'); var hs = Math.sqrt(pk.vx * pk.vx + pk.vy * pk.vy); if (hs > H * 1.2) api.impact('medium'); else { api.haptic('light'); api.shake(2, .1); } } }
             var sp = Math.sqrt(pk.vx * pk.vx + pk.vy * pk.vy), MAX = H * 1.9; if (sp > MAX) { pk.vx *= MAX / sp; pk.vy *= MAX / sp; }
             if (pk.x < left + RK) { pk.x = left + RK; pk.vx = Math.abs(pk.vx) * .92; api.sfx('bounce'); }
             if (pk.x > right - RK) { pk.x = right - RK; pk.vx = -Math.abs(pk.vx) * .92; api.sfx('bounce'); }
@@ -63,6 +65,8 @@
             if (pk.y > bot - RK) { if (inGoal) { if (pk.y > bot + RK) { goal(2); return; } } else { pk.y = bot - RK; pk.vy = -Math.abs(pk.vy) * .92; api.sfx('bounce'); } }
           }
           pk.vx *= Math.pow(.72, dt); pk.vy *= Math.pow(.72, dt);
+          // a puck that stays within 30 px for 2.5 s (e.g. pinned in a corner by a paddle) is freed: the computer backs off and the puck slides out
+          if (wait <= 0 && Math.abs(pk.x - anc.x) + Math.abs(pk.y - anc.y) < 30) { still += dt; if (still > 2.5) { still = 0; cpuBack = .9; var nx0 = W / 2 - pk.x, ny0 = mid - pk.y, nl = Math.sqrt(nx0 * nx0 + ny0 * ny0); if (nl < 60) { nudge = -nudge || 1; nx0 = 0; ny0 = nudge; nl = 1; } pk.x += nx0 / nl * 24; pk.y += ny0 / nl * 24; pk.vx = nx0 / nl * 300; pk.vy = ny0 / nl * 300; api.sfx('bounce'); anc.x = pk.x; anc.y = pk.y; } } else { still = 0; anc.x = pk.x; anc.y = pk.y; }
           trail.push({ x: pk.x, y: pk.y }); if (trail.length > 10) trail.shift();
         },
         // each pointer is bound to the half where it STARTED; only the newest pointer in a half steers that paddle, and a
@@ -70,7 +74,7 @@
         down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) return; owner[id] = i; active[i] = id; pad[i].tx = x; pad[i].ty = y; },
         move: function (id, x, y) { var i = owner[id]; if (i == null || active[i] !== id) return; pad[i].tx = x; pad[i].ty = y; },
         hover: function (x, y) { if (y > mid - RD || !duo) { pad[0].tx = x; pad[0].ty = y; } },
-        debug: function () { return { pad: pad.map(function (p) { return { x: p.x, y: p.y, tx: p.tx, ty: p.ty }; }), mid: mid, RD: RD }; },
+        debug: function () { return { pad: pad.map(function (p) { return { x: p.x, y: p.y, tx: p.tx, ty: p.ty }; }), mid: mid, RD: RD, RK: RK, pk: { x: pk.x, y: pk.y, vx: pk.vx, vy: pk.vy }, bot: bot, top: top, wait: wait, score: score.slice() }; },
         up: function (id) { var i = owner[id]; delete owner[id]; if (i != null && active[i] === id) { active[i] = null; for (var k in owner) if (owner[k] === i) active[i] = +k; } },
         draw: function (g) {
           var t = api.theme;
@@ -84,8 +88,9 @@
           g.fillStyle = U.P2; U.rr(g, W / 2 - GW / 2, top - 8, GW, 14, 7); g.fill(); g.fillStyle = U.P1; U.rr(g, W / 2 - GW / 2, bot - 6, GW, 14, 7); g.fill();
           g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, top, GW / 2, 0, Math.PI); g.stroke(); g.beginPath(); g.arc(W / 2, bot, GW / 2, Math.PI, 0); g.stroke();
           // scores (each upright for its owner)
-          if (duo) { U.scoreTag(g, U.SCORE_INSET, mid + 48, score[0], 'P1', U.P1, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'P2', U.P2, true, t.soft); }
-          else { U.scoreTag(g, U.SCORE_INSET, mid - 48, score[1], 'Computer', U.P2, false, t.soft); U.scoreTag(g, U.SCORE_INSET, mid + 48, score[0], 'You', U.P1, false, t.soft); }
+          // GT P2: the pills sit 16 px further in than Rallyrim's, fully inside the rink border (left/right = 12)
+          if (duo) { U.scoreTag(g, U.SCORE_INSET + 16, mid + 48, score[0], 'P1', U.P1, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET - 16, mid - 48, score[1], 'P2', U.P2, true, t.soft); }
+          else { U.scoreTag(g, U.SCORE_INSET + 16, mid - 48, score[1], 'Computer', U.P2, false, t.soft); U.scoreTag(g, U.SCORE_INSET + 16, mid + 48, score[0], 'You', U.P1, false, t.soft); }
           if (flash > 0) { var txt = duo ? 'GOAL!' : flashP === 1 ? 'GOAL!' : 'Computer scores'; g.globalAlpha = Math.min(1, flash); U.text(g, txt, W / 2, mid + 90, duo || flashP === 1 ? 44 : 30, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, txt, W / 2, mid - 90, 44, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           trail.forEach(function (p, i) { g.globalAlpha = i / trail.length * .25; g.fillStyle = '#fff'; U.circle(g, p.x, p.y, RK * (i / trail.length)); g.fill(); }); g.globalAlpha = 1;
           g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, pk.x + 3, pk.y + 4, RK); g.fill();

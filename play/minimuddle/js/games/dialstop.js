@@ -1,5 +1,6 @@
 /* Dial Stop (original): a needle sweeps around a dial; tap when it is inside the golden zone. Each hit shrinks the zone,
- * speeds the needle up and flips its direction. Duo: race to 6 hits (a miss stuns you briefly). Solo: 3 lives. */
+ * speeds the needle up and flips its direction. Duo: race to 6 hits (a miss stuns you briefly). Solo: 3 lives.
+ * M2 twist: Drifting gold mode - the zone itself slides around the rim (faster after each hit), so you time two moving things. */
 (function () {
   'use strict';
   var U = MG_U, TAU = Math.PI * 2;
@@ -27,24 +28,28 @@
     /** shortest arc from the nearer gold edge to the needle: [start, end, anticlockwise] */
     missArc: function (a, z, w) { var d = L.diff(a, z), edge = d < 0 ? z - w / 2 : z + w / 2, delta = L.diff(a, edge); return [edge, edge + delta, delta < 0]; },
     /** grace in radians: half the 7px needle (its round cap has the same radius) plus 2px, at the gold radius; never below TOL */
+    /** Drifting gold: zone speed (rad/s) after n hits */
+    driftSpeed: function (hits) { return Math.min(2.2, .55 + hits * .09); },
     tolFor: function (r) { return Math.max(TOL, (3.5 + 2) / (r * .74)); }
   };
   MG.register({
     id: 'dial', name: 'Dial Stop', color: '#C9A227', duo: 'split', solo: 'score', soloNote: '3 lives', lockCost: 150,
     tagline: 'Stop the needle in the gold.',
     rules: ['The needle sweeps around your dial.', 'Tap when it is inside the golden zone.', 'Each hit shrinks the zone and speeds up the needle.', 'Solo: 3 misses and you are out. 2 players: first to 6 hits.'],
+    modes: [{ id: 'classic', name: 'Classic', note: 'The gold sits still; the needle speeds up after every hit.' },
+      { id: 'drift', name: 'Drifting gold', note: 'The gold zone slides around the rim too, a little faster after every hit.' }],
     icon: function (g, s) { g.fillStyle = '#FFF6E9'; U.circle(g, s / 2, s / 2, s * .32); g.fill(); g.strokeStyle = '#FFC94A'; g.lineWidth = s * .08; g.beginPath(); g.arc(s / 2, s / 2, s * .25, -1.2, -.4); g.stroke(); g.strokeStyle = '#2B2350'; g.lineWidth = s * .035; g.lineCap = 'round'; g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + Math.cos(-.8) * s * .27, s / 2 + Math.sin(-.8) * s * .27); g.stroke(); g.fillStyle = '#2B2350'; U.circle(g, s / 2, s / 2, s * .04); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, seed = Math.floor(api.rng() * 1e9), GOAL = 6;
       var ps = (duo ? [1, 2] : [1]).map(function (p) { var r = U.rng(seed); return { p: p, r: r, a: -Math.PI / 2, shown: -Math.PI / 2, dir: 1, sp: 2.6, z: r() * TAU, w: .95, hits: 0, miss: 0, stun: 0, flash: 0, ok: 0, hold: 0, mark: null }; });
-      var over = false;
+      var over = false, drift = api.gmode === 'drift';
       function shot(P) {
         if (over || P.stun > 0 || P.hold > 0) return;
         // judge on exactly the angle that was last drawn, then freeze the needle there
         var a = P.shown; P.a = a;
-        if (L.judge(a, P.z, P.w, P.tol, P.dir).hit) { P.hits++; P.ok = .5; P.hold = .12; P.mark = null; api.sfx('perfect'); api.buzz(12); P.dir *= -1; P.sp = Math.min(6.2, P.sp + .3); P.w = Math.max(.3, P.w * .88); var nz; do { nz = P.r() * TAU; } while (L.inZone(a, nz, 1.6, 0)); P.z = nz;
+        if (L.judge(a, P.z, P.w, P.tol, P.dir).hit) { P.hits++; if (drift) P.zd = P.r() < .5 ? -1 : 1; P.ok = .5; P.hold = .12; P.mark = null; api.sfx('perfect'); api.haptic('light'); api.shake(2.5, .12); api.popText('+1', W / 2, P.p === 2 ? H * .25 + 70 : (duo ? H * .75 : H * .5) - 70, { color: '#FFE39A', flip: duo && P.p === 2 }); P.dir *= -1; P.sp = Math.min(6.2, P.sp + .3); P.w = Math.max(.3, P.w * .88); var nz; do { nz = P.r() * TAU; } while (L.inZone(a, nz, 1.6, 0)); P.z = nz;
           if (duo && P.hits >= GOAL) { over = true; api.celebrate(W / 2, P.p === 1 ? H * .75 : H * .25, P.p === 1 ? U.P1 : U.P2); api.end({ winner: P.p, detail: ps[0].hits + ' – ' + ps[1].hits + ' hits' }); } }
-        else { P.miss++; P.flash = .9; P.hold = .9; P.stun = duo ? .9 : .9; var J = L.judge(a, P.z, P.w, P.tol, P.dir); P.mark = { a: a, z: P.z, w: P.w, by: J.by, early: J.early, arc: J.arc, t: 1.2 }; api.sfx('miss'); api.buzz(30);
+        else { P.miss++; P.flash = .9; P.hold = .9; P.stun = duo ? .9 : .9; var J = L.judge(a, P.z, P.w, P.tol, P.dir); P.mark = { a: a, z: P.z, w: P.w, by: J.by, early: J.early, arc: J.arc, t: 1.2 }; api.sfx('miss'); api.haptic(!duo && P.miss >= 3 ? 'fail' : 'heavy'); api.shake(9, .3);
           if (!duo && P.miss >= 3) { over = true; api.end({ score: P.hits, title: U.pl(P.hits, 'hit'), detail: P.hits >= 15 ? 'Golden timing!' : 'Wait for the gold, then tap.', coins: U.clamp(P.hits * 2 + 4, 5, 45), delay: 1400 }); } }
       }
       function dial(g, P, x, y, r) {
@@ -66,9 +71,10 @@
         if (P.flash > 0) { g.globalAlpha = P.flash; g.strokeStyle = '#E0565B'; g.lineWidth = 6; U.circle(g, x, y, r + 14); g.stroke(); g.globalAlpha = 1; }
       }
       return {
+        tension: function () { return duo ? MG_JUICE.tension({ scores: [ps[0].hits, ps[1].hits], goal: GOAL }) : MG_JUICE.tension({ level: ps[0].miss / 3 * .8 + Math.min(.3, ps[0].hits / 40) }); },
         debug: function () { return { ps: ps }; },   // read-only test hook (headless checks)
         update: function (dt) {
-          ps.forEach(function (P) { P.stun = Math.max(0, P.stun - dt); P.flash = Math.max(0, P.flash - dt); P.ok = Math.max(0, P.ok - dt); if (P.mark && !over) { P.mark.t -= dt; if (P.mark.t <= 0) P.mark = null; } if (P.hold > 0) { P.hold -= dt; return; } if (!over) P.a += P.dir * P.sp * dt; });
+          ps.forEach(function (P) { P.stun = Math.max(0, P.stun - dt); P.flash = Math.max(0, P.flash - dt); P.ok = Math.max(0, P.ok - dt); if (P.mark && !over) { P.mark.t -= dt; if (P.mark.t <= 0) P.mark = null; } if (P.hold > 0) { P.hold -= dt; return; } if (!over) { P.a += P.dir * P.sp * dt; if (drift) P.z += (P.zd || 1) * L.driftSpeed(P.hits) * dt; } });
         },
         down: function (id, x, y) { var P = duo ? ps[y < H / 2 ? 1 : 0] : ps[0]; shot(P); },
         draw: function (g) {

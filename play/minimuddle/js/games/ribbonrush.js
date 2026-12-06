@@ -39,13 +39,14 @@
         var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
         if (pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny) dead = [true, true];
         pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
-        if (dead[0] || dead[1]) { rounds++; var w = dead[0] && dead[1] ? 0 : dead[0] ? 2 : 1; if (w) wins[w - 1]++; api.sfx(w ? 'bad' : 'soft'); api.buzz(40);
+        if (dead[0] || dead[1]) { rounds++; var w = dead[0] && dead[1] ? 0 : dead[0] ? 2 : 1; if (w) wins[w - 1]++; api.sfx(w ? 'bad' : 'soft'); api.impact('heavy');
           pl.forEach(function (p, i) { if (dead[i]) api.P.burst(cs * (U.clamp(p.nx, 0, C - 1) + .5), oy + cs * (U.clamp(p.ny, 0, R - 1) + .5), i === 0 ? U.P1 : U.P2, 22, 200); });
           roundMsg = w ? (duo ? 'Round to Player ' + w : w === 1 ? 'Your round!' : 'Computer takes the round') : 'Head-on – no point'; phase = 'pause'; pt = 0;
           if (wins[0] >= 3 || wins[1] >= 3) { over = true; var W1 = wins[0] >= 3 ? 1 : 2; api.end({ winner: W1, detail: duo ? wins[0] + ' – ' + wins[1] + ' rounds' : 'You ' + wins[0] + ' – ' + wins[1] + ' Computer', delay: 900 }); } }
         step = Math.max(.055, step - .0006);
       }
       return {
+        tension: function () { return MG_JUICE.tension({ scores: wins, goal: 3 }); },
         debug: function () { return { pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy }; },
         update: function (dt) {
           crash.forEach(function (c) { c.t += dt; });

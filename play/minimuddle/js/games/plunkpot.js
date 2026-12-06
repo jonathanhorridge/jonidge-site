@@ -29,7 +29,7 @@
     if (v) pips(g, x, y, s, v, col || '#3A2F55');
   }
   MG.register({
-    id: 'plunk', name: 'Plunkpot', color: '#3D8C8C', duo: 'pass', duoNote: 'Take turns on the same screen: tap Toss or Bank on your turn.', solo: 'cpu', countdown: false, batch: 4,
+    id: 'plunk', star3: 'streak2', name: 'Plunkpot', color: '#3D8C8C', duo: 'pass', duoNote: 'Take turns on the same screen: tap Toss or Bank on your turn.', solo: 'cpu', countdown: false, batch: 4,
     tagline: 'Toss again or bank it? Push your luck.',
     rules: ['On your turn tap Toss: a pebble plunks into the pot showing 1 to 6 dots.', "The dots add to this turn's total. Toss again, or Bank to keep it.", "A single dot is a plunk: you lose this turn's total and the turn passes.", 'First to 50 wins.'],
     icon: function (g, s) { g.fillStyle = '#2F6F8F'; g.beginPath(); g.ellipse(s * .5, s * .62, s * .36, s * .2, 0, 0, U.TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = s * .02; g.beginPath(); g.ellipse(s * .5, s * .62, s * .22, s * .11, 0, 0, U.TAU); g.stroke(); pebble(g, s * .5, s * .36, s * .34, 5); },
@@ -44,7 +44,7 @@
         phase = 'drop'; pt = 0; last = 1 + Math.floor(r() * 6); rolls++; api.sfx('whoosh');
       }
       function land() {
-        ripples.push({ t: 0, big: last === 1 }); api.buzz(last === 1 ? 30 : 8);
+        ripples.push({ t: 0, big: last === 1 }); api.haptic(last === 1 ? 'heavy' : 'light'); if (last === 1) api.shake(6, .22);
         if (last === 1) { msg = 'Plunk! ' + (pot ? '−' + pot : 'Nothing lost'); pot = 0; phase = 'bust'; pt = 0; api.sfx('bad'); api.P.burst(pondX, pondY, ['#8FD3F4', '#fff', '#4FA3C7'], 22, 220); }
         else { pot += last; phase = 'idle'; api.sfx('clack'); if (cpuTurn()) think = .7; }
       }

@@ -23,7 +23,7 @@
     dial:  { t: [5, 10, 15], unit: 'hit' },
     echo:  { t: [4, 8, 12], unit: 'note' },
     pop:   { t: [15, 30, 50], unit: 'point' },
-    hop:   { t: [60, 150, 300], unit: 'm', raw: true },
+    hop:   { t: [120, 250, 400], unit: 'm', raw: true },   // GT M1-retest M3: an idle run is ~70 m, random tapping ~100 (max ~165)
     putt:  { t: [20, 16, 14], lower: true, unit: 'stroke' },
     sums:  { t: [10, 20, 30], unit: 'right', raw: true },
     patch: { t: [150, 90, 60], lower: true, unit: 's', raw: true },
@@ -41,9 +41,16 @@
     var n = 0; for (var i = 0; i < 3; i++) if (c.lower ? score <= c.t[i] : score >= c.t[i]) n = i + 1; return n;
   }
   /** stars for one finished round. def = game definition, res = what the game reported, diff = computer level (or null) */
-  function roundStars(def, res, mode, diff) {
+  /*  GT P8: in games where one Hard win is mostly luck, ★★★ asks for skill: def.star3 = 'margin2' (beat Hard by 2+ rounds,
+   *  e.g. Pebble Paper Snip 3–0 or 3–1) or 'streak2' (beat Hard twice in a row, e.g. Plunkpot). A plain Hard win gives ★★.
+   *  ctx.hardRun = Hard wins in a row before this round. */
+  function roundStars(def, res, mode, diff, ctx) {
     if (mode !== 'solo' || !def || !res) return 0;
     if (res.stars != null) return Math.max(0, Math.min(3, res.stars | 0));
+    if (def.solo === 'cpu' && res.winner === 1 && diff === 'hard' && def.star3) {
+      if (def.star3 === 'margin2') return (res.margin | 0) >= 2 ? 3 : 2;
+      if (def.star3 === 'streak2') return ((ctx && ctx.hardRun) | 0) + 1 >= 2 ? 3 : 2;
+    }
     if (def.solo === 'cpu') return res.winner === 1 ? (DIFF_STARS[diff] || 1) : 0;
     return scoreStars(def.id, res.score);
   }
@@ -51,6 +58,7 @@
   function nextGoal(def, have) {
     have = have | 0; if (have >= 3) return '★★★ all stars';
     var want = have + 1, mark = '★'.repeat(want);
+    if (def.solo === 'cpu' && want === 3 && def.star3) return 'Next ★★★: ' + (def.star3 === 'margin2' ? 'beat Hard by 2 (3–0 or 3–1)' : 'beat Hard twice in a row');
     if (def.solo === 'cpu') return 'Next ' + mark + ': beat the computer on ' + ['Easy', 'Medium', 'Hard'][want - 1];
     var c = STARS[def.id]; if (!c) return have ? 'Next ' + mark : 'Play once for ★';
     if (def.id === 'slide' && want === 1) return 'Next ★: solve it';
@@ -114,6 +122,12 @@
     o.n = d === 1 ? o.n + 1 : 1; o.best = Math.max(o.best, o.n); o.last = key; o.lastAt = now || 0;
     return { st: o, counted: true };
   }
+  /** GT M1-retest P5: a daily run that was started (1-2 games done) before midnight finishes under its start date, as long as
+   *  the last game ended less than 3 hours ago. Returns the day key the daily should use right now. */
+  function dailyDayFor(d, key, now) {
+    if (d && validKey(d.day) && d.day !== key && !d.complete && d.i > 0 && d.i < 3 && dayNum(key) - dayNum(d.day) === 1 && d.at && now - d.at >= 0 && now - d.at < 3 * 3600000) return d.day;
+    return key;
+  }
   /** the streak to show on the hub today: alive if done today or yesterday, otherwise 0 */
   function streakNow(st, key, now) { var d = gap(st, key, now); return d != null && d <= 1 ? (st.n | 0) : 0; }
 
@@ -155,7 +169,7 @@
     tug: 'Tap your half as fast as you can to pull the knot.', twin: 'Tap two cards to find a matching pair.'
   };
 
-  return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,
+  return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,
     totalStars: totalStars, starsFromBests: starsFromBests, REWARD_HATS: REWARD_HATS, hatsEarned: hatsEarned, nextStarHat: nextStarHat, nextStickerHat: nextStickerHat,
     DAILY_POOL: DAILY_POOL, DAILY_BONUS: DAILY_BONUS, dailyPick: dailyPick, dailyPoints: dailyPoints, streakComplete: streakComplete, streakNow: streakNow,
     STICKERS: STICKERS, newStickers: newStickers, UNLOCK_LADDER: UNLOCK_LADDER, unlockCost: unlockCost, short: short, HINTS: HINTS };

@@ -41,7 +41,7 @@
       var cell = Math.min((W - 60) / N, (H - api.safeTop - api.safeBottom - 260) / N), bw = cell * N, bx = (W - bw) / 2, by = Math.max(api.safeTop + 150, (H - bw) / 2 + 10);
       function move(e) {
         if (over || s[e[0]][e[1]][e[2]]) return;
-        var got = L.apply(s, e, turn); lastE = e; api.sfx(got ? 'score' : 'tap'); api.buzz(got ? 20 : 6);
+        var got = L.apply(s, e, turn); lastE = e; api.sfx(got ? 'score' : 'tap'); api.haptic(got ? 'medium' : 'light'); if (got) api.shake(3 + Math.min(5, got * 2), .18);
         if (got) L.boxesOf(e).forEach(function (b) { if (s.own[b[0]][b[1]] === turn) { pop.push({ r: b[0], c: b[1], t: 0 }); api.P.burst(bx + (b[1] + .5) * cell, by + (b[0] + .5) * cell, turn === 1 ? U.P1 : U.P2, 10, 140); } });
         var cnt = L.count(s);
         if (cnt[1] + cnt[2] === N * N) { over = true; var w = cnt[1] > cnt[2] ? 1 : cnt[2] > cnt[1] ? 2 : 0; if (w) api.celebrate(W / 2, by + bw / 2, w === 1 ? U.P1 : U.P2);

@@ -41,7 +41,7 @@
         update: function (dt) { if (over) return; time += dt; if (solvedT >= 0) { solvedT += dt; if (solvedT > 1.1) { lvl++; if (lvl >= LEVELS.length) { over = true; var s = Math.round(time); api.end({ score: s, title: s + ' s', detail: 'All three knots untied!', coins: U.clamp(70 - s / 3, 10, 45), delay: 300 }); } else load(); } } },
         down: function (id, x, y) { if (over || solvedT >= 0) return; var best = -1, bd = DR * 2.2; P.forEach(function (p, i) { var d = U.dist(x, y, p.x, p.y); if (d < bd) { bd = d; best = i; } }); if (best >= 0) { drag[id] = { i: best, ox: P[best].x - x, oy: P[best].y - y }; api.sfx('tap'); } },
         move: function (id, x, y) { var d = drag[id]; if (!d) return; P[d.i].x = U.clamp(x + d.ox, ax + DR, ax + aw - DR); P[d.i].y = U.clamp(y + d.oy, ay + DR, ay + ah - DR); cr = L.crossings(P, K.E); },
-        up: function (id) { if (!drag[id]) return; delete drag[id]; cr = L.crossings(P, K.E); if (cr.n === 0 && solvedT < 0) { solvedT = 0; api.sfx('perfect'); api.buzz(20); api.P.burst(ax + aw / 2, ay + ah / 2, ['#6BCB77', '#FFC94A', '#fff'], 30, 220, 'star'); } else api.sfx('soft'); },
+        up: function (id) { if (!drag[id]) return; delete drag[id]; cr = L.crossings(P, K.E); if (cr.n === 0 && solvedT < 0) { solvedT = 0; api.sfx('perfect'); api.haptic('success'); api.shake(4, .2); api.P.burst(ax + aw / 2, ay + ah / 2, ['#6BCB77', '#FFC94A', '#fff'], 30, 220, 'star'); } else api.sfx('soft'); },
         draw: function (g) {
           var t = api.theme;
           U.text(g, 'Knot ' + (Math.min(lvl, LEVELS.length - 1) + 1) + ' / ' + LEVELS.length, W * .3, api.safeTop + 52, 24, t.ink, 'center', 900); U.text(g, Math.floor(time) + ' s', W * .72, api.safeTop + 52, 24, t.soft, 'center', 900);

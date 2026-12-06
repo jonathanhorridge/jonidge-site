@@ -1,6 +1,8 @@
 /* Seedpits (original presentation of the Kalah/mancala sowing family, centuries-old public domain): scoop a pit and sow
  * its seeds one by one anticlockwise. Last seed in your store = go again; last seed in your own empty pit captures the
- * pit opposite. When one side runs dry, the rest go to their owner's store. Most seeds wins. Pass-and-play or vs CPU. */
+ * pit opposite. When one side runs dry, the rest go to their owner's store. Most seeds wins. Pass-and-play or vs CPU.
+ * M2 twist: Harvest mode adds the old West African sowing-game capture: if your last seed makes a pit on the OTHER side
+ * hold exactly 2 or 3 seeds you take them, and keep taking backwards while the pits before it hold 2 or 3 too. */
 (function () {
   'use strict';
   var U = MG_U, P1S = 6, P2S = 13;
@@ -10,43 +12,46 @@
     pits: function (p) { var o = []; for (var i = 0; i < 6; i++) o.push(p === 1 ? i : 7 + i); return o; },
     legal: function (b, p) { return L.pits(p).filter(function (i) { return b[i] > 0; }); },
     /** sow from pit i for player p; returns { b, path, extra, cap, over } (b is a new array) */
-    move: function (b0, p, i) {
+    move: function (b0, p, i, harvest) {
       var b = b0.slice(), n = b[i], at = i, path = [], skip = p === 1 ? P2S : P1S, cap = 0; b[i] = 0;
       while (n > 0) { at = (at + 1) % 14; if (at === skip) continue; b[at]++; n--; path.push(at); }
       var own = p === 1 ? at >= 0 && at <= 5 : at >= 7 && at <= 12, opp = 12 - at;
       if (own && b[at] === 1 && b[opp] > 0) { cap = b[opp] + 1; b[L.store(p)] += cap; b[at] = 0; b[opp] = 0; }
+      var hv = 0; if (harvest && L.pits(3 - p).indexOf(at) >= 0) { var k = at; while (L.pits(3 - p).indexOf(k) >= 0 && (b[k] === 2 || b[k] === 3)) { hv += b[k]; b[k] = 0; k = (k + 13) % 14; } b[L.store(p)] += hv; cap += hv; }
       var extra = at === L.store(p), over = false;
       var s1 = L.pits(1).reduce(function (a, k) { return a + b[k]; }, 0), s2 = L.pits(2).reduce(function (a, k) { return a + b[k]; }, 0);
       if (s1 === 0 || s2 === 0) { over = true; L.pits(1).forEach(function (k) { b[P1S] += b[k]; b[k] = 0; }); L.pits(2).forEach(function (k) { b[P2S] += b[k]; b[k] = 0; }); }
-      return { b: b, path: path, extra: extra && !over, cap: cap, over: over, last: at };
+      return { b: b, path: path, extra: extra && !over, cap: cap, over: over, last: at, harvest: hv };
     },
     evalB: function (b, p) { return b[L.store(p)] - b[L.store(3 - p)]; },
-    search: function (b, p, me, depth, al, be) {
+    search: function (b, p, me, depth, al, be, h) {
       var mv = L.legal(b, p); if (depth === 0 || !mv.length) return L.evalB(b, me);
       var best = p === me ? -1e9 : 1e9;
-      for (var k = 0; k < mv.length; k++) { var r = L.move(b, p, mv[k]), np = r.over ? p : r.extra ? p : 3 - p;
-        var v = r.over ? L.evalB(r.b, me) * 10 : L.search(r.b, np, me, depth - 1, al, be);
+      for (var k = 0; k < mv.length; k++) { var r = L.move(b, p, mv[k], h), np = r.over ? p : r.extra ? p : 3 - p;
+        var v = r.over ? L.evalB(r.b, me) * 10 : L.search(r.b, np, me, depth - 1, al, be, h);
         if (p === me) { if (v > best) best = v; if (best > al) al = best; } else { if (v < best) best = v; if (best < be) be = best; } if (be <= al) break; }
       return best;
     },
     /** CPU: easy = mostly random, medium = shallow look-ahead with slips, hard = deeper alpha-beta */
-    ai: function (b, p, rnd, diff) {
+    ai: function (b, p, rnd, diff, h) {
       var mv = L.legal(b, p), r = rnd || Math.random; diff = diff || 'medium'; if (!mv.length) return -1;
       if (diff === 'easy' && r() < .55) return mv[Math.floor(r() * mv.length)];
       if (diff === 'medium' && r() < .15) return mv[Math.floor(r() * mv.length)];
       var depth = diff === 'hard' ? 6 : diff === 'medium' ? 3 : 1, best = null, bv = -1e9;
-      U.shuffle(mv.slice(), r).forEach(function (i) { var m = L.move(b, p, i), v = m.over ? L.evalB(m.b, p) * 10 : L.search(m.b, m.extra ? p : 3 - p, p, depth - 1, -1e9, 1e9) + (m.extra ? .5 : 0); if (v > bv) { bv = v; best = i; } });
+      U.shuffle(mv.slice(), r).forEach(function (i) { var m = L.move(b, p, i, h), v = m.over ? L.evalB(m.b, p) * 10 : L.search(m.b, m.extra ? p : 3 - p, p, depth - 1, -1e9, 1e9, h) + (m.extra ? .5 : 0); if (v > bv) { bv = v; best = i; } });
       return best;
     }
   };
   MG.register({
     id: 'seed', batch: 3, name: 'Seedpits', color: '#A0703C', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Sow seeds, fill your store.',
+    modes: [{ id: 'classic', name: 'Classic', note: 'Store = go again; an empty pit of yours captures across.' },
+      { id: 'harvest', name: 'Harvest', note: 'Also: end in a pit on THEIR side that then holds 2 or 3 seeds to take them, plus any 2s and 3s just before it.' }],
     rules: ['Tap one of your pits to scoop its seeds and sow them one by one, anticlockwise.', 'Last seed in your store? Go again.', 'Last seed in an empty pit on your side captures the seeds across from it.', 'When a side runs dry, the game ends. Most seeds in your store wins.'],
     icon: function (g, s) { g.fillStyle = '#C98A4B'; U.rr(g, s * .08, s * .3, s * .84, s * .4, s * .18); g.fill(); g.fillStyle = '#6E4423'; for (var i = 0; i < 3; i++) { g.beginPath(); g.ellipse(s * (.3 + i * .2), s * .5, s * .07, s * .1, 0, 0, Math.PI * 2); g.fill(); } ['#FFC94A', '#8FD16A', '#FF8FA3', '#9B8CFF'].forEach(function (c, k) { g.fillStyle = c; U.circle(g, s * (.27 + k * .03 + (k % 2) * .2), s * (.47 + (k % 2) * .05), s * .025); g.fill(); }); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;
-      var b = L.make(4), shown = b.slice(), turn = 1, over = false, think = 0, anim = null, msg = '', msgT = 0, lastPit = -1, cpuPick = -1;
+      var harvest = api.gmode === 'harvest', b = L.make(4), shown = b.slice(), turn = 1, over = false, think = 0, anim = null, msg = '', msgT = 0, lastPit = -1, cpuPick = -1;
       var colW = (W - 20) / 8, bx = 10, bh = Math.min(330, H * .42), byTop = Math.max(api.safeTop + 150, (H - bh) / 2), pr = Math.min(colW * .44, 30);
       var rowY = [byTop + bh * .73, byTop + bh * .27];
       function pos(i) {
@@ -57,12 +62,12 @@
       }
       var seedCol = ['#FFC94A', '#8FD16A', '#FF8FA3', '#9B8CFF', '#7FD1E8', '#F7A541'];
       function play(i) {
-        var r = L.move(b, turn, i); lastPit = i; cpuPick = -1;
+        var r = L.move(b, turn, i, harvest); lastPit = i; cpuPick = -1;
         anim = { path: r.path, k: 0, t: 0, from: b.slice(), res: r, p: turn }; anim.from[i] = 0; shown = anim.from.slice(); api.sfx('tap');
       }
       function settle() {
         var r = anim.res, p = anim.p; b = r.b; shown = b.slice(); anim = null;
-        if (r.cap) { msg = (duo ? 'Player ' + p : p === 1 ? 'You' : 'Computer') + ' captured ' + r.cap + '!'; msgT = 1.6; api.sfx('score'); api.buzz(20); var q = pos(12 - r.last); api.P.burst(q.x, q.y, seedCol, 14, 160); }
+        if (r.cap) { msg = (duo ? 'Player ' + p : p === 1 ? 'You' : 'Computer') + (r.harvest ? ' harvested ' : ' captured ') + r.cap + '!'; msgT = 1.6; api.sfx('score'); api.haptic('medium'); api.shake(3, .15); var q = pos(r.harvest ? r.last : 12 - r.last); api.popText('+' + r.cap, q.x, q.y - 30, { color: '#FFE39A' }); api.P.burst(q.x, q.y, seedCol, 14, 160); }
         if (r.over) { over = true; var a = b[P1S], c = b[P2S], w = a > c ? 1 : c > a ? 2 : 0; if (w) api.celebrate(W / 2, byTop + bh / 2, w === 1 ? U.P1 : U.P2);
           api.end({ winner: w, detail: duo ? a + ' – ' + c + ' seeds' : 'You ' + a + ' – ' + c + ' Computer', delay: 900 }); return; }
         if (r.extra) { msg = 'Last seed in the store – go again!'; msgT = 1.4; api.sfx('perfect'); } else turn = 3 - turn;
@@ -74,7 +79,7 @@
         update: function (dt) {
           msgT = Math.max(0, msgT - dt);
           if (anim) { anim.t += dt; while (anim.t > .1 && anim.k < anim.path.length) { anim.t -= .1; shown[anim.path[anim.k]]++; anim.k++; api.sfx('clack'); } if (anim.k >= anim.path.length && anim.t > .25) settle(); return; }
-          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0 && cpuPick < 0) { cpuPick = L.ai(b, 2, rnd, api.diff || 'medium'); think = .35; } else if (think <= 0) play(cpuPick); }
+          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0 && cpuPick < 0) { cpuPick = L.ai(b, 2, rnd, api.diff || 'medium', harvest); think = .35; } else if (think <= 0) play(cpuPick); }
         },
         down: function (id, x, y) {
           if (over || anim || (!duo && turn === 2)) return;

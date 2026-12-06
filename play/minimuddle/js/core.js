@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var CFG = root.MG_CONFIG, U = root.MG_U, A = root.MG_AUDIO, ADS = root.MG_ADS, IAP = root.MG_IAP, PL = root.MG_PLATFORM;
-  var META = root.MG_META;
+  var META = root.MG_META, JU = root.MG_JUICE;
   // URL test hooks (?coins ?unlockall ?reset ?noads ?seed ?day ...) work only on a local dev server or a file:// copy, never on
   // jonidge.com and never inside the native app (Capacitor serves it from https://localhost, so native is excluded explicitly).
   var LOCALDEV = (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname || '') || location.protocol === 'file:') && !(root.MGNative && root.MGNative.isNative);
@@ -28,9 +28,9 @@
   function fresh() {
     return { v: 2, coins: WELCOME, owned: { theme: { dusk: 1 }, piece: { round: 1 }, effect: { dot: 1 }, hat: { none: 1 } },
       eq: { theme: 'dusk', piece: 'round', effect: 'dot', hat: 'none' }, unlocked: {}, best: {}, plays: {},
-      settings: { sfx: true, music: true, haptics: true }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
+      settings: { sfx: true, music: true, haptics: true, sfxVol: 0.8, musicVol: 0.6 }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
       diff: {}, noAds: false, created: Date.now(), deviceId: '', cloudTs: 0, cloudHash: '', cloudSeen: false,
-      stars: {}, stickers: {}, streak: { n: 0, best: 0, last: '', lastAt: 0 }, daily: { day: '', i: 0, pts: [], scores: [], complete: false, best: 0 }, dailyDone: 0, hinted: {}, tips: {} };
+      stars: {}, stickers: {}, streak: { n: 0, best: 0, last: '', lastAt: 0 }, daily: { day: '', i: 0, pts: [], scores: [], complete: false, best: 0 }, dailyDone: 0, hinted: {}, tips: {}, gmode: {}, hardRun: {} };
   }
   function load() {
     if (Q.get('reset') === '1') PL.Store.clear();
@@ -58,7 +58,7 @@
     applyTheme(); coinsUI(false); if ($('#hub').classList.contains('on')) renderHub();
     if (info && info.fresh) toast('Progress restored');
   }
-  function lowerMap() { var m = {}; GAMES.forEach(function (g) { if (g.lowerIsBetter) m[g.id] = 1; }); return m; }
+  function lowerMap() { var m = {}; GAMES.forEach(function (g) { if (g.lowerIsBetter) { m[g.id] = 1; (g.modes || []).forEach(function (x) { m[g.id + ':' + x.id] = 1; }); } }); return m; }
   function cloudInit() {
     if (!CS) return;
     var N = root.MGNative, native = !!(N && N.isNative), auto = !!(root.MG_TEST_MODE || (root.navigator && root.navigator.webdriver)), stub = !native && Q.get('cloudstub') === '1', backend = null;
@@ -81,7 +81,8 @@
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
   function coinsUI(bump) { $('#coins').textContent = META.short(S.coins); $('#coinsBtn').setAttribute('aria-label', S.coins + ' coins'); if (bump) { var b = $('#coinsBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
   function addCoins(n) { S.coins = Math.max(0, S.coins + n); save(); coinsUI(true); if (n > 0) A.play('coin'); }
-  function buzz(ms) { if (S.settings.haptics) PL.buzz(ms || 12); }
+  function haptic(kind) { if (S.settings.haptics && PL.haptic) PL.haptic(kind); if (run) run.haptics = (run.haptics || 0) + 1; }
+  function buzz(ms) { haptic(JU.gradeFor(ms)); }   // legacy api.buzz(ms) -> graded haptics
   function sfx(n, a) { A.play(n, a); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function unlockCost(g) { return META.unlockCost(g, Object.keys(S.unlocked || {}).length); }   // the first locked games are cheaper (50, 80, 120)
@@ -92,6 +93,13 @@
     var d = (S.diff && S.diff[g.id]) || S.lastDiff || 'medium';   // unplayed games inherit the last difficulty used
     return DIFFS.indexOf(d) >= 0 ? d : 'medium';
   }
+  /* M2 game modes: a def may list modes [{id, name, note}]; the first is the classic game. Bests for other modes are kept
+   * under "id:mode" so classic records, stars and the daily never change meaning. */
+  function modeOf(g) {
+    if (!g.modes) return null; var ids = g.modes.map(function (m) { return m.id; }), q = LOCALDEV ? Q.get('gmode') : null;
+    if (q && ids.indexOf(q) >= 0) return q; var m = S.gmode && S.gmode[g.id]; return ids.indexOf(m) >= 0 ? m : ids[0];
+  }
+  function bestKey(g, gm) { return gm && g.modes && gm !== g.modes[0].id ? g.id + ':' + gm : g.id; }
   function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; S.lastDiff = d; save(); }
 
   /* ---------- layered sheets ---------- */
@@ -144,7 +152,7 @@
     if (ADS.mode === 'live' && PL.os === 'ios' && !S.settings.attAsked) return ensureATT(function () { watchRewarded(cb); });
     A.music(false); adBusy = true;
     ADS.showRewarded(function (res) { simAd('rewarded', res); }, function (why) { toast(why === 'consent' ? 'Ads are off in your privacy choices' : 'No video ready, try again soon'); })
-      .then(function (ok) { adBusy = false; if (ok) { ADS.policy.noteRewarded(S.ads, Date.now()); save(); cb(); } }, function () { adBusy = false; });
+      .then(function (ok) { adBusy = false; if (S.settings.music) A.music(run ? 'round' : true); if (ok) { ADS.policy.noteRewarded(S.ads, Date.now()); save(); cb(); } }, function () { adBusy = false; if (S.settings.music) A.music(run ? 'round' : true); });
   }
   function maybeInterstitial(next) {
     if (Q.get('noads') === '1' || !ADS.available() || !ADS.policy.canInterstitial(S.ads, Date.now(), session, S.noAds)) return next();
@@ -158,7 +166,7 @@
     coinsUI(); renderDaily(); renderStrip(); var grid = $('#grid'); grid.innerHTML = '';
     GAMES.filter(function (g) { return filter === 'all' || (filter === 'duo' ? !!g.duo : true); }).forEach(function (g) {
       var b = document.createElement('button'), lk = !isUnlocked(g);
-      b.className = 'card' + (lk ? ' locked' : ''); b.dataset.id = g.id;
+      b.className = 'card' + (lk ? ' locked' : ''); b.dataset.id = g.id; accent(b, g); b.style.setProperty('--ianim', ICON_ANIMS[iconAnimIdx(g)]); b.style.setProperty('--idelay', (-(GAMES.indexOf(g) * 0.37) % 3).toFixed(2) + 's');
       b.innerHTML = '<canvas></canvas><div class="badges">' + (g.duo ? '<span class="badge duo">2P ' + (g.duo === 'split' ? 'face-off' : 'turns') + '</span>' : '<span class="badge">Solo</span>') + '</div>' +
         (lk ? '<span class="lock"><i class="coin"></i>' + unlockCost(g) + '</span>' : '') + '<h3>' + esc(g.name) + '</h3><p>' + esc(g.tagline) + '</p>' +
         '<div class="cstars" aria-label="' + (S.stars[g.id] || 0) + ' of 3 stars">' + starHtml(S.stars[g.id] || 0) + '</div><p class="goal">' + esc(META.nextGoal(g, S.stars[g.id] || 0)) + '</p>';
@@ -172,26 +180,31 @@
   function renderStrip() {
     var tot = META.totalStars(S.stars), nx = META.nextStarHat(tot), nsk = Object.keys(S.stickers || {}).length, ns = META.nextStickerHat(nsk);
     var goal = nx ? META.short(nx.need) + (nx.need === 1 ? ' star' : ' stars') + ' from the ' + nx.hat.name : ns ? (ns.need === 1 ? '1 sticker' : ns.need + ' stickers') + ' from the ' + ns.hat.name : 'every reward hat earned';
-    $('#strip').innerHTML = '<span class="sg"><i class="st on">★</i>' + tot + '<small>/' + GAMES.length * 3 + '</small></span><span class="sx">' + esc(goal) + '</span><span class="chev">›</span>';
+    $('#strip').innerHTML = '<span class="sg"><i class="st on">★</i>' + tot + '<small>/' + GAMES.length * 3 + '</small></span><span class="sx">' + esc(goal) + '</span><span class="chev">›</span>' +
+      // GT P6: the reward hats themselves, earned ones lit, so the goal is visible on the hub
+      '<span class="shats" aria-label="Reward hats: ' + META.REWARD_HATS.filter(function (h) { return S.owned.hat[h.id]; }).length + ' of ' + META.REWARD_HATS.length + ' earned">' +
+      META.REWARD_HATS.map(function (h) { var own = !!S.owned.hat[h.id], nextH = !own && nx && nx.hat.id === h.id; return '<canvas class="sh' + (own ? ' on' : '') + (nextH ? ' next' : '') + '" data-h="' + h.id + '" title="' + esc(h.name) + '"></canvas>'; }).join('') + '</span>';
+    $('#strip').querySelectorAll('.sh').forEach(function (c) { drawSwatch(c, 'hat', c.dataset.h); });
   }
   /* ---------- Muddle of the Day (device date only; no account, no network) ---------- */
   function today() { var k = Q.get('day'); return META.validKey(k) ? k : META.dayKey(new Date()); }   // ?day=YYYY-MM-DD: local test hook
   function nowMs() { var k = Q.get('day'); return META.validKey(k) ? new Date(k + 'T12:00:00').getTime() + (+Q.get('hour') || 0) * 3600000 : Date.now(); }
-  function dailyState() { var k = today(); if (!S.daily || S.daily.day !== k) S.daily = { day: k, i: 0, pts: [], scores: [], complete: false, best: 0 }; return S.daily; }
-  function dailyGames() { return META.dailyPick(today(), GAMES.map(function (g) { return g.id; })); }
+  function dailyKey() { return META.dailyDayFor(S.daily, today(), nowMs()); }   // today, or the unfinished run that began before midnight
+  function dailyState() { var k = dailyKey(); if (!S.daily || S.daily.day !== k) S.daily = { day: k, i: 0, pts: [], scores: [], complete: false, best: 0 }; return S.daily; }
+  function dailyGames() { return META.dailyPick(dailyKey(), GAMES.map(function (g) { return g.id; })); }
   function dateLabel(k) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; }
   function sum(a) { return (a || []).reduce(function (x, y) { return x + (+y || 0); }, 0); }
   function renderDaily() {
-    var d = dailyState(), picks = dailyGames(), k = today(), streak = META.streakNow(S.streak, k, nowMs());
-    var status = d.complete ? 'Done today · ' + fmt(d.best) + ' points' : d.i > 0 ? 'Game ' + (d.i + 1) + ' of 3 · tap to carry on' : picks.map(function (x) { return BY[x.id].name; }).join(' · ');
+    var d = dailyState(), picks = dailyGames(), k = d.day, streak = META.streakNow(S.streak, today(), nowMs());
+    var status = d.complete ? 'Done today · ' + fmt(d.best) + ' points' : d.i > 0 ? 'Game ' + (d.i + 1) + ' of 3 · ' + (k !== today() ? 'finish last night\'s run' : 'tap to carry on') : picks.map(function (x) { return BY[x.id].name; }).join(' · ');
     $('#dailyCard').classList.toggle('done', !!d.complete);
     $('#dailyCard').innerHTML = '<span class="dday"><small>' + dateLabel(k).split(' ')[0] + '</small>' + (+k.slice(8)) + '</span><span class="dtxt"><b>Muddle of the Day</b><small>' + esc(status) + '</small></span>' +
       '<span class="streak' + (streak ? ' on' : '') + '" aria-label="' + streak + ' day streak"><i class="flame"></i>' + streak + '</span>';
   }
   function openDaily() {
-    var d = dailyState(), picks = dailyGames(), k = today(), streak = META.streakNow(S.streak, k, nowMs());
+    var d = dailyState(), picks = dailyGames(), k = d.day, streak = META.streakNow(S.streak, today(), nowMs());
     var rows = picks.map(function (p, i) { var g = BY[p.id], pts = d.pts[i]; return '<li class="drow' + (i === d.i && !d.complete ? ' cur' : '') + '"><span class="dn">' + (i + 1) + '</span><span class="dg"><b>' + esc(g.name) + '</b><small>' + esc(g.tagline) + '</small></span><span class="dp">' + (pts != null ? fmt(pts) : '–') + '</span></li>'; }).join('');
-    var v = openLayer('<h2>Muddle of the Day</h2><p class="sub">' + dateLabel(k) + ' · the same three games for everyone today, up to 1,000 points each.</p><ol class="dlist">' + rows + '</ol>' +
+    var v = openLayer('<h2>Muddle of the Day</h2><p class="sub">' + dateLabel(k) + (k !== today() ? ' (started before midnight, finish it here)' : '') + ' · the same three games for everyone today, up to 1,000 points each.</p><ol class="dlist">' + rows + '</ol>' +
       '<div class="best"><div>Streak<b>' + U.pl(streak, 'day') + '</b></div><div>Today<b>' + (d.complete ? fmt(d.best) : d.i ? fmt(sum(d.pts)) + '…' : '–') + '</b></div><div>Stickers<b>' + Object.keys(S.stickers).length + '/' + META.STICKERS.length + '</b></div></div>' +
       '<button class="btn p1" id="dGo">' + (d.complete ? 'Play again (just for fun)' : d.i ? 'Carry on · game ' + (d.i + 1) + ' of 3' : 'Start today\'s Muddle') + '</button>' +
       '<button class="btn ghost" id="dCol">Stickers and hats</button>' +
@@ -230,6 +243,10 @@
       '<p class="mode-note">A new Muddle arrives tomorrow.</p><button class="btn p1" id="dOk">Back to the games</button></div>', { center: true });
     v.querySelector('#dOk').onclick = function () { v.close(); };
   }
+  /* per-game accent colour (g.color) and a gentle animated icon on the hub card (CSS, off for reduced motion and locked cards) */
+  var ICON_ANIMS = ['ic-bob', 'ic-wiggle', 'ic-pulse', 'ic-tilt'];
+  function iconAnimIdx(g) { if (g.iconAnim != null) return g.iconAnim; var h = 0; for (var i = 0; i < g.id.length; i++) h = (h * 31 + g.id.charCodeAt(i)) >>> 0; return h % ICON_ANIMS.length; }
+  function accent(el, g) { var c = g.color || '#5A4BA0'; el.style.setProperty('--acc', c); el.style.setProperty('--acc-dk', U.shade(c, -55)); }
   function drawIcon(cv, g) {
     var s = 160, d = Math.min(2, root.devicePixelRatio || 1); cv.width = s * d; cv.height = s * d;
     var c = cv.getContext('2d'); c.scale(d, d); var t = theme();
@@ -239,19 +256,22 @@
 
   function openGame(g) {
     if (!isUnlocked(g)) return openUnlock(g);
-    var best = S.best[g.id], plays = S.plays[g.id] || 0;
+    var curM = modeOf(g), best = S.best[bestKey(g, curM)], plays = S.plays[g.id] || 0;
+    var modeHtml = g.modes ? '<p class="diff-label">Mode</p><div class="diffpick modepick" role="radiogroup" aria-label="Mode">' + g.modes.map(function (m) { return '<button type="button" class="modebtn' + (m.id === curM ? ' on' : '') + '" data-m="' + m.id + '" role="radio" aria-checked="' + (m.id === curM) + '">' + esc(m.name) + '</button>'; }).join('') + '</div><p class="mode-note" id="modeNote">' + esc((g.modes.filter(function (m) { return m.id === curM; })[0] || {}).note || '') + '</p>' : '';
     var soloLabel = g.solo === 'cpu' ? '1 Player <small>vs computer</small>' : '1 Player <small>' + esc(g.soloNote || 'beat your best') + '</small>';
     var curD = g.solo === 'cpu' ? gameDiff(g) : null;
     var diffHtml = g.solo === 'cpu' ? '<p class="diff-label">Computer difficulty</p><div class="diffpick" role="radiogroup" aria-label="Computer difficulty">' +
       DIFFS.map(function (d) { return '<button type="button" class="diffbtn' + (d === curD ? ' on' : '') + '" data-d="' + d + '" role="radio" aria-checked="' + (d === curD) + '">' + DIFF_LABEL[d] + '</button>'; }).join('') + '</div>' : '';
     var html = '<h2>' + esc(g.name) + '</h2><p class="sub">' + esc(g.tagline) + '</p><ul class="rules">' + g.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
-      '<div class="best"><div>Best<b>' + (best != null ? esc(g.bestFmt ? g.bestFmt(best) : best) : '–') + '</b></div><div>Played<b>' + plays + '</b></div></div>' +
-      diffHtml +
+      '<div class="best"><div>Best<b id="bestV">' + (best != null ? esc(g.bestFmt ? g.bestFmt(best) : best) : '–') + '</b></div><div>Played<b>' + plays + '</b></div></div>' +
+      modeHtml + diffHtml +
       '<div class="row"><button class="btn p1" id="goSolo"><span class="stack">' + soloLabel + '</span></button>' +
       (g.duo ? '<button class="btn duo" id="goDuo"><span class="stack">2 Players <small>' + (g.duo === 'split' ? 'face to face' : 'take turns') + '</small></span></button>' : '') + '</div>' +
       (g.duo ? '<p class="mode-note">' + (g.duo === 'split' ? 'Lay the phone flat between you. Each player gets one half of the screen.' : (g.duoNote || 'Pass the phone back and forth, one move at a time.')) + '</p>' : '');
-    var v = openLayer(html);
+    var v = openLayer(html); accent(v, g); v.classList.add('gsheet');
     v.querySelectorAll('.diffbtn').forEach(function (b) { b.onclick = function () { setGameDiff(g, b.dataset.d); curD = b.dataset.d; v.querySelectorAll('.diffbtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); sfx('soft'); }; });
+    v.querySelectorAll('.modebtn').forEach(function (b) { b.onclick = function () { var m = b.dataset.m; S.gmode[g.id] = m; save(); v.querySelectorAll('.modebtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+      var md = g.modes.filter(function (x) { return x.id === m; })[0]; v.querySelector('#modeNote').textContent = md.note || ''; var bv = S.best[bestKey(g, m)]; v.querySelector('#bestV').textContent = bv != null ? (g.bestFmt ? g.bestFmt(bv) : bv) : '–'; sfx('soft'); }; });
     v.querySelector('#goSolo').onclick = function () { v.close(); start(g, 'solo'); };
     var d = v.querySelector('#goDuo'); if (d) d.onclick = function () { v.close(); start(g, 'duo'); };
   }
@@ -318,13 +338,15 @@
   function openSettings() {
     var sw = function (k, label) { return '<div class="set">' + label + '<button class="sw' + (S.settings[k] ? ' on' : '') + '" data-k="' + k + '" aria-label="' + label + '"></button></div>'; };
     var L = CFG.legalUrl;
-    var html = '<h2>Settings</h2>' + sw('sfx', 'Sound effects') + sw('music', 'Music') + sw('haptics', 'Vibration') +
+    var sl = function (k, label) { var v = Math.round((S.settings[k] == null ? .7 : S.settings[k]) * 100); return '<div class="set vol">' + label + '<input type="range" min="0" max="100" step="5" value="' + v + '" data-v="' + k + '" aria-label="' + label + '"></div>'; };
+    var html = '<h2>Settings</h2>' + sw('sfx', 'Sound effects') + sl('sfxVol', 'Effects volume') + sw('music', 'Music') + sl('musicVol', 'Music volume') + sw('haptics', 'Vibration') +
       '<div class="links"><a href="' + L + 'privacy" target="_blank" rel="noopener">Privacy policy</a><a href="' + L + 'terms" target="_blank" rel="noopener">Terms</a>' +
       '<a href="mailto:' + CFG.supportEmail + '">Contact ' + CFG.publisher + '</a>' + (IAP.visible() || CLOUD ? '<button id="restore">Restore purchases</button>' : '') +
       (ADS.privacyRequired ? '<button id="privacy">Ad privacy choices</button>' : '') + (INV() && INV().on() ? '<button id="inviteBtn">Invite a friend</button>' : '') + '<button id="resetBtn">Reset progress</button></div>' +
       '<p class="note">' + CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · © ' + new Date().getFullYear() + ' ' + CFG.publisher + '<br>Plays fully offline. No account, no sign-up.' + (CLOUD ? '<br>' + (PL.os === 'ios' ? 'Progress is backed up to your iCloud.' : PL.os === 'android' ? 'Progress is backed up to your Google Play Games account.' : 'Progress backup (test).') + ' We cannot see it.' : '') + (ADS.simulated ? '<br>Web test build: ads and purchases are simulated.' : '') + '</p>';
     var v = openLayer(html);
-    v.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; S.settings[k] = !S.settings[k]; save(); b.classList.toggle('on', S.settings[k]); A.set(k, S.settings[k]); if (k === 'music' && S.settings.music) A.music(true); sfx('tap'); }; });
+    v.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; S.settings[k] = !S.settings[k]; save(); b.classList.toggle('on', S.settings[k]); A.set(k, S.settings[k]); sfx('tap'); if (k === 'haptics' && S.settings.haptics) haptic('medium'); }; });
+    v.querySelectorAll('input[data-v]').forEach(function (r) { r.oninput = function () { var k = r.dataset.v; S.settings[k] = Math.max(0, Math.min(1, (+r.value || 0) / 100)); A.volume(k === 'sfxVol' ? 'sfx' : 'music', S.settings[k]); }; r.onchange = function () { save(); if (r.dataset.v === 'sfxVol') sfx('score'); }; });
     var r = v.querySelector('#restore'); if (r) r.onclick = function () {
       // Restore purchases (RevenueCat, keyless/off by default) re-grants remove-ads from the store, then pulls the cloud backup when it is on
       var got = false;
@@ -353,27 +375,35 @@
   function safe() { var e = $('#safe'), cs = getComputedStyle(e); return { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 }; }
 
   function start(g, mode, opt) {
-    opt = opt || {}; closeAll(); A.music(false);
+    opt = opt || {}; closeAll(); A.mood(g.id); A.music(S.settings.music ? 'round' : false);
     $('#hub').classList.remove('on'); $('#play').classList.add('on');
     var split = mode === 'duo' && g.duo === 'split';
-    $('#pauseBtn').classList.toggle('mid', split); $('#pauseBtn2').classList.toggle('on', split); hideTip();
+    $('#pauseBtn').classList.toggle('mid', split); $('#pauseBtn2').classList.toggle('on', split); hideTip(); ['#pauseBtn', '#pauseBtn2'].forEach(function (q) { $(q).style.setProperty('--pin', (split && g.pillInset ? g.pillInset : 8) + 'px'); });   // GT P2: games with a drawn border keep the Hold pills inside it
     var sf = safe();
     var diff = (mode === 'solo' && g.solo === 'cpu') ? gameDiff(g) : null;
     if (diff && !Q.get('diff')) { S.diff[g.id] = diff; S.lastDiff = diff; }
-    run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles() };
+    run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles(),
+      J: JU.create({ reducedMotion: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) }) };
     var seed = opt.daily ? opt.daily.seed : Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;   // daily: the same seed for everyone today
-    run.daily = opt.daily || null;
+    run.daily = opt.daily || null; run.gm = g.modes ? (run.daily ? g.modes[0].id : modeOf(g)) : null;   // the daily always plays the classic mode
     // first-play hint: one line on a player's first round of each game (mirrored for the far player in split screen)
     var hint = !S.hinted[g.id] && !(S.plays[g.id] > 0) ? META.HINTS[g.id] : null;
     if (hint) { S.hinted[g.id] = 1; save(); run.hint = { t: 0 }; }
-    showHint(hint, split);
+    showHint(hint, split, g);
+    if (split && !S.tips.hold) { S.tips.hold = 1; save(); run.holdTip = true; if (run.cd <= 0) holdTipNow(); }   // shown at Go, after the hint
     var api = {
       W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
       safeTop: Math.max(sf.top, 8), safeBottom: Math.max(sf.bottom, 8),
       theme: theme(), piece: S.eq.piece, hat: S.eq.hat === 'none' ? null : S.eq.hat, effect: S.eq.effect,
-      rng: U.rng(seed), sfx: sfx, buzz: buzz, P: run.P,
+      rng: U.rng(seed), sfx: sfx, buzz: buzz, haptic: haptic, P: run.P,
+      // juice: shake(magnitude px, seconds), hitstop(seconds, capped at 0.12), popText(text, x, y, {color,size,flip})
+      shake: function (m, d) { run.J.shake(m, d); }, hitstop: function (s) { run.J.hitstop(s); },
+      popText: function (t, x, y, o) { run.J.pop(t, x, y, o); },
+      /** one call for a hit: shake + optional hit-stop + haptic grade */
+      impact: function (k) { var L = { light: [3, .12, 0], medium: [6, .2, .035], heavy: [11, .3, .07] }[k] || [3, .12, 0]; run.J.shake(L[0], L[1]); if (L[2]) run.J.hitstop(L[2]); haptic(k in { light: 1, medium: 1, heavy: 1 } ? k : 'light'); },
+      music: function (x) { if (A.intensity) A.intensity(x); },
       celebrate: function (x, y, c) { run.P.burst(x, y, c || [U.P1, U.P2, '#FFC94A', '#9B8CFF', '#fff'], 36, 260, S.eq.effect === 'dot' ? 'dot' : S.eq.effect); },
-      best: S.best[g.id], end: function (res) { finish(res); }
+      gmode: run.gm || 'classic', best: S.best[bestKey(g, run.gm)], end: function (res) { finish(res); }
     };
     run.api = api; run.inst = g.create(api); sizeCanvas();
     if (run.inst.start) run.inst.start();
@@ -385,34 +415,45 @@
     if (!run) return;
     var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!run.paused) {
-      if (run.cd > 0) { var before = Math.ceil(run.cd); run.cd -= dt; var after = Math.ceil(run.cd); if (after !== before && before <= 3) sfx('count', after <= 0); }
-      else run.inst.update && run.inst.update(dt);
-      run.t += dt; run.P.update(dt);
+      var gdt = run.J.step(dt);   // hit-stop freezes the game (and its particles) for a few frames
+      if (run.cd > 0) { var before = Math.ceil(run.cd); run.cd -= dt; var after = Math.ceil(run.cd); if (after !== before && before <= 3) sfx('count', after <= 0); if (run.cd <= 0 && run.hint) hideHint(); /* the hint lives in the countdown only, never over a running clock */ if (run.cd <= 0 && run.holdTip) holdTipNow(); }
+      else if (gdt > 0) run.inst.update && run.inst.update(gdt);
+      run.t += dt; if (gdt > 0) run.P.update(gdt);
+      if (!run.ended && run.cd <= 0 && (run.tq = (run.tq || 0) + dt) > .25) { run.tq = 0; var tn = 0; try { tn = run.inst.tension ? run.inst.tension() : 0; } catch (e) {} run.tension = tn; A.intensity(tn); }
     }
     var vw = cv.clientWidth || innerWidth, vh = cv.clientHeight || innerHeight, d = cv.width / vw, f = run.fit || (run.fit = fit(vw, vh));
     g2.setTransform(d, 0, 0, d, 0, 0); g2.fillStyle = theme().bg[0]; g2.fillRect(0, 0, vw, vh);
     g2.setTransform(d * f.s, 0, 0, d * f.s, d * f.ox, d * f.oy);
     U.bg(g2, run.W, run.H, theme());
+    if (run.J.ox || run.J.oy) { g2.save(); g2.translate(run.J.ox, run.J.oy); }
     try { run.inst.draw(g2); } catch (e) { console.error(e); }
-    run.P.draw(g2);
+    run.P.draw(g2); run.J.draw(g2, U);
+    if (run.J.ox || run.J.oy) g2.restore();
     if (run.cd > 0) drawCountdown(g2);
     if (run.flash && run.ended) drawFlash(g2, dt);
     if (run.hint && run.cd <= 0 && !run.paused) { run.hint.t += dt; if (run.hint.t > 7) hideHint(); }
   }
-  function showHint(txt, split) {
-    var h = $('#hint'); if (!txt) { h.className = 'hint'; h.innerHTML = ''; return; }
-    h.innerHTML = (split ? '<span class="flip">' + esc(txt) + '</span>' : '') + '<span>' + esc(txt) + '</span>'; h.className = 'hint on' + (split ? ' split' : '');
+  // GT M1-retest M2: the bubble sits low (in the free strip above the bottom edge, clear of every top HUD); games without a
+  // countdown may move it with def.hintBottom (px above the safe bottom). With a countdown it is dismissed at Go.
+  function showHint(txt, split, g) {
+    var h = $('#hint'); h.style.bottom = ''; if (!txt) { h.className = 'hint'; h.innerHTML = ''; return; }
+    h.innerHTML = (split ? '<span class="flip">' + esc(txt) + '</span>' : '') + '<span>' + esc(txt) + '</span>'; h.className = 'hint on' + (split ? ' split' : ' low');
+    if (!split && g && g.hintBottom != null) h.style.bottom = 'calc(var(--sb) + ' + g.hintBottom + 'px)';
   }
   function hideHint() { if (run) run.hint = null; var h = $('#hint'); if (h.classList.contains('on')) { h.classList.add('out'); setTimeout(function () { if (!run || !run.hint) { h.className = 'hint'; h.innerHTML = ''; } }, 300); } }
-  var tipT = null;
-  function hideTip() { clearTimeout(tipT); var t = $('#ptip'); t.className = 'ptip'; }
-  /** a short tap on a split-screen pause pill says "Hold to pause" next to that pill (upside down for the far player) */
-  function showTip(btn) {
-    var t = $('#ptip'), r = btn.getBoundingClientRect(), p2 = btn.id === 'pauseBtn2';
+  var tipT = null, tipT2 = null;
+  function holdTipNow() { if (!run) return; run.holdTip = false; setTimeout(function () { if (run && !run.ended && !run.paused) { showTip($('#pauseBtn'), 3000); showTip($('#pauseBtn2'), 3000); } }, 150); }
+  function tipEl(p2) { var id = p2 ? 'ptip2' : 'ptip', e = $('#' + id); if (!e) { e = document.createElement('div'); e.id = id; e.className = 'ptip'; $('#ptip').parentNode.appendChild(e); } return e; }
+  function hideTip() { clearTimeout(tipT); clearTimeout(tipT2); ['#ptip', '#ptip2'].forEach(function (q) { var t = $(q); if (t) t.className = 'ptip'; }); }
+  /** a short tap on a split-screen pause pill says "Hold to pause" next to that pill (upside down for the far player).
+   *  GT P4: also shown once, next to both pills, at the start of the player's first split-screen game. */
+  function showTip(btn, ms) {
+    var p2 = btn.id === 'pauseBtn2', t = tipEl(p2), r = btn.getBoundingClientRect();
     t.textContent = 'Hold to pause'; t.className = 'ptip on' + (p2 ? ' flip' : '');
     if (p2) { t.style.left = 'auto'; t.style.right = Math.round(innerWidth - r.right) + 'px'; t.style.top = Math.round(r.bottom + 8) + 'px'; t.style.bottom = 'auto'; }
     else { t.style.right = 'auto'; t.style.left = Math.round(r.left) + 'px'; t.style.bottom = Math.round(innerHeight - r.top + 8) + 'px'; t.style.top = 'auto'; }
-    clearTimeout(tipT); tipT = setTimeout(hideTip, 1800);
+    var hide = function () { t.className = 'ptip'; };
+    if (p2) { clearTimeout(tipT2); tipT2 = setTimeout(hide, ms || 1800); } else { clearTimeout(tipT); tipT = setTimeout(hide, ms || 1800); }
   }
   function flashText(res, mode) {
     if (res.winner === 0) return mode === 'duo' ? 'Draw!' : res.title || 'Draw!';
@@ -478,20 +519,24 @@
     if (!run || run.ended) return;
     run.ended = true; var g = run.g, mode = run.mode, solo = mode === 'solo'; if (run.hint) hideHint(); hideTip();
     var newBest = false;
-    if (res.score != null && solo) { var b = S.best[g.id], better = b == null || (g.lowerIsBetter ? res.score < b : res.score > b); if (better) { S.best[g.id] = res.score; newBest = b != null || res.score > 0; } }
+    var bk = bestKey(g, run.gm), classic = bk === g.id;
+    if (res.score != null && solo) { var b = S.best[bk], better = b == null || (g.lowerIsBetter ? res.score < b : res.score > b); if (better) { S.best[bk] = res.score; newBest = b != null || res.score > 0; } }
     var coins = res.coins != null ? res.coins : solo ? (res.winner === 1 ? 30 : res.winner === 0 ? 15 : 10) : 20;
     if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
     coins = Math.max(0, Math.min(60, Math.round(coins)));
     // one play = one round for the ad pacing, even if a rewarded continue lets it end twice
     if (!run.counted) { run.counted = true; S.plays[g.id] = (S.plays[g.id] || 0) + 1; ADS.policy.noteRound(S.ads); if (solo && INV()) INV().playUnit(); }
     // stars: the best a player has done in solo / vs computer (kept as a max)
-    var st = META.roundStars(g, res, mode, run.diff), had = S.stars[g.id] || 0; run.stars = st; run.starHad = had; run.starUp = st > had; if (run.starUp) S.stars[g.id] = st;
+    var hr = (S.hardRun && S.hardRun[g.id]) | 0;
+    if (solo && g.solo === 'cpu' && run.diff === 'hard') S.hardRun[g.id] = res.winner === 1 ? hr + 1 : 0;   // Hard wins in a row (GT P8 streak stars)
+    var st = classic || g.solo === 'cpu' ? META.roundStars(g, res, mode, run.diff, { hardRun: hr }) : 0, had = S.stars[g.id] || 0; run.stars = st; run.starHad = had; run.starUp = st > had; if (run.starUp) S.stars[g.id] = st;
     // Muddle of the Day: this round's points (only once per round, and only for the run it belongs to)
     if (run.daily && !run.dailyDone) { run.dailyDone = true; var D = S.daily;
-      if (D && D.day === run.daily.day && D.i === run.daily.i) { run.dailyPts = META.dailyPoints(g.id, res.score); D.pts[D.i] = run.dailyPts; D.scores[D.i] = res.score == null ? null : res.score; D.i++; if (D.i >= 3) run.dailyFinal = completeDaily(D); } }
+      if (D && D.day === run.daily.day && D.i === run.daily.i) { run.dailyPts = META.dailyPoints(g.id, res.score); D.pts[D.i] = run.dailyPts; D.scores[D.i] = res.score == null ? null : res.score; D.i++; D.at = nowMs(); if (D.i >= 3) run.dailyFinal = completeDaily(D); } }
     run.newHats = grantHats(); if (run.dailyFinal) run.dailyFinal.hats = run.newHats;
     save(); cloudNow();   // a finished round: back up progress now
-    if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) sfx('win'); else if (solo && res.winner === 2) sfx('lose');
+    if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) { sfx('win'); haptic('success'); } else if (solo && res.winner === 2) { sfx('lose'); haptic('fail'); }
+    A.intensity && A.intensity(0);
     if (!g.ownFlash) run.flash = { res: res, t: 0, split: mode === 'duo' && g.duo === 'split' };   // instant win flash while results come in
     var r = run;
     setTimeout(function () { if (run !== r) return; ensureATT(function () { showResults(res, coins, newBest); }); }, res.delay != null ? res.delay : 900);
@@ -529,10 +574,10 @@
   var MG = {
     U: U, games: GAMES, logic: {},
     defs: GAMES,
-    register: function (def) { if (def.batch === 2 && !(CFG.features.batch2 || /[?&]batch2=1/.test(location.search))) return; GAMES.push(def); BY[def.id] = def; },
+    register: function (def) { if (def.batch === 2 && !(CFG.features.batch2 || Q.get('batch2') === '1')) return; GAMES.push(def); BY[def.id] = def; },
     state: function () { return S; }, cloud: function () { return CLOUD; }, save: save, run: function () { return run; },
     ui: { openLayer: function (h, o) { return openLayer(h, o); }, toast: function (m) { toast(m); }, addCoins: function (n) { addCoins(n); }, esc: function (x) { return esc(x); }, closeAll: function () { closeAll(); } },
-    open: function (id, mode, d) { if (d) setGameDiff(BY[id], d); start(BY[id], mode || 'solo'); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
+    open: function (id, mode, d, gm) { if (d) setGameDiff(BY[id], d); if (gm) S.gmode[id] = gm; start(BY[id], mode || 'solo'); }, modeOf: function (id) { return modeOf(BY[id]); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
     daily: { open: function () { openDaily(); }, games: function () { return dailyGames(); }, today: function () { return today(); }, play: function () { startDailyGame(); }, collection: function () { openCollection(); } },
     meta: META, localDev: LOCALDEV,
     boot: function () {
@@ -540,7 +585,7 @@
         S = load();
         if (Q.get('coins')) S.coins = +Q.get('coins');
         save(); applyTheme();
-        A.set('sfx', S.settings.sfx); A.set('music', false); on();
+        A.set('sfx', S.settings.sfx); A.volume('sfx', S.settings.sfxVol); A.volume('music', S.settings.musicVol); A.set('music', false); on();
         cv = $('#cv'); g2 = cv.getContext('2d'); bindInput();
         addEventListener('resize', function () { if (run) sizeCanvas(); });
         document.querySelectorAll('#filters button').forEach(function (b) { b.onclick = function () { filter = b.dataset.f; document.querySelectorAll('#filters button').forEach(function (x) { x.classList.toggle('on', x === b); }); sfx('soft'); renderHub(); }; });
@@ -550,7 +595,7 @@
         $('#dailyCard').onclick = function () { A.unlock(); sfx('tap'); openDaily(); };
         $('#strip').onclick = function () { A.unlock(); sfx('tap'); openCollection(); };
         if (grantHats().length) save();   // e.g. stars credited from an older save's bests
-        document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); A.unlock(); A.set('music', S.settings.music); if (S.settings.music && !run) A.music(true); }, { once: true });
+        document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); A.unlock(); A.volume('sfx', S.settings.sfxVol); A.volume('music', S.settings.musicVol); A.set('music', S.settings.music); if (S.settings.music) A.music(run ? 'round' : true); }, { once: true });
         renderHub();
         ADS.start(); IAP.onChange = function (own) { if (own) { S.noAds = true; save(); cloudNow(); } }; IAP.init();
         var N = root.MGNative; if (N && N.isNative) { try { N.SplashScreen.hide(); N.App.addListener('backButton', function () { if ($('#layer').children.length) { var vv = $('#layer').lastChild; if (vv.close && !vv.querySelector('#again')) vv.close(); } else if (run && !run.ended) pause(); else if (run) toHub(); else N.App.minimizeApp(); }); } catch (e) {} }

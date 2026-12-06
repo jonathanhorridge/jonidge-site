@@ -37,7 +37,7 @@
       function reveal(c, r) {
         if (!grid) grid = L.make(C, R, BEES, c, r, R0);
         var k = grid[r][c]; if (k.open || k.flag) return;
-        if (k.bee) { k.open = true; over = true; wake = { c: c, r: r, t: 0 }; shake = .4; api.sfx('bad'); api.buzz(60);
+        if (k.bee) { k.open = true; over = true; wake = { c: c, r: r, t: 0 }; shake = .4; api.sfx('bad'); api.haptic('fail'); api.shake(11, .4);
           grid.forEach(function (row) { row.forEach(function (q) { if (q.bee) q.open = true; }); });
           api.end({ score: null, winner: null, title: 'A bee woke up!', detail: 'Numbers count the bees in the 8 tiles around.', coins: 5, delay: 1300 }); return; }
         var got = L.open(grid, C, R, c, r); api.sfx(got.length > 3 ? 'whoosh' : 'tap'); api.buzz(5);

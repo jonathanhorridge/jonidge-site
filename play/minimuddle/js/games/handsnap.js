@@ -5,7 +5,18 @@
   var U = MG_U, HANDS = ['pebble', 'paper', 'snip'], NAMES = { pebble: 'Pebble', paper: 'Paper', snip: 'Snip' };
   var L = MG.logic.hands = {
     beats: function (a, b) { return (a === 'pebble' && b === 'snip') || (a === 'snip' && b === 'paper') || (a === 'paper' && b === 'pebble'); },
-    judge: function (a, b) { return a === b ? 0 : L.beats(a, b) ? 1 : 2; }
+    judge: function (a, b) { return a === b ? 0 : L.beats(a, b) ? 1 : 2; },
+    beatsOf: function (h) { return h === 'pebble' ? 'paper' : h === 'paper' ? 'snip' : 'pebble'; },
+    losesTo: function (h) { return h === 'pebble' ? 'snip' : h === 'paper' ? 'pebble' : 'paper'; },
+    /** the computer's pick from the player's history: Medium is random, Easy leans to losing, Hard reads your last / favourite hand */
+    cpuPick: function (hist, D, rnd) {
+      if (!hist.length || D === 'medium') return HANDS[Math.floor(rnd() * 3)];
+      if (D === 'easy') return rnd() < .4 ? L.losesTo(hist[hist.length - 1]) : HANDS[Math.floor(rnd() * 3)];
+      var freq = { pebble: 0, paper: 0, snip: 0 }; hist.forEach(function (h) { freq[h]++; });
+      var top = 'pebble'; HANDS.forEach(function (h) { if (freq[h] >= freq[top]) top = h; });
+      var guess = rnd() < .55 ? hist[hist.length - 1] : top;
+      return rnd() < .78 ? L.beatsOf(guess) : HANDS[Math.floor(rnd() * 3)];
+    }
   };
   function drawHand(g, h, x, y, s, col) {
     g.save(); g.translate(x, y);
@@ -15,29 +26,20 @@
     g.restore();
   }
   MG.register({
-    id: 'hands', name: 'Pebble Paper Snip', color: '#8A6BBE', duo: 'split', solo: 'cpu', countdown: false, batch: 2,
+    id: 'hands', star3: 'margin2', name: 'Pebble Paper Snip', color: '#8A6BBE', duo: 'split', solo: 'cpu', countdown: false, batch: 2,
     tagline: 'Pick in secret, reveal together.',
     rules: ['Each player picks Pebble, Paper or Snip on their own half.', 'Pebble blunts Snip, Snip cuts Paper, Paper wraps Pebble.', 'Picks stay hidden until both have chosen.', 'First to 3 wins.'],
     icon: function (g, s) { drawHand(g, 'pebble', s * .3, s * .62, s * .42, U.P1); drawHand(g, 'paper', s * .66, s * .38, s * .4, U.P2); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng, GOAL = 3;
       var pick = { 1: null, 2: null }, score = [0, 0], reveal = 0, last = null, over = false, cpuT = 0, hist = [], D = api.diff || 'medium';
-      function beatsOf(h) { return h === 'pebble' ? 'paper' : h === 'paper' ? 'snip' : 'pebble'; }
-      function losesTo(h) { return h === 'pebble' ? 'snip' : h === 'paper' ? 'pebble' : 'paper'; }
-      function cpuPick() {
-        if (!hist.length || D === 'medium') return HANDS[Math.floor(rnd() * 3)];
-        if (D === 'easy') return rnd() < .4 ? losesTo(hist[hist.length - 1]) : HANDS[Math.floor(rnd() * 3)];
-        var freq = { pebble: 0, paper: 0, snip: 0 }; hist.forEach(function (h) { freq[h]++; });
-        var top = 'pebble'; HANDS.forEach(function (h) { if (freq[h] >= freq[top]) top = h; });
-        var guess = rnd() < .55 ? hist[hist.length - 1] : top;
-        return rnd() < .78 ? beatsOf(guess) : HANDS[Math.floor(rnd() * 3)];
-      }
+      function cpuPick() { return L.cpuPick(hist, D, rnd); }
       function btns(hh) { var bw = Math.min(110, (W - 48) / 3), y = hh * .62; return HANDS.map(function (h, i) { return { h: h, x: W / 2 + (i - 1) * (bw + 12) - bw / 2, y: y, w: bw, h2: bw }; }); }
       function choose(p, h) {
         if (over || reveal > 0 || pick[p]) return; pick[p] = h; api.sfx('tap'); api.buzz(8);
         if (!duo && p === 1) { hist.push(h); cpuT = D === 'easy' ? .55 : D === 'hard' ? .22 : .35; }
         if (pick[1] && pick[2]) { var r = L.judge(pick[1], pick[2]); last = { a: pick[1], b: pick[2], r: r }; if (r) score[r - 1]++; reveal = 1.6; api.sfx(r ? 'score' : 'clack');
-          if (r && score[r - 1] >= GOAL) { over = true; api.celebrate(W / 2, r === 1 ? H * .75 : H * .25, r === 1 ? U.P1 : U.P2); api.end({ winner: r, detail: score[0] + ' – ' + score[1], delay: 1500 }); } }
+          if (r && score[r - 1] >= GOAL) { over = true; api.celebrate(W / 2, r === 1 ? H * .75 : H * .25, r === 1 ? U.P1 : U.P2); api.end({ winner: r, margin: Math.abs(score[0] - score[1]), detail: score[0] + ' – ' + score[1], delay: 1500 }); } }
       }
       function soloHalfH() { return H * .55; }
       return {

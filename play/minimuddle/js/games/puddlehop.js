@@ -20,9 +20,10 @@
         nextAt = gapMin + 120 + R() * 260;
       }
       function hop() { if (over) return; if (jumps === 0 && y >= ground - fr - .5) { vy = -760; jumps = 1; api.sfx('blip'); squash = .25; } else if (jumps === 1) { vy = -560; jumps = 2; api.sfx('blip', 1); api.P.burst(fx, y + fr, '#fff', 6, 80); } }
-      function die(how) { if (over) return; over = true; api.sfx('bad'); api.buzz(50); if (how === 'puddle') splash = { x: fx, t: 0 }; var sc = Math.floor(dist / 10) + clovers * 5;
+      function die(how) { if (over) return; over = true; api.sfx('bad'); api.haptic('fail'); api.shake(10, .35); if (how === 'puddle') splash = { x: fx, t: 0 }; var sc = Math.floor(dist / 10) + clovers * 5;
         api.end({ score: sc, title: sc + ' m', detail: clovers + ' clover coin' + (clovers === 1 ? '' : 's') + (how === 'puddle' ? ' · splash!' : ' · bonk!'), coins: U.clamp(sc / 8, 5, 45), canContinue: true, delay: 1000 }); }
       return {
+        tension: function () { return MG_JUICE.tension({ level: Math.min(1, dist / 3000) }); },
         onContinue: function () { over = false; obs = obs.filter(function (o) { return o.x > fx + 260 || o.x + o.w < fx - 60; }); y = ground - fr; vy = 0; jumps = 0; splash = null; nextAt = 260; },
         debug: function () { return { y: y, vy: vy, jumps: jumps, dist: dist, sp: sp, obs: obs, fx: fx, fr: fr, ground: ground, over: over }; },
         update: function (dt) {

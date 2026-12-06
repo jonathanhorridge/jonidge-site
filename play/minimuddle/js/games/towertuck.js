@@ -27,20 +27,24 @@
     create: function (api) {
       var W = api.W, H = api.H, BH = Math.max(24, Math.min(34, H * .036));
       var base = W * .62, stack = [{ x: (W - base) / 2, w: base, hue: 18 }], cur = null, cam = 0, camT = 0, debris = [], combo = 0, over = false, score = 0, flash = 0, flashTxt = '', dir = 1, speed = 170, lastW = base, nextW = null, SNAP = Math.max(4, W * .012);
-      function hue(i) { return (18 + i * 17) % 360; }
-      function spawn() { var top = stack[stack.length - 1]; dir = stack.length % 2 ? 1 : -1; var w = nextW || top.w; nextW = null; cur = { x: dir > 0 ? -w * .3 : W - w * .7, w: w, hue: hue(stack.length) }; speed = Math.min(420, 170 + stack.length * 7); }
+      // GT P7: each run (and so each Muddle of the Day, which seeds api.rng from the date) gets its own colours, starting side and speed curve
+      var R = api.rng, H0 = Math.floor(R() * 360), SP0 = 155 + Math.round(R() * 35), RAMP = 6 + R() * 2.2, SIDE = R() < .5 ? 1 : 0;
+      function hue(i) { return (H0 + i * 17) % 360; }
+      function spawn() { var top = stack[stack.length - 1]; dir = (stack.length + SIDE) % 2 ? 1 : -1; var w = nextW || top.w; nextW = null; cur = { x: dir > 0 ? -w * .3 : W - w * .7, w: w, hue: hue(stack.length) }; speed = Math.min(420, SP0 + stack.length * RAMP); }
+      MG.logic.tower.lastRun = { hue: H0, speed: SP0, ramp: RAMP, side: SIDE }; stack[0].hue = H0;
       function yOf(i) { return H - api.safeBottom - 120 - i * BH + cam; }
       function drop() {
         if (!cur || over) return; var top = stack[stack.length - 1], r = MG.logic.tower.drop(cur.x, cur.w, top.x, top.w, MG.logic.tower.snapFor(SNAP, top.w)), y = yOf(stack.length);
-        if (r.miss) { debris.push({ x: cur.x, y: y, w: cur.w, vy: 0, vx: dir * 60, rot: 0, hue: cur.hue, a: 1 }); cur = null; over = true; api.sfx('miss'); api.buzz(40);
+        if (r.miss) { debris.push({ x: cur.x, y: y, w: cur.w, vy: 0, vx: dir * 60, rot: 0, hue: cur.hue, a: 1 }); cur = null; over = true; api.sfx('miss'); api.haptic('fail'); api.shake(12, .4);
           api.end({ score: score, title: score + (score === 1 ? ' block' : ' blocks'), detail: score >= 30 ? 'A towering effort!' : 'Tap right as the block lines up.', canContinue: true, coins: U.clamp(5 + score, 5, 45), delay: 900 }); return; }
-        if (r.perfect) { combo++; api.sfx('perfect'); api.buzz(14); flash = .8; flashTxt = combo > 1 ? 'Perfect ×' + combo : 'Perfect!';
+        if (r.perfect) { combo++; api.sfx('perfect'); api.haptic(combo >= 3 ? 'medium' : 'light'); api.hitstop(.04); api.shake(2 + Math.min(6, combo), .15); api.popText(combo > 1 ? '×' + combo : '+1', r.x + r.w / 2, y - 26, { color: '#FFE39A', size: 24 + Math.min(14, combo * 2) }); flash = .8; flashTxt = combo > 1 ? 'Perfect ×' + combo : 'Perfect!';
           api.P.burst(r.x + r.w / 2, y, ['#fff', '#FFC94A'], 14, 160, api.effect === 'dot' ? 'star' : api.effect); }
-        else { combo = 0; api.sfx('clack'); api.buzz(8);
+        else { combo = 0; api.sfx('clack'); api.haptic('light'); api.shake(3, .12); api.popText('+1', r.x + r.w / 2, y - 26, { size: 22 });
           r.pieces.forEach(function (pc) { var left = pc.x < r.x; debris.push({ x: pc.x, y: y, w: pc.w, vy: -40, vx: (left ? -1 : 1) * 90, rot: 0, hue: cur.hue, a: 1 }); }); }
         stack.push({ x: r.x, w: r.w, hue: cur.hue }); lastW = r.w; score = stack.length - 1; camT = Math.max(0, (stack.length - 8) * BH); spawn();
       }
       return {
+        tension: function () { return MG_JUICE.tension({ level: Math.min(1, score / 35) }); },
         debug: function () { return { stack: stack, cur: cur, debris: debris, over: over }; },   // read-only test hook (headless checks)
         start: spawn,
         onContinue: function () {

@@ -24,7 +24,8 @@
     if (!(N && N.isNative) && (pr === 'file:' || /^(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.)/.test(h))) return true;
     return false;
   }
-  function on() { return !!PREF && !!((CFG.features && CFG.features.referrals) || (!(N && N.isNative) && /[?&]referrals=1/.test(location.search))); }   // ?referrals=1: web-only test hook (local stub, still no network)
+  function LOCALHOST() { var l = root.location || {}; return l.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(l.hostname || ''); }   // GT P3: test hook only on a local dev server
+  function on() { return !!PREF && !!((CFG.features && CFG.features.referrals) || (!(N && N.isNative) && LOCALHOST() && /[?&]referrals=1/.test(location.search))); }   // ?referrals=1: web-only test hook (local stub, still no network)
   /** localStorage with a Capacitor Preferences mirror (same pattern as platform.js) */
   function makeStore() {
     var NATIVE = !!(N && N.isNative), chain = Promise.resolve();

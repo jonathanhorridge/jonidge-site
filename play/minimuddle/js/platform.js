@@ -23,5 +23,14 @@
     if (NATIVE && N.Haptics) { (ms > 25 ? N.Haptics.impact({ style: 'MEDIUM' }) : N.Haptics.impact({ style: 'LIGHT' })).catch(function () {}); return; }
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
   }
-  root.MG_PLATFORM = { native: NATIVE, os: NATIVE ? N.platform : 'web', Store: Store, buzz: buzz };
+  /** graded haptics: light | medium | heavy | success | fail (see MG_JUICE.HAPTICS) */
+  function haptic(kind) {
+    var H = (root.MG_JUICE && root.MG_JUICE.HAPTICS) || {}, h = H[kind] || H.light || { ms: 10 };
+    if (NATIVE && N.Haptics) {
+      try { (h.note && N.Haptics.notification ? N.Haptics.notification({ type: h.note }) : N.Haptics.impact({ style: h.impact || 'LIGHT' })).catch(function () {}); } catch (e) {}
+      return;
+    }
+    try { if (navigator.vibrate) navigator.vibrate(h.pattern || h.ms || 10); } catch (e) {}
+  }
+  root.MG_PLATFORM = { native: NATIVE, os: NATIVE ? N.platform : 'web', Store: Store, buzz: buzz, haptic: haptic };
 })(typeof self !== 'undefined' ? self : this);

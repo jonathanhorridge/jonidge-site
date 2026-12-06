@@ -36,7 +36,8 @@
     s.lanes.forEach(function (l) { l.forEach(function (b) {
       n++; if (b.k === 'flag') { flag += b.hp; flagMax += b.max; } else { def += b.hp; defMax += b.max; }
     }); });
-    return { flag: flag, flagMax: flagMax || 1, def: def, defMax: defMax, buildings: n };
+    // s.flagMax is the Flag Tower's real max, kept after it falls so the bar reads 0 / 20 and never 0 / 1
+    return { flag: flag, flagMax: flagMax || s.flagMax || 1, def: def, defMax: defMax || s.defMax || 0, buildings: n };
   };
 
   E.villageToLanes = function (grid, hpx) {
@@ -83,6 +84,8 @@
         s.lanes.push(parseLane((L.lanes && L.lanes[c]) || '', L.hpx).map(function (b) { b.id = s.nextId++; return b; }));
       }
     }
+    s.flagMax = 0; s.defMax = 0;
+    s.lanes.forEach(function (l) { l.forEach(function (b) { if (b.k === 'flag') s.flagMax += b.max; else s.defMax += b.max; }); });
     for (var r = 0; r < ROWS; r++) {
       s.grid.push([]);
       for (c = 0; c < COLS; c++) {

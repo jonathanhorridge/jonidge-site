@@ -917,6 +917,7 @@
     for (var i = 0; i < ev.length; i++) { if (ev[i].type === 'move' || ev[i].type === 'scuttle') { if (!marched) { Sfx.play('march'); marched = true; } } }
     if (marched) await wait(170);
     // all crabs lunge together, then every hit lands at once (with flash + damage number + HP drop)
+    var homes = {};
     var lunges = ev.filter(function (x) { return x.type === 'attack'; });
     lunges.forEach(function (x) { var vt = R.tvis[x.id]; if (vt) vt.lunge = 1; });
     if (lunges.length) await wait(100);
@@ -925,8 +926,10 @@
       if (e.type === 'attack') continue;
       else if (e.type === 'hit') hitFx(e);
       else if (e.type === 'pop') { var p = troopPos(e.id); if (p) { R.burst(p.x, p.y, '#FFD23F', 18, 1.2); R.ring(p.x, p.y, '#FFF3A6', 140); } Sfx.play('puff'); if (R.tvis[e.id]) R.tvis[e.id].dying = 'fade'; }
-      else if (e.type === 'home') { if (R.tvis[e.id]) R.tvis[e.id].dying = 'home'; var ph = troopPos(e.id); if (ph) R.float(ph.x, ph.y - 20, 'Home!', '#BFF0FF', 13); }
+      else if (e.type === 'home') { if (R.tvis[e.id]) R.tvis[e.id].dying = 'home'; var ph = troopPos(e.id); if (ph) { var hk = Math.round(ph.x); (homes[hk] = homes[hk] || { x: ph.x, y: ph.y, n: 0 }).n++; } }
     }
+    // crabs going home in the same lane share one float: 'Home!' or 'Home! xN'
+    Object.keys(homes).forEach(function (k) { var h = homes[k]; R.float(h.x, h.y - 20, h.n > 1 ? 'Home! \u00D7' + h.n : 'Home!', '#BFF0FF', 13); });
     if (s.status === 'won') return;
     var shots = ev.filter(function (x) { return ['shoot', 'lob', 'gull', 'glue'].indexOf(x.type) >= 0; });
     if (shots.length) await wait(60);
@@ -1212,6 +1215,8 @@
     return window.IAP.restore().then(function (res) { if (b) b.disabled = false; return applyOwned(res, true); });
   }
   (function initRestore() {
+    // Intended: the Restore button follows IAP availability, NOT the cloud-save flag. Apple (and good practice on Play) require
+    // Restore Purchases for non-consumables in any build that sells them, whether or not cloud save is switched on.
     var b = $('#btn-restore'), avail = !!(window.IAP && window.IAP.available && window.IAP.available());
     if (b) { b.hidden = !avail; b.onclick = function () { Sfx.play('click'); restorePurchases(); }; }
     if (avail && window.IAP.ownedOnStart && CS) window.IAP.ownedOnStart().then(function (r) { applyOwned(r, false); }).catch(function () {});

@@ -9,6 +9,7 @@
   var REVIVE_FRAC = 0.4, REVIVE_INV = 2.5, REVIVE_COUNTDOWN = 6;
   var A, ui, $;
 
+  function resetScroll() { if (A.resetScroll) A.resetScroll(); else if (ui) ui.scrollTop = 0; }
   function ringIco() { return '<i class="ringico"></i>'; }
   function wallet() { return '<span class="wallet" id="wallet">' + ringIco() + '<b>' + Store.data.rings + '</b></span>'; }
   function stars(n, of) { var s = ''; for (var i = 0; i < of; i++) s += '<span class="st' + (i < n ? ' on' : '') + '">★</span>'; return s; }
@@ -17,7 +18,7 @@
   /* ---------- launching a game with the shared run screen ---------- */
   function launch(opts, back) {
     A.stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
-    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Leave">✕</button>';
+    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Leave">✕</button>'; resetScroll();
     var g = null;
     $('b-home').onclick = function (e) {
       e.stopPropagation();
@@ -48,6 +49,7 @@
       '<div class="rlist">' + R.map(function (r) { var un = Wd.regionUnlocked(W, r.id), st = Wd.regionStats(W, r.id); return '<button class="rrow' + (un ? '' : ' locked') + '" data-region="' + r.id + '"><span>' + (un ? ICON[r.id] : '🔒') + '</span><b>' + r.name + '</b><i><u style="width:' + Math.round(100 * st.cleared / Wd.COURSES_PER_REGION) + '%"></u></i><small>' + (un ? st.cleared + '/' + Wd.COURSES_PER_REGION : 'locked') + '</small></button>'; }).join('') + '</div>' +
       '<p class="fine">Clear ' + Wd.UNLOCK_NEED + ' courses in a region to open the next one. Finish a whole region to unlock its kite in the Workshop.</p>' +
       '<div class="row2"><button class="btn" id="w-shop">🛠 Workshop</button><button class="btn" id="w-endless">♾️ Endless</button></div></div>';
+    resetScroll();
     $('w-back').onclick = function () { A.tap(); A.home(); };
     $('w-shop').onclick = function () { A.tap(); workshop(world); };
     $('w-endless').onclick = function () { A.tap(); endlessPre(); };
@@ -104,6 +106,7 @@
     A.countUps(ui);
     var starEls = ui.querySelectorAll('.starrow .st.on'); starEls.forEach(function (el, i) { el.style.animationDelay = (0.25 + i * 0.35) + 's'; setTimeout(function () { root.Sfx.play('star', 0.8, 1 + i * 0.12); A.haptic('tap'); }, 250 + i * 350); });
     if (out.gained) root.Sfx.play('coin', 0.6);
+    resetScroll();
     if (hasNext) $('rr-next').onclick = function () { A.tap(); playRegion(c.region, c.n + 1); };
     $('rr-retry').onclick = function () { A.tap(); playRegion(c.region, c.n); };
     $('rr-map').onclick = function () { A.tap(); world(); };
@@ -113,8 +116,10 @@
   function endlessPre() {
     A.stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
     var D = Store.data, G = Store.gear(), E = D.endless;
+    var stay = /\bendless-pre\b/.test(ui.className);
     ui.className = 'screen endless-pre';
     ui.innerHTML = '<div class="topbar"><button class="btn icon back" id="e-back" aria-label="Back">‹</button><h2>Endless</h2>' + wallet() + '</div>' +
+      '<div class="e-scroll">' +
       '<div class="card best"><div class="bigm">' + E.best.toLocaleString('en-US') + ' m</div><small>your best distance · ' + E.runs + ' run' + (E.runs === 1 ? '' : 's') + '</small></div>' +
       '<div class="card rules"><p>Fly as far as you can. The course never ends and gets harder. The biome changes every 800 m.</p>' +
       '<p><b>Your kite takes damage</b> from birds, storms, lightning, fireworks, rock, scraping the ground (0.3 s is free, then it wears) and from holding top speed too long. At 0 HP it breaks.</p>' +
@@ -126,8 +131,9 @@
         return '<div class="perk' + (armed ? ' armed' : '') + '" data-perk="' + p.id + '"><span class="pic">' + p.icon + '</span><div class="ptx"><b>' + p.name + '</b><small>' + p.desc + '</small></div>' +
           '<div class="pbtn"><button class="btn mini buy" data-buyperk="' + p.id + '"' + (D.rings < p.price ? ' disabled' : '') + '>' + ringIco() + p.price + '</button>' +
           '<button class="btn mini arm' + (armed ? ' on' : '') + '" data-arm="' + p.id + '"' + (cnt ? '' : ' disabled') + '>' + (armed ? 'Armed ✓' : 'Arm ×' + cnt) + '</button></div></div>';
-      }).join('') + '</div>' +
-      '<button class="btn primary" id="e-go">Start flight</button>';
+      }).join('') + '</div></div>' +
+      '<div class="e-go-bar"><button class="btn primary" id="e-go">Start flight</button></div>';
+    if (!stay) resetScroll();
     $('e-back').onclick = function () { A.tap(); A.home(); };
     $('e-shop').onclick = function () { A.tap(); workshop(endlessPre); };
     $('e-go').onclick = function () { A.tap(); startEndless(); };
@@ -184,6 +190,7 @@
       '<button class="btn primary" id="er-again">One more run</button>' +
       '<div class="row2"><button class="btn" id="er-shop">🛠 Workshop</button><button class="btn" id="er-home">Home</button></div></div>';
     A.countUps(ui);
+    resetScroll();
     $('er-again').onclick = function () { A.tap(); startEndless(); };   // start a new flight right away (don't drop the player back under the fold on the pre-run screen)
     $('er-shop').onclick = function () { A.tap(); workshop(endlessPre); };
     $('er-home').onclick = function () { A.tap(); A.home(); };
@@ -201,6 +208,7 @@
   function workshop(back) {
     A.stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
     var W = Store.worldView(), raf = 0, t0 = performance.now(), D = Store.data; if (!sel || !Wd.KITE_BY[sel]) sel = D.gear.equipped;
+    var stay = /\bshop\b/.test(ui.className);
     ui.className = 'screen shop'; ui.onclick = null;
     function render() {
       D = Store.data; var k = Wd.KITE_BY[sel], ks = Store.kiteState(sel), lv = ks.levels, tiers = D.gear.tiers[sel] || {}, reg = k.region && Wd.REGIONS.filter(function (r) { return r.id === k.region; })[0];
@@ -233,7 +241,7 @@
       else if (b.id === 'k-buy') { if (Store.buyKite(sel) === 'ok') { root.Sfx.unlock(); root.Sfx.play('coin', 0.8); Store.equipKite(sel); } render(); }
       else if (b.id === 'k-equip') { Store.equipKite(sel); root.Sfx.play('click', 0.6); render(); }
     };
-    render(); draw();
+    render(); if (!stay) resetScroll(); draw();
   }
 
   root.KCModes = {

@@ -108,7 +108,7 @@
       if (this.hold) this._holdLong = (this._holdLong || 0) + dt; else this._holdLong = 0;
       // Climbing costs speed in every mode (the sim pulls vx down while you hold). Warn once per run after a long hold,
       // including Daily and World — not only Endless. The vx < 340 gate hid the hint while the kite was still fast.
-      if (this._holdLong > 1.3 && !this.opts.autopilot && !s.dead) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+      if (this._holdLong > 1.3 && !this.opts.autopilot && !s.dead && !this.opts.tutorial) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
       // Top-speed line strain (Endless only: s.strain only accumulates when maxHp is set). Warn before the sim chips HP
       // (that starts at s.strain > 1.1). No sim change, no grace period in the engine.
       if (s.maxHp && !s.dead && s.strain > 0.25 && !this.opts.autopilot) {
@@ -125,6 +125,10 @@
         this._strainOnT = 0;
         this._strainWarn = Math.max(0, (this._strainWarn || 0) - dt * 1.8);
       }
+      // New players who just hold pin to the ceiling at cruise and it feels passive. Cue once per run, first 5 runs, not in the tutorial.
+      if (!this.opts.autopilot && !this.opts.tutorial && !s.dead && this.hold && s.y <= W.CEIL + 8) this._ceilT = (this._ceilT || 0) + dt;
+      else this._ceilT = 0;
+      if ((this._ceilT || 0) >= 3 && this._newFlyer()) this._hintOnce('ceil', 'Tap, don\'t hold', '#FFE08A');
     }
     this._wreckStep(dt);
     if (this.opts.onTick && !this.paused) this.opts.onTick(this, dt);
@@ -144,6 +148,10 @@
   /* One ground rule in every mode: touching the ground or the sea scrapes. The kite skids (loses speed) and throws sparks. Endless also wears the
    * kite (a 'scrape' event; see sim.js). Visual and audio feedback only here; the physics lives in the sim. */
   Game.prototype._hintOnce = function (key, text, col) { this._hinted = this._hinted || {}; if (this._hinted[key] || this.opts.silent) return; this._hinted[key] = 1; this._toast(text, col); };
+  Game.prototype._newFlyer = function () {
+    var St = root.KC && root.KC.store, n = St && St.data ? (St.data.runs || 0) : 0;
+    return n < 5;   // stop once the player has a few finished runs under their belt
+  };
   Game.prototype._groundFx = function (dt) {
     var s = this.s; if (!s.ground) { this._scrapeT = 0; return; }
     this._scrapeT = (this._scrapeT || 0) + dt; this._sparkT = (this._sparkT || 0) - dt;

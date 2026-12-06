@@ -52,6 +52,15 @@
     }).join('');
   }
 
+  function resetScroll() {
+    ui.scrollTop = 0;
+    try { window.scrollTo(0, 0); } catch (e) {}
+    var se = document.scrollingElement || document.documentElement;
+    if (se) se.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    var nodes = ui.querySelectorAll('*');
+    for (var i = 0; i < nodes.length; i++) { if (nodes[i].scrollTop) nodes[i].scrollTop = 0; }
+  }
   function home() {
     stopGame();
     seed = todaySeed(); course = S.generate(seed);
@@ -74,6 +83,7 @@
       '<div class="row2"><button class="btn mini howto" id="b-howto">▶ How to play (20 s)</button></div>' +
       root.KCReferralsUI.homeHtml() +
       '<footer>' + C.brand + ' · prototype v' + C.version + '</footer>';
+    resetScroll();
     $('b-daily').onclick = function () { tap(); mode = 'daily'; play(seed); };
     $('b-practice').onclick = function () { tap(); mode = 'practice'; play('practice-' + Math.floor(Math.random() * 1e9)); };
     $('b-settings').onclick = function () { tap(); settings(); };
@@ -105,7 +115,7 @@
     stopGame(); if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; }
     var st = document.getElementById('settings'); if (st) st.remove(); var wl = document.getElementById('welcome'); if (wl) wl.remove();
     mode = 'tutorial';
-    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Skip tutorial">✕</button><div id="tutbox"></div>';
+    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Skip tutorial">✕</button><div id="tutbox"></div>'; resetScroll();
     function skip() { Store.markTutorial(); home(); }
     var coach = new root.KCTutorial.Coach($('tutbox'), skip);
     $('b-home').onclick = function (e) { e.stopPropagation(); skip(); };
@@ -124,6 +134,7 @@
     ui.innerHTML = '<div class="card"><div class="medal">🎓</div><h2>You\u2019re ready!</h2><div class="sub">You caught ' + r.rings + ' of ' + tot + ' rings in ' + fmt(r.time) + '.</div>' +
       '<div class="sub">The tutorial is practice only: it earns no rings and doesn\u2019t count for your streak.</div>' +
       '<button class="btn primary" id="t-daily">Fly today\u2019s course</button><div class="row2"><button class="btn" id="t-again">Replay tutorial</button><button class="btn" id="t-home">Home</button></div></div>';
+    resetScroll();
     $('t-daily').onclick = function () { tap(); mode = 'daily'; seed = todaySeed(); course = S.generate(seed); play(seed); };
     $('t-again').onclick = function () { tap(); startTutorial(); };
     $('t-home').onclick = function () { tap(); home(); };
@@ -217,7 +228,7 @@
   function play(sd) {
     stopGame();
     var c = sd === seed ? course : S.generate(sd);
-    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Home">✕</button>';
+    ui.className = 'screen run'; ui.innerHTML = '<button class="btn icon pause" id="b-home" aria-label="Home">✕</button>'; resetScroll();
     $('b-home').onclick = function (e) { e.stopPropagation(); confirmQuit(game, { title: 'Leave this run?', text: mode === 'daily' ? 'Your progress on today\u2019s course will be lost.' : 'Your progress on this practice course will be lost.', yes: 'Leave run' }, home); };
     applyAudio();
     Store.ghostsFor(sd).then(function (gs) {
@@ -263,6 +274,7 @@
         '<div class="row2"><button class="btn" id="b-share">Share</button><button class="btn" id="b-home2">Home</button></div>' +
       '</div>';
     wireAd(earned); countUps(ui);
+    resetScroll();
     $('b-again').onclick = function () { tap(); play(c.seed); };
     $('b-home2').onclick = function () { tap(); home(); };
     $('b-share').onclick = function () {
@@ -368,7 +380,7 @@
   }
   root.KC = { home: home, play: play, store: Store, sim: S };
   root.KCModes.install({ ui: ui, $: $, canvas: canvas, params: params, tap: tap, haptic: haptic, esc: esc, fmt: fmt, cu: cu, countUps: countUps, applyAudio: applyAudio, reduced: reduced, cfg: cfg, fakeAd: fakeAd,
-    home: function () { root.KC.home(); }, confirmQuit: confirmQuit, stopGame: stopGame, setGame: function (g) { game = g; } });
+    resetScroll: resetScroll, home: function () { root.KC.home(); }, confirmQuit: confirmQuit, stopGame: stopGame, setGame: function (g) { game = g; } });
   var _home = home; home = function () { stopGame(); if (root.KC.bg) root.KC.bg.stop(); _home(); idle(); };
   var _play = play; play = function (sd) { if (root.KC.bg) { root.KC.bg.stop(); root.KC.bg = null; } _play(sd); };
   root.KC.home = home; root.KC.play = play;

@@ -38,7 +38,8 @@
       harborPass: false, harborPassUntil: null,
       skins: { owned: [], car: 'default', ferry: 'default' },
       streak: { count: 0, last: null, freeze: 0 },
-      daily: { date: null, done: false, stars: 0, moves: 0, result: '' },
+      daily: { date: null, done: false, stars: 0, moves: 0, result: '', tiers: {} },
+      runs: {}, dailyTier: null, referrals: {},
       login: { last: null, day: 0, claimed: false },
       quests: { date: null, items: [] },
       stats: { ferries: 0, combos: 0 }
@@ -52,7 +53,10 @@
       if (s.adsToday && s.adsToday.date !== utcToday()) s.adsToday = { date: utcToday(), count: 0 };
       s.skins = Object.assign({ owned: [], car: 'default', ferry: 'default' }, s.skins || {});
       s.streak = Object.assign({ count: 0, last: null, freeze: 0 }, s.streak || {});
-      s.daily = Object.assign({ date: null, done: false, stars: 0, moves: 0, result: '' }, s.daily || {});
+      s.daily = Object.assign({ date: null, done: false, stars: 0, moves: 0, result: '', tiers: {} }, s.daily || {});
+      if (!s.daily.tiers) s.daily.tiers = {};
+      if (!s.runs || typeof s.runs !== 'object') s.runs = {};
+      if (!s.referrals || typeof s.referrals !== 'object') s.referrals = {};
       s.login = Object.assign({ last: null, day: 0, claimed: false }, s.login || {});
       s.quests = Object.assign({ date: null, items: [] }, s.quests || {});
       s.stats = Object.assign({ ferries: 0, combos: 0 }, s.stats || {});
@@ -60,7 +64,27 @@
       return s;
     } catch (e) { return defaultSave(); }
   }
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+  var Cloud = null; /* cloud save (js/cloudsave.js): null unless CLOUD_SAVE_ENABLED and a native adapter is present */
+  function persist() { if (Cloud) Cloud.onPersist(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+
+  /* ---- saved runs: a level or Daily in progress survives leaving, reloading and restarting.
+     The per-level Undo allowance lives in the run, so Restart and re-entering never refill it; a clear drops the run. ---- */
+  function runKey(mode, lv) { return mode === 'daily' ? 'daily:' + lv.seed : 'L' + lv.id; }
+  function runSig(lv) { return lv.cars.length + ':' + lv.ferries.length + ':' + (lv.seed || lv.id); }
+  function saveRun() {
+    if (!play || play.ended || !play.key) return;
+    save.runs = save.runs || {};
+    save.runs[play.key] = {
+      sig: runSig(play.level), at: Date.now(), state: play.state, history: play.history.slice(-40),
+      freeUndos: play.freeUndos, undosUsed: play.undosUsed || 0, hints: play.hints || 0, lane: play.lane || 0,
+      restarts: play.restarts || 0, tutorialStep: play.tutorialStep || 0
+    };
+    var d = utcToday();
+    Object.keys(save.runs).forEach(function (k) { if (k.indexOf('daily:') === 0 && k.indexOf(d) === -1) delete save.runs[k]; });
+    persist();
+  }
+  function dropRun(key) { if (key && save.runs && save.runs[key]) { delete save.runs[key]; persist(); } }
+  function hasRun(key) { var r = save.runs && save.runs[key]; return !!(r && r.state && r.state.status === 'playing' && r.state.moves > 0); }
 
   function levelById(id) { return LEVELS.filter(function (l) { return l.id === id; })[0]; }
   function isUnlocked(id) { return id <= (save.unlocked || 1); }
@@ -69,7 +93,25 @@
     return !!(save.harborPass && save.harborPassUntil && save.harborPassUntil > Date.now());
   }
 
+  /* In play, messages go to the strip between the HUD and the board (never over the board, queue or buttons). */
+  var msgTimer = 0;
+  function say(text, ms) {
+    if (!play) return;
+    play.msg = text || '';
+    clearTimeout(msgTimer);
+    updateMsgbar();
+    if (text && ms) msgTimer = setTimeout(function () { if (play && play.msg === text) { play.msg = ''; updateMsgbar(); } }, ms);
+  }
+  function updateMsgbar() {
+    var el = document.getElementById('msgbar');
+    if (!el || !play) return;
+    var left = play.state ? play.state.cars.length : 0;
+    var info = (play.mode === 'daily' ? 'Daily ' + (play.tier === 'easy' ? 'Easy' : 'Hard') : play.level.name) + ' · ' + left + (left === 1 ? ' car left' : ' cars left');
+    el.className = 'msgbar' + (play.msg ? ' flash' : '');
+    el.innerHTML = '<span>' + (play.msg || info) + '</span>';
+  }
   function toast(msg) {
+    if (screen === 'play' && play && document.getElementById('msgbar')) { say(msg, 2200); return; }
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
@@ -95,10 +137,13 @@
     for (i = 1; i <= max; i++) s += Art.icon(i <= (n || 0) ? 'star' : 'starOff');
     return '<div class="stars">' + s + '</div>';
   }
+  /* The banner is a web-preview stub only: never in play (except as the win dialog opens), never on native builds. */
   function showBanner(where) {
-    var hide = adsFree() || where === 'daily';
+    var native = !!(window.Monetize && Monetize.native);
+    var hide = native || adsFree() || where === 'play' || where === 'daily' || where === 'help';
     banner.hidden = hide;
-    banner.textContent = hide ? '' : 'AD · 320×50 placeholder';
+    banner.classList.toggle('over', where === 'win');
+    banner.textContent = hide ? '' : 'Ad space · demo preview';
   }
   function closeModal() { modalRoot.className = ''; modalRoot.innerHTML = ''; }
   function openModal(html, cls) {
@@ -113,7 +158,7 @@
     rollQuests();
     var d = utcToday();
     if (save.daily.date !== d) {
-      save.daily = { date: d, done: false, stars: 0, moves: 0, result: '' };
+      save.daily = { date: d, done: false, stars: 0, moves: 0, result: '', tiers: {} };
       persist();
     }
   }
@@ -130,18 +175,17 @@
     };
     persist();
   }
+  /* Quest progress is only counted when a level is won (so undo can never farm it).
+     Returns the quest that just completed, or null; the caller pays the reward as a line of the win dialog. */
   function bumpQuest(id, n) {
     rollQuests();
     var item = save.quests.items.filter(function (q) { return q.id === id; })[0];
-    if (!item || item.done) return;
-    item.progress = Math.min(item.goal, (item.progress || 0) + (n || 1));
-    if (item.progress >= item.goal && !item.done) {
-      item.done = true;
-      save.tickets += item.reward;
-      toast('Quest complete! +' + item.reward + ' coins');
-      sfx('coin');
-    }
+    if (!item || item.done || !(n > 0)) return null;
+    item.progress = Math.min(item.goal, (item.progress || 0) + n);
+    var finished = null;
+    if (item.progress >= item.goal && !item.done) { item.done = true; finished = item; }
     persist();
+    return finished;
   }
   function pendingLogin() { return save.login.last !== utcToday(); }
   function loginDay() {
@@ -167,7 +211,8 @@
     else st.count = 0;
     persist();
   }
-  function markDailyWin(stars, moves) {
+  function markDailyWin(stars, moves, tier) {
+    tier = tier || 'hard';
     var d = utcToday(), st = save.streak, y = dayShift(d, -1);
     if (st.last === d) { /* counted */ }
     else if (st.last === y || st.count === 0) st.count = (st.last === y ? st.count : 0) + 1;
@@ -176,21 +221,36 @@
     st.last = d;
     var boxes = '';
     for (var i = 0; i < 3; i++) boxes += i < stars ? '⭐' : '☆';
+    var tiers = (save.daily.date === d && save.daily.tiers) || {};
+    var prev = tiers[tier];
+    if (!prev || !prev.done || stars >= prev.stars) tiers[tier] = { done: true, stars: stars, moves: moves };
     save.daily = {
-      date: d, done: true, stars: stars, moves: moves,
-      result: BRAND.name + ' Daily ' + d + '\n' + boxes + '  ' + moves + ' moves\n🔥 Streak: ' + st.count
+      date: d, done: true, stars: stars, moves: moves, tiers: tiers,
+      result: BRAND.name + ' Daily ' + (tier === 'easy' ? 'Easy ' : 'Hard ') + d + '\n' + boxes + '  ' + moves + ' moves\n🔥 Streak: ' + st.count
     };
     persist();
   }
+  /* Daily Easy (5-7 moves) and Daily Hard (10-12 moves). The default follows the player's progress; the Daily screen lets them switch. */
   var dailyCache = null;
-  function todaysDaily() {
+  function dailyTier() {
+    if (save.dailyTier === 'easy' || save.dailyTier === 'hard') return save.dailyTier;
+    return (save.unlocked || 1) >= 16 ? 'hard' : 'easy';
+  }
+  function todaysDaily(tier) {
     var d = utcToday();
-    if (!dailyCache || dailyCache.date !== d) dailyCache = { date: d, level: Engine.generateDaily(d, 2) };
-    return dailyCache.level;
+    tier = tier || dailyTier();
+    if (!dailyCache || dailyCache.date !== d) dailyCache = { date: d, tiers: {} };
+    if (!dailyCache.tiers[tier]) {
+      var lv = Engine.generateDaily(d, tier === 'easy' ? 1 : 2);
+      lv.parLoop = Engine.minLoopJoins(lv);
+      dailyCache.tiers[tier] = lv;
+    }
+    return dailyCache.tiers[tier];
   }
 
   /* ---------------- screens ---------------- */
   function render() {
+    showBanner(screen); /* before drawing: the banner changes the room the board is fitted into */
     ensureDailyMeta();
     if (screen !== 'play') { var fll = document.getElementById('fly-layer'); if (fll) fll.innerHTML = ''; }
     if (screen === 'home') renderHome();
@@ -199,8 +259,9 @@
     else if (screen === 'shop') renderShop();
     else if (screen === 'daily') renderDaily();
     else if (screen === 'rewards') renderRewards();
+    else if (screen === 'invite' && refOn()) renderInvite();
     else if (screen === 'play') renderPlay();
-    showBanner(play && play.mode === 'daily' && screen === 'play' ? 'daily' : screen);
+    else if (screen === 'invite') { screen = 'home'; renderHome(); }
   }
   function sceneBits() {
     return '<div class="sky-bits"><div class="sparkles"></div><div class="waves"></div></div>';
@@ -223,7 +284,7 @@
           '<p class="tagline">' + BRAND.tagline + '</p>' +
         '</div>' +
         '<div class="home-actions">' +
-          '<button type="button" class="btn mega block" data-act="play-next"><span class="mega-sub">Level ' + next + '</span>' + Art.icon('play', '#fff') + ' Play</button>' +
+          '<button type="button" class="btn mega block" data-act="play-next"><span class="mega-sub">' + (hasRun('L' + next) ? 'Resume level ' : 'Level ') + next + '</span>' + Art.icon('play', '#fff') + ' Play</button>' +
           '<div class="home-row">' +
             '<button type="button" class="tile daily-tile" data-go="daily">' +
               '<span class="tile-ico">' + Art.flameSVG() + '</span><span class="tile-txt"><b>Daily Puzzle</b><small>' +
@@ -239,11 +300,13 @@
             '<button type="button" class="btn white block" data-go="shop">' + Art.icon('shop') + ' Shop</button>' +
           '</div>' +
           '<button type="button" class="link-btn" data-go="help">' + Art.icon('help') + ' How to play</button>' +
+          (refOn() ? '<button type="button" class="link-btn" data-go="invite">' + Art.icon('gift') + ' Invite a friend</button>' : '') +
         '</div>' +
         '<div class="home-sea"><div class="home-boat">' + Art.loadedFerrySVG({ color: 'blue', capacity: 2 }, ['blue', 'blue']) + '</div>' +
           '<div class="home-boat b2">' + Art.loadedFerrySVG({ color: 'yellow', capacity: 1 }, ['yellow']) + '</div>' +
         '</div>' +
       '</div>';
+    if (refOn()) setTimeout(refHomeHooks, 0);
   }
 
   function renderLevels() {
@@ -276,7 +339,7 @@
         '<div class="help-card">' + mini('green', 'E') + '<div><h3>4. The loop road</h3><p>No ferry for that colour yet? The car circles the loop road. It is one lane with no overtaking, so only the lead car can turn off to the pier. A full loop means a road jam.</p></div></div>' +
         '<div class="help-card"><span class="help-art">' + Art.gateSVG() + '</span><div><h3>5. Specials</h3><p>Keys unlock cars, gates block lanes, some ferries take small cars only, some leave on a timer.</p></div></div>' +
         '</div>' +
-        '<button type="button" class="btn mega block" data-act="start-play">Got it</button>' +
+        '<button type="button" class="btn mega block" data-act="close-help">' + (play && play.state && play.state.status === 'playing' ? 'Back to the board' : 'Back') + '</button>' +
       '</div>';
   }
 
@@ -301,14 +364,14 @@
             '<div class="offer-txt"><b>' + sp.tickets + ' coins + 3 hints</b><small>Plus a short ad-free window. One time only.</small></div>' +
             '<button type="button" class="btn sm" data-buy="starter_pack">' + priceOf(sp) + '</button></div>' +
           '<div class="offer free"><div class="offer-art ad-art">' + Art.icon('ad', '#fff') + '</div>' +
-            '<div class="offer-txt"><b>Free coins</b><small>Watch a placeholder ad · +' + ECO.adReward.tickets + ' coins</small></div>' +
+            '<div class="offer-txt"><b>Free coins</b><small>Watch a short ad · +' + ECO.adReward.tickets + ' coins</small></div>' +
             '<button type="button" class="btn teal sm" data-act="watch-ad">Watch</button></div>' +
           '<div class="pack-grid">' + packs + '</div>' +
           '<div class="offer pass"><div class="offer-art">' + Art.ferrySVG({ color: 'yellow', capacity: 2 }) + '</div>' +
-            '<div class="offer-txt"><b>Harbor Pass</b><small>No ads + ' + ((hp.extras && hp.extras.dailyBonus) || 20) + ' bonus coins a day for 30 days</small></div>' +
+            '<div class="offer-txt"><b>Harbor Pass</b><small>No banner or full-screen ads + ' + ((hp.extras && hp.extras.dailyBonus) || 20) + ' bonus coins a day for 30 days</small></div>' +
             '<button type="button" class="btn sm" data-buy="harbor_pass">' + priceOf(hp) + '</button></div>' +
           '<div class="offer noads"><div class="offer-art noads-art">AD<i></i></div>' +
-            '<div class="offer-txt"><b>Remove Ads</b><small>No interstitials or banner. Rewarded ads stay optional.</small></div>' +
+            '<div class="offer-txt"><b>Remove Ads</b><small>No banner or full-screen ads. Ads you choose to watch for coins stay optional.</small></div>' +
             '<button type="button" class="btn sm" data-buy="remove_ads">' + priceOf(ra) + '</button></div>' +
           '<div class="section-head">Cosmetics</div>' +
           '<div class="pack-grid two">' +
@@ -317,7 +380,7 @@
             '<div class="pack skin"><div class="pack-art">' + Art.ferrySVG({ color: 'green', capacity: 2 }, { stripe: true }) + '</div><div class="pack-amt">Stripe livery</div>' +
               '<button type="button" class="btn green sm block" data-buy="skin_ferry_stripe">' + priceOf(stripe) + '</button></div>' +
           '</div>' +
-          '<p class="fine">Placeholder prices only. Nothing is billed. Contact ' + BRAND.email + '.</p>' +
+          '<p class="fine">' + (window.Monetize && Monetize.native ? 'Prices are shown by your app store. ' : 'Demo preview: nothing is billed. ') + 'Questions: ' + BRAND.email + '.</p>' +
         '</div>' +
       '</div>';
   }
@@ -337,9 +400,11 @@
 
   function renderDaily() {
     var d = utcToday();
-    var done = save.daily.done && save.daily.date === d;
     var st = save.streak;
-    var lv = todaysDaily();
+    var tier = dailyTier();
+    var lv = todaysDaily(tier);
+    var tdone = !!(save.daily.date === d && save.daily.tiers && save.daily.tiers[tier] && save.daily.tiers[tier].done);
+    var trec = tdone ? save.daily.tiers[tier] : null;
     var week = '', names = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     for (var i = -6; i <= 0; i++) {
       var day = dayShift(d, i);
@@ -360,20 +425,24 @@
             '<div class="streak-txt"><b>' + (st.count || 0) + ' day streak</b><small>' + (st.freeze ? st.freeze + ' streak freeze ready' : 'No freeze yet. Grab one below.') + '</small></div></div>' +
           '<div class="week">' + week + '</div>' +
         '</div>' +
+        '<div class="tier-switch" role="group" aria-label="Daily difficulty">' +
+          '<button type="button" class="tier' + (tier === 'easy' ? ' on' : '') + '" data-act="daily-tier-easy">Easy<small>5–7 moves</small></button>' +
+          '<button type="button" class="tier' + (tier === 'hard' ? ' on' : '') + '" data-act="daily-tier-hard">Hard<small>10–12 moves</small></button>' +
+        '</div>' +
         '<div class="daily-card">' +
           '<div class="preview">' + miniLot(lv) + '</div>' +
           '<div class="facts">' +
             '<div><b>' + (lv ? lv.cars.length : '?') + '</b><small>cars</small></div>' +
             '<div><b>' + (lv ? lv.ferries.length : '?') + '</b><small>ferries</small></div>' +
-            '<div><b>' + (lv ? lv.parMoves : '?') + '</b><small>par moves</small></div>' +
+            '<div><b>' + (lv ? lv.parMoves : '?') + '</b><small>moves</small></div>' +
           '</div>' +
-          '<div class="rewards-row"><span>' + Art.ticketSVG() + '+' + (ECO.dailyPuzzleReward || 25) + '</span><span>' + Art.icon('star') + '+' + (ECO.dailyPuzzlePerfect || 15) + ' perfect</span></div>' +
+          '<div class="rewards-row"><span>' + Art.ticketSVG() + '+' + ((ECO.dailyPuzzleReward || 25) + (tier === 'hard' ? (ECO.dailyHardBonus || 0) : 0)) + '</span><span>' + Art.icon('star') + '+' + (ECO.dailyPuzzlePerfect || 15) + ' perfect</span></div>' +
         '</div>' +
-        (done
-          ? '<div class="done-row">' + starStr(save.daily.stars) + '<span>Cleared in ' + save.daily.moves + ' moves</span></div>' +
+        (tdone
+          ? '<div class="done-row">' + starStr(trec.stars) + '<span>Cleared in ' + trec.moves + ' moves</span></div>' +
             '<div class="home-row"><button type="button" class="btn teal block" data-act="daily-share">' + Art.icon('share', '#fff') + ' Share</button>' +
             '<button type="button" class="btn white block" data-act="daily-play">Replay</button></div>'
-          : '<button type="button" class="btn mega block" data-act="daily-play">' + Art.icon('play', '#fff') + ' Play today\'s harbor</button>') +
+          : '<button type="button" class="btn mega block" data-act="daily-play">' + Art.icon('play', '#fff') + (hasRun('daily:' + lv.seed) ? ' Resume today\'s harbor' : ' Play today\'s harbor') + '</button>') +
         '<div class="daily-foot">' +
           '<button type="button" class="btn ghost sm" data-act="buy-freeze">' + Art.icon('snow') + ' Freeze · ' + ECO.streakFreezeCost + '</button>' +
           '<span class="countdown">Next harbor in ' + hh + 'h ' + mm + 'm</span>' +
@@ -416,23 +485,38 @@
   var ROADW = 30;
   var PI = Math.PI;
 
-  function startLevel(id, mode) {
-    var lv = mode === 'daily' ? todaysDaily() : levelById(id);
+  function startLevel(id, mode, tier) {
+    tier = mode === 'daily' ? (tier || dailyTier()) : null;
+    var lv = mode === 'daily' ? todaysDaily(tier) : levelById(id);
     if (!lv) { toast('Could not load that harbor'); return; }
     if (mode !== 'daily' && !isUnlocked(id)) return;
     cancelFlights();
+    clearTimeout(msgTimer);
     var st = Engine.init(lv);
     play = {
-      level: lv, state: st, view: Engine.clone(st), history: [], mode: mode || 'campaign',
+      level: lv, state: st, view: Engine.clone(st), history: [], mode: mode || 'campaign', tier: tier,
+      key: runKey(mode, lv), msg: '', undosUsed: 0, hints: 0, lane: 0, restarts: 0,
       freeUndos: ECO.freeUndosPerLevel || 3, doubled: false, tutorialStep: 0,
       shownDocked: {}, intro: true, berthCount: Math.max(1, st.docked.length),
       berthOf: {}, cruise: {}, hidden: {}, flights: [], epoch: 0, ended: false
     };
+    var run = save.runs && save.runs[play.key];
+    if (run && run.sig === runSig(lv) && run.state) {
+      /* resume: the board, the history and the per-level allowance come back exactly as they were left */
+      play.freeUndos = run.freeUndos; play.undosUsed = run.undosUsed || 0; play.hints = run.hints || 0; play.lane = run.lane || 0;
+      play.restarts = run.restarts || 0; play.tutorialStep = run.tutorialStep || 0;
+      if (run.state.status === 'playing') {
+        play.state = run.state; play.view = Engine.clone(run.state); play.history = run.history || [];
+        play.intro = false; play.shownDocked = {};
+        run.state.docked.forEach(function (f) { play.shownDocked[f.id] = true; });
+        if (run.state.moves > 0) play.resumed = true;
+      } else { play.restarts += 1; } /* it ended in a jam: pick it up on a fresh board, allowance kept */
+    } else if (run) dropRun(play.key);
     moveQueue = [];
     busy = false;
-    if (mode !== 'daily' && !save.seenHelp) { screen = 'help'; render(); return; }
     screen = 'play';
     render();
+    if (play && play.resumed) { play.resumed = false; say('Welcome back. Your board was saved.', 2600); }
   }
   function nextPlayable() {
     for (var i = 0; i < LEVELS.length; i++) {
@@ -574,9 +658,10 @@
     view.innerHTML =
       '<div class="play">' +
         '<div class="hud">' +
-          '<button type="button" class="level-pill" data-go="' + (play.mode === 'daily' ? 'daily' : 'levels') + '">' + Art.icon('back', '#fff') + '<span>' + title + '</span></button>' +
+          '<button type="button" class="level-pill" data-act="leave-play" data-to="' + (play.mode === 'daily' ? 'daily' : 'levels') + '">' + Art.icon('back', '#fff') + '<span>' + title + '</span></button>' +
           coinChip(true) + '<span class="grow"></span>' + gearBtn() + streakBadge() +
         '</div>' +
+        '<div class="msgbar" id="msgbar"></div>' +
         '<div class="stage" id="stage">' +
           '<svg class="roads" id="roads" aria-hidden="true"></svg>' +
           '<div class="yard" id="yard">' +
@@ -587,7 +672,7 @@
               '<div class="road road-n"></div>' +
               '<div class="yard-mid">' +
                 '<div class="road road-w"></div>' +
-                '<div class="lot" id="lot" style="grid-template-rows:repeat(' + rows + ',1fr);grid-template-columns:repeat(' + cols + ',1fr)">' + cells + cars + '</div>' +
+                '<div class="lot" id="lot" style="grid-template-rows:repeat(' + rows + ',minmax(0,1fr));grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cells + cars + '</div>' +
                 '<div class="road road-e"></div>' +
               '</div>' +
               '<div class="road road-s"></div>' +
@@ -611,7 +696,8 @@
     fitBoard();
     layoutHarbor();
     syncCruisers();
-    if (play.intro) { play.intro = false; if (lv.blurb) introTip(lv.blurb); }
+    updateMsgbar();
+    if (play.intro) { play.intro = false; if (lv.blurb && (save.seenTutorial || lv.id > 1)) say(lv.blurb, 5200); }
     maybeTutorial();
   }
 
@@ -627,6 +713,9 @@
     cell = Math.max(18, cell); /* short phones + 7-row levels: shrink cells instead of sliding the lot under the HUD */
     lot.style.width = (cell * lv.cols) + 'px';
     lot.style.height = (cell * lv.rows) + 'px';
+    /* fixed pixel tracks: a car leaving can never resize a row or column, so the rest stay exactly on their cells */
+    lot.style.gridTemplateColumns = 'repeat(' + lv.cols + ',' + cell + 'px)';
+    lot.style.gridTemplateRows = 'repeat(' + lv.rows + ',' + cell + 'px)';
     ring.style.width = (cell * lv.cols + 2 * R) + 'px';
     ring.style.setProperty('--road', R + 'px');
     lot.style.borderRadius = Math.max(2, Math.round(R * 0.8) - R / 2) + 'px';
@@ -839,21 +928,26 @@
     return t;
   }
   /* along the pier road and into a ramp (then onto the deck) */
-  function pierTo(t, g, side, target) {
+  function pierTo(t, g, side, target, len) {
     var r = Math.min(14, g.R / 2 + 2), sgn = side === 'R' ? 1 : -1;
     if (target.type === 'ramp') {
-      t.toX(target.x + sgn * r).turn(r, -sgn); t.markLen = t.length(); t.toY(target.deckTop + 4);
+      /* vans and buses take a wider turn and a longer straight run, so the body stays square to the ramp */
+      var room = Math.max(0, target.deckTop + 4 - g.Py - 2);
+      if ((len || 1) > 1) r = Math.max(r, Math.min(room, (play.cell || 40) * 0.8));
+      t.toX(target.x + sgn * r).turn(r, -sgn); t.markLen = t.length();
+      var lead = (len || 1) > 1 ? Math.min((target.slot.cy - target.deckTop) * 0.6, (play.cell || 40) * 0.8) : 0;
+      t.toY(target.deckTop + 4 + lead);
       t.curveTo(target.slot.cx, target.slot.cy, PI / 2);
     } else {
       t.toX(target.x);
     }
     return t;
   }
-  function routeFromLot(g, start, dir, target) {
+  function routeFromLot(g, start, dir, target, len) {
     var sides = dir === 'E' ? ['R'] : dir === 'W' ? ['L'] : ['R', 'L'];
     var best = null;
     sides.forEach(function (side) {
-      var t = pierTo(legDown(routeLot(g, start, dir, side), g, side), g, side, target);
+      var t = pierTo(legDown(routeLot(g, start, dir, side), g, side), g, side, target, len);
       var L = t.length();
       if (!best || L < best.L) best = { t: t, L: L };
     });
@@ -898,13 +992,13 @@
     return t;
   }
   /* lead car: carry on round the loop to the turn-off, down the leg, along the pier, up the ramp */
-  function routeFromLoop(g, u, target) {
+  function routeFromLoop(g, u, target, len) {
     var L = g.loop, p = loopAt(L, u), t = new Turtle(p.x, p.y, p.h);
     for (var i = p.i; i < L.pts.length; i++) t.push(L.pts[i].x, L.pts[i].y);
     t.h = PI / 2;
     t.toY(g.yLeg);
     legDown(t, g, 'R');
-    return pierTo(t, g, 'R', target);
+    return pierTo(t, g, 'R', target, len);
   }
   var CRUISE_V = 58; /* px per second on the loop */
   function cruiserEl(car) {
@@ -940,8 +1034,9 @@
     var deg = p.h * 180 / PI + 90;
     c.el.style.width = w + 'px'; c.el.style.height = h + 'px';
     c.el.style.transform = 'translate(' + f1(sr.left + p.x - w / 2) + 'px,' + f1(sr.top + p.y - h / 2) + 'px)';
-    c.el.firstChild.style.transform = 'translate(' + f1(w * 0.05) + 'px,' + f1(w * 0.07) + 'px) rotate(' + f1(deg) + 'deg)';
-    c.el.lastChild.style.transform = 'rotate(' + f1(deg) + 'deg)';
+    if (c.k == null || c.kRoad !== play.roadW) { c.k = ringK(Art.carSVG(c.car, { dir: 'N', noShadow: true }), w, h); c.kRoad = play.roadW; }
+    c.el.firstChild.style.transform = 'translate(' + f1(w * 0.05) + 'px,' + f1(w * 0.07) + 'px) rotate(' + f1(deg) + 'deg) scale(' + c.k.toFixed(3) + ')';
+    c.el.lastChild.style.transform = 'rotate(' + f1(deg) + 'deg) scale(' + c.k.toFixed(3) + ')';
   }
   /* make every loop car that is not driving somewhere have a cruiser; drop strays */
   function syncCruisers() {
@@ -1030,7 +1125,11 @@
     var cvs = document.getElementById('fx');
     if (!cvs) return;
     var ctx = cvs.getContext('2d');
-    cvs.width = innerWidth; cvs.height = innerHeight;
+    /* clip to the game column (#app), so nothing spills into the margins of a wide window */
+    var col = (document.getElementById('app') || document.body).getBoundingClientRect();
+    cvs.style.left = col.left + 'px'; cvs.style.top = col.top + 'px'; cvs.style.width = col.width + 'px'; cvs.style.height = col.height + 'px';
+    cvs.width = Math.round(col.width); cvs.height = Math.round(col.height);
+    if (cx != null) { cx -= col.left; cy -= col.top; }
     var bits = [], i, local = cy != null;
     for (i = 0; i < (count || 90); i++) {
       var ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, sp = 3 + Math.random() * 5;
@@ -1092,6 +1191,12 @@
     return m ? { w: +m[3], h: +m[4] } : { w: 110, h: 168 };
   }
   function fitK(vb, w, h) { return Math.min(w / vb.w, h / vb.h); }
+  /* A vehicle on the ring road is scaled down just enough to sit inside the road (long vans and buses included),
+     so it never overlaps the lot border or the cars on the lot's edge. */
+  function ringK(svg, w, h) {
+    var vb = vbOf(svg), R = play.roadW || ROADW, artW = vb.w * fitK(vb, w, h);
+    return Math.max(0.45, Math.min(1, (R - 7) / Math.max(1, artW)));
+  }
   function angLerp(a, b, t) {
     var d = b - a;
     while (d > PI) d -= 2 * PI;
@@ -1126,6 +1231,7 @@
     }
     var total = cum[cum.length - 1] || 1;
     var scaleFrom = opts.scaleFrom != null ? Math.min(opts.scaleFrom, total) : total;
+    var rk = ringK(svg, w, h), rampLen = Math.max(1, cell * 0.9);
     var el = document.createElement('div');
     el.className = 'flyer';
     el.style.width = w + 'px';
@@ -1143,7 +1249,8 @@
       var p0 = pts[seg], p1 = pts[seg + 1];
       var x = p0.x + (p1.x - p0.x) * t, y = p0.y + (p1.y - p0.y) * t;
       var face = angLerp(fac[seg], fac[Math.min(seg + 1, fac.length - 1)], t * 0.5);
-      var sc = s > scaleFrom ? 1 + (endScale - 1) * Math.min(1, (s - scaleFrom) / Math.max(1, total - scaleFrom)) : 1;
+      var base = opts.onRing ? rk : 1 + (rk - 1) * Math.min(1, s / rampLen); /* shrink to road width once out of the lot */
+      var sc = s > scaleFrom ? base + (endScale - base) * Math.min(1, (s - scaleFrom) / Math.max(1, total - scaleFrom)) : base;
       var deg = face * 180 / PI + 90;
       el.style.transform = 'translate(' + f1(sr.left + x - w / 2) + 'px,' + f1(sr.top + y - h / 2) + 'px)';
       carEl.style.transform = 'rotate(' + f1(deg) + 'deg) scale(' + sc.toFixed(3) + ')';
@@ -1189,7 +1296,8 @@
   /* while a tap is waiting, new animation steps are skipped to their end state (no drive, no waits) */
   function skipping() { return !!(play && moveQueue.length); }
   var VC = { t: 0, last: null };
-  function vrate() { return play ? (moveQueue.length ? CATCHUP_RATE : (play.catchup ? FLIGHT_CATCHUP : 1)) : 1; }
+  var FINISH_RATE = 2.5; /* the last tap of a level: the remaining convoy / sailing chain plays faster so the win never waits 9 s */
+  function vrate() { return play ? (moveQueue.length ? CATCHUP_RATE : (play.catchup ? FLIGHT_CATCHUP : (play.finishing ? FINISH_RATE : 1))) : 1; }
   function vtime(now) {
     if (now == null) now = performance.now();
     if (VC.last == null) VC.last = now;
@@ -1244,7 +1352,7 @@
       fj.end = end;
       return fj;
     }
-    var tur = routeFromLot(play.geo, start, car.dir, target);
+    var tur = routeFromLot(play.geo, start, car.dir, target, car.len);
     return fly(car, tur, { endBox: target.endBox, scaleFrom: tur.markLen });
   }
   function ferryOf(S, carId) {
@@ -1261,12 +1369,7 @@
     if (full) {
       fxBanner('FERRY FULL!', 'big');
       sfx('horn');
-      save.stats.ferries = (save.stats.ferries || 0) + 1;
-      bumpQuest('ferries', 1);
-      save.tickets += (ECO.ferryFullBonus || 0);
-      persist();
-      var chip = document.querySelector('[data-tickets]');
-      if (chip) chip.textContent = save.tickets;
+      /* coins for full ferries are paid with the win (itemised there), never mid-level, so Undo cannot farm them */
     } else {
       toast('A ferry left on its timer');
       sfx('horn');
@@ -1325,9 +1428,9 @@
         var target = targetForFerry(d.fid, d.h.id);
         var c = dropCruiser(d.h.id);
         if (!target) { reveal(d.h.id); return Promise.resolve(); }
-        var tur = routeFromLoop(play.geo, c ? c.u : starts[i], target);
+        var tur = routeFromLoop(play.geo, c ? c.u : starts[i], target, d.h.len);
         sfx('drive');
-        var fl = fly(d.h, tur, { endBox: target.endBox, scaleFrom: tur.markLen, delay: i * 140, squash: false, maxDur: 1500 });
+        var fl = fly(d.h, tur, { endBox: target.endBox, scaleFrom: tur.markLen, delay: i * 140, squash: false, maxDur: 1500, onRing: true });
         return fl.promise.then(function () { if (epoch !== play.epoch) return; reveal(d.h.id); endFlight(fl); });
       });
       return Promise.all(ps).then(function () { return resolveSeq(T, epoch, guard + 1); });
@@ -1428,9 +1531,66 @@
     return play && { cars: play.state.cars.length, loop: play.state.loop.map(function (c) { return c.id; }), status: play.state.status,
       queue: moveQueue.slice(), busy: busy, flights: (play.flights || []).length, history: play.history.length };
   };
+  /* A blocked tap: the car nudges toward whatever is in its way and back, the blocker flashes red,
+     a short thud plays (sound setting respected) and phones tick lightly. */
+  function haptic() {
+    try {
+      var H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics;
+      if (H && H.impact) H.impact({ style: 'LIGHT' });
+      else if (window.Monetize && Monetize.native) return; /* native without the plugin: stay silent */
+      else if (navigator.vibrate && !save.mutedSfx) navigator.vibrate(12);
+    } catch (e) {}
+  }
+  function pulseClass(node, cls, ms) {
+    if (!node) return;
+    node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls);
+    setTimeout(function () { node.classList.remove(cls); }, ms);
+  }
+  function blockedFeedback(car, el, grid, locked) {
+    var lv = play.level, dirs = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] }, d = dirs[car.dir] || [0, -1];
+    var cell = play.cell || 48, push = Math.round(cell * 0.3);
+    if (locked) {
+      sfx('bump'); haptic();
+      say('Locked. Drive the key car out first.', 2000);
+      if (el) { el.style.setProperty('--nx', '0px'); el.style.setProperty('--ny', '0px'); pulseClass(el, 'shake', 420); }
+      return;
+    }
+    var blk = Engine.blockerOf(lv, car, grid);
+    if (el) {
+      /* nudge up to the blocker's edge but never through it */
+      var gap = blk ? (Math.abs(blk.r - car.r) + Math.abs(blk.c - car.c)) : 1;
+      var dist = Math.min(push, Math.max(4, (gap - ((car.len || 1) > 1 ? 1 : 0.4)) * cell * 0.5));
+      el.style.setProperty('--nx', (d[0] * dist) + 'px'); el.style.setProperty('--ny', (d[1] * dist) + 'px');
+      pulseClass(el, 'nudge', 460);
+    }
+    var name = '';
+    if (blk) {
+      var lot = document.getElementById('lot'), node = null;
+      if (blk.kind === 'car') { node = document.querySelector('[data-car="' + blk.id + '"]'); var bc = play.state.cars.filter(function (c) { return c.id === blk.id; })[0]; name = bc ? 'the ' + pal(bc.color).name.toLowerCase() + ((bc.len || 1) > 1 ? ' van' : ' car') : 'another car'; }
+      else {
+        var cellEl = lot && lot.children[blk.r * lv.cols + blk.c];
+        node = cellEl && cellEl.querySelector('.obs, .gate');
+        name = blk.kind === 'gate' ? 'a gate' : 'a crate';
+      }
+      pulseClass(node, 'blocked-flash', 700);
+    }
+    sfx('thud'); haptic();
+    say(name ? 'Blocked by ' + name + '. Free it first.' : 'Blocked. Free the road ahead.', 1800);
+  }
+  function coachAfterMove(result) {
+    if (play.mode === 'daily' || save.seenTutorial) return;
+    var hand = document.querySelector('.tutor'); if (hand && hand.parentNode) hand.parentNode.removeChild(hand);
+    if (play.tutorialStep === 0) { play.tutorialStep = 1; say('Nice! Cars follow the road to the ferry of their colour.', 4200); }
+    else if (result.how === 'loop' && play.tutorialStep < 2) { play.tutorialStep = 2; say('No ferry for that colour yet? It circles the loop. Only the lead car can turn off.', 5200); }
+    else if (play.tutorialStep === 1) play.tutorialStep = 3;
+  }
+
   function tryMove(carId, fromQueue) {
     if (!play || play.ended || play.state.status !== 'playing') return;
-    if (busy) { if (moveQueue.indexOf(carId) === -1) moveQueue.push(carId); return; }
+    if (busy) {
+      if (moveQueue.indexOf(carId) === -1) { moveQueue.push(carId); pulseClass(document.querySelector('[data-car="' + carId + '"]'), 'queued', 600); }
+      return;
+    }
     /* taps queued during an animation run first, in tap order, before this new one */
     if (!fromQueue && moveQueue.length) { if (moveQueue.indexOf(carId) === -1) moveQueue.push(carId); carId = moveQueue.shift(); }
     var lv = play.level, st = play.state;
@@ -1440,23 +1600,19 @@
     var el = document.querySelector('[data-car="' + carId + '"]');
     var locked = Engine.isLocked(car, st);
     if (locked || !Engine.canExit(lv, car, grid, st)) {
-      sfx(locked ? 'bump' : 'honk');
-      if (locked) toast('Locked. Drive the key car out first.');
-      if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(function () { el.classList.remove('shake'); }, 420); }
+      blockedFeedback(car, el, grid, locked);
       return;
     }
     var step = Engine.apply(lv, st, carId), result = step.result, T = step.state;
-    if (!result.ok && result.how !== 'jammed') { sfx('bump'); return; }
+    if (!result.ok && result.how !== 'jammed') { sfx('thud'); return; }
     play.history.push(Engine.clone(st));
     play.state = T;
-    if (play.tutorialStep === 0) play.tutorialStep = 1;
-    else if (result.how === 'loop') play.tutorialStep = 2;
+    play.finishing = T.status === 'won';
+    coachAfterMove(result);
+    saveRun();
+    updateMsgbar();
     play.loseWhy = result.how === 'jammed' ? 'The loop was full and no ferry matched that car.' : (T.loop.length && !T.cars.length ? 'The lead car on the loop has no ferry left, and nobody can overtake it.' : 'No car can reach the road.');
-    if (result.combo >= 2) {
-      fxBanner('COMBO ×' + result.combo, 'combo');
-      bumpQuest('combo', 1);
-      save.stats.combos = (save.stats.combos || 0) + 1;
-    }
+    if (result.combo >= 2) fxBanner('COMBO ×' + result.combo, 'combo'); /* coins for combos are paid with the win, never mid-level */
     var stage = document.getElementById('stage'), sr = stage.getBoundingClientRect();
     var box = el ? el.getBoundingClientRect() : null;
     var start = box ? { x: box.left + box.width / 2 - sr.left, y: box.top + box.height / 2 - sr.top } : { x: sr.width / 2, y: sr.height / 3 };
@@ -1469,52 +1625,28 @@
     else runComplex(info, start, result, st, T);
   }
 
-  /* Tips and tutorial bubbles dock over the power bar, so they never cover the lot, the loop road,
-     the ferries or the NEXT/THEN queue. Only the pointing hand sits on the board. */
-  function tipDock(cls, html) {
-    var bar = document.querySelector('.play .powerbar');
-    if (!bar) return null;
-    var n = document.createElement('div');
-    n.className = 'tip-dock ' + cls;
-    n.innerHTML = html;
-    bar.appendChild(n);
-    return n;
-  }
-  function introTip(text) {
-    if (document.querySelector('.tutor-dock')) return;
-    var n = tipDock('intro-tip', '<span>' + text + '</span>');
-    if (!n) return;
-    n.addEventListener('click', function () { if (n.parentNode) n.parentNode.removeChild(n); });
-    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 4200);
-  }
+  /* Teach by doing: one short line in the message strip above the board, no buttons. Step 0 stays until the first
+     tap, then each line shows briefly after the player's own action. The strip never covers the board or queue. */
   function maybeTutorial() {
-    if (!play || play.mode === 'daily' || save.seenTutorial) return;
+    document.querySelectorAll('.tutor').forEach(function (n) { n.parentNode.removeChild(n); });
+    if (!play || play.mode === 'daily' || save.seenTutorial || (play.tutorialStep || 0) > 0 || play.state.moves > 0) return;
     var stage = document.getElementById('stage');
     if (!stage) return;
-    var legal = Engine.legalMoves(play.level, play.state);
-    var step = play.tutorialStep || 0;
-    var text = [
-      'Tap a car that can drive out. The road ahead must be clear.',
-      'Cars follow the road down to the pier and drive up the ramp of their colour.',
-      'No ferry for that colour? It circles the loop road. Only the lead car can turn off, so mind the order.'
-    ][Math.min(step, 2)];
-    document.querySelectorAll('.tip-dock.intro-tip').forEach(function (n) { n.parentNode.removeChild(n); });
-    tipDock('tutor-dock', '<div class="bubble"><span>' + text + '</span><button type="button" class="btn sm" data-act="tutor-next">Got it</button></div>');
-    if (step === 0 && legal[0]) {
-      var car = stage.querySelector('[data-car="' + legal[0] + '"]');
-      if (car) {
-        var tutor = document.createElement('div');
-        tutor.className = 'tutor';
-        var sr = stage.getBoundingClientRect(), cr = car.getBoundingClientRect();
-        var hand = document.createElement('div');
-        hand.className = 'hand-wrap';
-        hand.innerHTML = Art.handSVG();
-        hand.style.left = (cr.left - sr.left + cr.width * 0.4) + 'px';
-        hand.style.top = (cr.top - sr.top + cr.height * 0.4) + 'px';
-        tutor.appendChild(hand);
-        stage.appendChild(tutor);
-      }
-    }
+    var id = Engine.hint(play.level, play.state) || Engine.legalMoves(play.level, play.state)[0];
+    say('Tap the glowing car. Its road ahead must be clear.', 0);
+    var car = id && stage.querySelector('[data-car="' + id + '"]');
+    if (!car) return;
+    car.classList.add('hinting');
+    var tutor = document.createElement('div');
+    tutor.className = 'tutor';
+    var sr = stage.getBoundingClientRect(), cr = car.getBoundingClientRect();
+    var hand = document.createElement('div');
+    hand.className = 'hand-wrap';
+    hand.innerHTML = Art.handSVG();
+    hand.style.left = (cr.left - sr.left + cr.width * 0.4) + 'px';
+    hand.style.top = (cr.top - sr.top + cr.height * 0.4) + 'px';
+    tutor.appendChild(hand);
+    stage.appendChild(tutor);
   }
 
   /* ---------------- level flow ---------------- */
@@ -1525,7 +1657,8 @@
       var lanes = play.state.extraLanes || 0, used = play.state.usedLane; /* a bought Loop +1 survives undo */
       play.state = play.history.pop();
       if (lanes > (play.state.extraLanes || 0)) { play.state.extraLanes = lanes; play.state.usedLane = used; }
-      moveQueue = []; resetVisual(); renderPlay();
+      play.undosUsed = (play.undosUsed || 0) + 1;
+      moveQueue = []; resetVisual(); renderPlay(); saveRun();
     }
     if (play.freeUndos > 0) { play.freeUndos -= 1; applyUndo(); return; }
     openModal('<h3>Undo</h3><p>Free undos are used up for this level.</p><div class="actions">' +
@@ -1534,40 +1667,79 @@
       '<button class="btn ghost block" data-act="close-modal">Cancel</button></div>');
     modalRoot._undoApply = applyUndo;
   }
+  /* Restart gives a fresh board but NOT a fresh Undo allowance: that is per level until it is cleared. */
   function restart() {
     if (!play) return;
     moveQueue = []; busy = false;
+    if (play.state.moves > 0 || play.state.status !== 'playing') play.restarts = (play.restarts || 0) + 1;
     play.state = Engine.init(play.level);
     play.history = [];
-    play.freeUndos = ECO.freeUndosPerLevel || 3;
     play.shownDocked = {};
+    play.msg = '';
     resetVisual();
     renderPlay();
+    saveRun();
   }
+  /* Stars need thought: 3 = a clean run (no undo, hint, Loop +1, restart or extra loop trip beyond the best line);
+     2 = up to two slips; 1 = more. */
+  function slips(state) {
+    var par = play.level.parLoop, joins = state.joins || 0;
+    return {
+      extra: par == null ? 0 : Math.max(0, joins - par), undos: play.undosUsed || 0, hints: play.hints || 0,
+      lane: play.lane || 0, restarts: play.restarts || 0, joins: joins, par: par
+    };
+  }
+  function slipTotal(sl) { return sl.extra + sl.undos + sl.hints + sl.lane + sl.restarts; }
   function rateStars(state) {
-    var par = (play.level.parMoves || state.moves);
-    if (state.moves <= par) return 3;
-    if (state.moves <= par + 2) return 2;
-    return 1;
+    var n = slipTotal(slips(state));
+    return n === 0 ? 3 : n <= 2 ? 2 : 1;
   }
+  function slipNote(state, stars) {
+    var sl = slips(state), bits = [];
+    function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+    if (sl.undos) bits.push(pl(sl.undos, 'undo'));
+    if (sl.hints) bits.push(pl(sl.hints, 'hint'));
+    if (sl.lane) bits.push('Loop +1');
+    if (sl.restarts) bits.push(pl(sl.restarts, 'restart'));
+    if (sl.extra) bits.push(pl(sl.extra, 'extra loop trip') + ' (best line: ' + sl.par + ')');
+    return stars === 3 ? 'Clean run: no undos, hints or wasted loop trips.' : 'Stars lost to: ' + bits.join(', ') + '.';
+  }
+  /* Everything that is paid for a win, itemised. Returns {lines, total, first}; the header is animated to match. */
   function grantWinRewards(stars) {
-    var reward = stars * (ECO.perStar || 5), first = false;
+    var lines = [], first = false, S = play.state, per = ECO.perStar || 5;
+    function add(label, amt) { if (amt > 0) lines.push({ label: label, amt: amt }); }
+    function quest(q) { if (q) add('Quest: ' + q.label, q.reward); }
+    add('Stars (' + stars + ' × ' + per + ')', stars * per);
     if (play.mode !== 'daily') {
       var id = play.level.id;
       first = !save.cleared[id];
-      if (first) { save.cleared[id] = true; reward += ECO.firstClearBonus || 0; }
+      if (first) { save.cleared[id] = true; add('First clear', ECO.firstClearBonus || 0); }
       save.stars[id] = Math.max(save.stars[id] || 0, stars);
       if (id >= (save.unlocked || 1)) save.unlocked = Math.min(LEVELS[LEVELS.length - 1].id, id + 1);
-      bumpQuest('clear', 1);
       save.seenTutorial = true;
     } else {
-      reward += ECO.dailyPuzzleReward || 0;
-      if (stars === 3) reward += ECO.dailyPuzzlePerfect || 0;
+      var rec = save.daily.date === utcToday() && save.daily.tiers && save.daily.tiers[play.tier];
+      if (!(rec && rec.done)) { /* the daily bonus is paid once per difficulty per day */
+        add('Daily harbor', ECO.dailyPuzzleReward || 0);
+        if (play.tier === 'hard') add('Hard harbor', ECO.dailyHardBonus || 0);
+        if (stars === 3) add('Perfect run', ECO.dailyPuzzlePerfect || 0);
+      }
     }
-    if (play.state.maxCombo > 1) reward += Math.min(10, play.state.maxCombo * (ECO.comboBonus || 0));
-    save.tickets += reward;
+    if (S.maxCombo > 1) add('Best combo ×' + S.maxCombo, Math.min(10, S.maxCombo * (ECO.comboBonus || 0)));
+    var ff = S.ferriesFilled || 0;
+    add('Full ferries × ' + ff, ff * (ECO.ferryFullBonus || 0));
+    save.stats.ferries = (save.stats.ferries || 0) + ff;
+    if (S.maxCombo > 1) save.stats.combos = (save.stats.combos || 0) + 1;
+    if (play.mode !== 'daily') quest(bumpQuest('clear', 1));
+    quest(bumpQuest('ferries', ff));
+    quest(bumpQuest('combo', S.maxCombo > 1 ? 1 : 0));
+    var total = lines.reduce(function (a, l) { return a + l.amt; }, 0);
+    if (play.mode === 'daily') markDailyWin(stars, S.moves, play.tier);
+    save.tickets += total;
+    dropRun(play.key);
     persist();
-    return { reward: reward, first: first };
+    if (refOn()) Referrals.recordPlayUnit(); /* a cleared level is one play unit for the invite feature */
+    return { lines: lines, total: total, first: first };
   }
   function maybeInterstitial(then) {
     then = then || function () {};
@@ -1585,14 +1757,41 @@
     Ads.showInterstitial().then(function () { then(); });
   }
 
+  var chipToken = 0;
+  /* the header coin counter counts from the old total to the new one, in step with the coins flying up to it */
+  function countChip(from, to, delay) {
+    var tok = ++chipToken;
+    var chip = document.querySelector('[data-tickets]');
+    if (!chip) return;
+    chip.textContent = from;
+    var t0 = null, ms = 750;
+    setTimeout(function () {
+      (function step(now) {
+        if (tok !== chipToken) return;
+        var c = document.querySelector('[data-tickets]'); if (!c) return;
+        if (t0 == null) t0 = now;
+        var t = Math.min(1, (now - t0) / ms);
+        c.textContent = Math.round(from + (to - from) * t);
+        if (t < 1) requestAnimationFrame(step);
+      })(performance.now());
+    }, delay || 0);
+  }
+  function rewardLines(lines) {
+    return '<ul class="reward-lines">' + lines.map(function (l) {
+      return '<li' + (l.cls ? ' class="' + l.cls + '"' : '') + '><span>' + l.label + '</span><b>+' + l.amt + '</b></li>';
+    }).join('') + '</ul>';
+  }
   function onWin() {
     var stars = rateStars(play.state);
-    if (play.mode === 'daily') markDailyWin(stars, play.state.moves);
     sfx('win');
     burstConfetti();
+    document.querySelectorAll('.tutor').forEach(function (n) { n.parentNode.removeChild(n); });
+    say('', 0);
+    var before = save.tickets;
+    var note = slipNote(play.state, stars);
     var granted = grantWinRewards(stars);
-    var chip = document.querySelector('[data-tickets]');
-    if (chip) chip.textContent = save.tickets;
+    if (Cloud) Cloud.pushNow();
+    play.win = { before: before, granted: granted, stars: stars };
     var nextBtn = play.mode === 'daily'
       ? '<button class="btn green block" data-act="daily-share">' + Art.icon('share', '#fff') + ' Share result</button><button class="btn white block" data-go="daily">Back to daily</button>'
       : '<button class="btn green mega block" data-act="next">Next level ' + Art.icon('play', '#fff') + '</button>' +
@@ -1601,20 +1800,24 @@
     openModal(
       '<h3>' + (play.mode === 'daily' ? 'Harbor cleared!' : 'Cleared!') + '</h3>' +
       '<div class="star-row">' + [1, 2, 3].map(function (i) { return Art.icon(i <= stars ? 'star' : 'starOff').replace('class="ico"', 'class="ico' + (i <= stars ? ' on' : '') + '"'); }).join('') + '</div>' +
-      '<div class="reward">' + Art.ticketSVG() + '<b>+' + granted.reward + '</b>' + (granted.first ? '<small>first clear</small>' : '') + '</div>' +
-      '<p>' + play.state.moves + ' moves' + (play.state.maxCombo > 1 ? ' · best combo ×' + play.state.maxCombo : '') + '</p>' +
-      '<div class="actions"><button class="btn teal block" data-act="double-coins">' + Art.icon('ad', '#fff') + ' Watch ad · double coins</button>' + nextBtn + '</div>',
+      '<p class="star-note">' + play.state.moves + ' moves · ' + note + '</p>' +
+      '<div class="reward">' + Art.ticketSVG() + '<b data-reward-total>+' + granted.total + '</b></div>' +
+      '<div class="reward-box" data-reward-lines>' + rewardLines(granted.lines) + '</div>' +
+      '<div class="actions">' + nextBtn +
+      '<button class="btn teal sm block double-btn" data-act="double-coins">' + Art.icon('ad', '#fff') + ' Double these coins · watch ad</button></div>',
       'win');
+    showBanner('win');
     var modal = modalRoot.querySelector('.modal');
     if (modal) flyTickets(Math.min(7, 3 + stars), modal.querySelector('.reward') || modal);
+    countChip(before, save.tickets, 250);
   }
 
   function onLose(why) {
-    sfx('bump');
+    sfx('thud');
     var extra = play.mode === 'daily'
       ? '<button class="btn teal block" data-act="streak-save">' + Art.icon('ad', '#fff') + ' Watch ad · save streak</button>'
-      : '<button class="btn teal block" data-act="lane-ad-retry">' + Art.icon('ad', '#fff') + ' Watch ad · undo + Loop +1</button>' +
-        '<button class="btn white block" data-act="skip">Skip level · ' + ECO.skipCost + ' coins</button>';
+      : '<button class="btn white block" data-act="skip">Skip level · ' + ECO.skipCost + ' coins</button>' +
+        '<button class="btn teal sm block" data-act="lane-ad-retry">' + Art.icon('ad', '#fff') + ' Watch ad · undo + Loop +1</button>';
     openModal(
       '<h3>Road jam!</h3><div class="lose-art">' + Art.carSVG({ color: 'red', id: 'jam' }, { dir: 'E', kind: 'sedan' }) + Art.carSVG({ color: 'blue', id: 'jam2' }, { dir: 'W', kind: 'mini' }) + '</div>' +
       '<p>' + (why || 'The loop filled up before the right ferry arrived.') + '</p>' +
@@ -1623,9 +1826,10 @@
   }
   function afterWinNav(kind) {
     closeModal();
+    showBanner('play');
     maybeInterstitial(function () {
       if (kind === 'next') startLevel(Math.min((play.level.id || 1) + 1, LEVELS[LEVELS.length - 1].id));
-      else if (kind === 'replay') restart();
+      else if (kind === 'replay') startLevel(play.mode === 'daily' ? 'daily' : play.level.id, play.mode === 'daily' ? 'daily' : undefined, play.tier); /* a cleared level starts over with a fresh allowance */
       else if (kind === 'levels') { screen = 'levels'; play = null; render(); }
     });
   }
@@ -1639,14 +1843,18 @@
     var id = Engine.hint(play.level, play.state);
     if (!id) { toast('No hint right now'); return false; }
     play.state.usedHint = true;
+    play.hints = (play.hints || 0) + 1;
     var el = document.querySelector('[data-car="' + id + '"]');
     if (el) el.classList.add('hinting');
-    toast('Try this car');
+    say('Try the glowing car.', 2200);
+    saveRun();
     return true;
   }
   function doLoopLane() {
     play.state = Engine.addLane(play.state);
+    play.lane = (play.lane || 0) + 1;
     renderPlay();
+    saveRun();
     var sign = document.getElementById('loop-sign');
     if (sign) sign.classList.add('pop');
     toast('The loop now fits one more car');
@@ -1660,14 +1868,19 @@
       '</div><div class="actions">' +
         (inPlay ? '<button class="btn block" data-act="restart-close">' + Art.icon('restart', '#fff') + ' Restart level</button>' : '') +
         '<button class="btn white block" data-go="help">' + Art.icon('help') + ' How to play</button>' +
+        (refOn() && !inPlay ? '<button class="btn white block" data-go="invite">' + Art.icon('gift') + ' Invite a friend</button>' +
+          (refCanEnter() ? '<button class="btn white block" data-act="ref-code">Have a friend\'s code?</button>' : '') : '') +
         (window.Monetize && Monetize.native ? '<button class="btn white block" data-act="restore-iap">Restore purchases</button>' : '') +
         (window.Monetize && Monetize.privacyOptionsRequired ? '<button class="btn white block" data-act="privacy-options">Privacy choices (ads)</button>' : '') +
         (inPlay ? '<button class="btn white block" data-go="home">' + Art.icon('home') + ' Home</button>' : '') +
-        '<button class="btn ghost block" data-act="reset-data">Reset progress &amp; data</button>' +
-        '<button class="btn ghost block" data-act="close-modal">Close</button>' +
-      '</div><p class="fine dark">' + BRAND.name + ' by ' + BRAND.developer + ' · ' + BRAND.email + '<br>' +
-      '<a href="' + BRAND.legal.privacy + '" target="_blank" rel="noopener">Privacy</a> · <a href="' + BRAND.legal.terms + '" target="_blank" rel="noopener">Terms</a> · ' +
-      '<a href="' + BRAND.legal.support + '" target="_blank" rel="noopener">Support</a> · <a href="' + BRAND.legal.deleteData + '" target="_blank" rel="noopener">Delete data</a></p>', 'settings-modal');
+        '<button class="btn green block" data-act="close-modal">Close</button>' +
+      '</div><p class="fine dark set-about">' + BRAND.name + ' by ' + BRAND.developer + ' · ' + BRAND.email + '</p>' +
+      '<nav class="legal-links" aria-label="Legal">' +
+      '<a href="' + BRAND.legal.privacy + '" target="_blank" rel="noopener">Privacy</a>' +
+      '<a href="' + BRAND.legal.terms + '" target="_blank" rel="noopener">Terms</a>' +
+      '<a href="' + BRAND.legal.support + '" target="_blank" rel="noopener">Support</a>' +
+      '<a href="' + BRAND.legal.deleteData + '" target="_blank" rel="noopener">Delete data</a></nav>' +
+      '<div class="danger-zone"><button type="button" class="btn danger-outline sm" data-act="reset-data">Reset progress &amp; data…</button></div>', 'settings-modal');
   }
   function handleBuy(id) {
     var p = Economy.product(id);
@@ -1677,6 +1890,7 @@
       grantProduct(p);
       toast((window.Monetize && Monetize.native ? 'Thanks! Unlocked: ' : 'Demo unlock: ') + p.title);
       if (screen === 'shop') renderShop();
+      if (Cloud) Cloud.pushNow();
     });
   }
   function grantProduct(p) {
@@ -1695,12 +1909,20 @@
   /* restored non-consumables (native builds; js/monetize.js) */
   if (window.Monetize) Monetize.onEntitlement = function (id) {
     var p = ECO.products ? ECO.products.filter(function (x) { return x.id === id; })[0] : (window.Economy && Economy.product(id));
-    if (!p || p.type === 'pass') return;
-    grantProduct(p);
+    if (!p || p.type === 'pass' || p.type === 'pack') return;
+    /* store restore re-grants the entitlement only: no repeat of one-time bonuses, no re-equipping owned skins */
+    if (p.type === 'ads' || (p.extras && p.extras.removeAds)) save.noAds = true;
+    if (p.type === 'starter') save.starterBought = true;
+    if (p.type === 'skin' && p.skin && save.skins.owned.indexOf(p.skin.id) === -1) { save.skins.owned.push(p.skin.id); save.skins[p.skin.kind] = p.skin.id; }
+    persist();
     if (screen === 'shop') renderShop();
+    if (Cloud) Cloud.pushNow();
   };
   function rewarded(reason, onOk) {
-    Ads.showRewarded(reason).then(function (ok) { if (!ok) return; lastRewarded = Date.now(); onOk(); });
+    Ads.showRewarded(reason).then(function (ok) {
+      if (!ok) { if (window.Ads && Ads.lastFailed) toast('No ad is available right now. Try again later.'); return; }
+      lastRewarded = Date.now(); onOk();
+    });
   }
   function setCnt(sel, n) {
     var c = document.querySelector(sel);
@@ -1710,46 +1932,65 @@
   }
 
   /* ---------------- input ---------------- */
+  function leaveTo(go) {
+    if (screen === 'play' && go !== 'play') {
+      cancelFlights(); moveQueue = []; busy = false; /* stop the drive/sail chain so it cannot redraw the board */
+      /* left right after the final tap: still record the clear (no modal) */
+      if (play && !play.ended && play.state.status === 'won') {
+        play.ended = true;
+        grantWinRewards(rateStars(play.state));
+      } else if (play && !play.ended && play.state.status === 'playing') saveRun(); /* the board is kept for next time */
+    }
+    if (go === 'help') help_from = screen;
+    screen = go; render();
+  }
+  var help_from = 'home';
+  function leaveConfirm(to) {
+    if (play && !play.ended && play.state.status === 'playing' && play.state.moves > 0) {
+      saveRun();
+      openModal('<h3>Leave level?</h3><p>Your board is saved. Pick it up again from ' + (to === 'daily' ? 'the Daily screen' : 'Levels or Play') + ' whenever you like.</p><div class="actions">' +
+        '<button class="btn green block" data-act="close-modal">Keep playing</button>' +
+        '<button class="btn white block" data-go="' + to + '">Leave</button></div>', 'leave-modal');
+      return;
+    }
+    leaveTo(to);
+  }
   function onClick(ev) {
     var t = ev.target.closest('[data-act],[data-go],[data-level],[data-car],[data-buy]');
     if (!t) return;
     if (window.AudioFx) { AudioFx.resume(); if (t.getAttribute('data-car') == null) sfx('tap'); }
     var act = t.getAttribute('data-act'), go = t.getAttribute('data-go');
     var lvl = t.getAttribute('data-level'), car = t.getAttribute('data-car'), buy = t.getAttribute('data-buy');
-    if (go) {
-      closeModal();
-      if (screen === 'play' && go !== 'play') {
-        cancelFlights(); moveQueue = []; busy = false;
-        /* left right after the final tap: still record the clear (no modal) */
-        if (play && !play.ended && play.state.status === 'won') {
-          play.ended = true;
-          var st0 = rateStars(play.state);
-          if (play.mode === 'daily') markDailyWin(st0, play.state.moves);
-          grantWinRewards(st0);
-        }
-      } /* stop the drive/sail chain so it cannot redraw the board */
-      screen = go; render(); return;
-    }
+    if (go) { closeModal(); leaveTo(go); return; }
     if (lvl) { startLevel(Number(lvl)); return; }
     if (car) { tryMove(car); return; }
     if (buy) { handleBuy(buy); return; }
     switch (act) {
-      case 'play-next': if (!save.seenHelp) { screen = 'help'; render(); return; } startLevel(nextPlayable()); return;
-      case 'start-play':
+      case 'play-next': startLevel(nextPlayable()); return;
+      case 'leave-play': leaveConfirm(t.getAttribute('data-to') || 'levels'); return;
+      case 'close-help':
         save.seenHelp = true; persist();
-        if (play && play.state.status === 'playing' && play.history.length) { screen = 'play'; render(); return; }
-        startLevel(play && play.mode === 'campaign' ? play.level.id : nextPlayable()); return;
+        if (help_from === 'play' && play && play.state && play.state.status === 'playing') { screen = 'play'; render(); return; }
+        screen = help_from && help_from !== 'help' && help_from !== 'play' ? help_from : 'home'; render(); return;
       case 'settings': settingsModal(); return;
       case 'mute-sfx': save.mutedSfx = !save.mutedSfx; persist(); applyMute(); settingsModal(); return;
       case 'mute-bgm': save.mutedBgm = !save.mutedBgm; persist(); applyMute(); settingsModal(); return;
       case 'undo': undo(); return;
+      case 'ref-code': refPrompt(false); return;
+      case 'ref-copy': refCopy(); return;
+      case 'ref-share': refShare(); return;
+      case 'ref-paste': refPaste(); return;
+      case 'ref-notnow': Referrals.markPromptSeen(); Referrals.clearPrefill(); closeModal(); if (screen === 'invite') renderInvite(); return;
+      case 'ref-use': refUse(); return;
       case 'reset-data':
-        openModal('<h3>Reset?</h3><p>This deletes all progress, coins, streak and settings stored on this device. Store purchases can be restored later.</p><div class="actions">' +
-          '<button class="btn block" data-act="reset-data-yes">Delete everything</button><button class="btn ghost block" data-act="close-modal">Cancel</button></div>');
+        openModal('<h3>Reset everything?</h3><p><b>This cannot be undone.</b> It deletes all progress, coins, streak, saved boards and settings stored on this device' + (Cloud ? ' and its iCloud / Google Play Games backup' : '') + '. Store purchases can be restored later.</p><div class="actions">' +
+          '<button class="btn green block" data-act="close-modal">Keep my progress</button>' +
+          '<button class="btn danger sm block" data-act="reset-data-yes">Yes, delete everything</button></div>', 'danger-modal');
         return;
       case 'reset-data-yes':
+        var wiping = Cloud ? Cloud.wipe() : Promise.resolve();
         try { Object.keys(localStorage).forEach(function (k) { if (k === KEY || (BRAND.legacyStorageKeys || []).indexOf(k) >= 0 || k.indexOf(KEY.split(':')[0]) === 0) localStorage.removeItem(k); }); } catch (e) {}
-        location.reload();
+        Promise.race([wiping, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { location.reload(); });
         return;
       case 'restore-iap': closeModal(); Monetize.restorePurchases().then(function (ok) { toast(ok ? 'Purchases restored' : 'Could not reach the store'); }); return;
       case 'privacy-options': closeModal(); Monetize.showPrivacyOptions(); return;
@@ -1757,7 +1998,7 @@
       case 'hint':
         if (busy) return;
         if ((save.hintTokens || 0) > 0) { if (doHint()) { save.hintTokens -= 1; persist(); setCnt('.power.hint .cnt', save.hintTokens); } return; }
-        openModal('<h3>Hint</h3><p>Out of free hints. Spend coins or watch a placeholder ad.</p><div class="actions">' +
+        openModal('<h3>Hint</h3><p>Out of free hints. Spend coins or watch a short ad.</p><div class="actions">' +
           '<button class="btn block" data-act="hint-pay">' + Art.ticketSVG() + ' Spend ' + ECO.hintCost + '</button>' +
           '<button class="btn teal block" data-act="hint-ad">' + Art.icon('ad', '#fff') + ' Watch ad</button>' +
           '<button class="btn ghost block" data-act="close-modal">Cancel</button></div>');
@@ -1785,18 +2026,21 @@
       case 'after-win-replay': afterWinNav('replay'); return;
       case 'after-win-levels': afterWinNav('levels'); return;
       case 'double-coins':
-        if (play.doubled) { toast('Already doubled'); return; }
+        if (play.doubled || !play.win) { toast('Already doubled'); return; }
         rewarded('double-coins', function () {
+          if (play.doubled) return;
           play.doubled = true;
-          var add = rateStars(play.state) * (ECO.perStar || 5) + (play.mode === 'daily' ? (ECO.dailyPuzzleReward || 0) : 0);
+          var add = play.win.granted.total; /* exactly the amount shown in the dialog */
+          var from = save.tickets;
           save.tickets += add; persist();
-          var rec = modalRoot.querySelector('.reward b');
-          if (rec) rec.textContent = 'Doubled!';
-          var chip = document.querySelector('[data-tickets]');
-          if (chip) chip.textContent = save.tickets;
+          var box = modalRoot.querySelector('[data-reward-lines]');
+          if (box) box.innerHTML = rewardLines(play.win.granted.lines.concat([{ label: 'Ad bonus (doubles it)', amt: add, cls: 'dbl' }]));
+          var rec = modalRoot.querySelector('[data-reward-total]');
+          if (rec) rec.textContent = '+' + (add * 2);
           var btn = modalRoot.querySelector('[data-act="double-coins"]');
-          if (btn) btn.setAttribute('disabled', '');
+          if (btn) { btn.setAttribute('disabled', ''); btn.textContent = 'Doubled!'; }
           flyTickets(5, modalRoot.querySelector('.reward'));
+          countChip(from, save.tickets, 200);
         });
         return;
       case 'skip':
@@ -1810,7 +2054,9 @@
         closeModal();
         rewarded('streak-save', function () { save.streak.freeze = (save.streak.freeze || 0) + 1; persist(); toast('Streak freeze ready'); restart(); });
         return;
-      case 'daily-play': startLevel('daily', 'daily'); return;
+      case 'daily-play': startLevel('daily', 'daily', dailyTier()); return;
+      case 'daily-tier-easy': case 'daily-tier-hard':
+        save.dailyTier = act === 'daily-tier-easy' ? 'easy' : 'hard'; persist(); renderDaily(); return;
       case 'daily-share':
         var text = save.daily.result || (BRAND.name + ' Daily ' + utcToday());
         openModal('<h3>Share</h3><div class="share-box">' + text.replace(/</g, '') + '</div><div class="actions">' +
@@ -1833,21 +2079,146 @@
       case 'watch-ad':
         rewarded('coins', function () { save.tickets += ECO.adReward.tickets; persist(); toast('+' + ECO.adReward.tickets + ' coins'); renderShop(); });
         return;
-      case 'tutor-next':
-        if (play) {
-          play.tutorialStep = (play.tutorialStep || 0) + 1;
-          if (play.tutorialStep >= 3) { save.seenTutorial = true; persist(); }
-        } else { save.seenTutorial = true; persist(); }
-        document.querySelectorAll('.tutor, .tutor-dock').forEach(function (n) { n.parentNode.removeChild(n); });
-        maybeTutorial();
-        return;
     }
   }
 
   document.addEventListener('click', onClick);
   document.addEventListener('pointerdown', function () { if (window.AudioFx) AudioFx.resume(); });
 
+  /* Android back button (native, @capacitor/app): close a dialog, confirm leaving a level, go up a screen, or exit */
+  (function () {
+    var A = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App;
+    if (!A || !A.addListener) return;
+    A.addListener('appUrlOpen', function (e) { if (refOn() && e && Referrals.ingestLaunch({ url: e.url })) { screen = 'home'; render(); } });
+    A.addListener('backButton', function () {
+      if (modalRoot.className === 'open') { closeModal(); return; }
+      if (screen === 'play') { leaveConfirm(play && play.mode === 'daily' ? 'daily' : 'levels'); return; }
+      if (screen !== 'home') { screen = 'home'; render(); return; }
+      if (A.exitApp) A.exitApp();
+    });
+  })();
+
+
+  /* ---------------- invite a friend (optional; OFF unless referrals-config.js enables it) ---------------- */
+  var Referrals = null, refPulledAt = 0;
+  function refOn() { return !!(Referrals && Referrals.enabled()); }
+  function refCanEnter() { var s = Referrals.status(); return !(s.redeemed && s.redeemed.state !== 'rejected') && !s.pendingCode; }
+  function refGrant(amount, kind) {
+    save.tickets += amount; persist();
+    toast(kind === 'B' ? 'Your friend is still playing. You earned ' + amount + ' coins. Thank you for sharing.'
+                      : 'Your friend finished their first games. You earned ' + amount + ' coins. Thank you for sharing.');
+    sfx('coin');
+    var el = document.querySelector('[data-tickets]'); if (el) el.textContent = save.tickets;
+  }
+  function refPull(force) {
+    if (!refOn() || (screen === 'play' && play && !play.ended)) return;
+    var n = Date.now();
+    if (!force && n - refPulledAt < 20000) return;
+    refPulledAt = n;
+    Referrals.pullInboxAndGrant(refGrant).then(function (got) { if (got && got.length && screen === 'invite') renderInvite(); });
+  }
+  function refHomeHooks() {
+    if (!refOn() || screen !== 'home' || modalRoot.className === 'open') return;
+    refPull(false);
+    var s = Referrals.status();
+    if (!refCanEnter()) return;
+    var fresh = Object.keys(save.cleared || {}).length < 3;
+    if (s.prefill || (!s.seenPrompt && fresh)) refPrompt(!!s.prefill);
+  }
+  var REF_ERR = {
+    format: 'Codes have 6 letters and numbers. Check it and try again.',
+    invalid: 'That code did not work. Check it and try again.',
+    self: 'That is your own code. Share it with a friend instead.',
+    already: 'This device already has a friend code.',
+    'device-used': 'This device already used a friend code.',
+    limit: 'Too many tries for today. Please try again tomorrow.'
+  };
+  function refPrompt(prefilled) {
+    var s = Referrals.status();
+    openModal('<h3>Have a friend\'s code?</h3>' +
+      '<p>' + (prefilled ? 'A friend shared this code with you. Confirm it, or skip.' : 'Totally optional. If a friend invited you, enter their code. You can play either way.') + '</p>' +
+      '<input id="ref-code" class="ref-input" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="AB3K9Q" value="' + (s.prefill || '') + '" aria-label="Friend code">' +
+      '<p id="ref-msg" class="fine dark ref-msg" role="status"></p>' +
+      '<div class="actions"><button class="btn green block" data-act="ref-use">' + (prefilled ? 'Confirm' : 'Use code') + '</button>' +
+      '<button class="btn white block" data-act="ref-paste">Paste</button>' +
+      '<button class="btn ghost block" data-act="ref-notnow">Not now</button></div>', 'ref-modal');
+  }
+  function refMsg(m) { var el = document.getElementById('ref-msg'); if (el) el.textContent = m || ''; }
+  function refPaste() {
+    var inp = document.getElementById('ref-code');
+    if (!inp) return;
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (v) { inp.value = String(v || '').trim().slice(0, 8); }, function () { refMsg('Press and hold the box to paste.'); });
+    else refMsg('Press and hold the box to paste.');
+  }
+  function refUse() {
+    var inp = document.getElementById('ref-code');
+    var r = Referrals.applyCode(inp ? inp.value : '');
+    if (!r.ok) { refMsg(REF_ERR[r.reason] || 'That code did not work.'); return; }
+    Referrals.markPromptSeen();
+    closeModal();
+    toast(r.queued ? 'Code saved. We\'ll link it when you\'re online.' : 'Code saved. Have fun!');
+    if (screen === 'invite') renderInvite();
+  }
+  function refCopy() {
+    var code = Referrals.myCode();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(function () {});
+    toast('Code copied: ' + code);
+  }
+  function refShare() {
+    var text = Referrals.shareText(), title = 'Play ' + BRAND.name + ' with me', noop = function () {};
+    var P = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Share;
+    if (P && P.share) { P.share({ title: title, text: text, dialogTitle: 'Invite a friend' }).catch(noop); return; }
+    if (navigator.share) { navigator.share({ title: title, text: text }).catch(noop); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(noop);
+    toast('Invite copied. Paste it to a friend.');
+  }
+  function renderInvite() {
+    var s = Referrals.status(), rd = s.redeemed, canEnter = refCanEnter();
+    var linked = rd && rd.state !== 'rejected';
+    view.innerHTML =
+      '<div class="screen">' + sceneBits() + topbar('Invite a friend') +
+      '<div class="panel invite-card"><p class="invite-lab">Your invite code</p>' +
+        '<div class="invite-code" id="invite-code" aria-label="Your invite code">' + s.code + '</div>' +
+        '<div class="invite-btns"><button type="button" class="btn white" data-act="ref-copy">Copy</button>' +
+        '<button type="button" class="btn green" data-act="ref-share">Share</button></div></div>' +
+      '<div class="panel invite-card"><h3>How it works</h3>' +
+        '<p>Send your code or link to a friend you choose. When they have played a few levels, you earn ' + s.rewardA + ' ' + s.currencyName + ', and ' + s.rewardB + ' more when they keep playing. Up to ' + s.cap + ' friends.</p>' +
+        '<p class="invite-prog" id="invite-prog"><b>' + s.successfulInvites + ' of ' + s.cap + '</b> invites used</p>' +
+        ((s.queued || !s.online) && !s.online ? '<p class="fine dark">We\'ll add your invite reward when you\'re back online.</p>' : '') +
+      '</div>' +
+      (linked ? '<div class="panel invite-card"><p class="fine dark">You linked a friend\'s code' + (s.pendingCode ? '. We\'ll finish linking it when you\'re online.' : '.') + ' Thank you!</p></div>'
+              : canEnter ? '<div class="panel invite-card"><h3>Have a friend\'s code?</h3><p>Optional. You can play either way.</p><button type="button" class="btn white block" data-act="ref-code">Enter a code</button></div>' : '') +
+      '</div>';
+  }
+  function refStart() {
+    var C = Object.assign({}, window.FJ_REFERRALS || {});
+    if (window.__FJ_FORCE_STUB) { C.backend = 'stub'; C.forceStub = true; }
+    if (!window.ReferralsModule) return;
+    var useStub = !C.enabled || C.backend === 'stub' || C.forceStub || C.backend !== 'firebase';
+    Referrals = ReferralsModule.create({
+      cfg: C,
+      getState: function () { if (!save.referrals || typeof save.referrals !== 'object') save.referrals = {}; return save.referrals; },
+      persist: persist,
+      stubDb: C.enabled === true && useStub ? (function () {
+        try { var k = KEY + '-referrals-stub', db = JSON.parse(localStorage.getItem(k) || 'null') || ReferralsModule.newStubDb(); db.down = false; db.onWrite = function () { try { localStorage.setItem(k, JSON.stringify(db)); } catch (e) {} }; return db; } catch (e) { return undefined; }
+      })() : undefined
+    });
+    if (!Referrals.enabled()) return;
+    var url = ''; try { url = location.href; } catch (e) {}
+    Referrals.ingestLaunch({ url: url });
+    var IR = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.InstallReferrer; /* optional native helper, Android only, first launch */
+    if (IR && IR.getReferrer && !Referrals.status().seenPrompt) IR.getReferrer().then(function (r) { if (r && Referrals.ingestLaunch({ playReferrer: r.referrer || r.installReferrer })) refHomeHooks(); }, function () {});
+    Referrals.init();
+    window.addEventListener('online', function () { Referrals.flush(); refPull(true); });
+  }
+
   save = load();
+  if (window.CloudSave) {
+    Cloud = CloudSave.create({ save: function () { return save; }, persist: persist, toast: toast,
+      onChange: function () { applyMute(); if (screen !== 'play') render(); } });
+    if (!Cloud.active()) Cloud = null; else Cloud.init();
+  }
+  refStart();
   syncStreakOnOpen();
   ensureDailyMeta();
   rollQuests();

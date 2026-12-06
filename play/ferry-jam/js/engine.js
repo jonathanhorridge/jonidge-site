@@ -69,6 +69,21 @@
     }
   }
 
+  /* what is in the way of a car's straight run to the edge: {kind:'car', id}, {kind:'obstacle'|'gate', r, c} or null */
+  function blockerOf(level, car, grid) {
+    var d = DIR[car.dir], r = car.r, c = car.c;
+    for (;;) {
+      r += d.dr; c += d.dc;
+      if (!inBounds(level, r, c)) return null;
+      var v = grid[r + ',' + c];
+      if (v) {
+        if (v === '#') return { kind: 'obstacle', r: r, c: c };
+        if (String(v).indexOf('gate:') === 0) return { kind: 'gate', r: r, c: c };
+        return { kind: 'car', id: v, r: r, c: c };
+      }
+    }
+  }
+
   function exitEdge(car) {
     var d = DIR[car.dir];
     if (d.dr < 0) return 'N';
@@ -126,7 +141,7 @@
       keysCollected: [], openGates: [],
       status: 'playing', moves: 0,
       usedHint: false, usedLane: false, usedUndo: false,
-      ferriesFilled: 0, combo: 0, maxCombo: 0, last: null
+      ferriesFilled: 0, combo: 0, maxCombo: 0, last: null, joins: 0
     };
   }
 
@@ -216,6 +231,7 @@
     state.combo = 0;
     if (state.loop.length < loopCap(state)) {
       state.loop.push({ id: car.id, color: car.color, len: car.len, locked: car.locked, opens: car.opens, isKey: car.isKey, unlocks: car.unlocks });
+      state.joins = (state.joins || 0) + 1;
       return { ok: true, how: 'loop' };
     }
     state.status = 'lost';
@@ -389,6 +405,30 @@
     return peak;
   }
 
+  /* fewest cars that must circle the loop in any winning line (the "par" for loop use); null if the search is capped */
+  function minLoopJoins(level, cap) {
+    var memo = {}, nodes = 0, limit = cap || 300000, capped = false;
+    function best(st) {
+      var h = hash(st);
+      if (memo[h] !== undefined) return memo[h];
+      if (++nodes > limit) { capped = true; return Infinity; }
+      var ids = legalMoves(level, st), b = Infinity;
+      for (var i = 0; i < ids.length && !capped; i++) {
+        var r = apply(level, st, ids[i]), ns = r.state;
+        var add = r.result.how === 'loop' ? 1 : 0, v;
+        if (ns.status === 'won') v = add;
+        else if (ns.status === 'playing') v = add + best(ns);
+        else v = Infinity;
+        if (v < b) b = v;
+        if (b === 0) break;
+      }
+      memo[h] = b;
+      return b;
+    }
+    var v = best(init(level));
+    return capped || v === Infinity ? null : v;
+  }
+
   function hint(level, state) {
     var res = solve(level, state);
     if (!res.ok || !res.moves.length) return null;
@@ -542,12 +582,18 @@
       berths: 2, maxCap: 3, loopSlots: 2, needLoop: true, needConvoy: true, needFullLoop: true, tries: 90,
       blurb: "Today's puzzle. Same for everyone.", chapter: 0
     };
-    if (difficulty != null && difficulty < 2) { base.nCars = [7, 9]; base.minMoves = 7; base.colors = 3; }
+    var easy = difficulty != null && difficulty < 2;
+    if (easy) {
+      /* Daily Easy: 5-7 moves, three colours, a small yard */
+      base = { id: 'daily', name: 'Daily Harbor', difficulty: 1, rows: 6, cols: 5, colors: 3, nCars: [5, 7], minMoves: 5, maxMoves: 7,
+        berths: 1, maxCap: 3, loopSlots: 2, needLoop: true, tries: 160, blurb: "Today's puzzle, easy. Same for everyone.", chapter: 0 };
+      seed = seed + '-e';
+    }
     var level = generateLevel(seed, base);
-    if (!level) level = generateLevel(seed + '-b', Object.assign({}, base, { needFullLoop: false, tries: 120 }));
+    if (!level) level = generateLevel(seed + '-b', Object.assign({}, base, { needFullLoop: false, needConvoy: false, tries: 160 }));
     if (!level) {
-      level = generateLevel(seed + '-easy', {
-        id: 'daily', name: 'Daily Harbor', difficulty: 1, tries: 200, chapter: 0, loopSlots: 2, needLoop: true,
+      level = generateLevel(seed + '-fallback', {
+        id: 'daily', name: 'Daily Harbor', difficulty: 1, tries: 200, chapter: 0, loopSlots: 2, needLoop: true, nCars: easy ? [5, 7] : undefined,
         blurb: "Today's puzzle. Same for everyone."
       });
     }
@@ -559,7 +605,7 @@
     cellsOf: cellsOf, occupancy: occupancy, canExit: canExit, exitEdge: exitEdge,
     isLocked: isLocked, activeBarriers: activeBarriers, validateLevel: validateLevel, init: init, loopCap: loopCap,
     findFerry: findFerry, ferryAccepts: ferryAccepts, legalMoves: legalMoves,
-    apply: apply, addLane: addLane, solve: solve, analyze: analyze, loopPeak: loopPeak, hint: hint,
+    apply: apply, addLane: addLane, blockerOf: blockerOf, minLoopJoins: minLoopJoins, solve: solve, analyze: analyze, loopPeak: loopPeak, hint: hint,
     hash: hash, clone: clone, mulberry32: mulberry32, hashSeed: hashSeed,
     generateLevel: generateLevel, generateDaily: generateDaily, dailySeed: dailySeed
   };

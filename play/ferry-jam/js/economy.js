@@ -9,6 +9,7 @@
     firstClearBonus: 15,
     dailyPuzzleReward: 25,
     dailyPuzzlePerfect: 15,
+    dailyHardBonus: 10,
     comboBonus: 2,
     ferryFullBonus: 3,
     questReward: 15,
@@ -28,8 +29,8 @@
       dailyDouble: true
     },
     interstitial: {
-      afterLevel: 8,
-      every: 3,
+      afterLevel: 10,
+      every: 4,
       neverInDaily: true,
       neverAfterRewarded: true
     },

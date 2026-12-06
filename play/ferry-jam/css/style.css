@@ -776,3 +776,69 @@ body{font-weight:600;font-stretch:92%}
   .play .water{flex:0 0 58px;min-height:58px}
 }
 @media (max-height:780px){.ad-banner{display:none}} /* web ad placeholder only; native builds never show it */
+
+/* ===================== v6d (GameTester round 1) ===================== */
+/* message strip: coach lines, hints, blocked/locked notes and the level info live here, never over the board */
+.msgbar{flex:none;height:36px;display:flex;align-items:center;justify-content:center;padding:0 12px;position:relative;z-index:5;
+  background:#162132;color:#CFE3EA;font-size:13px;font-weight:700;letter-spacing:.1px;text-align:center;line-height:1.15;overflow:hidden}
+.msgbar span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%}
+.msgbar.flash{background:var(--paper);color:var(--ink);box-shadow:inset 0 -3px 0 var(--mustard);animation:msgIn .18s ease-out}
+@keyframes msgIn{from{opacity:.4}}
+@media (max-height:700px){.msgbar{height:30px;font-size:11.5px;line-height:1.1;padding:0 8px}}
+/* the board never moves: the bar heights are fixed, and the banner never takes layout space during play */
+.play .powerbar{min-height:78px}
+@media (max-height:700px){.play .powerbar{min-height:58px}}
+.ad-banner.over{position:fixed;left:50%;transform:translateX(-50%);bottom:0;margin:0 auto;z-index:55}
+/* blocked tap: nudge toward the blocker, blocker flashes red */
+.car.nudge{animation:nudge .46s ease-out}
+@keyframes nudge{0%{transform:translate(0,0)}35%{transform:translate(var(--nx,0),var(--ny,0))}55%{transform:translate(calc(var(--nx,0) * .35),calc(var(--ny,0) * .35))}75%{transform:translate(calc(var(--nx,0) * .6),calc(var(--ny,0) * .6))}100%{transform:translate(0,0)}}
+.car.blocked-flash::after,.obs.blocked-flash::after,.gate.blocked-flash::after{content:"";position:absolute;inset:5%;border-radius:14px;pointer-events:none;
+  box-shadow:0 0 0 3px #FF3B30,0 0 16px 2px #FF3B30;background:#FF3B3033;animation:blockFlash .7s ease-out forwards}
+@keyframes blockFlash{0%{opacity:0;transform:scale(.9)}20%{opacity:1;transform:scale(1.04)}45%{opacity:.55}65%{opacity:1}100%{opacity:0}}
+.car.blocked-flash svg{filter:saturate(1.35) brightness(1.1)}
+.car.queued::after{content:"";position:absolute;inset:8%;border-radius:14px;pointer-events:none;box-shadow:0 0 0 3px #FFFFFFCC;animation:blockFlash .6s ease-out forwards}
+/* win dialog: itemised coins */
+.modal-back{display:flex;overflow-y:auto;padding:40px 20px 20px}
+.modal-back>.modal{margin:auto}
+.modal.win{padding-bottom:16px}
+.star-note{margin:2px 4px 8px!important;font-size:13px;line-height:1.25}
+.reward-box{margin:8px auto 10px;padding:6px 12px;border-radius:12px;background:#fff;border:2px solid var(--ink);text-align:left;font-size:13px}
+.reward-lines{list-style:none;margin:0;padding:0}
+.reward-lines li{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-weight:700}
+.reward-lines li+li{border-top:1px dashed #1F2B3D26}
+.reward-lines li b{font-family:var(--display);font-weight:800;color:#17803F}
+.reward-lines li.dbl{color:#2B3FBF}
+.reward-lines li.dbl b{color:#2B3FBF}
+.modal.win .actions{gap:10px}
+.btn.sm.double-btn{min-height:36px;font-size:14px;padding:4px 10px}
+/* danger styles + settings footer */
+.btn.danger{background:#D42B2B!important;color:#fff;box-shadow:0 4px 0 #7B1313!important}
+.btn.danger-outline{background:transparent;color:#B01E1E;border:2.5px solid #D42B2B;box-shadow:none;text-shadow:none;padding-left:14px}
+.btn.danger-outline::after{display:none}
+.danger-zone{margin:6px 0 0;padding-top:14px;border-top:2px dashed #D42B2B55;display:flex;justify-content:center}
+.legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;margin:2px 0 8px}
+.legal-links a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;color:var(--ink);font-weight:800;font-size:13px;text-decoration:underline}
+.set-about{margin:4px 0 0!important}
+/* daily difficulty */
+.tier-switch{display:flex;gap:10px;margin:8px 14px 0}
+.tier-switch .tier{flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:8px 16px 8px 16px;
+  border:2.5px solid var(--ink);background:var(--paper2);color:var(--ink);font-family:var(--display);font-weight:800;font-size:17px;line-height:1.1;box-shadow:0 3px 0 var(--ink)}
+.tier-switch .tier small{font-size:11px;font-weight:700;opacity:.75}
+.tier-switch .tier.on{background:var(--mint);color:#fff}
+/* ad overlay copy */
+.ad-card .ad-ok,.ad-card .ad-skip{min-height:44px}
+/* the BOARDING label appears only once the ferry has finished docking */
+.berth.boarding:has(.ferry.arrive) .berth-sign{opacity:0;animation:signIn .25s .62s ease-out forwards}
+@keyframes signIn{from{opacity:0;transform:translateX(-50%) translateY(6px)}to{opacity:1;transform:translateX(-50%)}}
+
+/* invite a friend (only rendered when referrals are enabled) */
+.invite-card{text-align:center}
+.invite-card h3{margin:0 0 4px;font-family:var(--display);font-weight:400;font-size:20px}
+.invite-card p{margin:6px 0;font-size:14px;font-weight:600;color:var(--muted)}
+.invite-lab{margin:0 0 2px!important;font-size:13px!important;letter-spacing:.06em;text-transform:uppercase}
+.invite-code{font-family:var(--display);font-size:44px;letter-spacing:.14em;line-height:1.1;margin:2px 0 10px;user-select:all;-webkit-user-select:all;color:var(--ink)}
+.invite-btns{display:flex;gap:10px;justify-content:center}
+.invite-btns .btn{min-width:110px;min-height:48px}
+.invite-prog b{color:var(--ink)}
+.ref-input{width:100%;box-sizing:border-box;min-height:52px;margin:6px 0 2px;padding:8px 12px;border-radius:14px;border:3px solid var(--ink,#16324f);font:inherit;font-family:var(--display);font-size:26px;letter-spacing:.2em;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;background:#fff;color:var(--ink,#16324f)}
+.ref-msg{min-height:18px;margin:2px 0 6px}

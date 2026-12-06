@@ -47,6 +47,15 @@
 
   var plugins = Cap.Plugins || {};
   var stubAds = root.Ads, stubIap = root.IAP;
+  /* Native ship build: the web placeholder screens must never appear. Until (and unless) the real AdMob / store code
+     below is wired up, ads simply do not show and purchases report "store unavailable". */
+  root.Ads = {
+    lastFailed: false,
+    lastRewardedAt: stubAds.lastRewardedAt,
+    showRewarded: function () { root.Ads.lastFailed = true; return Promise.resolve(false); },
+    showInterstitial: function () { return Promise.resolve(true); }
+  };
+  root.IAP = { purchase: function () { return Promise.resolve({ ok: false, error: 'The store is not available right now.' }); } };
 
   /* ---------------- AdMob: UMP consent -> ATT (iOS) -> initialize ---------------- */
   var AdMob = plugins.AdMob;
@@ -75,13 +84,14 @@
       return AdMob.showPrivacyOptionsForm().then(function () { return true; }, function () { return false; });
     };
 
-    root.Ads = Object.assign({}, stubAds, {
+    root.Ads = Object.assign({}, root.Ads, {
       showRewarded: function () {
+        root.Ads.lastFailed = false;
         return ready.then(function (ok) {
-          if (!ok) return false;
+          if (!ok) { root.Ads.lastFailed = true; return false; }
           return AdMob.prepareRewardVideoAd({ adId: units.rewarded, isTesting: FLAGS.adTesting })
             .then(function () { return AdMob.showRewardVideoAd(); })
-            .then(function (item) { return !!item; }, function () { return false; });
+            .then(function (item) { return !!item; }, function () { root.Ads.lastFailed = true; return false; });
         });
       },
       showInterstitial: function () {
@@ -120,7 +130,7 @@
     });
     store.initialize([plat]).then(function () { Monetize.iapReady = true; });
 
-    root.IAP = Object.assign({}, stubIap, {
+    root.IAP = Object.assign({}, root.IAP, {
       purchase: function (productId) {
         return new Promise(function (resolve) {
           var p = store.get(PRODUCT_PREFIX + productId, plat), offer = p && p.getOffer();

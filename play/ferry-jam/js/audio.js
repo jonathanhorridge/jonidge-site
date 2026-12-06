@@ -136,6 +136,12 @@
       var o = osc('triangle', 180, t, 0.14, 0.2, 0.005);
       o.frequency.exponentialRampToValueAtTime(80, t + 0.12);
     },
+    thud: function () {
+      var t = now();
+      noise(t, 0.09, 0.16, 'lowpass');
+      var o = osc('sine', 140, t, 0.16, 0.34, 0.004);
+      o.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+    },
     tap: function () {
       var t = now();
       osc('sine', 720, t, 0.06, 0.09, 0.002);

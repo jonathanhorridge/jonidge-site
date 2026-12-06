@@ -103,7 +103,8 @@
         capacity: 2
       }
     ],
-    chapter: 1
+    chapter: 1,
+    parLoop: 0
   },
   {
     id: 2,
@@ -143,7 +144,8 @@
         capacity: 1
       }
     ],
-    chapter: 1
+    chapter: 1,
+    parLoop: 0
   },
   {
     id: 3,
@@ -195,7 +197,8 @@
         capacity: 1
       }
     ],
-    chapter: 1
+    chapter: 1,
+    parLoop: 1
   },
   {
     id: 4,
@@ -251,204 +254,72 @@
         capacity: 2
       }
     ],
-    chapter: 1
+    chapter: 1,
+    parLoop: 0
   },
   {
     id: 5,
     name: "Long Truck",
-    rows: 6,
-    cols: 6,
+    rows: 5,
+    cols: 5,
     berths: 2,
     loopSlots: 1,
-    parMoves: 4,
-    blurb: "Vans take two spaces. This one is blocking a car.",
     cars: [
       {
-        id: "r1",
-        color: "red",
-        len: 1,
-        r: 1,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "b1",
-        color: "blue",
-        len: 2,
-        r: 1,
-        c: 3,
-        dir: "E"
-      },
-      {
-        id: "y1",
+        id: "c0",
         color: "yellow",
-        len: 1,
-        r: 3,
+        len: 2,
+        r: 2,
         c: 1,
-        dir: "E"
+        dir: "N"
       },
       {
-        id: "g1",
-        color: "green",
-        len: 1,
-        r: 4,
-        c: 3,
-        dir: "S"
-      }
-    ],
-    obstacles: [],
-    ferries: [
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "yellow",
-        capacity: 1
-      },
-      {
-        color: "green",
-        capacity: 1
-      }
-    ],
-    chapter: 1
-  },
-  {
-    id: 6,
-    name: "Chain Reaction",
-    rows: 6,
-    cols: 6,
-    berths: 2,
-    loopSlots: 1,
-    parMoves: 4,
-    blurb: "Unwind the chain: the van first, then the car it was blocking, then the next.",
-    cars: [
-      {
-        id: "r1",
-        color: "red",
-        len: 1,
-        r: 2,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "b1",
-        color: "blue",
-        len: 1,
-        r: 2,
-        c: 2,
-        dir: "S"
-      },
-      {
-        id: "y1",
+        id: "c1",
         color: "yellow",
         len: 2,
-        r: 4,
+        r: 0,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c2",
+        color: "red",
+        len: 1,
+        r: 2,
+        c: 4,
+        dir: "W"
+      },
+      {
+        id: "c3",
+        color: "yellow",
+        len: 1,
+        r: 0,
         c: 2,
         dir: "E"
       },
       {
-        id: "g1",
-        color: "green",
-        len: 1,
-        r: 5,
-        c: 0,
-        dir: "E"
-      }
-    ],
-    obstacles: [],
-    ferries: [
-      {
-        color: "yellow",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
+        id: "c5",
         color: "red",
-        capacity: 1
-      },
-      {
-        color: "green",
-        capacity: 1
-      }
-    ],
-    chapter: 1
-  },
-  {
-    id: 7,
-    name: "Harbor Queue",
-    rows: 6,
-    cols: 6,
-    berths: 2,
-    loopSlots: 1,
-    parMoves: 5,
-    blurb: "Watch which ferries are docked before you send a car down.",
-    cars: [
-      {
-        id: "r1",
-        color: "red",
-        len: 1,
-        r: 1,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "b1",
-        color: "blue",
-        len: 1,
-        r: 1,
-        c: 3,
-        dir: "S"
-      },
-      {
-        id: "y1",
-        color: "yellow",
-        len: 1,
-        r: 3,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "g1",
-        color: "green",
-        len: 2,
-        r: 3,
-        c: 3,
-        dir: "E"
-      },
-      {
-        id: "o1",
-        color: "orange",
         len: 1,
         r: 4,
-        c: 3,
-        dir: "S"
+        c: 2,
+        dir: "N"
       }
     ],
     obstacles: [
       {
         r: 0,
         c: 0
-      },
-      {
-        r: 0,
-        c: 5
       }
     ],
+    barriers: [],
     ferries: [
       {
-        color: "orange",
+        color: "red",
         capacity: 1
       },
       {
-        color: "green",
+        color: "red",
         capacity: 1
       },
       {
@@ -456,15 +327,203 @@
         capacity: 1
       },
       {
+        color: "yellow",
+        capacity: 2
+      }
+    ],
+    blurb: "Vans take two spaces. The loop holds only one car, so think before you park one there.",
+    chapter: 1,
+    parMoves: 5,
+    generated: true,
+    seed: "harbor-v6d-5-11",
+    parLoop: 1,
+    analysis: {
+      decisions: 2,
+      traps: 2,
+      peak: 1,
+      greedyWins: 7
+    }
+  },
+  {
+    id: 6,
+    name: "Chain Reaction",
+    rows: 5,
+    cols: 5,
+    berths: 2,
+    loopSlots: 1,
+    cars: [
+      {
+        id: "c0",
+        color: "blue",
+        len: 1,
+        r: 1,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c1",
+        color: "red",
+        len: 2,
+        r: 3,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c2",
+        color: "red",
+        len: 1,
+        r: 4,
+        c: 0,
+        dir: "E"
+      },
+      {
+        id: "c3",
+        color: "yellow",
+        len: 1,
+        r: 1,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c4",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 1,
+        dir: "W"
+      }
+    ],
+    obstacles: [
+      {
+        r: 0,
+        c: 0
+      }
+    ],
+    barriers: [],
+    ferries: [
+      {
+        color: "red",
+        capacity: 2
+      },
+      {
+        color: "red",
+        capacity: 1
+      },
+      {
         color: "blue",
         capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      }
+    ],
+    blurb: "One wrong car on the loop and the road jams. Board what you can, park only what you must.",
+    chapter: 1,
+    parMoves: 5,
+    generated: true,
+    seed: "harbor-v6d-6-5",
+    parLoop: 1,
+    analysis: {
+      decisions: 2,
+      traps: 2,
+      peak: 1,
+      greedyWins: 12
+    }
+  },
+  {
+    id: 7,
+    name: "Harbor Queue",
+    rows: 5,
+    cols: 5,
+    berths: 1,
+    loopSlots: 1,
+    cars: [
+      {
+        id: "c0",
+        color: "yellow",
+        len: 2,
+        r: 3,
+        c: 1,
+        dir: "S"
+      },
+      {
+        id: "c1",
+        color: "yellow",
+        len: 1,
+        r: 3,
+        c: 2,
+        dir: "W"
+      },
+      {
+        id: "c2",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c3",
+        color: "red",
+        len: 1,
+        r: 3,
+        c: 0,
+        dir: "S"
+      },
+      {
+        id: "c5",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c6",
+        color: "blue",
+        len: 1,
+        r: 2,
+        c: 4,
+        dir: "W"
+      }
+    ],
+    obstacles: [],
+    barriers: [],
+    ferries: [
+      {
+        color: "red",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 1
+      },
+      {
+        color: "blue",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 2
       },
       {
         color: "red",
         capacity: 1
       }
     ],
-    chapter: 1
+    blurb: "Watch which ferries are docked before you send a car down.",
+    chapter: 1,
+    parMoves: 6,
+    generated: true,
+    seed: "harbor-v6d-7-1",
+    parLoop: 1,
+    analysis: {
+      decisions: 3,
+      traps: 4,
+      peak: 1,
+      greedyWins: 5
+    }
   },
   {
     id: 8,
@@ -476,55 +535,58 @@
     cars: [
       {
         id: "c0",
-        color: "red",
+        color: "blue",
+        len: 1,
+        r: 0,
+        c: 0,
+        dir: "E"
+      },
+      {
+        id: "c2",
+        color: "yellow",
         len: 1,
         r: 0,
         c: 3,
         dir: "N"
       },
       {
-        id: "c1",
-        color: "red",
-        len: 1,
-        r: 0,
-        c: 0,
-        dir: "W"
-      },
-      {
-        id: "c2",
-        color: "blue",
-        len: 1,
-        r: 2,
-        c: 1,
-        dir: "N"
-      },
-      {
-        id: "c3",
+        id: "c4",
         color: "yellow",
         len: 1,
-        r: 3,
-        c: 4,
-        dir: "W"
+        r: 0,
+        c: 2,
+        dir: "E"
       },
       {
-        id: "c4",
-        color: "blue",
+        id: "c5",
+        color: "yellow",
         len: 1,
-        r: 3,
-        c: 1,
-        dir: "S"
-      }
-    ],
-    obstacles: [
-      {
         r: 0,
-        c: 4
+        c: 4,
+        dir: "E"
+      },
+      {
+        id: "c9",
+        color: "yellow",
+        len: 1,
+        r: 1,
+        c: 2,
+        dir: "S"
+      },
+      {
+        id: "c10",
+        color: "blue",
+        len: 2,
+        r: 2,
+        c: 3,
+        dir: "E"
       }
     ],
+    obstacles: [],
     barriers: [],
     ferries: [
       {
-        color: "red",
+        color: "blue",
         capacity: 1
       },
       {
@@ -536,19 +598,26 @@
         capacity: 1
       },
       {
-        color: "red",
-        capacity: 1
+        color: "yellow",
+        capacity: 2
       },
       {
-        color: "blue",
+        color: "yellow",
         capacity: 1
       }
     ],
     blurb: "The loop now fits two cars, but nobody overtakes: the first car in is the first car out.",
     chapter: 1,
-    parMoves: 5,
+    parMoves: 6,
     generated: true,
-    seed: "harbor-v6-8"
+    seed: "harbor-v6d-8-2",
+    parLoop: 2,
+    analysis: {
+      decisions: 3,
+      traps: 3,
+      peak: 2,
+      greedyWins: 4
+    }
   },
   {
     id: 9,
@@ -559,551 +628,68 @@
     loopSlots: 2,
     cars: [
       {
+        id: "c0",
+        color: "red",
+        len: 2,
+        r: 4,
+        c: 1,
+        dir: "S"
+      },
+      {
         id: "c1",
         color: "yellow",
-        len: 1,
-        r: 1,
-        c: 2,
-        dir: "W"
+        len: 2,
+        r: 4,
+        c: 4,
+        dir: "E"
       },
       {
         id: "c2",
         color: "blue",
         len: 1,
-        r: 0,
+        r: 2,
         c: 0,
-        dir: "S"
+        dir: "E"
+      },
+      {
+        id: "c4",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 1,
+        dir: "N"
       },
       {
         id: "c5",
         color: "red",
         len: 1,
         r: 1,
-        c: 3,
-        dir: "S"
-      },
-      {
-        id: "c6",
-        color: "blue",
-        len: 2,
-        r: 1,
-        c: 4,
-        dir: "S"
-      },
-      {
-        id: "c7",
-        color: "red",
-        len: 1,
-        r: 4,
-        c: 0,
-        dir: "E"
-      }
-    ],
-    obstacles: [],
-    barriers: [],
-    ferries: [
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 2
-      },
-      {
-        color: "yellow",
-        capacity: 1
-      }
-    ],
-    blurb: "Only the lead car on the loop can turn off. Line them up in ferry order.",
-    chapter: 1,
-    parMoves: 5,
-    generated: true,
-    seed: "harbor-v6-9"
-  },
-  {
-    id: 10,
-    name: "Harbor Master",
-    rows: 5,
-    cols: 5,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "red",
-        len: 1,
-        r: 1,
-        c: 1,
-        dir: "E"
-      },
-      {
-        id: "c1",
-        color: "red",
-        len: 1,
-        r: 2,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "c2",
-        color: "red",
-        len: 1,
-        r: 3,
-        c: 1,
-        dir: "E"
-      },
-      {
-        id: "c3",
-        color: "yellow",
-        len: 2,
-        r: 2,
-        c: 3,
-        dir: "N"
-      },
-      {
-        id: "c4",
-        color: "blue",
-        len: 1,
-        r: 1,
-        c: 0,
-        dir: "S"
-      }
-    ],
-    obstacles: [
-      {
-        r: 0,
-        c: 0
-      }
-    ],
-    barriers: [],
-    ferries: [
-      {
-        color: "red",
-        capacity: 2
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "yellow",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      }
-    ],
-    blurb: "A full harbor. Plan the convoy before you fill the loop.",
-    chapter: 1,
-    parMoves: 5,
-    generated: true,
-    seed: "harbor-v6-10"
-  },
-  {
-    id: 11,
-    name: "Morning Loop",
-    rows: 5,
-    cols: 5,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "red",
-        len: 1,
-        r: 2,
-        c: 3,
-        dir: "E"
-      },
-      {
-        id: "c1",
-        color: "yellow",
-        len: 1,
-        r: 2,
-        c: 1,
-        dir: "S"
-      },
-      {
-        id: "c3",
-        color: "yellow",
-        len: 1,
-        r: 0,
-        c: 0,
-        dir: "N"
-      },
-      {
-        id: "c4",
-        color: "blue",
-        len: 1,
-        r: 2,
-        c: 0,
-        dir: "E"
-      }
-    ],
-    obstacles: [],
-    barriers: [],
-    ferries: [
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "yellow",
-        capacity: 2
-      }
-    ],
-    blurb: "Send cars round the loop in the order their ferries arrive.",
-    chapter: 2,
-    parMoves: 4,
-    generated: true,
-    seed: "harbor-v6-11"
-  },
-  {
-    id: 12,
-    name: "Nose to Tail",
-    rows: 5,
-    cols: 5,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "blue",
-        len: 1,
-        r: 2,
-        c: 4,
-        dir: "E"
-      },
-      {
-        id: "c1",
-        color: "red",
-        len: 1,
-        r: 1,
-        c: 4,
-        dir: "S"
-      },
-      {
-        id: "c2",
-        color: "blue",
-        len: 2,
-        r: 4,
-        c: 4,
-        dir: "S"
-      },
-      {
-        id: "c4",
-        color: "blue",
-        len: 1,
-        r: 2,
         c: 2,
-        dir: "W"
+        dir: "N"
       },
       {
         id: "c6",
         color: "red",
         len: 1,
-        r: 1,
-        c: 1,
-        dir: "N"
-      }
-    ],
-    obstacles: [
-      {
-        r: 0,
-        c: 0
-      }
-    ],
-    barriers: [],
-    ferries: [
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 2
-      }
-    ],
-    blurb: "Send cars round the loop in the order their ferries arrive.",
-    chapter: 2,
-    parMoves: 5,
-    generated: true,
-    seed: "harbor-v6-12"
-  },
-  {
-    id: 13,
-    name: "Tight Turn",
-    rows: 5,
-    cols: 5,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "red",
-        len: 1,
-        r: 4,
-        c: 2,
-        dir: "E"
-      },
-      {
-        id: "c1",
-        color: "red",
-        len: 1,
-        r: 0,
-        c: 4,
-        dir: "W"
-      },
-      {
-        id: "c2",
-        color: "yellow",
-        len: 1,
-        r: 1,
-        c: 4,
-        dir: "N"
-      },
-      {
-        id: "c4",
-        color: "blue",
-        len: 1,
-        r: 2,
-        c: 4,
-        dir: "S"
-      },
-      {
-        id: "c5",
-        color: "blue",
-        len: 2,
         r: 3,
-        c: 0,
-        dir: "W"
-      }
-    ],
-    obstacles: [],
-    barriers: [],
-    ferries: [
-      {
-        color: "yellow",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      }
-    ],
-    blurb: "Send cars round the loop in the order their ferries arrive.",
-    chapter: 2,
-    parMoves: 5,
-    generated: true,
-    seed: "harbor-v6-13"
-  },
-  {
-    id: 14,
-    name: "Colour Rush",
-    rows: 5,
-    cols: 5,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "red",
-        len: 1,
-        r: 2,
-        c: 2,
-        dir: "E"
-      },
-      {
-        id: "c1",
-        color: "red",
-        len: 1,
-        r: 3,
-        c: 2,
-        dir: "E"
-      },
-      {
-        id: "c2",
-        color: "blue",
-        len: 1,
-        r: 4,
-        c: 2,
-        dir: "W"
-      },
-      {
-        id: "c3",
-        color: "blue",
-        len: 1,
-        r: 3,
-        c: 0,
-        dir: "E"
-      },
-      {
-        id: "c5",
-        color: "blue",
-        len: 1,
-        r: 1,
-        c: 4,
-        dir: "E"
-      }
-    ],
-    obstacles: [
-      {
-        r: 0,
-        c: 0
-      },
-      {
-        r: 0,
-        c: 4
-      }
-    ],
-    barriers: [],
-    ferries: [
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "blue",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      },
-      {
-        color: "red",
-        capacity: 1
-      }
-    ],
-    blurb: "Send cars round the loop in the order their ferries arrive.",
-    chapter: 2,
-    parMoves: 5,
-    generated: true,
-    seed: "harbor-v6-14"
-  },
-  {
-    id: 15,
-    name: "Packed Row",
-    rows: 6,
-    cols: 6,
-    berths: 1,
-    loopSlots: 2,
-    cars: [
-      {
-        id: "c0",
-        color: "red",
-        len: 1,
-        r: 4,
-        c: 5,
-        dir: "S"
-      },
-      {
-        id: "c1",
-        color: "yellow",
-        len: 1,
-        r: 1,
-        c: 1,
-        dir: "N"
-      },
-      {
-        id: "c2",
-        color: "blue",
-        len: 2,
-        r: 2,
-        c: 0,
-        dir: "S"
-      },
-      {
-        id: "c3",
-        color: "blue",
-        len: 2,
-        r: 3,
-        c: 5,
-        dir: "S"
-      },
-      {
-        id: "c4",
-        color: "yellow",
-        len: 2,
-        r: 1,
-        c: 4,
-        dir: "W"
-      },
-      {
-        id: "c6",
-        color: "red",
-        len: 1,
-        r: 5,
-        c: 1,
+        c: 3,
         dir: "N"
       },
       {
         id: "c8",
         color: "red",
-        len: 2,
-        r: 5,
-        c: 3,
-        dir: "E"
-      },
-      {
-        id: "c9",
-        color: "blue",
         len: 1,
-        r: 4,
-        c: 1,
-        dir: "E"
+        r: 2,
+        c: 4,
+        dir: "S"
       }
     ],
-    obstacles: [
-      {
-        r: 0,
-        c: 0
-      },
-      {
-        r: 0,
-        c: 5
-      }
-    ],
+    obstacles: [],
     barriers: [],
     ferries: [
       {
-        color: "red",
-        capacity: 1,
-        maxLen: 1
+        color: "blue",
+        capacity: 1
       },
       {
         color: "red",
@@ -1111,10 +697,342 @@
       },
       {
         color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 2
+      },
+      {
+        color: "red",
+        capacity: 1
+      }
+    ],
+    blurb: "Only the lead car on the loop can turn off. Line them up in ferry order.",
+    chapter: 1,
+    parMoves: 7,
+    generated: true,
+    seed: "harbor-v6d-9-7",
+    parLoop: 2,
+    analysis: {
+      decisions: 3,
+      traps: 12,
+      peak: 2,
+      greedyWins: 0
+    }
+  },
+  {
+    id: 10,
+    name: "Harbor Master",
+    rows: 6,
+    cols: 5,
+    berths: 1,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "yellow",
+        len: 1,
+        r: 2,
+        c: 2,
+        dir: "S"
+      },
+      {
+        id: "c1",
+        color: "yellow",
+        len: 1,
+        r: 2,
+        c: 1,
+        dir: "W"
+      },
+      {
+        id: "c2",
+        color: "red",
+        len: 2,
+        r: 4,
+        c: 2,
+        dir: "E"
+      },
+      {
+        id: "c4",
+        color: "yellow",
+        len: 1,
+        r: 1,
+        c: 1,
+        dir: "N"
+      },
+      {
+        id: "c5",
+        color: "blue",
+        len: 1,
+        r: 2,
+        c: 3,
+        dir: "W"
+      },
+      {
+        id: "c6",
+        color: "yellow",
+        len: 2,
+        r: 2,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c8",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 4,
+        dir: "E"
+      }
+    ],
+    obstacles: [],
+    barriers: [],
+    ferries: [
+      {
+        color: "yellow",
         capacity: 2
       },
       {
         color: "blue",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 2
+      }
+    ],
+    blurb: "A full harbor. Plan the convoy before you fill the loop.",
+    chapter: 1,
+    parMoves: 7,
+    generated: true,
+    seed: "harbor-v6d-10-1",
+    parLoop: 2,
+    analysis: {
+      decisions: 4,
+      traps: 4,
+      peak: 2,
+      greedyWins: 0
+    }
+  },
+  {
+    id: 11,
+    name: "Morning Loop",
+    rows: 6,
+    cols: 5,
+    berths: 1,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "blue",
+        len: 2,
+        r: 0,
+        c: 3,
+        dir: "N"
+      },
+      {
+        id: "c1",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 2,
+        dir: "N"
+      },
+      {
+        id: "c3",
+        color: "blue",
+        len: 2,
+        r: 2,
+        c: 3,
+        dir: "N"
+      },
+      {
+        id: "c5",
+        color: "red",
+        len: 2,
+        r: 4,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c6",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c8",
+        color: "red",
+        len: 1,
+        r: 3,
+        c: 2,
+        dir: "S"
+      },
+      {
+        id: "c9",
+        color: "yellow",
+        len: 1,
+        r: 2,
+        c: 0,
+        dir: "E"
+      },
+      {
+        id: "c11",
+        color: "yellow",
+        len: 1,
+        r: 2,
+        c: 2,
+        dir: "N"
+      }
+    ],
+    obstacles: [
+      {
+        r: 0,
+        c: 0
+      }
+    ],
+    barriers: [],
+    ferries: [
+      {
+        color: "red",
+        capacity: 3
+      },
+      {
+        color: "red",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "blue",
+        capacity: 2
+      }
+    ],
+    blurb: "Send cars round the loop in the order their ferries arrive.",
+    chapter: 2,
+    parMoves: 8,
+    generated: true,
+    seed: "harbor-v6d-11-3",
+    parLoop: 2,
+    analysis: {
+      decisions: 4,
+      traps: 4,
+      peak: 2,
+      greedyWins: 12
+    }
+  },
+  {
+    id: 12,
+    name: "Nose to Tail",
+    rows: 6,
+    cols: 5,
+    berths: 1,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "yellow",
+        len: 2,
+        r: 0,
+        c: 3,
+        dir: "W"
+      },
+      {
+        id: "c1",
+        color: "yellow",
+        len: 1,
+        r: 4,
+        c: 2,
+        dir: "E"
+      },
+      {
+        id: "c2",
+        color: "yellow",
+        len: 1,
+        r: 5,
+        c: 1,
+        dir: "W"
+      },
+      {
+        id: "c3",
+        color: "yellow",
+        len: 1,
+        r: 1,
+        c: 1,
+        dir: "E"
+      },
+      {
+        id: "c5",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 3,
+        dir: "S"
+      },
+      {
+        id: "c6",
+        color: "red",
+        len: 1,
+        r: 5,
+        c: 0,
+        dir: "W"
+      },
+      {
+        id: "c7",
+        color: "blue",
+        len: 1,
+        r: 2,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c8",
+        color: "red",
+        len: 1,
+        r: 4,
+        c: 0,
+        dir: "E"
+      }
+    ],
+    obstacles: [],
+    barriers: [],
+    ferries: [
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "blue",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "yellow",
+        capacity: 2
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "red",
         capacity: 3
       }
     ],
@@ -1122,17 +1040,149 @@
     chapter: 2,
     parMoves: 8,
     generated: true,
-    seed: "harbor-v6b-15-0",
+    seed: "harbor-v6d-12-7",
+    parLoop: 2,
     analysis: {
-      decisions: 7,
-      traps: 12,
+      decisions: 5,
+      traps: 7,
       peak: 2,
-      greedyWins: 0
+      greedyWins: 4
     }
   },
   {
-    id: 16,
-    name: "Cross Traffic",
+    id: 13,
+    name: "Tight Turn",
+    rows: 6,
+    cols: 6,
+    berths: 2,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 0,
+        dir: "E"
+      },
+      {
+        id: "c1",
+        color: "red",
+        len: 1,
+        r: 1,
+        c: 1,
+        dir: "E",
+        opens: "G1"
+      },
+      {
+        id: "c2",
+        color: "yellow",
+        len: 1,
+        r: 4,
+        c: 1,
+        dir: "E"
+      },
+      {
+        id: "c3",
+        color: "red",
+        len: 1,
+        r: 4,
+        c: 5,
+        dir: "S"
+      },
+      {
+        id: "c5",
+        color: "green",
+        len: 1,
+        r: 0,
+        c: 3,
+        dir: "S"
+      },
+      {
+        id: "c6",
+        color: "green",
+        len: 2,
+        r: 0,
+        c: 1,
+        dir: "W"
+      },
+      {
+        id: "c7",
+        color: "yellow",
+        len: 1,
+        r: 2,
+        c: 2,
+        dir: "N"
+      },
+      {
+        id: "c8",
+        color: "green",
+        len: 2,
+        r: 2,
+        c: 4,
+        dir: "W"
+      },
+      {
+        id: "c9",
+        color: "blue",
+        len: 1,
+        r: 4,
+        c: 4,
+        dir: "N"
+      }
+    ],
+    obstacles: [],
+    barriers: [
+      {
+        id: "G1",
+        r: 2,
+        c: 3
+      }
+    ],
+    ferries: [
+      {
+        color: "blue",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "green",
+        capacity: 2
+      },
+      {
+        color: "green",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 2
+      },
+      {
+        color: "yellow",
+        capacity: 2
+      },
+      {
+        color: "red",
+        capacity: 1,
+        maxLen: 1
+      }
+    ],
+    blurb: "Send cars round the loop in the order their ferries arrive.",
+    chapter: 2,
+    parMoves: 9,
+    generated: true,
+    seed: "harbor-v6d-13-6",
+    parLoop: 2,
+    analysis: {
+      decisions: 5,
+      traps: 9,
+      peak: 2,
+      greedyWins: 2
+    }
+  },
+  {
+    id: 14,
+    name: "Colour Rush",
     rows: 6,
     cols: 6,
     berths: 2,
@@ -1143,86 +1193,228 @@
         color: "blue",
         len: 1,
         r: 1,
-        c: 4,
-        dir: "N",
-        isKey: true,
-        unlocks: "L1"
+        c: 0,
+        dir: "E"
       },
       {
         id: "c1",
-        color: "red",
-        len: 2,
-        r: 4,
-        c: 3,
-        dir: "S"
+        color: "blue",
+        len: 1,
+        r: 5,
+        c: 4,
+        dir: "E"
       },
       {
         id: "c2",
-        color: "yellow",
-        len: 2,
-        r: 0,
-        c: 4,
-        dir: "W"
+        color: "red",
+        len: 1,
+        r: 3,
+        c: 2,
+        dir: "N"
       },
       {
         id: "c3",
         color: "red",
         len: 1,
-        r: 1,
+        r: 0,
         c: 5,
         dir: "N"
       },
       {
         id: "c4",
-        color: "red",
-        len: 1,
-        r: 5,
-        c: 1,
-        dir: "W"
-      },
-      {
-        id: "c5",
         color: "yellow",
         len: 2,
         r: 0,
+        c: 4,
+        dir: "N"
+      },
+      {
+        id: "c5",
+        color: "green",
+        len: 1,
+        r: 3,
         c: 0,
-        dir: "W"
+        dir: "E"
       },
       {
         id: "c6",
         color: "yellow",
         len: 2,
-        r: 3,
-        c: 4,
-        dir: "S"
+        r: 1,
+        c: 3,
+        dir: "E"
       },
       {
-        id: "c7",
+        id: "c8",
+        color: "yellow",
+        len: 1,
+        r: 0,
+        c: 3,
+        dir: "N"
+      },
+      {
+        id: "c9",
+        color: "green",
+        len: 1,
+        r: 4,
+        c: 3,
+        dir: "E"
+      }
+    ],
+    obstacles: [
+      {
+        r: 0,
+        c: 0
+      }
+    ],
+    barriers: [],
+    ferries: [
+      {
         color: "red",
-        len: 2,
+        capacity: 2
+      },
+      {
+        color: "blue",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "blue",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "yellow",
+        capacity: 2
+      },
+      {
+        color: "yellow",
+        capacity: 1
+      },
+      {
+        color: "green",
+        capacity: 2
+      }
+    ],
+    blurb: "Send cars round the loop in the order their ferries arrive.",
+    chapter: 2,
+    parMoves: 9,
+    generated: true,
+    seed: "harbor-v6d-14-1",
+    parLoop: 2,
+    analysis: {
+      decisions: 5,
+      traps: 10,
+      peak: 2,
+      greedyWins: 1
+    }
+  },
+  {
+    id: 15,
+    name: "Packed Row",
+    rows: 6,
+    cols: 6,
+    berths: 2,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "red",
+        len: 1,
+        r: 4,
+        c: 1,
+        dir: "S",
+        isKey: true,
+        unlocks: "L1"
+      },
+      {
+        id: "c1",
+        color: "blue",
+        len: 1,
         r: 5,
         c: 5,
         dir: "S"
       },
       {
-        id: "c9",
+        id: "c2",
         color: "blue",
         len: 2,
-        r: 3,
+        r: 1,
         c: 1,
-        dir: "N",
+        dir: "S"
+      },
+      {
+        id: "c3",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 5,
+        dir: "N"
+      },
+      {
+        id: "c4",
+        color: "green",
+        len: 1,
+        r: 4,
+        c: 5,
+        dir: "W"
+      },
+      {
+        id: "c5",
+        color: "blue",
+        len: 2,
+        r: 5,
+        c: 3,
+        dir: "S"
+      },
+      {
+        id: "c6",
+        color: "red",
+        len: 1,
+        r: 4,
+        c: 0,
+        dir: "S"
+      },
+      {
+        id: "c7",
+        color: "blue",
+        len: 1,
+        r: 0,
+        c: 2,
+        dir: "E"
+      },
+      {
+        id: "c8",
+        color: "blue",
+        len: 2,
+        r: 2,
+        c: 4,
+        dir: "W"
+      },
+      {
+        id: "c9",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 3,
+        dir: "E",
         locked: "L1"
       }
     ],
-    obstacles: [],
+    obstacles: [
+      {
+        r: 0,
+        c: 0
+      }
+    ],
     barriers: [],
     ferries: [
       {
-        color: "red",
-        capacity: 3
+        color: "blue",
+        capacity: 1
       },
       {
-        color: "red",
+        color: "green",
         capacity: 1
       },
       {
@@ -1230,18 +1422,197 @@
         capacity: 2
       },
       {
-        color: "yellow",
+        color: "blue",
+        capacity: 2
+      },
+      {
+        color: "red",
+        capacity: 1
+      },
+      {
+        color: "red",
         capacity: 3
       }
     ],
     blurb: "Send cars round the loop in the order their ferries arrive.",
     chapter: 2,
-    parMoves: 9,
+    parMoves: 10,
     generated: true,
-    seed: "harbor-v6b-16-10",
+    seed: "harbor-v6d-15-1",
+    parLoop: 2,
     analysis: {
-      decisions: 7,
-      traps: 8,
+      decisions: 6,
+      traps: 6,
+      peak: 2,
+      greedyWins: 4
+    }
+  },
+  {
+    id: 16,
+    name: "Cross Traffic",
+    rows: 7,
+    cols: 6,
+    berths: 2,
+    loopSlots: 2,
+    cars: [
+      {
+        id: "c0",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 4,
+        dir: "S",
+        isKey: true,
+        unlocks: "L1"
+      },
+      {
+        id: "c1",
+        color: "green",
+        len: 1,
+        r: 6,
+        c: 1,
+        dir: "E",
+        opens: "G1"
+      },
+      {
+        id: "c2",
+        color: "green",
+        len: 2,
+        r: 6,
+        c: 2,
+        dir: "S"
+      },
+      {
+        id: "c3",
+        color: "yellow",
+        len: 2,
+        r: 5,
+        c: 0,
+        dir: "S"
+      },
+      {
+        id: "c4",
+        color: "yellow",
+        len: 2,
+        r: 2,
+        c: 2,
+        dir: "N"
+      },
+      {
+        id: "c5",
+        color: "green",
+        len: 1,
+        r: 6,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c8",
+        color: "red",
+        len: 1,
+        r: 5,
+        c: 4,
+        dir: "W"
+      },
+      {
+        id: "c10",
+        color: "red",
+        len: 1,
+        r: 0,
+        c: 0,
+        dir: "N"
+      },
+      {
+        id: "c11",
+        color: "blue",
+        len: 1,
+        r: 0,
+        c: 2,
+        dir: "W"
+      },
+      {
+        id: "c12",
+        color: "yellow",
+        len: 1,
+        r: 1,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c13",
+        color: "green",
+        len: 1,
+        r: 3,
+        c: 3,
+        dir: "E"
+      },
+      {
+        id: "c14",
+        color: "blue",
+        len: 1,
+        r: 1,
+        c: 5,
+        dir: "N",
+        locked: "L1"
+      }
+    ],
+    obstacles: [],
+    barriers: [
+      {
+        id: "G1",
+        r: 3,
+        c: 4
+      }
+    ],
+    ferries: [
+      {
+        color: "green",
+        capacity: 1
+      },
+      {
+        color: "green",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "blue",
+        capacity: 2
+      },
+      {
+        color: "green",
+        capacity: 1
+      },
+      {
+        color: "yellow",
+        capacity: 2
+      },
+      {
+        color: "yellow",
+        capacity: 1,
+        maxLen: 1
+      },
+      {
+        color: "green",
+        capacity: 1
+      },
+      {
+        color: "red",
+        capacity: 2
+      }
+    ],
+    blurb: "Send cars round the loop in the order their ferries arrive.",
+    chapter: 2,
+    parMoves: 12,
+    generated: true,
+    seed: "harbor-v6d-16-8",
+    parLoop: 2,
+    analysis: {
+      decisions: 6,
+      traps: 6,
       peak: 2,
       greedyWins: 3
     }
@@ -1417,7 +1788,8 @@
       traps: 28,
       peak: 2,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 18,
@@ -1577,7 +1949,8 @@
       traps: 26,
       peak: 2,
       greedyWins: 0
-    }
+    },
+    parLoop: 2
   },
   {
     id: 19,
@@ -1727,7 +2100,8 @@
       traps: 20,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 20,
@@ -1896,7 +2270,8 @@
       traps: 19,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 21,
@@ -2074,7 +2449,8 @@
       traps: 31,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 4
   },
   {
     id: 22,
@@ -2237,7 +2613,8 @@
       traps: 14,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 23,
@@ -2405,7 +2782,8 @@
       traps: 12,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 24,
@@ -2590,7 +2968,8 @@
       traps: 18,
       peak: 3,
       greedyWins: 2
-    }
+    },
+    parLoop: 3
   },
   {
     id: 25,
@@ -2758,7 +3137,8 @@
       traps: 35,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 26,
@@ -2960,7 +3340,8 @@
       traps: 24,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 27,
@@ -3154,7 +3535,8 @@
       traps: 21,
       peak: 3,
       greedyWins: 1
-    }
+    },
+    parLoop: 3
   },
   {
     id: 28,
@@ -3345,7 +3727,8 @@
       traps: 36,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 29,
@@ -3551,7 +3934,8 @@
       traps: 38,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 5
   },
   {
     id: 30,
@@ -3737,7 +4121,8 @@
       traps: 18,
       peak: 3,
       greedyWins: 1
-    }
+    },
+    parLoop: 3
   },
   {
     id: 31,
@@ -3945,7 +4330,8 @@
       traps: 29,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 4
   },
   {
     id: 32,
@@ -4148,7 +4534,8 @@
       traps: 44,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 33,
@@ -4382,7 +4769,8 @@
       traps: 38,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 34,
@@ -4576,7 +4964,8 @@
       traps: 19,
       peak: 3,
       greedyWins: 1
-    }
+    },
+    parLoop: 3
   },
   {
     id: 35,
@@ -4818,7 +5207,8 @@
       traps: 51,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 5
   },
   {
     id: 36,
@@ -5028,7 +5418,8 @@
       traps: 24,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 37,
@@ -5222,7 +5613,8 @@
       traps: 30,
       peak: 3,
       greedyWins: 1
-    }
+    },
+    parLoop: 3
   },
   {
     id: 38,
@@ -5437,7 +5829,8 @@
       traps: 47,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 3
   },
   {
     id: 39,
@@ -5684,7 +6077,8 @@
       traps: 42,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 5
   },
   {
     id: 40,
@@ -5910,7 +6304,8 @@
       traps: 50,
       peak: 3,
       greedyWins: 0
-    }
+    },
+    parLoop: 4
   }
 ];
   return { LEVELS: LEVELS, COLORS: COLORS, CHAPTERS: CHAPTERS };

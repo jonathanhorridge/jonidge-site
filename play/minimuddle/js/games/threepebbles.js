@@ -30,7 +30,7 @@
     }
   };
   MG.register({
-    id: 'pebbles', name: 'Three Pebbles', color: '#B0577F', duo: 'pass', solo: 'cpu', countdown: false,
+    id: 'pebbles', name: 'Three Pebbles', color: '#B0577F', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Three in a row, but pebbles drift.',
     rules: ['Take turns placing a pebble on the 3×3 grid.', 'Three of yours in a line wins the round.', 'You only have 3 pebbles: your 4th lifts your oldest away (it glows first).', 'First to win 2 rounds wins.'],
     icon: function (g, s, o) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = s * .03; g.lineCap = 'round'; for (var i = 1; i < 3; i++) { g.beginPath(); g.moveTo(s * (.2 + i * .2), s * .2); g.lineTo(s * (.2 + i * .2), s * .8); g.stroke(); g.beginPath(); g.moveTo(s * .2, s * (.2 + i * .2)); g.lineTo(s * .8, s * (.2 + i * .2)); g.stroke(); }
@@ -58,6 +58,7 @@
           if (roundEnd > 0) { roundEnd -= dt; if (roundEnd <= 0) newRound(); return; }
           if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) place(L.ai(s, 2, rnd, api.diff || 'medium')); }
         },
+        debug: function () { return { bx: bx, by: by, cell: cell, turn: turn, q: s.q, over: over, roundEnd: roundEnd }; },   // read-only test hook
         down: function (id, x, y) { if (!duo && turn === 2) return; var c = Math.floor((x - bx) / cell), r = Math.floor((y - by) / cell); if (c < 0 || c > 2 || r < 0 || r > 2) return; place(r * 3 + c); },
         draw: function (g) {
           var t = api.theme, pc = turn === 1 ? U.P1 : U.P2;
@@ -71,12 +72,13 @@
           g.fillStyle = 'rgba(0,0,0,.18)'; U.rr(g, bx - 14, by - 14, size + 28, size + 28, 28); g.fill();
           for (var i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,255,255,.07)'; U.rr(g, bx + (i % 3) * cell + 5, by + Math.floor(i / 3) * cell + 5, cell - 10, cell - 10, 18); g.fill(); }
           for (var j = 0; j < 9; j++) { var p = s.b[j]; if (!p) continue; var k2 = anim[j] != null ? U.easeBack(Math.min(1, anim[j] * 4)) : 1, oldest = s.q[p].length >= 3 && s.q[p][0] === j && turn === p && roundEnd <= 0 && !over;
-            if (oldest) { g.globalAlpha = .45 + Math.sin(Date.now() / 160) * .2; }
+            if (oldest) { g.globalAlpha = .38 + Math.sin(Date.now() / 140) * .22; }
             U.piece(g, api.piece, cx(j), cy(j), cell * .3 * k2, p === 1 ? U.P1 : U.P2); g.globalAlpha = 1;
-            if (oldest) { g.strokeStyle = t.gold; g.lineWidth = 3; g.setLineDash([6, 6]); U.circle(g, cx(j), cy(j), cell * .38); g.stroke(); g.setLineDash([]); } }
+            if (oldest) { g.strokeStyle = t.gold; g.lineWidth = 4; g.setLineDash([7, 6]); U.circle(g, cx(j), cy(j), cell * (.38 + Math.sin(Date.now() / 140) * .02)); g.stroke(); g.setLineDash([]); } }
           if (ghost) { g.globalAlpha = Math.max(0, 1 - ghost.t / .22); U.piece(g, api.piece, cx(ghost.i), cy(ghost.i) - ghost.t * 90, cell * .3 * (1 - ghost.t * 1.5), ghost.p === 1 ? U.P1 : U.P2); g.globalAlpha = 1; }
           if (line) { g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx(line[0]), cy(line[0])); g.lineTo(cx(line[2]), cy(line[2])); g.stroke(); }
-          U.text(g, 'Your oldest pebble glows before it drifts away', W / 2, by + size + 44, 13, t.soft, 'center', 700);
+          var warn = !over && roundEnd <= 0 && s.q[turn].length >= 3, who = duo ? 'Player ' + turn + "'s" : turn === 1 ? 'Your' : "Computer's";
+          U.text(g, over || roundEnd > 0 ? 'Only three pebbles each: a 4th pushes out the oldest' : warn ? who + ' next pebble removes the glowing one' : 'Only three pebbles each: a 4th pushes out the oldest', W / 2, by + size + 44, 14, warn ? t.gold : t.soft, 'center', 800);
         }
       };
     }

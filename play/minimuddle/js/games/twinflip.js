@@ -16,7 +16,7 @@
     id: 'twin', name: 'Twinflip', color: '#C0603F', duo: 'pass', solo: 'score', soloNote: 'fewest turns', countdown: false, lowerIsBetter: true,
     tagline: 'Find the matching pairs.',
     rules: ['Tap two cards to turn them over.', 'A matching pair stays face up.', 'Solo: clear the board in as few turns as you can.', '2 players: a match lets you go again. Most pairs wins.'],
-    bestFmt: function (v) { return v + ' turns'; },
+    bestFmt: function (v) { return U.pl(v, 'turn'); },
     icon: function (g, s) { [[.18, .2, 'star', 1], [.52, .2, null], [.18, .54, null], [.52, .54, 'star', 1]].forEach(function (c) { g.fillStyle = c[2] ? '#FFF6E9' : '#6A4BC0'; U.rr(g, s * c[0], s * c[1], s * .3, s * .3, s * .05); g.fill(); if (c[2]) sym(g, 'star', s * (c[0] + .15), s * (c[1] + .15), s * .09, '#FFC94A'); else { g.fillStyle = 'rgba(255,255,255,.25)'; U.circle(g, s * (c[0] + .15), s * (c[1] + .15), s * .05); g.fill(); } }); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;
@@ -33,7 +33,7 @@
           if (a.k === b.k) { a.done = b.done = true; a.owner = b.owner = turn; pairs[turn - 1]++; open = []; api.sfx('score'); api.buzz(15); var p = at(i); api.P.burst(p.x + cw / 2, p.y + ch / 2, SYM[a.k][1], 16, 180); flash = .6;
             if (cards.every(function (q) { return q.done; })) { over = true; api.celebrate(W / 2, gy + 2 * ch, [SYM[0][1], SYM[1][1], SYM[3][1]]);
               if (duo) api.end({ winner: pairs[0] > pairs[1] ? 1 : pairs[1] > pairs[0] ? 2 : 0, detail: pairs[0] + ' – ' + pairs[1] + ' pairs', delay: 900 });
-              else api.end({ score: turns, title: turns + ' turns', detail: 'Cleared in ' + time.toFixed(1) + ' s' + (turns <= 12 ? ' · sharp memory!' : ''), coins: U.clamp(52 - turns * 1.5, 8, 40), delay: 900 }); } }
+              else api.end({ score: turns, title: U.pl(turns, 'turn'), detail: 'Cleared in ' + time.toFixed(1) + ' s' + (turns <= 12 ? ' · sharp memory!' : ''), coins: U.clamp(52 - turns * 1.5, 8, 40), delay: 900 }); } }
           else { lock = 2.0; }
         }
       }
@@ -49,8 +49,8 @@
           var t = api.theme;
           if (duo) [1, 2].forEach(function (p) { var x = p === 1 ? W * .3 : W * .7, c = p === 1 ? U.P1 : U.P2, on = turn === p && !over;
             g.fillStyle = on ? c : 'rgba(0,0,0,.2)'; U.rr(g, x - 70, api.safeTop + 30, 140, 64, 22); g.fill();
-            U.text(g, 'Player ' + p, x, api.safeTop + 50, 15, on ? '#fff' : t.soft, 'center', 800); U.text(g, pairs[p - 1] + ' pairs', x, api.safeTop + 76, 20, on ? '#fff' : c, 'center', 900); });
-          else { U.text(g, 'Turns ' + turns, W * .35, api.safeTop + 60, 24, t.ink, 'center', 900); U.text(g, time.toFixed(1) + ' s', W * .7, api.safeTop + 60, 24, t.soft, 'center', 900); if (api.best != null) U.text(g, 'Best ' + api.best + ' turns', W / 2, api.safeTop + 92, 14, t.soft, 'center', 700); }
+            U.text(g, 'Player ' + p, x, api.safeTop + 50, 15, on ? '#fff' : t.soft, 'center', 800); U.text(g, U.pl(pairs[p - 1], 'pair'), x, api.safeTop + 76, 20, on ? '#fff' : c, 'center', 900); });
+          else { U.text(g, 'Turns ' + turns, W * .35, api.safeTop + 60, 24, t.ink, 'center', 900); U.text(g, time.toFixed(1) + ' s', W * .7, api.safeTop + 60, 24, t.soft, 'center', 900); if (api.best != null) U.text(g, 'Best ' + U.pl(api.best, 'turn'), W / 2, api.safeTop + 92, 14, t.soft, 'center', 700); }
           if (!duo && lock > 0 && !over) U.text(g, 'No match – tap to continue', W / 2, api.safeTop + 120, 15, t.gold, 'center', 800);
           if (duo && !over) U.text(g, lock > 0 ? 'No match – tap to pass the phone' : 'Player ' + turn + ': pick two cards', W / 2, api.safeTop + 120, 16, lock > 0 ? t.gold : t.soft, 'center', 800);
           cards.forEach(function (c, i) {

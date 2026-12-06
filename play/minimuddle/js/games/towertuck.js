@@ -8,6 +8,9 @@
     /** The placed block never extends past the block below: it keeps only the overlap. pieces = sliced-off parts. */
     /** perfect-snap tolerance: a few px, but never more than 15% of the top block (thin late stacks) */
     snapFor: function (snap, topW) { return Math.min(snap, topW * .15); },
+    /** width the stack top and the next block get after a rewarded Continue: the widest of the last 5 placed blocks (the last good width),
+     *  never a sliver (floor 35% of the base) and never wider than the base */
+    continueWidth: function (widths, topW, base) { var best = topW; widths.slice(-5).forEach(function (w) { if (w > best) best = w; }); return Math.min(base, Math.max(best, base * .35, 48)); },
     drop: function (x, w, tx, tw, perfectPx) {
       var l = Math.max(x, tx), r = Math.min(x + w, tx + tw), ov = r - l;
       if (ov <= 0.5) return { x: x, w: 0, cut: w, perfect: false, miss: true, pieces: [{ x: x, w: w }] };
@@ -40,7 +43,11 @@
       return {
         debug: function () { return { stack: stack, cur: cur, debris: debris, over: over }; },   // read-only test hook (headless checks)
         start: spawn,
-        onContinue: function () { over = false; var top = stack[stack.length - 1]; nextW = top.w; spawn(); api.sfx('perfect'); },   // continue block is never wider than the block it lands on
+        onContinue: function () {
+          over = false; debris = [];   // the sliced piece that was frozen mid-air is cleared
+          var top = stack[stack.length - 1], gw = MG.logic.tower.continueWidth(stack.map(function (b) { return b.w; }), top.w, base);
+          if (gw > top.w) { var c = top.x + top.w / 2; top.w = gw; top.x = U.clamp(c - gw / 2, 4, W - gw - 4); }   // restore the last good width instead of a sliver
+          lastW = top.w; nextW = top.w; combo = 0; spawn(); api.sfx('perfect'); },
         update: function (dt) {
           cam = U.lerp(cam, camT, Math.min(1, dt * 6)); flash = Math.max(0, flash - dt);
           if (cur) { cur.x += dir * speed * dt; if (cur.x > W - cur.w * .7 && dir > 0) dir = -1; if (cur.x < -cur.w * .3 && dir < 0) dir = 1; }

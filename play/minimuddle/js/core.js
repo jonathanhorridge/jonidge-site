@@ -4,6 +4,10 @@
   'use strict';
   var CFG = root.MG_CONFIG, U = root.MG_U, A = root.MG_AUDIO, ADS = root.MG_ADS, IAP = root.MG_IAP, PL = root.MG_PLATFORM;
   var Q = new URLSearchParams(location.search), $ = function (s) { return document.querySelector(s); };
+  var INV = function () { return root.MG_INVITE || null; };
+  var CS = root.MG_CLOUD || null, CLOUD = null;   // cloud save (iCloud key-value / Play Games snapshots): null unless CLOUD_SAVE_ENABLED on a native build (or the web ?cloudstub=1 test hook)
+  var cloudNow = function () { if (CLOUD) CLOUD.flush(); };
+  function rid() { var a = '0123456789abcdefghjkmnpqrstvwxyz', o = ''; for (var i = 0; i < 12; i++) o += a[Math.floor(Math.random() * a.length)]; return o; }
   var GAMES = [], BY = {}, S = null, session = Q.get('adgrace') === '0' ? 0 : Date.now();  // ?adgrace=0 is a test hook (skips the 3-minute grace)
 
   /* ---------- cosmetics catalogue (coins only; nothing changes gameplay) ---------- */
@@ -19,19 +23,44 @@
     return { v: 2, coins: WELCOME, owned: { theme: { dusk: 1 }, piece: { round: 1 }, effect: { dot: 1 }, hat: { none: 1 } },
       eq: { theme: 'dusk', piece: 'round', effect: 'dot', hat: 'none' }, unlocked: {}, best: {}, plays: {},
       settings: { sfx: true, music: true, haptics: true }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
-      diff: {}, noAds: false, created: Date.now() };
+      diff: {}, noAds: false, created: Date.now(), deviceId: '', cloudTs: 0, cloudHash: '', cloudSeen: false };
   }
   function load() {
     if (Q.get('reset') === '1') PL.Store.clear();
     var raw = PL.Store.read(), s = null; try { s = raw && JSON.parse(raw); } catch (e) {}
-    var f = fresh(); if (!s || (s.v !== 1 && s.v !== 2)) return f;
+    var f = fresh(); if (!s || (s.v !== 1 && s.v !== 2)) { f.deviceId = rid(); f.cloudHash = CS ? CS.hash(f) : ''; return f; }   // untouched new install: cloudTs stays 0 until the player changes something
     // v1 saves came from pre-release test builds: keep coins/looks/unlocks, but start stats from zero
     if (s.v === 1) { s.best = {}; s.plays = {}; s.diff = {}; s.v = 2; }
     Object.keys(f).forEach(function (k) { if (s[k] == null) s[k] = f[k]; });
     ['owned', 'eq', 'settings', 'ads', 'diff'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = f[k]; Object.keys(f[k]).forEach(function (j) { if (s[k][j] == null) s[k][j] = f[k][j]; }); });
+    if (!s.deviceId) s.deviceId = rid();
     return s;
   }
-  function save() { PL.Store.write(JSON.stringify(S)); }
+  function save() {
+    if (CS) { var h = CS.hash(S); if (h !== S.cloudHash) { S.cloudHash = h; S.cloudTs = Math.max(Date.now(), (+S.cloudTs || 0) + 1); } }   // cloudTs = when the synced part last changed
+    PL.Store.write(JSON.stringify(S)); if (CLOUD) CLOUD.changed();
+  }
+  /** a merged save arrived from the cloud (or a restore): adopt it without bumping the update time */
+  function applyRemote(m, info) {
+    var f = fresh(); S = m;
+    Object.keys(f.eq).forEach(function (t) { if (!S.eq[t]) S.eq[t] = f.eq[t]; });
+    Object.keys(f.owned).forEach(function (t) { S.owned[t] = Object.assign({}, f.owned[t], S.owned[t] || {}); });
+    S.cloudHash = CS.hash(S); PL.Store.write(JSON.stringify(S));
+    applyTheme(); coinsUI(false); if ($('#hub').classList.contains('on')) renderHub();
+    if (info && info.fresh) toast('Progress restored');
+  }
+  function lowerMap() { var m = {}; GAMES.forEach(function (g) { if (g.lowerIsBetter) m[g.id] = 1; }); return m; }
+  function cloudInit() {
+    if (!CS) return;
+    var N = root.MGNative, native = !!(N && N.isNative), auto = !!(root.MG_TEST_MODE || (root.navigator && root.navigator.webdriver)), stub = !native && Q.get('cloudstub') === '1', backend = null;
+    if (CFG.CLOUD_SAVE_ENABLED === true && native && N.CloudSave && !auto) backend = CS.nativeBackend(N.CloudSave);   // real iCloud / Play Games: never in test mode
+    else if (stub) backend = CS.stubBackend(null, { read: function () { return localStorage.getItem('minimuddle:cloudstub'); }, write: function (j) { localStorage.setItem('minimuddle:cloudstub', j); } });   // web test hook, local only
+    if (!backend) return;
+    CLOUD = CS.create({ backend: backend, getState: function () { return S; }, apply: applyRemote, lowerIsBetter: lowerMap, canApply: function () { return !run; }, debounceMs: stub ? (+Q.get('clouddebounce') || 5000) : 5000 });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) CLOUD.flush(); else CLOUD.sync({ why: 'resume' }); });
+    if (native && N.App && N.App.addListener) { try { N.App.addListener('appStateChange', function (st) { if (st && st.isActive) CLOUD.sync({ why: 'resume' }); else CLOUD.flush(); }); } catch (e) {} }
+    CLOUD.sync({ why: 'launch', force: true });
+  }
   function theme() { return U.THEMES[S.eq.theme] || U.THEMES.dusk; }
   function applyTheme() {
     var t = theme(), r = document.documentElement.style;
@@ -119,7 +148,7 @@
       grid.appendChild(b); drawIcon(b.querySelector('canvas'), g);
       b.onclick = function () { A.unlock(); sfx('tap'); openGame(g); };
     });
-    $('#foot').textContent = CFG.brand + ' ' + CFG.version + ' · ' + CFG.publisher + (ADS.simulated ? ' · web test build (ads and purchases are simulated)' : '');
+    $('#foot').textContent = CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · ' + CFG.publisher + (ADS.simulated ? ' · web test build (ads and purchases are simulated)' : '');
   }
   function drawIcon(cv, g) {
     var s = 160, d = Math.min(2, root.devicePixelRatio || 1); cv.width = s * d; cv.height = s * d;
@@ -140,7 +169,7 @@
       diffHtml +
       '<div class="row"><button class="btn p1" id="goSolo"><span class="stack">' + soloLabel + '</span></button>' +
       (g.duo ? '<button class="btn duo" id="goDuo"><span class="stack">2 Players <small>' + (g.duo === 'split' ? 'face to face' : 'take turns') + '</small></span></button>' : '') + '</div>' +
-      (g.duo ? '<p class="mode-note">' + (g.duo === 'split' ? 'Lay the phone flat between you. Each player gets one half of the screen.' : 'Pass the phone back and forth, one move at a time.') + '</p>' : '');
+      (g.duo ? '<p class="mode-note">' + (g.duo === 'split' ? 'Lay the phone flat between you. Each player gets one half of the screen.' : (g.duoNote || 'Pass the phone back and forth, one move at a time.')) + '</p>' : '');
     var v = openLayer(html);
     v.querySelectorAll('.diffbtn').forEach(function (b) { b.onclick = function () { setGameDiff(g, b.dataset.d); curD = b.dataset.d; v.querySelectorAll('.diffbtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); sfx('soft'); }; });
     v.querySelector('#goSolo').onclick = function () { v.close(); start(g, 'solo'); };
@@ -157,7 +186,7 @@
       addCoins(-g.lockCost); done();
     };
     var a = v.querySelector('#unA'); if (a) a.onclick = function () { watchRewarded(done); };
-    function done() { S.unlocked[g.id] = 1; save(); sfx('win'); toast(g.name + ' unlocked!'); v.close(); renderHub(); openGame(g); }
+    function done() { S.unlocked[g.id] = 1; save(); cloudNow(); sfx('win'); toast(g.name + ' unlocked!'); v.close(); renderHub(); openGame(g); }
   }
 
   /* ---------- shop ---------- */
@@ -180,14 +209,14 @@
       b.onclick = function () {
         if (!S.owned[tab][id]) { if (S.coins < it[2]) { sfx('bad'); toast('You need ' + (it[2] - S.coins) + ' more coins'); return; } addCoins(-it[2]); S.owned[tab][id] = 1; sfx('win'); }
         else sfx('tap');
-        S.eq[tab] = id; save(); if (tab === 'theme') applyTheme(); renderHub(); v.close(); openShop(tab);
+        S.eq[tab] = id; save(); cloudNow(); if (tab === 'theme') applyTheme(); renderHub(); v.close(); openShop(tab);
       };
     });
     var bn = v.querySelector('#buyNoAds'); if (bn) bn.onclick = function () {
       IAP.buy(function (res) {
         var c = openLayer('<h2>Test purchase</h2><p class="sub">This is the web test build. In the app, the App Store or Google Play would ask you to confirm. Nothing is charged here.</p><div class="row"><button class="btn ghost" id="no">Cancel</button><button class="btn" id="yes">Simulate purchase</button></div>', { center: true, modal: true, noClose: true });
         c.querySelector('#yes').onclick = function () { c.close(); res(true); }; c.querySelector('#no').onclick = function () { c.close(); res(false); };
-      }).then(function (r) { if (r.ok) { S.noAds = true; save(); sfx('win'); toast('Ads removed. Thank you!'); v.close(); openShop(tab); } else if (!r.cancelled) toast('Purchase not available right now'); });
+      }).then(function (r) { if (r.ok) { S.noAds = true; save(); cloudNow(); sfx('win'); toast('Ads removed. Thank you!'); v.close(); openShop(tab); } else if (!r.cancelled) toast('Purchase not available right now'); });
     };
   }
   function drawSwatch(cv, tab, id) {
@@ -205,19 +234,26 @@
     var L = CFG.legalUrl;
     var html = '<h2>Settings</h2>' + sw('sfx', 'Sound effects') + sw('music', 'Music') + sw('haptics', 'Vibration') +
       '<div class="links"><a href="' + L + 'privacy" target="_blank" rel="noopener">Privacy policy</a><a href="' + L + 'terms" target="_blank" rel="noopener">Terms</a>' +
-      '<a href="mailto:' + CFG.supportEmail + '">Contact ' + CFG.publisher + '</a>' + (IAP.visible() ? '<button id="restore">Restore purchases</button>' : '') +
-      (ADS.privacyRequired ? '<button id="privacy">Ad privacy choices</button>' : '') + '<button id="resetBtn">Reset progress</button></div>' +
-      '<p class="note">' + CFG.brand + ' ' + CFG.version + ' · © ' + new Date().getFullYear() + ' ' + CFG.publisher + '<br>Plays fully offline. No account, no sign-up.' + (ADS.simulated ? '<br>Web test build: ads and purchases are simulated.' : '') + '</p>';
+      '<a href="mailto:' + CFG.supportEmail + '">Contact ' + CFG.publisher + '</a>' + (IAP.visible() || CLOUD ? '<button id="restore">Restore purchases</button>' : '') +
+      (ADS.privacyRequired ? '<button id="privacy">Ad privacy choices</button>' : '') + (INV() && INV().on() ? '<button id="inviteBtn">Invite a friend</button>' : '') + '<button id="resetBtn">Reset progress</button></div>' +
+      '<p class="note">' + CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · © ' + new Date().getFullYear() + ' ' + CFG.publisher + '<br>Plays fully offline. No account, no sign-up.' + (CLOUD ? '<br>' + (PL.os === 'ios' ? 'Progress is backed up to your iCloud.' : PL.os === 'android' ? 'Progress is backed up to your Google Play Games account.' : 'Progress backup (test).') + ' We cannot see it.' : '') + (ADS.simulated ? '<br>Web test build: ads and purchases are simulated.' : '') + '</p>';
     var v = openLayer(html);
     v.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; S.settings[k] = !S.settings[k]; save(); b.classList.toggle('on', S.settings[k]); A.set(k, S.settings[k]); if (k === 'music' && S.settings.music) A.music(true); sfx('tap'); }; });
-    var r = v.querySelector('#restore'); if (r) r.onclick = function () { IAP.restore().then(function (own) { if (own) { S.noAds = true; save(); toast('Purchase restored'); } else toast(IAP.simulated ? 'Web test build: nothing to restore' : 'No purchase found'); }); };
+    var r = v.querySelector('#restore'); if (r) r.onclick = function () {
+      // Restore purchases (RevenueCat, keyless/off by default) re-grants remove-ads from the store, then pulls the cloud backup when it is on
+      var got = false;
+      IAP.restore().then(function (own) { if (own) { got = true; S.noAds = true; save(); cloudNow(); } return CLOUD ? CLOUD.sync({ why: 'manual', force: true }) : null; }).then(function (cr) {
+        if (cr && cr.merged && cr.changed) toast(cr.fresh ? 'Progress restored' : 'Progress synced'); else if (got) toast('Purchase restored');
+        else if (!IAP.visible()) toast(CLOUD ? 'Backup is up to date' : 'Nothing to restore'); else toast(IAP.simulated ? 'Web test build: nothing to restore' : 'No purchase found'); });
+    };
     // Native app: show the offline in-app copy (legal/app, bundled by tools/bundle-legal.sh) with the online link above it.
     if (PL.native) v.querySelectorAll('.links a[target]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var pg = /terms/.test(a.href) ? 'terms' : 'privacy';
       openLayer('<h2>' + a.textContent + '</h2><p class="sub"><a href="' + a.href + '" target="_blank" rel="noopener">Open the online version</a></p><iframe class="legal" src="legal/' + pg + '.html" title="' + a.textContent + '"></iframe>'); }; });
     var p = v.querySelector('#privacy'); if (p) p.onclick = function () { ADS.showPrivacyOptions(); };
+    var ib = v.querySelector('#inviteBtn'); if (ib) ib.onclick = function () { sfx('tap'); v.close(); INV().open(); };
     v.querySelector('#resetBtn').onclick = function () {
-      var c = openLayer('<h2>Reset progress?</h2><p class="sub">Coins, unlocks, cosmetics and best scores on this device will be deleted. A Remove-ads purchase can be restored afterwards.</p><div class="row"><button class="btn ghost" id="no">Keep</button><button class="btn p1" id="yes">Reset</button></div>', { center: true });
-      c.querySelector('#no').onclick = c.close; c.querySelector('#yes').onclick = function () { PL.Store.clear(); S = fresh(); save(); applyTheme(); closeAll(); renderHub(); toast('Progress reset'); };
+      var c = openLayer('<h2>Reset progress?</h2><p class="sub">Coins, unlocks, cosmetics and best scores on this device' + (CLOUD ? ' and in your backup' : '') + ' will be deleted. A Remove-ads purchase can be restored afterwards.</p><div class="row"><button class="btn ghost" id="no">Keep</button><button class="btn p1" id="yes">Reset</button></div>', { center: true });
+      c.querySelector('#no').onclick = c.close; c.querySelector('#yes').onclick = function () { PL.Store.clear(); if (INV()) INV().reset(); S = fresh(); S.deviceId = rid(); save(); cloudNow(); applyTheme(); closeAll(); renderHub(); toast('Progress reset'); };
     };
   }
 
@@ -268,6 +304,21 @@
     try { run.inst.draw(g2); } catch (e) { console.error(e); }
     run.P.draw(g2);
     if (run.cd > 0) drawCountdown(g2);
+    if (run.flash && run.ended) drawFlash(g2, dt);
+  }
+  function flashText(res, mode) {
+    if (res.winner === 0) return mode === 'duo' ? 'Draw!' : res.title || 'Draw!';
+    if (mode === 'duo') return res.winner ? 'Player ' + res.winner + ' wins!' : res.title || 'Done!';
+    if (res.winner === 1) return 'You win!'; if (res.winner === 2) return 'Computer wins';
+    return res.title || 'Done!';
+  }
+  function drawFlash(g, dt) {
+    var F = run.flash, W = run.W, H = run.H; F.t += dt || 0;
+    var a = Math.max(0, 1 - F.t * 1.4), txt = flashText(F.res, run.mode), w = F.res.winner;
+    var col = w === 1 ? U.P1 : w === 2 ? U.P2 : '#FFC94A', sc = 1 + Math.max(0, .35 - F.t) * 1.2;
+    if (a > 0) { g.globalAlpha = a * .32; g.fillStyle = col; if (F.split && (w === 1 || w === 2)) g.fillRect(0, w === 1 ? H / 2 : 0, W, H / 2); else g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    var one = function (y, rot) { g.save(); g.translate(W / 2, y); if (rot) g.rotate(Math.PI); g.scale(sc, sc); g.fillStyle = 'rgba(14,8,36,.78)'; g.font = U.font(38, 900); var tw = g.measureText(txt).width; U.rr(g, -tw / 2 - 24, -34, tw + 48, 68, 34); g.fill(); U.text(g, txt, 0, 0, 38, '#fff', 'center', 900); g.restore(); };
+    g.globalAlpha = U.clamp(2.2 - F.t * 1.5, 0, 1); if (F.split) { one(H * .72, false); one(H * .28, true); } else one(H * .5, false); g.globalAlpha = 1;
   }
   function drawCountdown(g) {
     var n = Math.ceil(run.cd), W = run.W, H = run.H, k = run.cd % 1, lbl = n > 3 ? '' : n <= 0 ? 'Go!' : String(n);
@@ -306,7 +357,7 @@
     v.querySelector('#rst').onclick = function () { v.close(); start(run.g, run.mode); };
     v.querySelector('#quit').onclick = function () { v.close(); toHub(); };
   }
-  function toHub() { run = null; $('#play').classList.remove('on'); $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); }
+  function toHub() { run = null; $('#play').classList.remove('on'); $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); if (INV()) INV().onHub(); if (CLOUD) CLOUD.onHub(); }
 
   /* ---------- results ---------- */
   function finish(res) {
@@ -318,9 +369,10 @@
     if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
     coins = Math.max(0, Math.min(60, Math.round(coins)));
     // one play = one round for the ad pacing, even if a rewarded continue lets it end twice
-    if (!run.counted) { run.counted = true; S.plays[g.id] = (S.plays[g.id] || 0) + 1; ADS.policy.noteRound(S.ads); }
-    save();
+    if (!run.counted) { run.counted = true; S.plays[g.id] = (S.plays[g.id] || 0) + 1; ADS.policy.noteRound(S.ads); if (solo && INV()) INV().playUnit(); }
+    save(); cloudNow();   // a finished round: back up progress now
     if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) sfx('win'); else if (solo && res.winner === 2) sfx('lose');
+    if (!g.ownFlash) run.flash = { res: res, t: 0, split: mode === 'duo' && g.duo === 'split' };   // instant win flash while results come in
     var r = run;
     setTimeout(function () { if (run !== r) return; ensureATT(function () { showResults(res, coins, newBest); }); }, res.delay != null ? res.delay : 900);
   }
@@ -339,7 +391,7 @@
     var granted = false;
     function grant(n) { if (granted) return; granted = true; addCoins(n); }
     var v = openLayer(html, { center: true, modal: true, noClose: true });
-    var c = v.querySelector('#cont'); if (c) c.onclick = function () { watchRewarded(function () { run.continued = true; run.ended = false; v.close(); run.inst.onContinue && run.inst.onContinue(); }); };
+    var c = v.querySelector('#cont'); if (c) c.onclick = function () { watchRewarded(function () { run.continued = true; run.ended = false; run.flash = null; v.close(); run.inst.onContinue && run.inst.onContinue(); }); };
     var d = v.querySelector('#dbl'); if (d) d.onclick = function () { watchRewarded(function () { v.querySelector('#earnN').textContent = coins * 2; d.remove(); grant(coins * 2); }); };
     v.querySelector('#again').onclick = function () { grant(coins); sfx('tap'); v.close(); var gg = run.g, mm = run.mode; maybeInterstitial(function () { start(gg, mm); }); };
     v.querySelector('#menu').onclick = function () { grant(coins); sfx('soft'); v.close(); maybeInterstitial(toHub); };
@@ -348,8 +400,10 @@
   /* ---------- boot ---------- */
   var MG = {
     U: U, games: GAMES, logic: {},
+    defs: GAMES,
     register: function (def) { if (def.batch === 2 && !(CFG.features.batch2 || /[?&]batch2=1/.test(location.search))) return; GAMES.push(def); BY[def.id] = def; },
-    state: function () { return S; }, save: save, run: function () { return run; },
+    state: function () { return S; }, cloud: function () { return CLOUD; }, save: save, run: function () { return run; },
+    ui: { openLayer: function (h, o) { return openLayer(h, o); }, toast: function (m) { toast(m); }, addCoins: function (n) { addCoins(n); }, esc: function (x) { return esc(x); }, closeAll: function () { closeAll(); } },
     open: function (id, mode, d) { if (d) setGameDiff(BY[id], d); start(BY[id], mode || 'solo'); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
     boot: function () {
       PL.Store.whenReady(function () {
@@ -365,8 +419,10 @@
         $('#coinsBtn').onclick = function () { A.unlock(); sfx('tap'); openShop(); };
         document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); A.unlock(); A.set('music', S.settings.music); if (S.settings.music && !run) A.music(true); }, { once: true });
         renderHub();
-        ADS.start(); IAP.onChange = function (own) { if (own) { S.noAds = true; save(); } }; IAP.init();
+        ADS.start(); IAP.onChange = function (own) { if (own) { S.noAds = true; save(); cloudNow(); } }; IAP.init();
         var N = root.MGNative; if (N && N.isNative) { try { N.SplashScreen.hide(); N.App.addListener('backButton', function () { if ($('#layer').children.length) { var vv = $('#layer').lastChild; if (vv.close && !vv.querySelector('#again')) vv.close(); } else if (run && !run.ended) pause(); else if (run) toHub(); else N.App.minimizeApp(); }); } catch (e) {} }
+        if (INV()) INV().init(MG);   // invite-a-friend: no-op unless features.referrals is on
+        cloudInit();   // cloud save: no-op unless CLOUD_SAVE_ENABLED on a native build
         if (Q.get('game')) start(BY[Q.get('game')], Q.get('mode') || 'solo');
         root.__MG_READY = true;
       });

@@ -42,12 +42,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .pause{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(var(--st) + 10px);width:42px;height:42px;border-radius:14px;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:5px;z-index:2}
 .pause span{width:5px;height:16px;border-radius:3px;background:#fff}
-.pause.mid{top:auto;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.28);overflow:hidden}
-.pause.mid::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(255,255,255,.55) var(--hold,0%),transparent 0);opacity:.9}
-.pause.mid span{position:relative;height:13px;width:4px}
+/* split-screen pause: a 76x46 pill (>= 44 px target) with a readable "Hold" label; the fill sweeps across while you hold */
+.pause.mid{top:auto;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:76px;height:46px;border-radius:23px;background:rgba(0,0,0,.34);overflow:hidden;gap:4px;padding:0 12px 0 10px;justify-content:flex-start}
+.pause.mid::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,rgba(255,255,255,.45) var(--hold,0%),transparent 0)}
+.pause.mid span{position:relative;height:15px;width:4px}
 .pause.mid.holding{--hold:100%;transition:--hold .45s linear}
 @property --hold{syntax:'<percentage>';inherits:false;initial-value:0%}
-.pause.mid::after{content:'hold';position:absolute;bottom:-1px;font-size:8px;font-weight:800;color:rgba(255,255,255,.7);letter-spacing:.04em}
+.pause.mid::after{content:'Hold';position:relative;margin-left:5px;font-size:14px;line-height:1;font-weight:800;color:rgba(255,255,255,.92);letter-spacing:.02em}
 
 /* sheets */
 #layer{position:fixed;inset:0;pointer-events:none;z-index:10}
@@ -119,3 +120,10 @@ iframe.legal{width:100%;height:60vh;border:0;border-radius:14px;background:#fff;
 .diffbtn{flex:1;padding:11px 8px;border-radius:14px;background:rgba(255,255,255,.1);color:var(--ink);font-weight:800;font-size:15px;box-shadow:none}
 .diffbtn.on{background:var(--p1);color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.22)}
 .diffbtn:active{transform:translateY(1px)}
+
+/* invite a friend (optional; only when features.referrals is on) */
+.codebig{font:900 34px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;text-align:center;padding:14px;margin:12px 0;border-radius:18px;background:rgba(0,0,0,.22);color:var(--gold,#FFC94A)}
+.field{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.2);color:var(--ink);font:800 17px/1.2 inherit;text-transform:uppercase}
+.btn.small{width:auto;flex:0 0 auto;padding:12px 14px;font-size:15px}
+.invrow{margin-top:8px}
+.invh{margin:16px 0 4px;font-size:18px}

@@ -57,7 +57,7 @@
           for (var i = 0; i < 5; i++) {
             var x = cx(i), a = Math.sin(Date.now() / 90 + i) * .08 * sway[i];
             var gl = glow[i], sc = 1 + gl * .16;
-            if (gl > 0) { var hy = top + lens[i] * .5, hr = Math.max(cw * 1.6, lens[i] * .75) * (1 + gl * .25), hg = g.createRadialGradient(x, hy, 0, x, hy, hr); hg.addColorStop(0, U.hexA ? U.hexA(COLS[i], .85 * gl) : COLS[i]); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = U.hexA ? 1 : gl * .85; g.fillStyle = hg; g.beginPath(); g.ellipse(x, hy, hr * .8, hr, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+            if (gl > 0) { var hy = top + lens[i] * .5, hr = Math.max(cw * 1.6, lens[i] * .75) * (1 + gl * .25), hg = g.createRadialGradient(x, hy, 0, x, hy, hr); hg.addColorStop(0, U.hexA(COLS[i], .85 * gl)); hg.addColorStop(1, U.hexA(COLS[i], 0)); g.globalAlpha = 1; g.fillStyle = hg; g.beginPath(); g.ellipse(x, hy, hr * .8, hr, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
             g.save(); g.translate(x, top - 22); g.rotate(a); g.scale(sc, sc);
             g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 20); g.stroke();
             if (glow[i] > 0) { g.globalAlpha = glow[i] * .6; g.fillStyle = COLS[i]; U.rr(g, -cw * .9, 6, cw * 1.8, lens[i] + 28, cw); g.fill(); g.globalAlpha = 1; }

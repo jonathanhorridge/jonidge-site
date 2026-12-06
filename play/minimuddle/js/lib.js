@@ -11,12 +11,16 @@
   };
   var P1 = '#FF6F61', P2 = '#35C6C0', P1D = '#C9473D', P2D = '#1E8F8B';
   var U = {
+    /** '1 hit' / '2 hits' (rounds the number like a person would read it) */
+    pl: function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); },
     TAU: TAU, THEMES: THEMES, P1: P1, P2: P2, P1D: P1D, P2D: P2D,
+    /** '#RRGGBB' + alpha -> 'rgba(r,g,b,a)' (used by glows/gradients) */
+    hexA: function (hex, a) { var n = parseInt(String(hex).replace('#', '').slice(0, 6), 16); if (isNaN(n)) return hex; return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (a == null ? 1 : +a) + ')'; },
     clamp: function (v, a, b) { return v < a ? a : v > b ? b : v; },
     lerp: function (a, b, t) { return a + (b - a) * t; },
     dist: function (ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); },
     easeOut: function (t) { return 1 - Math.pow(1 - t, 3); },
-    easeBack: function (t) { var c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+    easeBack: function (t) { var c = 1.7; return Math.max(0, 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2)); },
     rng: function (seed) { var a = seed >>> 0 || 1; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; },
     shuffle: function (arr, r) { r = r || Math.random; for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; },
     rr: function (g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); },
@@ -107,6 +111,15 @@
       end: function (g) { g.restore(); },
       local: function (x, y, W, H) { return y < H / 2 ? { p: 2, x: W - x, y: H / 2 - y } : { p: 1, x: x, y: y - H / 2 }; }
     },
+    /** shared "Computer thinking…" pill (animated dots), used by every vs-computer game during the CPU turn */
+    thinking: function (g, x, y, color, label) {
+      var dots = '.'.repeat(1 + Math.floor(Date.now() / 300) % 3), txt = (label || 'Computer thinking') , w = 214;
+      g.save(); g.fillStyle = 'rgba(14,8,36,.86)'; U.rr(g, x - w / 2, y - 22, w, 44, 22); g.fill();
+      g.fillStyle = color || '#35C6C0'; for (var i = 0; i < 3; i++) { g.globalAlpha = .35 + .65 * (Math.floor(Date.now() / 180) % 3 === i ? 1 : 0); U.circle(g, x - w / 2 + 22 + i * 9, y, 3.2); g.fill(); }
+      g.globalAlpha = 1; U.text(g, txt + dots, x - w / 2 + 52, y, 15, color || '#35C6C0', 'left', 900); g.restore();
+    },
+    /** dim a board area while it isn't your turn */
+    dim: function (g, x, y, w, h, r) { g.fillStyle = 'rgba(8,4,24,.36)'; U.rr(g, x, y, w, h, r || 18); g.fill(); },
     divider: function (g, W, H, t) { g.fillStyle = t.dark ? 'rgba(30,40,70,.18)' : 'rgba(0,0,0,.28)'; g.fillRect(0, H / 2 - 2, W, 4); }
   };
   root.MG_U = U;

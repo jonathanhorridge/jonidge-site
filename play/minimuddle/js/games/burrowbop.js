@@ -40,7 +40,7 @@
           pops.forEach(function (q) { q.t += dt; }); pops = pops.filter(function (q) { return q.t < .8; });
           if (time <= 0) { time = 0; over = true;
             if (duo) { var w = score[1] > score[2] ? 1 : score[2] > score[1] ? 2 : 0; api.end({ winner: w, detail: score[1] + ' – ' + score[2] + ' points' }); }
-            else api.end({ score: score[1], title: score[1] + ' points', detail: score[1] >= 40 ? 'Bop master!' : 'Golden critters are worth 3.', coins: U.clamp(score[1], 5, 45) }); }
+            else api.end({ score: score[1], title: U.pl(score[1], 'point'), detail: score[1] >= 40 ? 'Bop master!' : 'Golden critters are worth 3.', coins: U.clamp(score[1], 5, 45) }); }
         },
         down: function (id, x, y) {
           if (duo) { var loc = U.half.local(x, y, W, H); for (var i = 0; i < layout.length; i++) { var L = layout[i]; if (U.dist(loc.x, loc.y, L.x, L.y - L.r * .5) < L.r * 1.25) { bop(loc.p, i, x, y); return; } } }

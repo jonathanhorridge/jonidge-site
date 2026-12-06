@@ -3,7 +3,7 @@
   'use strict';
   var U = MG_U;
   MG.register({
-    id: 'tug', name: 'Tugtangle', color: '#D9873A', duo: 'split', solo: 'cpu',
+    id: 'tug', name: 'Tugtangle', ownFlash: true, color: '#D9873A', duo: 'split', solo: 'cpu',
     tagline: 'Mash to win the rope pull.',
     rules: ['Tap your half of the screen as fast as you can.', 'Every tap pulls the knot toward your line.', 'Drag the knot over your line to win.', 'After 30 seconds the knot side decides.'],
     icon: function (g, s, o) { g.strokeStyle = '#F3E1B6'; g.lineWidth = s * .07; g.beginPath(); g.moveTo(s * .1, s * .5); g.lineTo(s * .9, s * .5); g.stroke(); U.blob(g, s * .22, s * .55, s * .14, U.P1, 'wow', { hat: o.hat === 'none' ? null : o.hat }); U.blob(g, s * .78, s * .55, s * .14, U.P2, 'wow'); g.fillStyle = '#FFC94A'; U.circle(g, s * .5, s * .5, s * .07); g.fill(); },
@@ -47,7 +47,7 @@
           // HUD per half
           for (var p = 1; p <= 2; p++) {
             U.half.begin(g, p, W, H); var hh = H / 2, me = p === 1 ? U.P1 : U.P2;
-            if (p === 1 || duo) { U.text(g, recent[p - 1].length >= 7 ? 'FASTER!!' : 'MASH!', W * .8, hh * .55, 26, me, 'center', 900); U.text(g, taps[p - 1] + ' taps', W * .8, hh * .55 + 26, 14, t.soft, 'center', 800); }
+            if (p === 1 || duo) { U.text(g, recent[p - 1].length >= 7 ? 'FASTER!!' : 'MASH!', W * .8, hh * .55, 26, me, 'center', 900); U.text(g, U.pl(taps[p - 1], 'tap'), W * .8, hh * .55 + 26, 14, t.soft, 'center', 800); }
             else U.text(g, 'Computer', W * .8, hh * .55, 20, me, 'center', 900);
             U.half.end(g);
           }

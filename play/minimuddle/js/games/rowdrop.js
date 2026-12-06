@@ -57,7 +57,7 @@
     }
   };
   MG.register({
-    id: 'rowdrop', name: 'Rowdrop', color: '#2F7FC1', duo: 'pass', solo: 'cpu', countdown: false,
+    id: 'rowdrop', name: 'Rowdrop', color: '#2F7FC1', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Drop pebbles, line up four.',
     rules: ['Tap a column to drop your pebble to the lowest free slot.', 'Take turns.', 'Four of your pebbles in a row wins: across, up or diagonal.', 'A full rack with no line is a draw.'],
     icon: function (g, s, o) { g.fillStyle = '#1D3C78'; U.rr(g, s * .12, s * .2, s * .76, s * .66, s * .08); g.fill(); for (var c = 0; c < 4; c++) for (var r = 0; r < 3; r++) { var x = s * (.24 + c * .17), y = s * (.34 + r * .19), v = (c + r * 3) % 5; if (v === 1 || v === 3) U.piece(g, o.piece, x, y, s * .065, v === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(0,0,0,.35)'; U.circle(g, x, y, s * .065); g.fill(); } } },
@@ -74,7 +74,7 @@
         var f = falling; b[f.c][f.r] = f.p; falling = null; moves++; api.sfx('clack'); api.buzz(10);
         var w = L.win(b);
         if (w) { winner = w; over = true; var m = w.cells[1]; api.celebrate(cx(m[0]), cy(m[1]), w.p === 1 ? U.P1 : U.P2);
-          api.end({ winner: duo ? w.p : (w.p === 1 ? 1 : 2), detail: 'Four in a line in ' + moves + ' moves', delay: 1300, coins: duo ? 20 : w.p === 1 ? 35 : 10 }); return; }
+          api.end({ winner: duo ? w.p : (w.p === 1 ? 1 : 2), detail: 'Four in a line in ' + U.pl(moves, 'move'), delay: 1300, coins: duo ? 20 : w.p === 1 ? 35 : 10 }); return; }
         if (L.full(b)) { over = true; api.end({ winner: 0, detail: 'The rack is full', delay: 900 }); return; }
         turn = 3 - turn; if (!duo && turn === 2) think = .55;
       }
@@ -91,7 +91,7 @@
           var t = api.theme, pc = turn === 1 ? U.P1 : U.P2;
           var label = over ? '' : duo ? 'Player ' + turn + "'s turn" : turn === 1 ? 'Your turn' : 'Computer is thinking…';
           if (label) { g.font = U.font(24, 900); var tw = g.measureText(label).width; U.piece(g, api.piece, W / 2 - tw / 2 - 6, api.safeTop + 52, 13, pc); U.text(g, label, W / 2 + 14, api.safeTop + 52, 24, pc, 'center', 900); }
-          if (duo && !over) U.text(g, 'Pass the phone', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
+          if (duo && !over) U.text(g, 'Tap a column to drop your pebble', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
           if (hoverC >= 0 && !falling) { g.fillStyle = 'rgba(255,255,255,.12)'; U.rr(g, bx + hoverC * cell + 3, by - cell * .9, cell - 6, bh + cell * .9, cell * .3); g.fill(); U.piece(g, api.piece, cx(hoverC), by - cell * .5, cell * .36, pc); }
           // rack, drawn like a real board: back + slot interiors, then the pebbles, then the front face with holes
           // punched out (evenodd), so a falling pebble is hidden behind the face and shows through hole by hole.

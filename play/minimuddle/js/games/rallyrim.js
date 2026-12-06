@@ -12,7 +12,7 @@
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
       var top = api.safeTop + 16, bot = H - api.safeBottom - 16, mid = (top + bot) / 2, BR = 10, PH = 16, base = Math.max(70, W * .26);
       var pads = [{ x: W / 2, y: bot - 36, w: base, grow: 0, tx: W / 2 }, { x: W / 2, y: top + 36, w: base, grow: 0, tx: W / 2 }];
-      var ball = { x: W / 2, y: mid, vx: 0, vy: 0 }, speed0 = H * .55, score = [0, 0], wait = 1, owner = {}, last = 0, hits = 0, star = null, over = false, trail = [], flash = 0, flashP = 0, cpuErr = 0, shake = 0, best = 0, rallyPop = 0;
+      var ball = { x: W / 2, y: mid, vx: 0, vy: 0 }, speed0 = H * .55, score = [0, 0], wait = 1, owner = {}, active = [null, null], last = 0, hits = 0, star = null, over = false, trail = [], flash = 0, flashP = 0, cpuErr = 0, shake = 0, best = 0, rallyPop = 0;
       var D = api.diff || 'medium', cpuMx = D === 'easy' ? 180 : D === 'hard' ? 580 : 340, cpuErrN = D === 'easy' ? 1.15 : D === 'hard' ? .12 : .5, cpuHome = D === 'easy' ? .7 : D === 'hard' ? 2.4 : 1.5;
       function serve(toward) { ball.x = W / 2; ball.y = mid; var a = (R() - .5) * .8; ball.vx = Math.sin(a) * speed0; ball.vy = Math.cos(a) * speed0 * (toward === 1 ? 1 : -1); wait = .9; hits = 0; star = null; last = 0; }
       function point(p) {
@@ -51,11 +51,12 @@
           if (star) star.t += dt;
           trail.push({ x: ball.x, y: ball.y }); if (trail.length > 12) trail.shift();
         },
-        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) i = 0; owner[id] = i; pads[i].tx = x; },
-        move: function (id, x) { var i = owner[id]; if (i != null) pads[i].tx = x; },
+        // pointers bound to the half where they started; only the newest pointer in a half steers that paddle
+        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) i = 0; owner[id] = i; active[i] = id; pads[i].tx = x; },
+        move: function (id, x) { var i = owner[id]; if (i != null && active[i] === id) pads[i].tx = x; },
         hover: function (x, y) { if (!duo || y > mid) pads[0].tx = x; },
         debug: function () { return { pads: pads.map(function (p) { return { x: p.x, tx: p.tx }; }), ball: ball, hits: hits, score: score }; },
-        up: function (id) { delete owner[id]; },
+        up: function (id) { var i = owner[id]; delete owner[id]; if (i != null && active[i] === id) { active[i] = null; for (var k in owner) if (owner[k] === i) active[i] = +k; } },
         draw: function (g) {
           var t = api.theme;
           if (shake > 0) g.translate((Math.random() - .5) * shake * 18, (Math.random() - .5) * shake * 18);

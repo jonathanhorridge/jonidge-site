@@ -45,7 +45,7 @@
         if (L.judge(a, P.z, P.w, P.tol, P.dir).hit) { P.hits++; P.ok = .5; P.hold = .12; P.mark = null; api.sfx('perfect'); api.buzz(12); P.dir *= -1; P.sp = Math.min(6.2, P.sp + .3); P.w = Math.max(.3, P.w * .88); var nz; do { nz = P.r() * TAU; } while (L.inZone(a, nz, 1.6, 0)); P.z = nz;
           if (duo && P.hits >= GOAL) { over = true; api.celebrate(W / 2, P.p === 1 ? H * .75 : H * .25, P.p === 1 ? U.P1 : U.P2); api.end({ winner: P.p, detail: ps[0].hits + ' – ' + ps[1].hits + ' hits' }); } }
         else { P.miss++; P.flash = .9; P.hold = .9; P.stun = duo ? .9 : .9; var J = L.judge(a, P.z, P.w, P.tol, P.dir); P.mark = { a: a, z: P.z, w: P.w, by: J.by, early: J.early, arc: J.arc, t: 1.2 }; api.sfx('miss'); api.buzz(30);
-          if (!duo && P.miss >= 3) { over = true; api.end({ score: P.hits, title: P.hits + ' hits', detail: P.hits >= 15 ? 'Golden timing!' : 'Wait for the gold, then tap.', coins: U.clamp(P.hits * 2 + 4, 5, 45), delay: 1400 }); } }
+          if (!duo && P.miss >= 3) { over = true; api.end({ score: P.hits, title: U.pl(P.hits, 'hit'), detail: P.hits >= 15 ? 'Golden timing!' : 'Wait for the gold, then tap.', coins: U.clamp(P.hits * 2 + 4, 5, 45), delay: 1400 }); } }
       }
       function dial(g, P, x, y, r) {
         var t = api.theme, c = P.p === 1 ? U.P1 : U.P2;

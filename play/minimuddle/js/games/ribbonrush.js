@@ -1,0 +1,83 @@
+/* Ribbon Rush (original): two ribbons glide across a quilt and leave a trail behind them. Tap the left or right side of
+ * your own half to turn. Touch any ribbon (or the edge) and the round goes to the other player. First to 3 rounds.
+ * Split screen with two thumbs, or vs the computer (Easy / Medium / Hard). */
+(function () {
+  'use strict';
+  var U = MG_U, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];   // 0 up, 1 right, 2 down, 3 left (screen)
+  var L = MG.logic.ribbon = {
+    free: function (grid, C, R, x, y) { return x >= 0 && y >= 0 && x < C && y < R && !grid[y * C + x]; },
+    /** flood-fill reachable free cells from (x,y), capped */
+    room: function (grid, C, R, x, y, cap) { if (!L.free(grid, C, R, x, y)) return 0; var seen = {}, st = [[x, y]], n = 0; seen[y * C + x] = 1;
+      while (st.length && n < cap) { var q = st.pop(); n++; for (var d = 0; d < 4; d++) { var nx = q[0] + DX[d], ny = q[1] + DY[d], k = ny * C + nx; if (!seen[k] && L.free(grid, C, R, nx, ny)) { seen[k] = 1; st.push([nx, ny]); } } } return n; },
+    /** CPU turn choice: -1 left, 0 straight, +1 right */
+    ai: function (grid, C, R, me, foe, rnd, diff) {
+      var opts = [0, -1, 1], r = rnd || Math.random; diff = diff || 'medium';
+      var score = opts.map(function (t) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; if (!L.free(grid, C, R, x, y)) return -1000;
+        if (diff === 'easy') return Math.min(L.room(grid, C, R, x, y, 12), 12) + (t === 0 ? 3 : 0) + r() * 4;
+        var room = L.room(grid, C, R, x, y, diff === 'hard' ? 400 : 60); var s = room + (t === 0 ? 2 : 0) + r() * (diff === 'hard' ? 1 : 6);
+        if (diff === 'hard' && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
+      if (diff === 'easy' && r() < .03) return opts[Math.floor(r() * 3)];   // the odd blunder
+      var bi = 0; for (var i = 1; i < 3; i++) if (score[i] > score[bi]) bi = i; return opts[bi];
+    }
+  };
+  MG.register({
+    id: 'ribbon', batch: 3, name: 'Ribbon Rush', color: '#D0568E', duo: 'split', solo: 'cpu',
+    tagline: "Steer your ribbon, don't touch a trail.",
+    rules: ['Your ribbon never stops moving and leaves a trail.', 'Tap the left or right side of your half to turn that way.', 'Touch any trail or the edge and the other player takes the round.', 'First to 3 rounds wins.'],
+    icon: function (g, s) { g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = s * .07; g.strokeStyle = U.P1; g.beginPath(); g.moveTo(s * .2, s * .85); g.lineTo(s * .2, s * .5); g.lineTo(s * .55, s * .5); g.lineTo(s * .55, s * .35); g.stroke(); g.strokeStyle = U.P2; g.beginPath(); g.moveTo(s * .8, s * .15); g.lineTo(s * .8, s * .3); g.lineTo(s * .4, s * .3); g.lineTo(s * .4, s * .2); g.stroke(); },
+    create: function (api) {
+      var W = api.W, H = api.H, duo = api.duo, R0 = api.rng, D = api.diff || 'medium';
+      var top = api.safeTop + 6, bot = H - api.safeBottom - 6, C = 26, cs = W / C, R = Math.floor((bot - top) / cs), oy = top + ((bot - top) - R * cs) / 2;
+      var grid, pl, wins = [0, 0], step = .09, acc = 0, phase = 'go', pt = 0, roundMsg = '', over = false, crash = [], rounds = 0;
+      function reset() { grid = new Uint8Array(C * R); var mx = Math.floor(C / 2);
+        pl = [{ x: mx - 3, y: R - 4, d: 0, q: [], alive: true, trail: [] }, { x: mx + 2, y: 3, d: 2, q: [], alive: true, trail: [] }];
+        pl.forEach(function (p, i) { grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); }); step = .095; acc = 0; phase = 'go'; crash = []; }
+      reset();
+      function turnP(i, t) { var p = pl[i]; if (p.q.length < 2) p.q.push(t); api.sfx('tick'); }
+      function tick() {
+        pl.forEach(function (p, i) { if (!duo && i === 1) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
+        var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
+        if (pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny) dead = [true, true];
+        pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
+        if (dead[0] || dead[1]) { rounds++; var w = dead[0] && dead[1] ? 0 : dead[0] ? 2 : 1; if (w) wins[w - 1]++; api.sfx(w ? 'bad' : 'soft'); api.buzz(40);
+          pl.forEach(function (p, i) { if (dead[i]) api.P.burst(cs * (U.clamp(p.nx, 0, C - 1) + .5), oy + cs * (U.clamp(p.ny, 0, R - 1) + .5), i === 0 ? U.P1 : U.P2, 22, 200); });
+          roundMsg = w ? (duo ? 'Round to Player ' + w : w === 1 ? 'Your round!' : 'Computer takes the round') : 'Head-on – no point'; phase = 'pause'; pt = 0;
+          if (wins[0] >= 3 || wins[1] >= 3) { over = true; var W1 = wins[0] >= 3 ? 1 : 2; api.end({ winner: W1, detail: duo ? wins[0] + ' – ' + wins[1] + ' rounds' : 'You ' + wins[0] + ' – ' + wins[1] + ' Computer', delay: 900 }); } }
+        step = Math.max(.055, step - .0006);
+      }
+      return {
+        debug: function () { return { pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy }; },
+        update: function (dt) {
+          crash.forEach(function (c) { c.t += dt; });
+          if (over) return;
+          if (phase === 'pause') { pt += dt; if (pt > 1.5) reset(); return; }
+          acc += dt; while (acc >= step && phase === 'go') { acc -= step; tick(); }
+        },
+        down: function (id, x, y) {
+          if (over || phase !== 'go') return;
+          if (duo) { var loc = U.half.local(x, y, W, H); if (!pl[loc.p - 1].alive) return; turnP(loc.p - 1, loc.x < W / 2 ? -1 : 1); }
+          else turnP(0, x < W / 2 ? -1 : 1);
+        },
+        draw: function (g) {
+          var t = api.theme;
+          g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, oy, W, R * cs);
+          g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; for (var gx = 0; gx <= C; gx++) { g.beginPath(); g.moveTo(gx * cs, oy); g.lineTo(gx * cs, oy + R * cs); g.stroke(); } for (var gy = 0; gy <= R; gy++) { g.beginPath(); g.moveTo(0, oy + gy * cs); g.lineTo(W, oy + gy * cs); g.stroke(); }
+          if (duo) { g.fillStyle = 'rgba(53,198,192,.05)'; g.fillRect(0, 0, W, H / 2); g.fillStyle = 'rgba(255,111,97,.05)'; g.fillRect(0, H / 2, W, H / 2); }
+          pl.forEach(function (p, i) { var c = i === 0 ? U.P1 : U.P2; g.strokeStyle = c; g.lineWidth = cs * .62; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+            p.trail.forEach(function (q, k) { var X = cs * (q[0] + .5), Y = oy + cs * (q[1] + .5); if (k) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke();
+            g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = cs * .16; g.stroke();
+            var hx = cs * (p.x + .5), hy = oy + cs * (p.y + .5); g.fillStyle = p.alive ? '#fff' : '#333'; U.circle(g, hx, hy, cs * .42); g.fill(); g.fillStyle = c; U.circle(g, hx + DX[p.d] * cs * .14, hy + DY[p.d] * cs * .14, cs * .22); g.fill(); });
+          crash.forEach(function (c) { if (c.t < .8) { g.strokeStyle = 'rgba(255,255,255,' + (1 - c.t / .8) + ')'; g.lineWidth = 3; U.circle(g, cs * (c.x + .5), oy + cs * (c.y + .5), cs * (1 + c.t * 4)); g.stroke(); } });
+          // HUD: each player's score faces them
+          for (var p = 1; p <= (duo ? 2 : 1); p++) { U.half.begin(g, p, W, H); var hh = H / 2, me = p === 1 ? U.P1 : U.P2;
+            for (var k = 0; k < 3; k++) { U.circle(g, W / 2 - 22 + k * 22, hh - 22, 7); g.fillStyle = k < wins[p - 1] ? me : 'rgba(255,255,255,.18)'; g.fill(); }
+            g.globalAlpha = .28; U.text(g, '‹ turn left', W * .2, hh - 22, 13, '#fff', 'center', 800); U.text(g, 'turn right ›', W * .8, hh - 22, 13, '#fff', 'center', 800); g.globalAlpha = 1;
+            if (phase === 'pause' && !over) U.text(g, roundMsg, W / 2, hh * .45, 22, t.gold, 'center', 900);
+            U.half.end(g); }
+          if (!duo) { U.text(g, 'You ' + wins[0] + ' – ' + wins[1] + ' Computer', W / 2, api.safeTop + 22, 15, t.ink, 'center', 900); if (phase === 'pause' && !over) U.text(g, roundMsg, W / 2, H * .3, 22, t.gold, 'center', 900); }
+          else U.divider(g, W, H, t);
+        }
+      };
+    }
+  });
+})();

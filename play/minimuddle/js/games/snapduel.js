@@ -3,6 +3,14 @@
 (function () {
   'use strict';
   var U = MG_U;
+  /** what each half reads after a duo round: msgP = who got the point (0 = nobody), msg = 'Too early!' (the OTHER player tapped early) or 'NNN ms' */
+  var L = MG.logic.snap = {
+    halfMsg: function (msg, msgP, p) {
+      if (msgP === 0) return 'Nobody tapped · no point';
+      if (msgP === p) return msg === 'Too early!' ? 'Opponent was early · point!' : 'Point! ' + msg;
+      return msg === 'Too early!' ? 'You tapped too early' : 'You were too slow';
+    }
+  };
   MG.register({
     id: 'snap', name: 'Snap Duel', color: '#E0565B', duo: 'split', solo: 'score', soloNote: 'test your reflexes', lowerIsBetter: true,
     tagline: 'Wait for green… then tap first!',
@@ -23,6 +31,7 @@
         update: function (dt) {
           st.t += dt; st.wob += dt;
           if (st.phase === 'wait' && st.t >= st.goAt) { st.phase = 'go'; st.t = 0; api.sfx('perfect'); }
+          if (st.phase === 'go' && duo && st.t > 1) { st.msg = 'No point'; st.msgP = 0; st.msgT = 1.3; st.phase = 'show'; st.t = 0; api.sfx('soft'); }   // 1 s window after the cue; nobody tapped = no-score round
           if (st.phase === 'go' && !duo && st.t > 1) { st.times.push(1000); st.msg = 'Too slow'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('bad'); next(true); }
           if (st.phase === 'show') { st.msgT -= dt; if (st.msgT <= 0) arm(); }
         },
@@ -34,7 +43,7 @@
           } else if (st.phase === 'go') {
             var ms = Math.round(st.t * 1000); st.react = ms;
             api.P.burst(duo ? W / 2 : x, duo ? (p === 2 ? H * .25 : H * .75) : y, p === 2 ? U.P2 : U.P1, 16, 200);
-            if (duo) point(p, ms >= 1000 ? 'Too slow' : ms + ' ms');
+            if (duo) point(p, ms + ' ms');
             else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); next(true); }
           }
         },
@@ -48,7 +57,7 @@
               U.text(g, st.score[p - 1], W * .5, hh * .78, 64, p === 1 ? U.P1 : U.P2, 'center', 900);
               U.text(g, 'Player ' + p, W * .5, hh * .9, 16, api.theme.soft, 'center', 800);
               for (var i = 0; i < 5; i++) { U.circle(g, W * .5 + (i - 2) * 22, hh * .58, 7); g.fillStyle = i < st.score[p - 1] ? (p === 1 ? U.P1 : U.P2) : 'rgba(255,255,255,.18)'; g.fill(); }
-              if (st.phase === 'show' && st.msgT > 0) U.text(g, st.msgP === p ? (st.msg === 'Too early!' ? 'Point!' : st.msg) : (st.msg === 'Too early!' ? 'Too early!' : 'Too slow'), W * .5, hh * .36, 28, st.msgP === p ? api.theme.gold : api.theme.soft, 'center', 900);
+              if (st.phase === 'show' && st.msgT > 0) U.text(g, L.halfMsg(st.msg, st.msgP, p), W * .5, hh * .36, 24, st.msgP === p ? api.theme.gold : api.theme.soft, 'center', 900);
               else U.text(g, st.phase === 'go' ? 'TAP!' : 'wait…', W * .5, hh * .36, 26, st.phase === 'go' ? '#5BE37D' : api.theme.soft, 'center', 900);
               U.half.end(g);
             }

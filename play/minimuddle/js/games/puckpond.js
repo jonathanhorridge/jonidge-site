@@ -23,7 +23,7 @@
       var top = api.safeTop + 14, bot = H - api.safeBottom - 14, left = 12, right = W - 12, mid = (top + bot) / 2;
       var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * .4, GOAL = 5;
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
-      var owner = {}, score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
+      var owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
       var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 980 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 70 : 40, cpuReach = D === 'easy' ? -30 : D === 'hard' ? 90 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
@@ -65,11 +65,13 @@
           pk.vx *= Math.pow(.72, dt); pk.vy *= Math.pow(.72, dt);
           trail.push({ x: pk.x, y: pk.y }); if (trail.length > 10) trail.shift();
         },
-        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) return; owner[id] = i; pad[i].tx = x; pad[i].ty = y; },
-        move: function (id, x, y) { var i = owner[id]; if (i == null) return; pad[i].tx = x; pad[i].ty = y; },
+        // each pointer is bound to the half where it STARTED; only the newest pointer in a half steers that paddle, and a
+        // pointer that starts in the other player's half can never move your paddle (no stealing across the line)
+        down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) return; owner[id] = i; active[i] = id; pad[i].tx = x; pad[i].ty = y; },
+        move: function (id, x, y) { var i = owner[id]; if (i == null || active[i] !== id) return; pad[i].tx = x; pad[i].ty = y; },
         hover: function (x, y) { if (y > mid - RD || !duo) { pad[0].tx = x; pad[0].ty = y; } },
         debug: function () { return { pad: pad.map(function (p) { return { x: p.x, y: p.y, tx: p.tx, ty: p.ty }; }), mid: mid, RD: RD }; },
-        up: function (id) { delete owner[id]; },
+        up: function (id) { var i = owner[id]; delete owner[id]; if (i != null && active[i] === id) { active[i] = null; for (var k in owner) if (owner[k] === i) active[i] = +k; } },
         draw: function (g) {
           var t = api.theme;
           // ice

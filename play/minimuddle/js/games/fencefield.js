@@ -31,7 +31,7 @@
     }
   };
   MG.register({
-    id: 'fence', name: 'Fencefield', color: '#4FA35B', duo: 'pass', solo: 'cpu', countdown: false, lockCost: 150,
+    id: 'fence', name: 'Fencefield', color: '#4FA35B', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false, lockCost: 150,
     tagline: 'Close the square, claim the field.',
     rules: ['Take turns tapping between two posts to build a fence.', 'Close the fourth side of a square to claim it.', 'Claiming a square gives you another turn.', 'When the field is full, most squares wins.'],
     icon: function (g, s) { var o = s * .2, k = s * .2; g.fillStyle = 'rgba(255,111,97,.45)'; g.fillRect(o, o, k, k); g.fillStyle = 'rgba(53,198,192,.45)'; g.fillRect(o + k * 2, o + k, k, k); g.lineWidth = s * .035; g.lineCap = 'round'; g.strokeStyle = U.P1; g.strokeRect(o, o, k, k); g.strokeStyle = U.P2; g.strokeRect(o + k * 2, o + k, k, k); g.beginPath(); g.moveTo(o + k, o + k * 2); g.lineTo(o + k * 2, o + k * 2); g.stroke(); g.fillStyle = '#F3E1B6'; for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { U.circle(g, o + i * k, o + j * k, s * .03); g.fill(); } },

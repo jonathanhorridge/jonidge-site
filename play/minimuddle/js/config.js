@@ -9,12 +9,16 @@
  * FEATURE FLAGS (native app only; the web build is always a clearly labelled, simulated test mode):
  *   features.ads       false = no ad SDK calls at all (default until the studio owner approves)
  *   features.purchases false = no Remove-ads purchase in the app (default until the studio owner approves)
+ *   features.referrals false = no invite-a-friend UI, no stored invite data, no network (default until the Firebase backend exists
+ *                      and the studio owner approves). On + empty firebase-config.js = local-only stub (code shown, events queued, no network).
+ *                      Spec: /workspace/referrals/SPEC.md, notes: docs/REFERRALS.md
  * Ad unit ids: `testUnits` are Google's OFFICIAL PUBLIC TEST ids (developers.google.com/admob/android/test-ads and
  * .../ios/test-ads). Real ids go into `units` only when the studio owner has an AdMob account. No live key lives in this repo. */
 (function (root) {
   'use strict';
   root.MG_CONFIG = {
     version: '0.1.0',
+    build: 'bcc1135',                              // git short hash, stamped in by tools/stamp-build.sh at build time (empty in the source tree)
     brand: 'Minimuddle',                    // <- the ONE display-name value (locked)
     tagline: 'a muddle of tiny games',
     slug: 'minimuddle',                     // web path jonidge.com/play/minimuddle/ and legal path jonidge.com/minimuddle/
@@ -23,7 +27,8 @@
     storageKey: 'minigames:v1',             // kept from the pre-lock builds so existing testers keep their coins
     supportEmail: 'jonidge@yahoo.com',
     legalUrl: 'https://jonidge.com/minimuddle/',
-    features: { ads: false, purchases: false, batch2: false },   // batch2: preview games (Last Leaf, Pebble Paper Snip); test with ?batch2=1
+    CLOUD_SAVE_ENABLED: false,              // cloud save (iCloud key-value on iOS, Play Games Saved Games on Android). OFF until the owner enables the capabilities (docs/CLOUD_SAVE.md)
+    features: { ads: false, purchases: false, batch2: true, referrals: false },   // referrals: invite-a-friend, OFF until the backend exists    // batch2: Last Leaf + Pebble Paper Snip, unhidden 5 Dec 2026
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units
       testUnits: {
@@ -43,6 +48,11 @@
         sessionGraceSec: 180,               // none in the first 3 minutes of a session
         afterRewardedGapSec: 90
       }
+    },
+    referrals: {                            // shared Jonidge invite system (SPEC.md / GAMES.md). Inviter-only, coins only, never a paid item
+      gameId: 'minimuddle', slug: 'minimuddle', gameName: 'Minimuddle', packageName: 'com.jonidge.minimuddle', iosAppStoreId: '',
+      currencyName: 'coins', rewardA: 40, rewardB: 100, cap: 10, qualifyUnits: 3, qualifyDays: 2, bonusUnits: 10, bonusDays: 3, unitsPerDay: 0,
+      storageKey: 'minimuddle:ref:v1'
     },
     purchases: {
       revenueCatKeyIOS: '', revenueCatKeyAndroid: '',   // RevenueCat PUBLIC SDK keys, from the studio owner's RevenueCat project

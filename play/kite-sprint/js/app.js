@@ -362,10 +362,20 @@
   }
 
   // input
+  var ignoreCancelUntil = 0;
+  function blockMenu(e) { e.preventDefault(); ignoreCancelUntil = (root.performance ? performance.now() : Date.now()) + 500; }
+  ['contextmenu', 'selectstart', 'dragstart'].forEach(function (ev) {
+    canvas.addEventListener(ev, blockMenu); ui.addEventListener(ev, blockMenu);
+  });
   function down(e) { if (!game) return; if (e.target.closest && e.target.closest('button')) return; Sfx.unlock(); game.setHold(true); if (e.cancelable) e.preventDefault(); }
   function up() { if (game) game.setHold(false); }
+  function onPointerCancel() {
+    var now = root.performance ? performance.now() : Date.now();
+    if (now < ignoreCancelUntil) return;   // a blocked context menu often fires pointercancel; keep the hold
+    up();
+  }
   ui.addEventListener('pointerdown', down); canvas.addEventListener('pointerdown', down);
-  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up); root.addEventListener('blur', up);
+  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', onPointerCancel); root.addEventListener('blur', up);
   root.addEventListener('keydown', function (e) { if (e.code === 'Space' || e.code === 'ArrowUp') { if (game) { Sfx.unlock(); game.setHold(true); e.preventDefault(); } } });
   root.addEventListener('keyup', function (e) { if (e.code === 'Space' || e.code === 'ArrowUp') up(); });
   root.addEventListener('resize', function () { if (game) game.resize(); if (root.KC && root.KC.bg) root.KC.bg.resize(); });

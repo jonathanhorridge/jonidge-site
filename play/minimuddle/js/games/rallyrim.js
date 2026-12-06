@@ -1,27 +1,27 @@
 /* Rallyrim (original): keep the bouncing ball in play with your paddle; a miss gives the other side a point.
- * Twist: a star appears during long rallies; pass the ball through it to grow your paddle for a few seconds. First to 5. */
+ * Twist: a star appears during long rallies; pass the ball through it to grow your paddle for a few seconds. First to 5 (3 on Hard). */
 (function () {
   'use strict';
   var U = MG_U;
   MG.register({
     id: 'rally', name: 'Rallyrim', color: '#7C5CD6', duo: 'split', solo: 'cpu',
     tagline: 'Bounce it back, rally longer.',
-    rules: ['Slide your finger left and right to move your paddle.', 'Hit the ball near the paddle edge to angle it.', 'The ball speeds up with every hit – keep the rally going!', 'Hit the star to grow your paddle. First to 5.'],
+    rules: ['Slide your finger left and right to move your paddle.', 'Hit the ball near the paddle edge to angle it.', 'The ball speeds up with every hit – keep the rally going!', 'Hit the star to grow your paddle.', 'First to 5 points (first to 3 against a Hard computer).'],
     icon: function (g, s) { g.fillStyle = U.P2; U.rr(g, s * .3, s * .16, s * .4, s * .08, s * .04); g.fill(); g.fillStyle = U.P1; U.rr(g, s * .3, s * .76, s * .4, s * .08, s * .04); g.fill(); g.fillStyle = '#fff'; U.circle(g, s * .58, s * .45, s * .065); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; U.circle(g, s * .5, s * .55, s * .05); g.fill(); U.circle(g, s * .44, s * .64, s * .035); g.fill(); g.fillStyle = '#FFC94A'; U.path(g, 'star', s * .3, s * .45, s * .07); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
       var top = api.safeTop + 16, bot = H - api.safeBottom - 16, mid = (top + bot) / 2, BR = 10, PH = 16, base = Math.max(70, W * .26);
       var pads = [{ x: W / 2, y: bot - 36, w: base, grow: 0, tx: W / 2 }, { x: W / 2, y: top + 36, w: base, grow: 0, tx: W / 2 }];
       var ball = { x: W / 2, y: mid, vx: 0, vy: 0 }, speed0 = H * .55, score = [0, 0], wait = 1, owner = {}, active = [null, null], last = 0, hits = 0, star = null, over = false, trail = [], flash = 0, flashP = 0, cpuErr = 0, shake = 0, best = 0, rallyPop = 0;
-      var D = api.diff || 'medium', cpuMx = D === 'easy' ? 180 : D === 'hard' ? 580 : 340, cpuErrN = D === 'easy' ? 1.15 : D === 'hard' ? .12 : .5, cpuHome = D === 'easy' ? .7 : D === 'hard' ? 2.4 : 1.5;
+      var D = api.diff || 'medium', GOAL = D === 'hard' ? 3 : 5, cpuMx = D === 'easy' ? 180 : D === 'hard' ? 580 : 340, cpuErrN = D === 'easy' ? 1.15 : D === 'hard' ? .12 : .5, cpuHome = D === 'easy' ? .7 : D === 'hard' ? 2.4 : 1.5;
       function serve(toward) { ball.x = W / 2; ball.y = mid; var a = (R() - .5) * .8; ball.vx = Math.sin(a) * speed0; ball.vy = Math.cos(a) * speed0 * (toward === 1 ? 1 : -1); wait = .9; hits = 0; star = null; last = 0; }
       function point(p) {
         score[p - 1]++; flash = 1.1; flashP = p; shake = .35; best = Math.max(best, hits); api.sfx('score'); api.impact('heavy'); api.popText('Point!', W / 2, p === 1 ? mid + 60 : mid - 60, { color: p === 1 ? U.P1 : U.P2, size: 38, flip: duo && p === 2 }); api.P.burst(ball.x, ball.y, p === 1 ? U.P1 : U.P2, 24, 220);
-        if (score[p - 1] >= 5) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
+        if (score[p - 1] >= GOAL) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
         else serve(p === 1 ? 2 : 1);
       }
       return {
-        tension: function () { return MG_JUICE.tension({ scores: score, goal: 5, level: Math.min(.6, hits / 20) }); },
+        tension: function () { return MG_JUICE.tension({ scores: score, goal: GOAL, level: Math.min(.6, hits / 20) }); },
         start: function () { serve(R() < .5 ? 1 : 2); },
         update: function (dt) {
           if (over) return; flash = Math.max(0, flash - dt);
@@ -56,16 +56,19 @@
         down: function (id, x, y) { var i = y > mid ? 0 : 1; if (!duo && i === 1) i = 0; owner[id] = i; active[i] = id; pads[i].tx = x; },
         move: function (id, x) { var i = owner[id]; if (i != null && active[i] === id) pads[i].tx = x; },
         hover: function (x, y) { if (!duo || y > mid) pads[0].tx = x; },
-        debug: function () { return { pads: pads.map(function (p) { return { x: p.x, tx: p.tx }; }), ball: ball, hits: hits, score: score }; },
+        debug: function () { return { pads: pads.map(function (p) { return { x: p.x, tx: p.tx }; }), ball: ball, hits: hits, score: score, goal: GOAL }; },
         up: function (id) { var i = owner[id]; delete owner[id]; if (i != null && active[i] === id) { active[i] = null; for (var k in owner) if (owner[k] === i) active[i] = +k; } },
         draw: function (g) {
           var t = api.theme;
-          if (shake > 0) g.translate((Math.random() - .5) * shake * 18, (Math.random() - .5) * shake * 18);
+          if (shake > 0 && !api.reduced) g.translate((Math.random() - .5) * shake * 18, (Math.random() - .5) * shake * 18);   // GT polish 9: respects reduced motion
           var spd = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) / speed0;
           g.strokeStyle = t.line; g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke(); g.setLineDash([]);
           g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, top, 4, bot - top); g.fillRect(W - 4, top, 4, bot - top);
-          if (duo) { U.scoreTag(g, W - U.SCORE_INSET, mid + 48, score[0], 'P1', U.P1, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'P2', U.P2, true, t.soft); }
-          else { U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'Computer', U.P2, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid + 48, score[0], 'You', U.P1, false, t.soft); U.text(g, 'Computer', W / 2, top + 12, 12, t.soft, 'center', 800); }
+          // GT polish 7: the score boxes sit at the right edge and fade out while the ball is near them, so they never hide it
+          var tagA = function (yy) { var d = Math.max(Math.abs(ball.x - (W - U.SCORE_INSET)) - 30, Math.abs(ball.y - yy) - 26, 0); return U.clamp(d / 90, .12, 1); };
+          var ya = mid + 48, yb = mid - 48;
+          if (duo) { g.globalAlpha = tagA(ya); U.scoreTag(g, W - U.SCORE_INSET, ya, score[0], 'P1', U.P1, false, t.soft); g.globalAlpha = tagA(yb); U.scoreTag(g, W - U.SCORE_INSET, yb, score[1], 'P2', U.P2, true, t.soft); g.globalAlpha = 1; }
+          else { g.globalAlpha = tagA(yb); U.scoreTag(g, W - U.SCORE_INSET, yb, score[1], 'Computer', U.P2, false, t.soft); g.globalAlpha = tagA(ya); U.scoreTag(g, W - U.SCORE_INSET, ya, score[0], 'You', U.P1, false, t.soft); g.globalAlpha = 1; U.text(g, 'Computer', W / 2, top + 12, 12, t.soft, 'center', 800); }
           if (hits >= 3 && !over) { var rs = 1 + rallyPop * .35; g.save(); g.translate(W * .2, mid); g.scale(rs, rs); g.globalAlpha = .85; U.text(g, 'Rally ' + hits, 0, 0, 20, hits >= 10 ? t.gold : t.soft, 'center', 900); g.restore(); g.globalAlpha = 1; }
           if (flash > 0) { var ptxt = duo ? 'Point!' : flashP === 1 ? 'Your point!' : 'Computer point'; g.globalAlpha = Math.min(1, flash); U.text(g, ptxt, W / 2, mid + 80, 36, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, 'Point!', W / 2, mid - 80, 38, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           if (star) { var pulse = 1 + Math.sin(star.t * 6) * .12; g.fillStyle = 'rgba(255,201,74,.25)'; U.circle(g, star.x, star.y, 26 * pulse); g.fill(); g.fillStyle = '#FFC94A'; U.path(g, 'star', star.x, star.y, 15 * pulse); g.fill(); }

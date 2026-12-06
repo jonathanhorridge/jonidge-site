@@ -45,6 +45,16 @@
     bg: function (g, w, h, t) {
       var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, t.bg[0]); gr.addColorStop(1, t.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     },
+    /** WCAG relative luminance and contrast ratio of two '#RRGGBB' colours */
+    lum: function (hex) { var n = parseInt(hex.slice(1), 16), f = function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16 & 255) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); },
+    contrast: function (a, b) { var x = U.lum(a), y = U.lum(b), hi = Math.max(x, y), lo = Math.min(x, y); return (hi + .05) / (lo + .05); },
+    /** GT polish 13: the game's accent colour nudged lighter or darker (same hue) until it reaches `min`:1 contrast against `bg`, so the accent stripe never fades into a theme */
+    accentOn: function (hex, bg, min) {
+      min = min || 3.2; if (U.contrast(hex, bg) >= min) return hex;
+      var toward = U.lum(bg) < .4 ? 255 : 0, n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+      for (var k = 1; k <= 20; k++) { var t = k / 20, c = '#' + (0x1000000 + (Math.round(r + (toward - r) * t) << 16) + (Math.round(g + (toward - g) * t) << 8) + Math.round(b + (toward - b) * t)).toString(16).slice(1); if (U.contrast(c, bg) >= min) return c; }
+      return toward ? '#FFFFFF' : '#000000';
+    },
     shade: function (hex, amt) {
       amt = Math.round(amt); var n = parseInt(hex.slice(1), 16), r = (n >> 16) + amt, gg = (n >> 8 & 255) + amt, b = (n & 255) + amt;
       return '#' + (0x1000000 + (U.clamp(r, 0, 255) << 16) + (U.clamp(gg, 0, 255) << 8) + U.clamp(b, 0, 255)).toString(16).slice(1);

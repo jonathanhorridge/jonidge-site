@@ -19,13 +19,13 @@
         if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
       if (diff === 'easy' && r() < .03) return opts[Math.floor(r() * 3)];   // the odd blunder
       var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; });
-      // GT M2 MJ3: Hard sometimes takes the 2nd-best legal move (perfect never does)
-      if (diff === 'hard' && r() < .2 && score[order[1]] > -500) return opts[order[1]];
+      // GT M2.1 MJ3: Hard decides every tick and takes the 2nd-best legal move about 40% of the time (perfect never does)
+      if (diff === 'hard' && r() < .4 && score[order[1]] > -500) return opts[order[1]];
       return opts[order[0]];
     }
   };
   MG.register({
-    id: 'ribbon', batch: 3, name: 'Ribbon Rush', color: '#D0568E', duo: 'split', solo: 'cpu',
+    id: 'ribbon', batch: 3, name: 'Ribbon Rush', color: '#D04472', duo: 'split', solo: 'cpu',
     tagline: "Steer your ribbon, don't touch a trail.",
     rules: ['Your ribbon never stops moving and leaves a trail.', 'Tap the left or right side of your half to turn that way.', 'Touch any trail or the edge and the other player takes the round.', 'First to 3 rounds wins.'],
     icon: function (g, s) { g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = s * .07; g.strokeStyle = U.P1; g.beginPath(); g.moveTo(s * .2, s * .85); g.lineTo(s * .2, s * .5); g.lineTo(s * .55, s * .5); g.lineTo(s * .55, s * .35); g.stroke(); g.strokeStyle = U.P2; g.beginPath(); g.moveTo(s * .8, s * .15); g.lineTo(s * .8, s * .3); g.lineTo(s * .4, s * .3); g.lineTo(s * .4, s * .2); g.stroke(); },
@@ -39,7 +39,7 @@
       reset();
       function turnP(i, t) { var p = pl[i]; if (p.q.length < 2) p.q.push(t); api.sfx('tick'); }
       function tick() {
-        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; if (D !== 'hard' || cpuTick % 2 === 0) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
+        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; var skip = (D === 'medium' && cpuTick % 2) || (D === 'easy' && cpuTick % 3); if (!skip) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
         var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
         if (pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny) dead = [true, true];
         pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
@@ -77,7 +77,7 @@
           for (var p = 1; p <= (duo ? 2 : 1); p++) { U.half.begin(g, p, W, H); var hh = H / 2, me = p === 1 ? U.P1 : U.P2;
             for (var k = 0; k < 3; k++) { U.circle(g, W / 2 - 22 + k * 22, hh - 22, 7); g.fillStyle = k < wins[p - 1] ? me : 'rgba(255,255,255,.18)'; g.fill(); }
             g.globalAlpha = .28; U.text(g, '‹ turn left', W * .2, hh - 22, 13, '#fff', 'center', 800); U.text(g, 'turn right ›', W * .8, hh - 22, 13, '#fff', 'center', 800); g.globalAlpha = 1;
-            if (phase === 'pause' && !over) U.text(g, roundMsg, W / 2, hh * .45, 22, t.gold, 'center', 900);
+            if (duo && phase === 'pause' && !over) U.text(g, roundMsg, W / 2, hh * .45, 22, t.gold, 'center', 900);   // GT polish 6: the per-half banner is for 2P only
             U.half.end(g); }
           if (!duo) { U.text(g, 'You ' + wins[0] + ' – ' + wins[1] + ' Computer', W / 2, api.safeTop + 22, 15, t.ink, 'center', 900); if (phase === 'pause' && !over) U.text(g, roundMsg, W / 2, H * .3, 22, t.gold, 'center', 900); }
           else U.divider(g, W, H, t);

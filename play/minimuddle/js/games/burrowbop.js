@@ -4,7 +4,7 @@
   'use strict';
   var U = MG_U, CRIT = ['#F7A541', '#C98BFF', '#7FD1AE', '#FF8FA3'];
   MG.register({
-    id: 'bop', name: 'Burrow Bop', color: '#7A9A3A', duo: 'split', solo: 'score', soloNote: 'beat your best',
+    id: 'bop', name: 'Burrow Bop', color: '#8EA93E', duo: 'split', solo: 'score', soloNote: 'beat your best',
     tagline: 'Bop the critters, spare the hedgehog.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Bop critters, golden ones are worth 3, never the sleepy hedgehog.' },
       { id: 'twins', name: 'Twin critters', note: 'Pink twins pop up in pairs: bop both within half a second for +5 (two fingers help!).' ,

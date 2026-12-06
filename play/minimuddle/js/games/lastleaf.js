@@ -30,7 +30,7 @@
     }
   };
   MG.register({
-    id: 'leaf', hintBottom: 100, name: 'Last Leaf', color: '#5E9C4E', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false, batch: 2,
+    id: 'leaf', hintBottom: 100, name: 'Last Leaf', color: '#57A333', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false, batch: 2,
     tagline: "Don't take the last leaf.",
     modes: [{ id: 'classic', name: 'Don\'t take it', note: 'Whoever has to pick the very last leaf loses.' },
       { id: 'keep', name: 'Keep it', note: 'Reversed: whoever picks the very last leaf WINS. Same rows, a whole new plan.' ,
@@ -46,7 +46,7 @@
       function leafPos(r, k) { return { x: rowX0(r) + k * lw * 1.15, y: ly(r) }; }
       function commit(row, take) {
         for (var k = rows[row] - take; k < rows[row]; k++) { var q = leafPos(row, k); fall.push({ x: q.x, y: q.y, vy: -80 - rnd() * 60, vx: (rnd() - .5) * 80, a: 0, t: 0 }); }
-        rows[row] -= take; sel = null; moves++; api.sfx('whoosh'); api.buzz(10);
+        rows[row] -= take; sel = null; moves++; api.sfx('whoosh'); api.buzz(10); api.impact('light'); api.popText(take === 1 ? '1 leaf' : take + ' leaves', W / 2, H * .22, { size: 22 });
         if (L.total(rows) === 0) { over = true; var winner = keep ? turn : 3 - turn; api.celebrate(W / 2, H / 2, winner === 1 ? U.P1 : U.P2);
           api.end({ winner: winner, detail: (duo ? 'Player ' + turn : turn === 1 ? 'You' : 'The computer') + ' took the last leaf' + (keep ? ' and kept it' : ''), delay: 800 }); return; }
         turn = 3 - turn; if (!duo && turn === 2) think = .8;

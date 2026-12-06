@@ -26,7 +26,7 @@
     powerFor: function (streak, duo, mode) { if (duo) return streak > 0 && streak % 3 === 0 ? 'double' : null; return streak > 0 && streak % 5 === 0 ? (mode === 'sudden' ? 'shield' : 'freeze') : null; }
   };
   MG.register({
-    id: 'sums', name: 'Quick Sums', color: '#4A7FD0', duo: 'split', solo: 'score', soloNote: '60 second sprint', batch: 3,
+    id: 'sums', name: 'Quick Sums', color: '#3344D2', duo: 'split', solo: 'score', soloNote: '60 second sprint', batch: 3,
     tagline: 'Tap the right answer, fast.',
     rules: ['A sum appears. Tap the right answer out of three.', 'Solo: 60 seconds, each sum has a shrinking time bar.', '2 players: same sum on both sides – first right answer scores.', 'A wrong tap freezes your buttons for a second. First to 7.', 'Streaks earn power-ups; gold boss sums are worth 2.'],
     modes: [{ id: 'classic', name: '60 s sprint', soloNote: '60 second sprint', note: 'As many as you can in 60 s. 5 in a row = +5 s Freeze (up to 3 per run). Boss sums count 2.' },

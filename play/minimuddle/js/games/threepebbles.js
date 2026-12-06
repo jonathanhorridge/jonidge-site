@@ -34,7 +34,7 @@
     }
   };
   MG.register({
-    id: 'pebbles', name: 'Three Pebbles', color: '#B0577F', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
+    id: 'pebbles', name: 'Three Pebbles', color: '#BA5E70', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Three in a row, but pebbles drift.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Three pebbles each: your 4th lifts your oldest away.' },
       { id: 'snatch', name: 'Snatch', note: 'Once per round you may drop onto the opponent\'s oldest pebble and take its spot.' ,

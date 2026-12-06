@@ -5,7 +5,7 @@
   'use strict';
   var U = MG_U, COLS = [['#FF6F91', 'pink'], ['#FFC94A', 'yellow'], ['#4FD1E8', 'blue'], ['#6BCB77', 'green'], ['#B57CFF', 'purple']], TIME = 45;
   MG.register({
-    id: 'pop', name: 'Pop Parade', color: '#E36FA6', duo: 'split', solo: 'score', soloNote: 'beat your best', batch: 3,
+    id: 'pop', name: 'Pop Parade', color: '#D841A2', duo: 'split', solo: 'score', soloNote: 'beat your best', batch: 3,
     tagline: 'Pop only your colour.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Pop only your colour. Quick pops in a row add a chain bonus.' },
       { id: 'windy', name: 'Windy day', note: 'Gusts blow the balloons sideways. Watch the arrow and lead your taps!' ,

@@ -1,4 +1,4 @@
-/* Minimuddle achievements (pure logic, no DOM, no network). 40 badges, every one earned by playing: no purchase, no ad and no
+/* Minimuddle achievements (pure logic, no DOM, no network). 42 badges, every one earned by playing: no purchase, no ad and no
  * coin ever unlocks one, and none changes how a game plays. Names and glyphs are our own.
  * Each achievement reads ONE number from a context built from the save (metric) and is earned when it reaches its goal, so the
  * Awards sheet can show a progress bar for the ones still locked. Loaded as window.MG_ACH and in Node tests via require(). */
@@ -93,5 +93,14 @@
     stat = stat || {}; var inc = function (k) { stat[k] = n0(stat[k]) + 1; };
     inc('partyDone'); if (p.players >= 4) stat.party4 = 1; if (p.rounds >= 7) stat.partyLong = 1; if (p.tie) stat.partyTie = 1; return stat;
   }
-  return { CATS: CATS, LIST: LIST, context: context, value: value, fresh: fresh, byId: byId, progress: progress, nextUp: nextUp, noteRound: noteRound, noteParty: noteParty };
+  /** fill lifetime counters missing from an older (pre-awards) save, once. Rounds come from the sum of plays;
+   *  stars already live on the save, so Taste tester / First star and the like can be granted at launch. */
+  function seedStat(s) {
+    s = s || {}; s.stat = s.stat || {};
+    var plays = 0, k;
+    for (k in (s.plays || {})) if (Object.prototype.hasOwnProperty.call(s.plays, k)) plays += n0(s.plays[k]);
+    if (s.stat.rounds == null) s.stat.rounds = plays;
+    return s;
+  }
+  return { CATS: CATS, LIST: LIST, context: context, value: value, fresh: fresh, byId: byId, progress: progress, nextUp: nextUp, noteRound: noteRound, noteParty: noteParty, seedStat: seedStat };
 });

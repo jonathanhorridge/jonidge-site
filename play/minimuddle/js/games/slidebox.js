@@ -17,7 +17,7 @@
   };
   var TILE = ['#FF6F91', '#FFC94A', '#6BCB77', '#4FD1E8', '#B57CFF', '#F7A541', '#7FD1AE', '#FF8FA3'];
   MG.register({
-    id: 'slide', name: 'Slidebox', color: '#C77D3A', duo: null, solo: 'score', soloNote: 'fewest moves', countdown: false, lowerIsBetter: true, batch: 3, lockCost: 150,
+    id: 'slide', name: 'Slidebox', color: '#CCC05E', duo: null, solo: 'score', soloNote: 'fewest moves', countdown: false, lowerIsBetter: true, batch: 3, lockCost: 150,
     tagline: 'Slide the tiles into order.',
     rules: ['Put the tiles in order 1–8, with the empty space last.', 'Tap a tile next to the space to slide it in.', 'Tap a tile further along the same row or column to slide the whole run.', 'Fewer moves earns more stars.'],
     bestFmt: function (v) { return U.pl(v, 'move'); },
@@ -32,7 +32,7 @@
         down: function (id, x, y) {
           if (over) return; var c = Math.floor((x - bx) / cell), r = Math.floor((y - by) / cell); if (c < 0 || r < 0 || c >= N || r >= N) return;
           var before = b.slice(), n = L.tap(b, N, r * N + c); if (!n) { api.sfx('soft'); return; }
-          b.forEach(function (v, i) { if (v && before[i] !== v) anim[v] = 1; }); moves++; api.sfx('clack'); api.buzz(6);
+          b.forEach(function (v, i) { if (v && before[i] !== v) anim[v] = 1; }); moves++; api.sfx('clack'); api.buzz(6); api.impact('light');
           if (L.solved(b)) { over = true; var st = stars(moves); api.celebrate(W / 2, by + size / 2, TILE); api.end({ score: moves, title: U.pl(moves, 'move'), detail: '★★★'.slice(0, st) + '☆☆☆'.slice(0, 3 - st) + ' · ' + time.toFixed(1) + ' s', coins: [0, 12, 25, 40][st], delay: 900 }); }
         },
         draw: function (g) {

@@ -4,7 +4,7 @@
   'use strict';
   var U = MG_U, COLS = ['#FF6F91', '#FFC94A', '#6BCB77', '#4FD1E8', '#B57CFF'];
   MG.register({
-    id: 'echo', name: 'Echo Chimes', color: '#3E7FA8', duo: 'pass', solo: 'score', soloNote: 'longest chain', countdown: false, lockCost: 150,
+    id: 'echo', name: 'Echo Chimes', color: '#3D80A1', duo: 'pass', solo: 'score', soloNote: 'longest chain', countdown: false, lockCost: 150,
     tagline: 'Ring the pattern back.',
     rules: ['Watch and listen as the chimes ring a pattern.', 'Tap the chimes in the same order.', '1 player: the chimes add one new note each round – you just ring it back.', '2 players: repeat the chain from memory, then add a note and pass the phone.'],
     icon: function (g, s) { g.fillStyle = '#7A5A3A'; U.rr(g, s * .12, s * .18, s * .76, s * .06, s * .03); g.fill(); [.5, .62, .44, .7, .56].forEach(function (l, i) { var x = s * (.22 + i * .14); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, s * .24); g.lineTo(x, s * .3); g.stroke(); g.fillStyle = COLS[i]; U.rr(g, x - s * .04, s * .3, s * .08, s * l * .9, s * .04); g.fill(); }); },

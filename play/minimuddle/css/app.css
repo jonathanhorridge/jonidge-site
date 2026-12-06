@@ -59,6 +59,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .ico-gear{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2h4l.6 3 2.3 1.3 2.9-1 2 3.4-2.3 2v2.6l2.3 2-2 3.4-2.9-1-2.3 1.3-.6 3h-4l-.6-3-2.3-1.3-2.9 1-2-3.4 2.3-2v-2.6l-2.3-2 2-3.4 2.9 1L9.4 5zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/%3E%3C/svg%3E")}
 /* play */
 #play{touch-action:none}
+#play.partyend #cv,#play.partyend #pauseBtn,#play.partyend #pauseBtn2{visibility:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .pause{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(var(--st) + 10px);width:42px;height:42px;border-radius:var(--r-md);background:var(--sh-30);display:flex;align-items:center;justify-content:center;gap:var(--sp-5);z-index:2}
 .pause span{width:5px;height:16px;border-radius:3px;background:var(--c-white)}
@@ -116,9 +117,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .note{font-size:var(--fs-12);color:var(--soft);font-weight:var(--fw-bold);margin:var(--sp-10) 0 0;text-align:center}
 /* settings */
 .set{display:flex;align-items:center;justify-content:space-between;padding:13px var(--sp-4);border-bottom:1px solid var(--line);font-weight:var(--fw-heavy);font-size:var(--fs-16)}
-.sw{width:52px;height:30px;border-radius:var(--r-pill);background:var(--sh-30);position:relative;transition:.15s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:var(--r-round);background:var(--c-white);transition:.15s}
-.sw.on{background:var(--p2)}.sw.on::after{left:25px}
+.sw{width:72px;height:var(--tap);min-height:var(--tap);flex:none;border-radius:var(--r-pill);background:var(--sh-30);position:relative;transition:.15s}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:36px;height:36px;border-radius:var(--r-round);background:var(--c-white);transition:.15s}
+.sw.on{background:var(--p2)}.sw.on::after{left:32px}
 .links{display:flex;flex-wrap:wrap;gap:var(--sp-8);margin:var(--sp-14) 0 0}.links a,.links button{padding:9px var(--sp-12);border-radius:var(--r-sm);background:var(--sh-20);font-weight:var(--fw-heavy);font-size:var(--fs-13);color:var(--ink);text-decoration:none}
 /* ad sim */
 .adsim{position:absolute;inset:0;background:#111;color:var(--c-white);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-14);pointer-events:auto;z-index:30;text-align:center;padding:30px}
@@ -231,7 +232,7 @@ body.light .st{color:rgba(30,40,70,.2)}body.light .st.on{color:var(--gold)}
 /* simulated ad: skip / close in the top corner, never over the result buttons */
 .adsim .adskip{position:absolute;top:calc(var(--st) + 10px);right:12px;min-width:var(--tap);min-height:var(--tap);padding:var(--sp-10) var(--sp-14);border-radius:var(--r-md);background:rgba(255,255,255,.14);color:#ddd;font-weight:var(--fw-black);font-size:var(--fs-14)}
 .adsim .adskip:disabled{opacity:.35}
-.set.vol{padding:var(--sp-8) var(--sp-4) var(--sp-12);font-weight:var(--fw-bold);font-size:var(--fs-14);color:var(--soft)}.set.vol input[type=range]{width:55%;min-height:32px;accent-color:var(--p2)}
+.set.vol{padding:var(--sp-8) var(--sp-4) var(--sp-12);font-weight:var(--fw-bold);font-size:var(--fs-14);color:var(--soft)}.set.vol input[type=range]{width:55%;min-height:var(--tap);accent-color:var(--p2)}
 
 /* M2+: per-game accent colour and animated hub icons */
 .card{box-shadow:0 4px 0 var(--acc-dk,var(--sh-25))}
@@ -281,3 +282,21 @@ body.light .st{color:rgba(30,40,70,.2)}body.light .st.on{color:var(--gold)}
 .pboard b{font-weight:var(--fw-black);flex:1}.pboard small{font-size:var(--fs-12);color:var(--soft);font-weight:var(--fw-heavy)}
 .pboard .pt{flex:none;min-width:28px;text-align:right;font-weight:var(--fw-black);font-size:var(--fs-18)}
 .pint .big{font-size:var(--fs-34)}
+
+/* GT polish 12: settings switches and sliders are 44 px (see .sw, .set.vol above); on short screens the game sheet is compact
+ * so even the busiest card (mode + difficulty + 5 rules) fits at 335x700 without scrolling */
+@media (max-height:800px){
+  .gsheet .sheet{max-height:93%;padding-top:var(--sp-14);padding-bottom:calc(var(--sb) + var(--sp-12))}
+  .gsheet h2{font-size:var(--fs-22);margin-bottom:var(--sp-4)}
+  .gsheet .sub{margin-bottom:var(--sp-8)}
+  .gsheet .rules{margin-bottom:var(--sp-8);padding:var(--sp-8) var(--sp-12) var(--sp-8) 28px;font-size:var(--fs-13);line-height:1.32}
+  .gsheet .rules li{margin:1px 0}
+  .gsheet .best div{padding:var(--sp-6) var(--sp-10)}.gsheet .best b{font-size:var(--fs-16)}
+  .gsheet .diff-label{margin:var(--sp-8) 0 var(--sp-6)}
+  .gsheet .btn{padding:var(--sp-10);margin-top:var(--sp-6)}
+  .gsheet .mode-note{margin-top:var(--sp-4);line-height:1.25}
+}
+
+/* daily twist (one game a day plays a special mode) */
+.twist{font-style:normal;color:var(--gold);font-size:var(--fs-12);font-weight:var(--fw-black);margin-left:var(--sp-4);white-space:nowrap}
+.drow.tw .dg small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

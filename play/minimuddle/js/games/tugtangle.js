@@ -69,17 +69,18 @@
           // pullers
           U.blob(g, x, bot + 8 + lean[0] * 10, 40, U.P1, lean[0] > .3 ? 'wow' : 'happy', { hat: api.hat });
           U.blob(g, x, top - 8 - lean[1] * 10, 40, U.P2, lean[1] > .3 ? 'wow' : 'happy', { flip: true, hat: duo ? api.hat : null });
-          // HUD per half
+          // HUD per half. GT polish 10: in 1P the computer's half is drawn upright (nobody is reading it from the other side)
           for (var p = 1; p <= 2; p++) {
-            U.half.begin(g, p, W, H); var hh = H / 2, me = p === 1 ? U.P1 : U.P2;
+            var up = p === 2 && !duo, hh = H / 2, me = p === 1 ? U.P1 : U.P2;
+            if (up) g.save(); else U.half.begin(g, p, W, H);
             if (p === 1 || duo) { U.text(g, rhythm ? (onBeat[p - 1] > 0 ? 'ON BEAT!' : slip[p - 1] > 0 ? 'SLIP!' : 'THE BEAT') : recent[p - 1].length >= 7 ? 'FASTER!!' : 'MASH!', W - 14, hh * .55, 24, me, 'right', 900); U.text(g, U.pl(taps[p - 1], 'tap'), W - 14, hh * .55 + 24, 14, t.soft, 'right', 800); }
-            else U.text(g, 'Computer', W * .8, hh * .55, 20, me, 'center', 900);
-            // Surge meter (earned by tapping; on-beat taps in Rhythm)
-            var mw = 74, mx = W - 14 - mw, my = hh * .55 + 42, fill = surgeT[p - 1] > 0 ? 1 : meter[p - 1] / SURGE;
+            // Surge meter (earned by tapping; on-beat taps in Rhythm); upright it sits at the left of the computer's half, under its name
+            var mw = 74, my = up ? hh * .45 + 14 : hh * .55 + 42, mx = up ? W * .2 - mw / 2 : W - 14 - mw, fill = surgeT[p - 1] > 0 ? 1 : meter[p - 1] / SURGE;
+            if (up) U.text(g, 'Computer', W * .2, hh * .45 - 8, 20, me, 'center', 900);
             g.fillStyle = 'rgba(14,8,36,.55)'; U.rr(g, mx, my, mw, 12, 6); g.fill(); g.fillStyle = surgeT[p - 1] > 0 ? '#fff' : me; U.rr(g, mx, my, Math.max(12, mw * fill), 12, 6); g.fill();
-            U.text(g, 'SURGE', W - 14, my + 24, 11, t.soft, 'right', 900);
-            if (rhythm) { var ph = (tAll % BEAT) / BEAT, rr = 14 + (1 - ph) * 22; g.strokeStyle = me; g.globalAlpha = .25 + (1 - ph) * .6; g.lineWidth = 4; U.circle(g, W * .2, hh * .55 + 10, rr); g.stroke(); g.globalAlpha = 1; g.fillStyle = me; U.circle(g, W * .2, hh * .55 + 10, 12); g.fill(); }
-            U.half.end(g);
+            if (up) U.text(g, 'SURGE', W * .2, my + 24, 11, t.soft, 'center', 900); else U.text(g, 'SURGE', W - 14, my + 24, 11, t.soft, 'right', 900);
+            if (rhythm) { var ph = (tAll % BEAT) / BEAT, rr = 14 + (1 - ph) * 22, rx = up ? W * .8 : W * .2, ry = up ? hh * .45 - 10 : hh * .55 + 10; g.strokeStyle = me; g.globalAlpha = .25 + (1 - ph) * .6; g.lineWidth = 4; U.circle(g, rx, ry, rr); g.stroke(); g.globalAlpha = 1; g.fillStyle = me; U.circle(g, rx, ry, 12); g.fill(); }
+            if (up) g.restore(); else U.half.end(g);
           }
           // one shared timer on the centre line, readable from both sides
           g.fillStyle = 'rgba(14,8,36,.7)'; U.rr(g, 10, H / 2 - 17, 58, 34, 17); g.fill();

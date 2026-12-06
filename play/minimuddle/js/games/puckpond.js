@@ -14,18 +14,18 @@
     }
   };
   MG.register({
-    id: 'puck', pillInset: 30, name: 'Puckpond', color: '#3E8FD0', duo: 'split', solo: 'cpu',
+    id: 'puck', pillInset: 30, name: 'Puckpond', color: '#3164CB', duo: 'split', solo: 'cpu',
     tagline: 'Pond hockey for two thumbs.',
     rules: ['Drag your paddle around your half of the pond.', 'Knock the puck into the goal on the far side.', 'Defend your own goal.', 'First to 5 goals wins.'],
     icon: function (g, s) { g.fillStyle = 'rgba(255,255,255,.25)'; U.rr(g, s * .15, s * .1, s * .7, s * .8, s * .12); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(s * .15, s * .5); g.lineTo(s * .85, s * .5); g.stroke(); paddle(g, s * .5, s * .74, s * .11, U.P1); paddle(g, s * .5, s * .26, s * .11, U.P2); g.fillStyle = '#1F2440'; U.circle(g, s * .6, s * .5, s * .06); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo;
       var top = api.safeTop + 14, bot = H - api.safeBottom - 14, left = 12, right = W - 12, mid = (top + bot) / 2;
-      var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * ((api.diff || 'medium') === 'hard' ? .5 : .4), GOAL = 5;
+      var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * .4, GOAL = 5;
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
-      var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 980 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' ? -30 : D === 'hard' ? 90 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
-      var cpuLag = D === 'hard' ? 0.14 : D === 'medium' ? 0.05 : 0, cpuFollow = D === 'hard' ? 0.12 : .5, cpuHist = [], cpuT = 0;   // GT M2 MJ2: Hard has a 0.14 s reaction delay, a less central rest and no per-goal speed-up
+      var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1100 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
+      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);
@@ -39,7 +39,8 @@
       function cpu(dt) {
         cpuT += dt; cpuHist.push({ t: cpuT, x: pk.x, y: pk.y, vx: pk.vx, vy: pk.vy });
         while (cpuHist.length > 2 && cpuHist[1].t <= cpuT - cpuLag) cpuHist.shift();
-        var seen = cpuHist[0], p = pad[1], home = { x: W / 2 + (seen.x - W / 2) * cpuFollow, y: top + RD * 2.2 };
+        var seen0 = cpuHist[0], lead = cpuLead * cpuLag;   // the CPU sees the puck cpuLag late but, like a player, extrapolates its last known velocity (cpuLead = how much of the delay it makes up)
+        var seen = { x: U.clamp(seen0.x + seen0.vx * lead, left + RK, right - RK), y: seen0.y + seen0.vy * lead, vx: seen0.vx, vy: seen0.vy }, p = pad[1], home = { x: W / 2 + (seen.x - W / 2) * cpuFollow, y: top + RD * 2.2 };
         cpuBack = Math.max(0, cpuBack - dt);
         if (cpuBack <= 0 && seen.y < mid + cpuReach && (seen.vy < 120 || seen.y < p.y + 30)) {
           if (seen.y < p.y) { p.tx = seen.x + (seen.x < W / 2 ? RD : -RD); p.ty = seen.y - RD * 2; }

@@ -90,7 +90,7 @@
   var DIFFS = ['easy', 'medium', 'hard'], DIFF_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   function gameDiff(g) {
     var q = Q.get('diff'); if (q && DIFFS.indexOf(q) >= 0) return q;
-    var d = (S.diff && S.diff[g.id]) || S.lastDiff || 'medium';   // unplayed games inherit the last difficulty used
+    var d = (S.diff && S.diff[g.id]) || 'medium';   // GT P8: a game never played starts on Medium (it no longer inherits the last difficulty used)
     return DIFFS.indexOf(d) >= 0 ? d : 'medium';
   }
   /* M2 game modes: a def may list modes [{id, name, note}]; the first is the classic game. Bests for other modes are kept
@@ -219,19 +219,21 @@
   function dailyKey() { return META.dailyDayFor(S.daily, today(), nowMs()); }   // today, or the unfinished run that began before midnight
   function dailyState() { var k = dailyKey(); if (!S.daily || S.daily.day !== k) S.daily = { day: k, i: 0, pts: [], scores: [], complete: false, best: 0 }; return S.daily; }
   function dailyGames() { return META.dailyPick(dailyKey(), GAMES.map(function (g) { return g.id; })); }
+  /** the day's twist for a daily pick: { name, note } of its mode, or null for a classic pick */
+  function twistOf(pk) { var g = BY[pk.id], md = pk.mode && pk.mode !== 'classic' && g && modeDef(g, pk.mode); return md ? { name: md.name, note: md.note } : null; }
   function dateLabel(k) { var p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]; }
   function sum(a) { return (a || []).reduce(function (x, y) { return x + (+y || 0); }, 0); }
   function renderDaily() {
     var d = dailyState(), picks = dailyGames(), k = d.day, streak = META.streakNow(S.streak, today(), nowMs());
-    var status = d.complete ? 'Done today · ' + fmt(d.best) + ' points' : d.i > 0 ? 'Game ' + (d.i + 1) + ' of 3 · ' + (k !== today() ? 'finish last night\'s run' : 'tap to carry on') : picks.map(function (x) { return BY[x.id].name; }).join(' · ');
+    var status = d.complete ? 'Done today · ' + fmt(d.best) + ' points' : d.i > 0 ? 'Game ' + (d.i + 1) + ' of 3 · ' + (k !== today() ? 'finish last night\'s run' : 'tap to carry on') : picks.map(function (x) { var tw = twistOf(x); return BY[x.id].name + (tw ? ' ✦' : ''); }).join(' · ');   // ✦ = today's twist
     $('#dailyCard').classList.toggle('done', !!d.complete);
     $('#dailyCard').innerHTML = '<span class="dday"><small>' + dateLabel(k).split(' ')[0] + '</small>' + (+k.slice(8)) + '</span><span class="dtxt"><b>Muddle of the Day</b><small>' + esc(status) + '</small></span>' +
       '<span class="streak' + (streak ? ' on' : '') + '" aria-label="' + streak + ' day streak"><i class="flame"></i>' + streak + '</span>';
   }
   function openDaily() {
     var d = dailyState(), picks = dailyGames(), k = d.day, streak = META.streakNow(S.streak, today(), nowMs());
-    var rows = picks.map(function (p, i) { var g = BY[p.id], pts = d.pts[i]; return '<li class="drow' + (i === d.i && !d.complete ? ' cur' : '') + '"><span class="dn">' + (i + 1) + '</span><span class="dg"><b>' + esc(g.name) + '</b><small>' + esc(g.tagline) + '</small></span><span class="dp">' + (pts != null ? fmt(pts) : '–') + '</span></li>'; }).join('');
-    var v = openLayer('<h2>Muddle of the Day</h2><p class="sub">' + dateLabel(k) + (k !== today() ? ' (started before midnight, finish it here)' : '') + ' · the same three games for everyone today, up to 1,000 points each.</p><ol class="dlist">' + rows + '</ol>' +
+    var rows = picks.map(function (p, i) { var g = BY[p.id], pts = d.pts[i], tw = twistOf(p); return '<li class="drow' + (i === d.i && !d.complete ? ' cur' : '') + (tw ? ' tw' : '') + '"><span class="dn">' + (i + 1) + '</span><span class="dg"><b>' + esc(g.name) + (tw ? ' <em class="twist">✦ ' + esc(tw.name) + '</em>' : '') + '</b><small>' + esc(tw ? tw.note : g.tagline) + '</small></span><span class="dp">' + (pts != null ? fmt(pts) : '–') + '</span></li>'; }).join('');
+    var v = openLayer('<h2>Muddle of the Day</h2><p class="sub">' + dateLabel(k) + (k !== today() ? ' (started before midnight, finish it here)' : '') + ' · the same three games for everyone today, up to 1,000 points each. ✦ marks today\'s twist: one game plays a special mode.</p><ol class="dlist">' + rows + '</ol>' +
       '<div class="best"><div>Streak<b>' + U.pl(streak, 'day') + '</b></div><div>Today<b>' + (d.complete ? fmt(d.best) : d.i ? fmt(sum(d.pts)) + '…' : '–') + '</b></div><div>Stickers<b>' + Object.keys(S.stickers).length + '/' + META.STICKERS.length + '</b></div></div>' +
       '<button class="btn p1" id="dGo">' + (d.complete ? 'Play again (just for fun)' : d.i ? 'Carry on · game ' + (d.i + 1) + ' of 3' : 'Start today\'s Muddle') + '</button>' +
       '<button class="btn ghost" id="dCol">Stickers and hats</button>' +
@@ -239,7 +241,7 @@
     v.querySelector('#dGo').onclick = function () { if (d.complete) { d.i = 0; d.pts = []; d.scores = []; save(); } v.close(); startDailyGame(); };
     v.querySelector('#dCol').onclick = function () { sfx('tap'); openCollection(); };
   }
-  function startDailyGame() { var d = dailyState(), p = dailyGames()[d.i]; if (!p) return openDaily(); start(BY[p.id], 'solo', { daily: { day: d.day, i: d.i, seed: p.seed } }); }
+  function startDailyGame() { var d = dailyState(), p = dailyGames()[d.i]; if (!p) return openDaily(); start(BY[p.id], 'solo', { daily: { day: d.day, i: d.i, seed: p.seed, mode: p.mode || 'classic' } }); }
   /** the third daily game finished: total, streak, bonus and stickers (bonus/streak only on the first finish of that day) */
   function completeDaily(D) {
     var total = sum(D.pts); D.complete = true; D.best = Math.max(D.best || 0, total);
@@ -274,7 +276,7 @@
   /* per-game accent colour (g.color) and a gentle animated icon on the hub card (CSS, off for reduced motion and locked cards) */
   var ICON_ANIMS = ['ic-bob', 'ic-wiggle', 'ic-pulse', 'ic-tilt'];
   function iconAnimIdx(g) { if (g.iconAnim != null) return g.iconAnim; var h = 0; for (var i = 0; i < g.id.length; i++) h = (h * 31 + g.id.charCodeAt(i)) >>> 0; return h % ICON_ANIMS.length; }
-  function accent(el, g) { var c = g.color || '#5A4BA0'; el.style.setProperty('--acc', c); el.style.setProperty('--acc-dk', U.shade(c, -55)); }
+  function accent(el, g) { var c = g.color || '#5A4BA0'; el.style.setProperty('--acc', U.accentOn(c, theme().panel, 3.2)); el.style.setProperty('--acc-dk', U.shade(c, -55)); }   // the stripe is lifted to >= 3:1 on the current theme's panel
   function drawIcon(cv, g) {
     var s = 160, d = Math.min(2, root.devicePixelRatio || 1); cv.width = s * d; cv.height = s * d;
     var c = cv.getContext('2d'); c.scale(d, d); var t = theme();
@@ -411,16 +413,18 @@
     var diff = (mode === 'solo' && g.solo === 'cpu') ? gameDiff(g) : null;
     if (diff && !Q.get('diff')) { S.diff[g.id] = diff; S.lastDiff = diff; }
     run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles(),
-      J: JU.create({ reducedMotion: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) }) };
+      reduced: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) };
+    run.J = JU.create({ reducedMotion: run.reduced });
     var seed = opt.party ? opt.party.seed : opt.daily ? opt.daily.seed : Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;   // daily: the same seed for everyone today
-    run.daily = opt.daily || null; run.party = opt.party || null; run.gm = g.modes ? (run.daily || run.party ? g.modes[0].id : modeOf(g)) : null;   // the daily always plays the classic mode
+    run.daily = opt.daily || null; run.party = opt.party || null; run.gm = g.modes ? (run.party ? g.modes[0].id : run.daily ? (modeDef(g, run.daily.mode) ? run.daily.mode : g.modes[0].id) : modeOf(g)) : null;   // the daily plays the day's seeded mode (one twist a day, else classic); a party always plays classic
+    if (run.daily && g.modes && run.gm !== g.modes[0].id) setTimeout(function () { if (run && run.daily && run.g === g) toast('Today\'s twist: ' + modeDef(g, run.gm).name); }, 250);
     // first-play hint: one line on a player's first round of each game (mirrored for the far player in split screen)
     var hint = run.party ? (opt.party.p === 0 ? META.HINTS[g.id] : null) : !S.hinted[g.id] && !(S.plays[g.id] > 0) ? META.HINTS[g.id] : null;   // party: the first player of a round sees the one-liner, and it never marks the game as hinted
     if (hint) { if (!run.party) { S.hinted[g.id] = 1; save(); } run.hint = { t: 0 }; }
     showHint(hint, split, g);
     if (split && !S.tips.hold) { S.tips.hold = 1; save(); run.holdTip = true; if (run.cd <= 0) holdTipNow(); }   // shown at Go, after the hint
     var api = {
-      W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
+      W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, reduced: run.reduced,   // reduced: the player's reduced-motion setting, for any game that draws its own shake diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
       safeTop: Math.max(sf.top, 8), safeBottom: Math.max(sf.bottom, 8),
       theme: theme(), piece: S.eq.piece, hat: S.eq.hat === 'none' ? null : S.eq.hat, effect: S.eq.effect,
       rng: U.rng(seed), sfx: sfx, buzz: buzz, haptic: haptic, P: run.P,
@@ -464,9 +468,10 @@
   // GT M1-retest M2: the bubble sits low (in the free strip above the bottom edge, clear of every top HUD); games without a
   // countdown may move it with def.hintBottom (px above the safe bottom). With a countdown it is dismissed at Go.
   function showHint(txt, split, g) {
-    var h = $('#hint'); h.style.bottom = ''; if (!txt) { h.className = 'hint'; h.innerHTML = ''; return; }
+    var h = $('#hint'); h.style.bottom = ''; h.style.top = ''; h.style.transform = ''; if (!txt) { h.className = 'hint'; h.innerHTML = ''; return; }
     h.innerHTML = (split ? '<span class="flip">' + esc(txt) + '</span>' : '') + '<span>' + esc(txt) + '</span>'; h.className = 'hint on' + (split ? ' split' : ' low');
     if (!split && g && g.hintBottom != null) h.style.bottom = 'calc(var(--sb) + ' + g.hintBottom + 'px)';
+    if (!split && g && g.hintY != null) { h.style.top = (g.hintY * 100) + '%'; h.style.bottom = 'auto'; h.style.transform = 'translateY(-50%)'; }   // hintY: the hint's vertical centre as a fraction of the screen (Plunkpot: over the empty pond, off Toss/Bank)
   }
   function hideHint() { if (run) run.hint = null; var h = $('#hint'); if (h.classList.contains('on')) { h.classList.add('out'); setTimeout(function () { if (!run || !run.hint) { h.className = 'hint'; h.innerHTML = ''; } }, 300); } }
   var tipT = null, tipT2 = null;
@@ -531,16 +536,26 @@
     });
     document.addEventListener('visibilitychange', function () { if (document.hidden && run && !run.ended && !run.paused) pause(); });
   }
+  /* mute in pause: one switch for effects + music (the Settings switches follow); unmute restores what was on before */
+  function isMuted() { return !S.settings.sfx && !S.settings.music; }
+  function setMuted(m) {
+    var st = S.settings;
+    if (m) { st.mutedFrom = { sfx: !!st.sfx, music: !!st.music }; st.sfx = false; st.music = false; }
+    else { var f = st.mutedFrom && (st.mutedFrom.sfx || st.mutedFrom.music) ? st.mutedFrom : { sfx: true, music: true }; st.sfx = !!f.sfx; st.music = !!f.music; delete st.mutedFrom; }
+    save(); A.set('sfx', st.sfx); A.set('music', st.music);
+  }
   function pause() {
     run.paused = true;
     run.paused = true; hideTip(); if (run.hint) hideHint();
-    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : run.party ? ' · Party · ' + partyName(run.party.p) + ' · round ' + (run.party.round + 1) + '/' + party.rounds : '') + '</p><button class="btn" id="res">Resume</button><div class="row"><button class="btn ghost" id="rules">Rules</button>' + (run.party ? '' : '<button class="btn ghost" id="rst">Restart</button>') + '<button class="btn ghost" id="quit">' + (run.party ? 'Quit party' : 'Menu') + '</button></div>', { center: true, modal: true, noClose: true });
+    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : run.party ? ' · Party · ' + partyName(run.party.p) + ' · round ' + (run.party.round + 1) + '/' + party.rounds : '') + '</p><button class="btn" id="res">Resume</button><button class="btn ghost" id="mute"></button><div class="row"><button class="btn ghost" id="rules">Rules</button>' + (run.party ? '' : '<button class="btn ghost" id="rst">Restart</button>') + '<button class="btn ghost" id="quit">' + (run.party ? 'Quit party' : 'Menu') + '</button></div>', { center: true, modal: true, noClose: true });
     v.querySelector('#rules').onclick = function () { sfx('soft'); var g = run.g, md = modeDef(g, run.gm), title = esc(g.name) + (md && md.name && md.id !== (g.modes && g.modes[0].id) ? ' · ' + esc(md.name) : ''); openLayer('<h2>How to play ' + title + '</h2><ul class="rules">' + rulesHtml(g, run.gm) + '</ul>' + (META.HINTS[g.id] ? '<p class="mode-note">Tip: ' + esc(META.HINTS[g.id]) + '</p>' : ''), { center: true }); };
     v.querySelector('#res').onclick = function () { v.close(); run.paused = false; lastT = performance.now(); };
+    var mb = v.querySelector('#mute'); function muteLabel() { mb.textContent = isMuted() ? 'Sound is off · tap to unmute' : 'Mute sound'; mb.setAttribute('aria-pressed', isMuted() ? 'true' : 'false'); }
+    muteLabel(); mb.onclick = function () { setMuted(!isMuted()); muteLabel(); if (!isMuted()) sfx('tap'); };
     var rb = v.querySelector('#rst'); if (rb) rb.onclick = function () { v.close(); start(run.g, run.mode, run.daily ? { daily: run.daily } : null); };
     v.querySelector('#quit').onclick = function () { v.close(); toHub(); };
   }
-  function toHub() { run = null; party = null; showHint(null); hideTip(); $('#pauseBtn2').classList.remove('on'); $('#play').classList.remove('on'); $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); if (INV()) INV().onHub(); if (CLOUD) CLOUD.onHub(); }
+  function toHub() { run = null; party = null; showHint(null); hideTip(); $('#pauseBtn2').classList.remove('on'); $('#play').classList.remove('on', 'partyend'); $('#pauseBtn').style.visibility = ''; $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); if (INV()) INV().onHub(); if (CLOUD) CLOUD.onHub(); }
 
 
   /* ---------- party mode: pass-and-play mini-tournament, 2-4 players, same device (nothing here touches stars, bests, coins or ads) ---------- */
@@ -579,7 +594,7 @@
     var pr = run.party, sc = res.score, pts = META.dailyPoints(g.id, sc), r = run, rd = pr.round;
     if (!g.ownFlash) run.flash = { res: { title: scoreText(g, sc) }, t: 0, split: false };
     sfx('score'); haptic('medium'); A.intensity && A.intensity(0);
-    var out = PARTY.submit(party, sc, pts);
+    var out = PARTY.submit(party, sc, pts, !!g.lowerIsBetter);
     setTimeout(function () { if (run !== r || !party) return; showPartyTurn(g, rd, pr.p, sc, pts, out); }, res.delay != null ? res.delay : 900);
   }
   function showPartyTurn(g, rd, p, sc, pts, out) {
@@ -598,6 +613,7 @@
   /** back to a neutral screen between turns without dropping the party (toHub clears it) */
   function toHubKeepParty() { var pt = party; toHub(); party = pt; }
   function partyFinal(g, rd) {
+    $('#play').classList.add('partyend'); $('#pauseBtn').style.visibility = 'hidden'; $('#pauseBtn2').classList.remove('on');
     var st = PARTY.standings(party), win = PARTY.winners(party), tie = PARTY.tiedAtTop(party), n = party.n;
     S.stat = ACH.noteParty(S.stat || {}, { players: n, rounds: party.rounds, tie: tie }); var nw = checkAch(null); save(); cloudNow();
     sfx('win'); haptic('success');
@@ -617,7 +633,7 @@
     if (run.party) return finishParty(g, res);
     var newBest = false;
     var bk = bestKey(g, run.gm), classic = bk === g.id;
-    var hadBest = S.best[bk] != null;   // awards: "beat your own best" needs an earlier best to beat
+    var hadBest = S.best[bk] != null; run.hadBest = hadBest;   // awards: "beat your own best" needs an earlier best to beat
     if (res.score != null && solo) { var b = S.best[bk], better = b == null || (g.lowerIsBetter ? res.score < b : res.score > b); if (better) { S.best[bk] = res.score; newBest = b != null || res.score > 0; } }
     var coins = res.coins != null ? res.coins : solo ? (res.winner === 1 ? 30 : res.winner === 0 ? 15 : 10) : 20;
     if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
@@ -630,7 +646,7 @@
     var st = classic || g.solo === 'cpu' ? META.roundStars(g, res, mode, run.diff, { hardRun: hr }) : 0, had = S.stars[g.id] || 0; run.stars = st; run.starHad = had; run.starUp = st > had; if (run.starUp) S.stars[g.id] = st;
     // Muddle of the Day: this round's points (only once per round, and only for the run it belongs to)
     if (run.daily && !run.dailyDone) { run.dailyDone = true; var D = S.daily;
-      if (D && D.day === run.daily.day && D.i === run.daily.i) { run.dailyPts = META.dailyPoints(g.id, res.score); D.pts[D.i] = run.dailyPts; D.scores[D.i] = res.score == null ? null : res.score; D.i++; D.at = nowMs(); if (D.i >= 3) run.dailyFinal = completeDaily(D); } }
+      if (D && D.day === run.daily.day && D.i === run.daily.i) { run.dailyPts = META.dailyPoints(g.id, res.score, run.gm); D.pts[D.i] = run.dailyPts; D.scores[D.i] = res.score == null ? null : res.score; D.i++; D.at = nowMs(); if (D.i >= 3) run.dailyFinal = completeDaily(D); } }
     run.newHats = grantHats(); if (run.dailyFinal) run.dailyFinal.hats = run.newHats;
     if (!run.achDone) { run.achDone = true; run.newAch = checkAch({ game: g.id, mode: mode, cpu: g.solo === 'cpu', winner: res.winner, diff: run.diff, newBest: newBest && hadBest, score: res.score, twist: g.modes && run.gm && run.gm !== g.modes[0].id ? run.gm : null }); if (run.dailyFinal) run.dailyFinal.ach = run.newAch; }
     save(); cloudNow();   // a finished round: back up progress now
@@ -646,11 +662,12 @@
     var col = !solo && res.winner === 2 ? 'var(--p2)' : !solo && res.winner === 1 ? 'var(--p1)' : 'var(--ink)';
     var canCont = solo && res.canContinue && !run.continued && !run.daily && rewardedOK();   // no continues in the daily: same run for everyone
     var dly = run.daily, dlast = dly && S.daily && S.daily.i >= 3;
-    var canDouble = coins > 0 && rewardedOK();
+    var won = solo ? res.winner === 1 : !!res.winner;
+    var canDouble = coins > 0 && rewardedOK() && (won || run.starUp || (newBest && run.hadBest && (run.stars || 0) > 0));   // win, new star, or a new best that already has a star — never a 0-star loss, including a first play
     var html = '<div class="res">' + (split ? '<div class="flipcopy" style="color:' + col + '">' + esc(title) + '</div>' : '') +
       '<div class="big" style="color:' + col + '">' + esc(title) + '</div><p class="sub">' + esc(res.detail || '') + (newBest ? '<span class="nb">NEW BEST</span>' : '') + '</p>' +
       (solo ? '<div class="rstars" aria-label="' + (run.stars || 0) + ' of 3 stars this round">' + starHtml(run.stars || 0) + (run.starUp ? '<span class="nb">NEW STAR' + (run.stars - run.starHad > 1 ? 'S' : '') + '</span>' : '') + '</div><p class="goal">' + esc(META.nextGoal(g, S.stars[g.id] || 0)) + '</p>' : '') +
-      (dly ? '<p class="dline">Muddle of the Day · game ' + (dly.i + 1) + ' of 3 · <b>+' + fmt(run.dailyPts || 0) + '</b> points</p>' : '') +
+      (dly ? '<p class="dline">Muddle of the Day · game ' + (dly.i + 1) + ' of 3' + (run.gm && g.modes && run.gm !== g.modes[0].id ? ' · ✦ ' + esc(modeDef(g, run.gm).name) : '') + ' · <b>+' + fmt(run.dailyPts || 0) + '</b> points</p>' : '') +
       (run.newAch && run.newAch.length && !dlast ? '<p class="dline ach">' + achLine(run.newAch) + '</p>' : '') +
       (run.newHats && run.newHats.length && !dlast ? '<p class="dline">New hat earned: ' + run.newHats.map(hatName).map(esc).join(', ') + '</p>' : '') +
       '<div class="earn"><i class="coin"></i>+<span id="earnN">' + coins + '</span></div>' +
@@ -698,7 +715,8 @@
         $('#awardsBtn').onclick = function () { A.unlock(); sfx('tap'); openAwards(); };
         $('#dailyCard').onclick = function () { A.unlock(); sfx('tap'); openDaily(); };
         $('#strip').onclick = function () { A.unlock(); sfx('tap'); openCollection(); };
-        if (grantHats().length || checkAch(null).length) save();   // e.g. stars credited from an older save's bests; awards the save already qualifies for   // e.g. stars credited from an older save's bests
+        ACH.seedStat(S);
+        var hatsNow = grantHats(), achNow = checkAch(null); if (hatsNow.length || achNow.length) save();   // hats and awards the save already qualifies for (do not short-circuit: both must run)
         document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); A.unlock(); A.volume('sfx', S.settings.sfxVol); A.volume('music', S.settings.musicVol); A.set('music', S.settings.music); if (S.settings.music) A.music(run ? 'round' : true); }, { once: true });
         renderHub();
         ADS.start(); IAP.onChange = function (own) { if (own) { S.noAds = true; save(); cloudNow(); } }; IAP.init();

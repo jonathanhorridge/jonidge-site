@@ -37,7 +37,7 @@
     }
   };
   MG.register({
-    id: 'flipf', batch: 3, name: 'Flipfield', color: '#3F8F7A', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
+    id: 'flipf', batch: 3, name: 'Flipfield', color: '#48BE9F', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Trap a line, flip it your way.',
     rules: ['Place a disc so a straight line of the other colour is trapped between two of yours.', 'Every trapped disc flips to your colour. Glowing dots show where you can play.', 'No legal place? Your turn is skipped.', 'When nobody can move, most discs wins.'],
     icon: function (g, s) { g.fillStyle = '#C9B37A'; U.rr(g, s * .12, s * .12, s * .76, s * .76, s * .1); g.fill(); [[.35, .35, 1], [.65, .35, 2], [.35, .65, 2], [.65, .65, 1]].forEach(function (d) { g.fillStyle = d[2] === 1 ? U.P1 : U.P2; U.circle(g, s * d[0], s * d[1], s * .12); g.fill(); }); },
@@ -53,7 +53,7 @@
       }
       function place(m) {
         b = L.apply(b, m, turn); anim = {}; anim[m.r + ',' + m.c] = { t: 0, place: true }; m.f.forEach(function (q, i) { anim[q[0] + ',' + q[1]] = { t: -i * .04 }; }); last = m; pending = null;
-        api.sfx('flip'); api.buzz(8); if (m.f.length >= 5) { api.sfx('score'); api.P.burst(bx + (m.c + .5) * cell, by + (m.r + .5) * cell, turn === 1 ? U.P1 : U.P2, 14, 160); }
+        api.sfx('flip'); api.buzz(8); api.impact('light'); api.popText('+' + m.f.length, bx + (m.c + .5) * cell, by + (m.r + .5) * cell - 10, { color: turn === 1 ? U.P1 : U.P2, size: 22 }); if (m.f.length >= 5) { api.sfx('score'); api.P.burst(bx + (m.c + .5) * cell, by + (m.r + .5) * cell, turn === 1 ? U.P1 : U.P2, 14, 160); }
         turn = 3 - turn; if (!endCheck() && !duo && turn === 2) think = .6 + rnd() * .4;
       }
       return {

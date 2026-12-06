@@ -26,7 +26,7 @@
     g.restore();
   }
   MG.register({
-    id: 'hands', star3: 'margin2', name: 'Pebble Paper Snip', color: '#8A6BBE', duo: 'split', solo: 'cpu', countdown: false, batch: 2,
+    id: 'hands', star3: 'margin2', name: 'Pebble Paper Snip', color: '#A570C2', duo: 'split', solo: 'cpu', countdown: false, batch: 2,
     tagline: 'Pick in secret, reveal together.',
     rules: ['Each player picks Pebble, Paper or Snip on their own half.', 'Pebble blunts Snip, Snip cuts Paper, Paper wraps Pebble.', 'Picks stay hidden until both have chosen.', 'First to 3 wins.'],
     icon: function (g, s) { drawHand(g, 'pebble', s * .3, s * .62, s * .42, U.P1); drawHand(g, 'paper', s * .66, s * .38, s * .4, U.P2); },
@@ -38,7 +38,7 @@
       function choose(p, h) {
         if (over || reveal > 0 || pick[p]) return; pick[p] = h; api.sfx('tap'); api.buzz(8);
         if (!duo && p === 1) { hist.push(h); cpuT = D === 'easy' ? .55 : D === 'hard' ? .22 : .35; }
-        if (pick[1] && pick[2]) { var r = L.judge(pick[1], pick[2]); last = { a: pick[1], b: pick[2], r: r }; if (r) score[r - 1]++; reveal = 1.6; api.sfx(r ? 'score' : 'clack');
+        if (pick[1] && pick[2]) { var r = L.judge(pick[1], pick[2]); last = { a: pick[1], b: pick[2], r: r }; if (r) score[r - 1]++; reveal = 1.6; api.sfx(r ? 'score' : 'clack'); if (r) { api.impact('medium'); api.popText(r === 1 ? 'You!' : (duo ? 'P' + r + '!' : 'Snip!'), W / 2, r === 1 ? H * .7 : H * .3, { color: r === 1 ? U.P1 : U.P2, size: 28 }); } else { api.impact('light'); api.popText('Tie', W / 2, H / 2, { size: 24 }); }
           if (r && score[r - 1] >= GOAL) { over = true; api.celebrate(W / 2, r === 1 ? H * .75 : H * .25, r === 1 ? U.P1 : U.P2); api.end({ winner: r, margin: Math.abs(score[0] - score[1]), detail: score[0] + ' – ' + score[1], delay: 1500 }); } }
       }
       function soloHalfH() { return H * .55; }

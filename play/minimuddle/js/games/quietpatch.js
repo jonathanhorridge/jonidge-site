@@ -62,7 +62,7 @@
           flower(g, W * .7 - 62, api.safeTop + 56, 11); U.text(g, flags + ' / ' + BEES + ' bees', W * .7 + 8, api.safeTop + 56, 18, t.soft, 'center', 800);
           if (api.best != null) U.text(g, 'Best ' + api.best + ' s', W / 2, api.safeTop + 92, 13, t.soft, 'center', 700);
           U.text(g, !grid ? 'Tap any tile to start – the first one is always safe' : flagMode ? 'Flower mode: tap tiles you think hide a bee' : 'Tap to uncover · hold to plant a flower', W / 2, api.safeTop + 116, 13, flagMode ? t.gold : t.soft, 'center', 800);
-          g.save(); if (shake > 0) g.translate((Math.random() - .5) * shake * 20, 0);
+          g.save(); if (shake > 0 && !api.reduced) g.translate((Math.random() - .5) * shake * 20, 0);   // GT polish 9: respects reduced motion
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, gx - 6, gy - 4, gw + 12, gh + 12, 14); g.fill();
           for (var r = 0; r < R; r++) for (var c = 0; c < C; c++) {
             var k = grid ? grid[r][c] : { open: false, flag: false }, x = gx + c * cell, y = gy + r * cell, held = hold && hold.c === c && hold.r === r;

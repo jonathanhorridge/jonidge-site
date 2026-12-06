@@ -23,7 +23,7 @@
     dial:  { t: [5, 10, 15], unit: 'hit' },
     echo:  { t: [4, 8, 12], unit: 'note' },
     pop:   { t: [15, 30, 50], unit: 'point' },
-    hop:   { t: [120, 250, 400], unit: 'm', raw: true },   // GT M1-retest M3: an idle run is ~70 m, random tapping ~100 (max ~165)
+    hop:   { t: [120, 250, 600], unit: 'm', raw: true },   // GT P22: an idle run is ~70 m, random tapping ~100 (max ~165); 400 m was easy once you have the rhythm, so ★★★ is 600 m
     putt:  { t: [20, 16, 14], lower: true, unit: 'stroke' },
     sums:  { t: [10, 20, 30], unit: 'right', raw: true },
     patch: { t: [150, 90, 60], lower: true, unit: 's', raw: true },
@@ -86,16 +86,34 @@
   /* ---------- Muddle of the Day ---------- */
   var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin'];
   var DAILY_BONUS = 25;
-  /** today's three games (same for everyone on the same date) and their round seeds */
+  /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
+   * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
+  var DAILY_TWISTS = { snap: 'trick', sums: 'sudden', tint: 'shift', pop: 'windy', bop: 'twins', dial: 'drift' };
+  var TWIST_STARS = {
+    'snap:trick':  { t: [450, 350, 280], lower: true },
+    'sums:sudden': { t: [6, 12, 20] },
+    'tint:shift':  { t: [6, 11, 17] },
+    'pop:windy':   { t: [12, 24, 40] },
+    'bop:twins':   { t: [12, 24, 36] },
+    'dial:drift':  { t: [4, 8, 12] }
+  };
+  /** today's three games (same for everyone on the same date) and their round seeds; one of them carries the day's twist mode (pick.mode, else 'classic') */
   function dailyPick(key, available) {
     var pool = DAILY_POOL.filter(function (id) { return !available || available.indexOf(id) >= 0; }).sort();
     var r = rng(hash('minimuddle-daily-' + key)), out = [];
     while (out.length < 3 && pool.length) { var i = Math.floor(r() * pool.length); out.push({ id: pool[i], seed: hash(key + ':' + pool[i]) % 1000000000 }); pool.splice(i, 1); }
+    var tr = rng(hash('minimuddle-twist-' + key)), able = out.map(function (x, i) { return DAILY_TWISTS[x.id] ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (!able.length && out.length === 3) {   // no twist-capable game today: swap the third game for a twist-capable one so every day has a twist
+      var cand = pool.filter(function (id) { return DAILY_TWISTS[id]; });
+      if (cand.length) { var id = cand[Math.floor(tr() * cand.length)]; out[2] = { id: id, seed: hash(key + ':' + id) % 1000000000 }; able = [2]; }
+    }
+    var tw = able.length ? able[Math.floor(tr() * able.length)] : -1;
+    out.forEach(function (x, i) { x.mode = i === tw ? DAILY_TWISTS[x.id] : 'classic'; });
     return out;
   }
   /** a round's score as 0..1000 daily points: 1/2/3 star thresholds map to 300/600/900, the rest is interpolated (capped) */
-  function dailyPoints(id, score) {
-    var c = STARS[id]; if (!c || score == null || !isFinite(score)) return 0;
+  function dailyPoints(id, score, mode) {
+    var c = (mode && mode !== 'classic' && TWIST_STARS[id + ':' + mode]) || STARS[id]; if (!c || score == null || !isFinite(score)) return 0;
     var t = c.t, lower = !!c.lower, v = lower ? -score : score, T = t.map(function (x) { return lower ? -x : x; });
     if (id === 'slide' && lower) T[0] = -70;   // "any solve" is 1 star in Slidebox; points still reward fewer moves
     var pts;
@@ -171,6 +189,6 @@
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,
     totalStars: totalStars, starsFromBests: starsFromBests, REWARD_HATS: REWARD_HATS, hatsEarned: hatsEarned, nextStarHat: nextStarHat, nextStickerHat: nextStickerHat,
-    DAILY_POOL: DAILY_POOL, DAILY_BONUS: DAILY_BONUS, dailyPick: dailyPick, dailyPoints: dailyPoints, streakComplete: streakComplete, streakNow: streakNow,
+    DAILY_POOL: DAILY_POOL, DAILY_TWISTS: DAILY_TWISTS, TWIST_STARS: TWIST_STARS, DAILY_BONUS: DAILY_BONUS, dailyPick: dailyPick, dailyPoints: dailyPoints, streakComplete: streakComplete, streakNow: streakNow,
     STICKERS: STICKERS, newStickers: newStickers, UNLOCK_LADDER: UNLOCK_LADDER, unlockCost: unlockCost, short: short, HINTS: HINTS };
 });

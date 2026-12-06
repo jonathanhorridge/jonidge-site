@@ -25,7 +25,7 @@
   };
   var LEVELS = [[3, 3, .85], [4, 3, .8], [4, 4, .72]];
   MG.register({
-    id: 'knot', name: 'Knot Untie', color: '#7A64C8', duo: null, solo: 'score', soloNote: 'fastest untie', countdown: false, lowerIsBetter: true, batch: 3,
+    id: 'knot', name: 'Knot Untie', color: '#7075C2', duo: null, solo: 'score', soloNote: 'fastest untie', countdown: false, lowerIsBetter: true, batch: 3,
     tagline: 'Drag the dots until no strings cross.',
     rules: ['Dots are joined by strings. Some strings cross – they glow red.', 'Drag any dot to move it. Strings stretch with it.', 'When no two strings cross, the knot is untied.', 'Three knots, each bigger. Your score is the total time.'],
     bestFmt: function (v) { return v + ' s'; },

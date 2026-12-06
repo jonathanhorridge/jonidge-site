@@ -1,7 +1,7 @@
 /* Minimuddle party mode (pure logic, no DOM, no network): a pass-and-play mini-tournament for 2-4 players on one device.
  * Each round every player plays the SAME solo game on the SAME seed, one after another. A round's result is placement points
  * (4-3-2-1 with 4 players; ties share the better place), and the party winner has the most placement points, then the most
- * 0-1000 game points as the tie-break. Parties never touch a player's stars, best scores, coins or ads. */
+ * 0-1000 game points as the tie-break, then the raw score if both cap at 1000. Parties never touch a player's stars, best scores, coins or ads. */
 (function (root, factory) { var M = factory(); if (typeof module === 'object' && module.exports) module.exports = M; else root.MG_PARTY = M; })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   var MIN_PLAYERS = 2, MAX_PLAYERS = 4, ROUND_CHOICES = [3, 5, 7];
@@ -19,9 +19,9 @@
   /** the same seed for every player of a round, different between rounds and between parties */
   function seedFor(party, round) { var h = 2166136261 >>> 0, s = 'party-' + party.id + '-' + round + '-' + party.games[round]; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h % 1000000000; }
   /** record the current player's turn; points = 0..1000 game points. Moves on to the next player / round and returns { roundDone, partyDone } */
-  function submit(party, score, points) {
+  function submit(party, score, points, lower) {
     if (party.done) return { roundDone: false, partyDone: true };
-    party.turns[party.round][party.p] = { score: score == null ? null : score, points: Math.max(0, Math.round(points || 0)) };
+    party.turns[party.round][party.p] = { score: score == null ? null : score, points: Math.max(0, Math.round(points || 0)), lower: !!lower };
     party.p++; var roundDone = party.p >= party.n;
     if (roundDone) { party.p = 0; party.round++; if (party.round >= party.rounds) party.done = true; }
     return { roundDone: roundDone, partyDone: party.done };
@@ -29,7 +29,12 @@
   /** placement for one finished round: [{ p, score, points, rank, place }] in player order (rank 1 = best; place = placement points) */
   function roundResult(party, r) {
     var t = party.turns[r], n = party.n; if (!t || t.length < n) return null;
-    return t.map(function (x, p) { var better = 0; t.forEach(function (y) { if (y.points > x.points) better++; }); return { p: p, score: x.score, points: x.points, rank: better + 1, place: n - better }; });
+    function ahead(y, x) {
+      if (y.points !== x.points) return y.points > x.points;
+      if (y.score == null || x.score == null || y.score === x.score) return false;
+      return (y.lower || x.lower) ? y.score < x.score : y.score > x.score;
+    }
+    return t.map(function (x, p) { var better = 0; t.forEach(function (y) { if (ahead(y, x)) better++; }); return { p: p, score: x.score, points: x.points, rank: better + 1, place: n - better }; });
   }
   /** running totals: [{ p, place, points, rank }] sorted best first; players equal on both numbers share a rank */
   function standings(party) {

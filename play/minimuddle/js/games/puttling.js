@@ -29,7 +29,7 @@
     }
   };
   MG.register({
-    id: 'putt', batch: 3, name: 'Puttling', color: '#3E9B57', duo: 'pass', duoNote: 'Take turns on the same phone: each player putts every hole.', solo: 'score', soloNote: 'fewest strokes', countdown: false, lowerIsBetter: true,
+    id: 'putt', batch: 3, name: 'Puttling', color: '#54C679', duo: 'pass', duoNote: 'Take turns on the same phone: each player putts every hole.', solo: 'score', soloNote: 'fewest strokes', countdown: false, lowerIsBetter: true,
     tagline: 'Drag, aim, putt it in.',
     rules: ['Drag back from anywhere and let go to putt – longer drag, harder putt.', 'The ball bounces off walls. Watch the sliding bar on the last hole.', 'Five holes. Each hole is capped at 7 strokes.', '2 players: take turns; you both play every hole. Fewest strokes wins.'],
     bestFmt: function (v) { return U.pl(v, 'stroke'); },

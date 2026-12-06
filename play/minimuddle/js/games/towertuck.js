@@ -20,7 +20,7 @@
     }
   };
   MG.register({
-    id: 'tower', name: 'Tower Tuck', color: '#E08E3C', duo: null, solo: 'score', soloNote: 'stack it high',
+    id: 'tower', name: 'Tower Tuck', color: '#D6A65C', duo: null, solo: 'score', soloNote: 'stack it high',
     tagline: 'Drop, trim, stack sky-high.',
     rules: ['A block slides back and forth above the tower.', 'Tap to drop it. Anything hanging past the block below is sliced off and falls.', 'Line it up perfectly to keep your width and build a combo.', 'Miss the tower completely and the round ends.'],
     icon: function (g, s) { var ws = [.6, .55, .5, .48, .42]; ws.forEach(function (w, i) { g.fillStyle = 'hsl(' + (20 + i * 28) + ',80%,62%)'; U.rr(g, s * (.5 - w / 2 + (i === 4 ? .08 : 0)), s * (.78 - i * .12), s * w, s * .11, s * .02); g.fill(); }); },

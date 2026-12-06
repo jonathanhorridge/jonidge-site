@@ -666,10 +666,10 @@
 
   // ---------- game ----------
   var TUT = [
-    { sp: 'board', text: 'Swipe two treasures to make a line of three. That is how every turn starts.' },
-    { sp: 'lanes', text: 'A match sends a troop up that column. Watch your crabs walk up the lane!' },
-    { sp: 'castle', text: 'Crabs hit the FRONT building in their lane first, so break the wall to reach what is behind it. Numbers on towers count down to their next shot.' },
-    { sp: 'flagbar', text: 'This bar is the Flag Tower\u2019s health. Drop it to zero to win the siege. Go on, Captain!' }
+    { sp: 'board', text: 'Swipe two treasures to line up three. That is how every turn starts.' },
+    { sp: 'board', text: 'Every match sends a crab up that column\u2019s lane to attack the castle.' },
+    { sp: 'castle', text: 'Crabs hit the FRONT building in their lane first. Numbers on towers count down to their next shot.' },
+    { sp: 'flagbar', text: 'This bar is the Flag Tower\u2019s health. Drop it to zero to win. Go on, Captain!' }
   ];
   function start(i, seed) {
     pendingOpp = null; replay = null;
@@ -747,18 +747,22 @@
     var step = TUT[tutStep]; if (!step) { $('#coach').hidden = true; R.spotlight = null; save.seen.tutorial = 1; persist(); return; }
     R.spotlight = step.sp;
     var c = $('#coach');
-    // never cover the board: sit at the top for the board/lane steps, in the battlefield gap for the castle/flag steps
-    // Rule: a step's card never covers what that step points at. Step 1 points at the board, so the card
-    // sits at the top. The other steps point at the lanes, the castle or the flag bar, so the card sits on the
-    // (idle) board, which none of them mention.
+    // One fixed card for every step, so Next never moves: it sits over the (still empty) battlefield, between the
+    // castle and the lane numbers. No step points at it (steps talk about the board, the castle and the flag bar),
+    // so it never covers the board, the castle, THEIR CASTLE or the Flag Tower bar. It hides itself while a turn plays.
     var v = R.view;
     c.style.bottom = 'auto';
-    c.style.top = step.sp === 'board' ? 'calc(58px + env(safe-area-inset-top,0px))' : Math.round(v.by + v.ts * 2.3) + 'px';
+    c.style.top = Math.ceil(v.bfTop + 1) + 'px';
+    c.style.height = Math.round(Math.min(v.cbY + v.cbH - v.bfTop - 2, v.rh * 3 + 8 + 22)) + 'px';
     c.className = 'coach-' + step.sp;
-    c.innerHTML = '<span>' + step.text + '</span><button class="btn small blue" id="tut-next">' + (tutStep === TUT.length - 1 ? 'Let\u2019s storm!' : 'Next') + '</button>';
+    c.innerHTML = '<span>' + step.text + '</span><button class="btn small blue" id="tut-next">' + (tutStep === TUT.length - 1 ? 'Go!' : 'Next') + '</button>';
     c.hidden = false;
+    var fs = 15; c.style.fontSize = fs + 'px';
+    while (c.scrollHeight > c.clientHeight + 1 && fs > 11) { fs--; c.style.fontSize = fs + 'px'; }
     $('#tut-next').onclick = function () { tutStep++; showTut(); };
   }
+  // 'v0.3.1 · 1a2b3c4' (version from brand.js, short git sha stamped by tools/stamp-build.js)
+  function versionLabel() { var B = window.CCBrand || {}; return 'v' + (B.VERSION || '0') + ' \u00B7 ' + (B.BUILD || 'dev'); }
   function hud(name, label) {
     if (!s) return;
     $('#h-level').textContent = label || (s.mode === 'pvp' ? 'Storm' : (s.mode === 'replay' ? 'Replay' : 'Siege ' + ((s.level || 0) + 1)));
@@ -769,7 +773,7 @@
   $('#h-pause').onclick = function () {
     if (!s || !$('#modal-root').hidden) return; Sfx.play('click');
     setPaused(true);
-    modal('<h2>Paused</h2><div class="info"><p><b>How it works</b></p><p>Match 3 to send a troop up <b>that column</b>. Match 4 for a Brute. L/T shapes drop a Pearl Bomb, 5 in a row makes a Riptide.</p><p>Health bars sit under every crab and every building. The golden bar at the top is the <b>Flag Tower</b> — drop it to zero to win.</p><p>Numbers on enemy towers show how many turns until they fire. Crabs always hit the front building in their lane. Tap a building to learn what it does.</p><p>Tap the screen during a turn to speed it up.</p></div>' +
+    modal('<h2>Paused</h2><div class="info"><p><b>How it works</b></p><p>Match 3 to send a troop up <b>that column</b>. Match 4 for a Brute. L/T shapes drop a Pearl Bomb, 5 in a row makes a Riptide.</p><p>Health bars sit under every crab and every building. The golden bar at the top is the <b>Flag Tower</b> — drop it to zero to win.</p><p>Numbers on enemy towers show how many turns until they fire. Crabs always hit the front building in their lane. Tap a building to learn what it does.</p><p>Tap the screen during a turn to speed it up.</p></div><p class="tip version" id="p-version">' + versionLabel() + '</p>' +
       '<div class="btns"><button class="btn green" id="p-resume">Resume</button><div class="row"><button class="btn small ghost" id="p-snd">Sound: ' + (save.sound ? 'on' : 'off') + '</button><button class="btn small ghost" id="p-mus">Music: ' + (save.music ? 'on' : 'off') + '</button></div><div class="row"><button class="btn small blue" id="p-restart">Restart</button><button class="btn small orange" id="p-map">Leave storm</button></div></div>');
     $('#p-resume').onclick = function () { closeModal(); setPaused(false); };
     $('#p-snd').onclick = function () { save.sound = !save.sound; Sfx.set('sound', save.sound); persist(); this.textContent = 'Sound: ' + (save.sound ? 'on' : 'off'); soundLabels(); };
@@ -928,8 +932,8 @@
       else if (e.type === 'pop') { var p = troopPos(e.id); if (p) { R.burst(p.x, p.y, '#FFD23F', 18, 1.2); R.ring(p.x, p.y, '#FFF3A6', 140); } Sfx.play('puff'); if (R.tvis[e.id]) R.tvis[e.id].dying = 'fade'; }
       else if (e.type === 'home') { if (R.tvis[e.id]) R.tvis[e.id].dying = 'home'; var ph = troopPos(e.id); if (ph) { var hk = Math.round(ph.x); (homes[hk] = homes[hk] || { x: ph.x, y: ph.y, n: 0 }).n++; } }
     }
-    // crabs going home in the same lane share one float: 'Home!' or 'Home! xN'
-    Object.keys(homes).forEach(function (k) { var h = homes[k]; R.float(h.x, h.y - 20, h.n > 1 ? 'Home! \u00D7' + h.n : 'Home!', '#BFF0FF', 13); });
+    // crabs going home share ONE float per spot ('Home!' -> 'Home! x2' ...), merged by screen position in the renderer
+    Object.keys(homes).forEach(function (k) { var h = homes[k]; for (var q = 0; q < h.n; q++) R.float(h.x, h.y - 20, 'Home!', '#BFF0FF', 13, { merge: { key: 'home', fmt: function (n) { return n > 1 ? 'Home! \u00D7' + n : 'Home!'; } } }); });
     if (s.status === 'won') return;
     var shots = ev.filter(function (x) { return ['shoot', 'lob', 'gull', 'glue'].indexOf(x.type) >= 0; });
     if (shots.length) await wait(60);
@@ -1041,6 +1045,7 @@
     requestAnimationFrame(loop);
     // Under a modal (pause, results) the board barely changes: redraw ~8 times a second so taps stay instant.
     var covered = !$('#modal-root').hidden;
+    var cc = $('#coach'); if (!cc.hidden) cc.classList.toggle('away', !!busy);
     if (covered && now - lastDraw < 120) return;
     var raw = (now - last) / 1000;
     var dt = Math.min(0.1, raw); last = now; T += dt; lastDraw = now;

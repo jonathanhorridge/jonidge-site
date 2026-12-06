@@ -47,7 +47,8 @@
     POLICY_BASE: 'https://jonidge.com/pinchshore/',
     COPYRIGHT_YEAR: 2026,
     PUBLISHER: 'Jonidge',
-    VERSION: '0.3.0',
+    VERSION: '0.3.1',
+    BUILD: '7ac83e5', // short git sha of the code commit, written by tools/stamp-build.js before a build is hosted
     flags: {
       ads: 'simulated',
       iap: 'simulated',

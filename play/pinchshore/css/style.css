@@ -267,3 +267,9 @@ button{font-family:inherit;cursor:pointer;border:0}
   .opp .btn.small{padding:0 10px;font-size:16px}
 }
 .opp > div{flex:1;min-width:0}
+
+/* tutorial card: one fixed spot (over the empty battlefield) so "Next" never moves; hides during a turn */
+#coach{display:flex;align-items:center;box-sizing:border-box;overflow:hidden;padding:8px 12px;gap:10px;line-height:1.22;transition:opacity .15s}
+#coach.away{opacity:0;pointer-events:none}
+#coach button{margin-left:auto;flex:none;min-width:84px;min-height:44px}
+.tip.version{text-align:center;opacity:.6;font-size:12px;margin:6px 0 0}

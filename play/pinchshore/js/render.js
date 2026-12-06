@@ -32,8 +32,11 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     var top = 56, bottom = 8, band = 46;
-    // exact content height for a tile size: flag bar, castle, battlefield, lane numbers, callout band, board
-    function content(t) { return band + 4 + t * 0.82 * 3 + 16 + t * 0.62 * 3 + 16 + Math.max(24, Math.round(t * 0.55)) + 7 + t * COLS; }
+    // Rows, top to bottom (each has its own space, nothing shares a row):
+    //   flag bar | back-slot clearance | castle (3 slots) | moat | battlefield | lane numbers | callout band | board
+    function capPad(t) { return Math.ceil(0.16 * t) + 8; }          // keeps a back-slot Flag Tower's art below the bar
+    function cbOf(t) { return Math.max(24, Math.round(t * 0.55)); }
+    function content(t) { return band + 2 + capPad(t) + t * 0.82 * 3 + 20 + t * 0.62 * 3 + 8 + 22 + cbOf(t) + 16 + t * COLS; }
     var ts = Math.floor(Math.min((W - 12) / COLS, 74));
     while (ts > 28 && top + content(ts) + bottom > H) ts--;
     var used = content(ts), extra = Math.max(0, (H - top - bottom - used) / 2);
@@ -42,15 +45,15 @@
     v.ox = Math.round((W - ts * COLS) / 2);
     v.bandY = top + extra * 0.35;
     v.bandH = band;
-    v.castleTop = v.bandY + band + 4;
     v.sh = ts * 0.82;
-    v.bfTop = v.castleTop + v.sh * 3 + 16;
+    v.castleTop = v.bandY + band + 2 + capPad(ts);
+    v.bfTop = v.castleTop + v.sh * 3 + 20;
     v.rh = ts * 0.62;
-    // below the battlefield: lane numbers, then a fixed callout band (combos, PEARL BOMB!, RIPTIDE!), then the board
-    v.fieldBot = v.bfTop + v.rh * 3;
-    v.cbH = Math.max(24, Math.round(ts * 0.55));
-    v.cbY = Math.round(v.fieldBot + 16);
-    v.by = Math.round(v.cbY + v.cbH + 7);
+    v.fieldBot = v.bfTop + v.rh * 3 + 8;
+    v.numY = v.fieldBot + 10;                       // lane numbers: their own row
+    v.cbH = cbOf(ts);
+    v.cbY = Math.round(v.fieldBot + 22);            // callout band: its own row, below the numbers
+    v.by = Math.round(v.cbY + v.cbH + 16);          // 10 px of air before the board frame
     if (spriteTs !== ts * dpr) buildSprites(ts);
     bgKey = '';
   };
@@ -91,7 +94,7 @@
   function bHp(id, real) { var d = R.disp; return d && d[id] != null ? d[id] : real; }
   R.laneX = function (c) { return R.view.ox + (c + 0.5) * R.view.ts; };
   R.cellXY = function (r, c) { var v = R.view; return { x: v.ox + (c + 0.5) * v.ts, y: v.by + (r + 0.5) * v.ts }; };
-  R.slotY = function (i) { var v = R.view; return v.castleTop + v.sh * (2.2 - i); };
+  R.slotY = function (i) { var v = R.view; return v.castleTop + v.sh * (2.55 - i); };
   R.posY = function (p) { var v = R.view; return v.bfTop + 10 + v.rh * (2.35 - p); };
   R.cellAt = function (x, y) {
     var v = R.view, c = Math.floor((x - v.ox) / v.ts), r = Math.floor((y - v.by) / v.ts);
@@ -372,14 +375,11 @@
       c.font = 'bold ' + Math.max(13, Math.round(v.ts * 0.26)) + 'px ' + FONT;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = 'rgba(90,50,10,.45)';
-      c.fillText(String(col + 1), lx + v.ts / 2, v.fieldBot + 9);
+      c.fillText(String(col + 1), lx + v.ts / 2, v.numY);
     }
     // moat
     c.fillStyle = 'rgba(46,170,220,.6)'; rr(c, v.ox - 4, v.bfTop - 6, v.ts * COLS + 8, 8, 4); c.fill();
-    // "YOUR CRABS" / "THEIR CASTLE" labels
-    c.font = 'bold 13px "Fredoka",sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(90,50,10,.7)';
-    c.fillText('THEIR CASTLE', v.ox, v.castleTop - 2);
-    c.fillText('YOUR CRABS', v.ox, v.bfTop + 18);
+    // (world captions live in the Flag Tower bar and the callout band, never inside the lanes)
     // board tray (was redrawn with a blur shadow every frame)
     var ts = v.ts, bx = v.ox - 6, byy = v.by - 6, bw = ts * COLS + 12, bh = ts * ROWS + 12;
     c.save();
@@ -435,6 +435,7 @@
     ctx.strokeStyle = hp.flag / hp.flagMax < 0.3 ? '#FFD23F' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.font = 'bold 12px "Fredoka",sans-serif'; ctx.fillStyle = '#FFE9A0'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('FLAG TOWER', x + pad, y + 13);
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,233,160,.62)'; ctx.fillText('THEIR CASTLE \u25BC', x + w - pad, y + 13); ctx.textAlign = 'left'; ctx.fillStyle = '#FFE9A0';
     var label = Math.max(0, Math.ceil(H.flag)) + ' / ' + Math.ceil(hp.flagMax);
     R.hpBar(ctx, x + pad, y + 22, w - pad * 2, 14, H.flag / hp.flagMax, H.flagGhost / hp.flagMax, R.hpColor(H.flag / hp.flagMax, true), label);
     ctx.restore();
@@ -481,8 +482,24 @@
     });
     ctx.restore();
   }
+  // what you destroyed stays visible for the rest of the siege: a low rubble mound per fallen building, at the lane's moat edge
+  function drawRubble() {
+    var v = R.view, r = R.rubble; if (!r) return;
+    Object.keys(r).forEach(function (ln) {
+      var n = Math.min(3, r[ln]), x = R.laneX(+ln), y = v.bfTop + 7, w = v.ts * 0.5;
+      ctx.save(); ctx.globalAlpha = 0.9;
+      for (var i = 0; i < n; i++) {
+        var ox = (i - (n - 1) / 2) * w * 0.34;
+        ctx.fillStyle = i % 2 ? '#B98A4A' : '#D9B46E'; ctx.beginPath(); ctx.ellipse(x + ox, y - i % 2 * 1.5, w * 0.24, w * 0.12, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8F6A38'; ctx.beginPath(); ctx.arc(x + ox - w * 0.08, y - w * 0.07, 1.6, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
   function drawCastle(s, t, dt) {
     var v = R.view, w = v.ts * 0.86, h = v.sh * 0.78, seen = {};
+    R.dbg2 = { goal: [], flagArtTop: null, badges: [] };
+    drawRubble();
     for (var c = 0; c < COLS; c++) {
       s.lanes[c].forEach(function (b, i) {
         seen[b.id] = 1;
@@ -493,9 +510,11 @@
     }
     var list = Object.keys(R.svis).map(function (id) { var vs = R.svis[id]; vs.id = +id; return vs; });
     list.forEach(function (vs) {
-      if (!seen[vs.id]) { vs.gone = (vs.gone || 0) + dt; if (vs.gone > 3 || (vs.dead && vs.deadT > 1.15)) delete R.svis[vs.id]; }
+      if (!seen[vs.id]) { vs.gone = (vs.gone || 0) + dt; if (vs.dead && vs.deadT > 1.15 && !vs.rubbled) { vs.rubbled = 1; (R.rubble = R.rubble || {})[vs.lane] = ((R.rubble || {})[vs.lane] || 0) + 1; }
+      if (vs.gone > 3 || (vs.dead && vs.deadT > 1.15)) delete R.svis[vs.id]; }
     });
     list.sort(function (a, b) { return b.slot - a.slot; });
+    var late = [];
     list.forEach(function (vs) {
       if (!R.svis[vs.id]) return;
       if (vs.dead) { drawCrumble(vs, w, h, t, dt); return; }
@@ -523,23 +542,33 @@
         ctx.strokeText('FIRE!', x, fy - w * 0.36); ctx.fillStyle = '#FFE36E'; ctx.fillText('FIRE!', x, fy - w * 0.36);
         ctx.restore();
       }
+      // HP chip, GOAL tag and countdown badge: the Flag Tower's are drawn last so a building in front never hides them
+      var chips = function () {
       var bw = w * 0.9, bh = 11, bx = x - bw / 2, byy = vs.y + h * 0.42;
       var f = vs.hp / vs.max, g = (vs.ghost || vs.hp) / vs.max;
       R.hpBar(ctx, bx, byy, bw, bh, f, g, R.hpColor(f, vs.k === 'flag'), Math.max(0, Math.ceil(vs.hp)));
-      if (vs.k === 'flag') {
-        ctx.font = 'bold 12px "Fredoka",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#8A5A00';
-        ctx.fillText('GOAL', x, vs.y - h * 0.58);
+      if (vs.k === 'flag') { // GOAL tag sits on the flag's own HP chip (not over the tower, the bar or the countdown badge)
+        ctx.save(); ctx.font = 'bold 9px "Fredoka",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var gw = 30, gh = 11, gx = x - gw / 2, gy = byy - gh - 3;   // 3 px above the chip: clear of the neighbouring slot's countdown badge
+        ctx.fillStyle = '#FFD23F'; rr(ctx, gx, gy, gw, gh, 5); ctx.fill(); ctx.strokeStyle = '#8A5A00'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#6B4300'; ctx.fillText('GOAL', x, gy + gh / 2 + 0.5); ctx.restore();
+        (R.dbg2 = R.dbg2 || {}).goal = (R.dbg2.goal || []); R.dbg2.goal.push({ x: gx, y: gy, w: gw, h: gh, lane: vs.lane, slot: vs.slot });
+        R.dbg2.flagArtTop = Math.min(R.dbg2.flagArtTop == null ? 1e9 : R.dbg2.flagArtTop, vs.y - 4 - h * 0.95);
       }
       if (vs.b && vs.b.cd) {
         var urgent = vs.b.t <= 1, rad = 11;
-        var bx2 = x + w * 0.4, by2 = vs.y - h * 0.42;
+        var bx2 = x + w * 0.4, by2 = vs.y - h * 0.42 - (vs.k === 'flag' ? 8 : 0); // the Flag Tower's badge rides higher so the GOAL tag has room
+        (R.dbg2.badges = R.dbg2.badges || []).push({ x: bx2 - 12, y: by2 - 12, w: 24, h: 24, flag: vs.k === 'flag' });
         ctx.beginPath(); ctx.arc(bx2, by2, rad * (urgent ? 1 + 0.1 * Math.sin(t * 10) : 1), 0, 7);
         ctx.fillStyle = urgent ? '#FF3D3D' : '#2E3A42'; ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = 'bold 14px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(vs.b.t, bx2, by2 + 0.5);
       }
+      };
+      if (vs.k === 'flag') late.push(chips); else chips();
     });
+    late.forEach(function (fn) { fn(); });
   }
 
   function drawBoard(s, t, dt) {
@@ -606,7 +635,7 @@
       cl.members.push(vt); vt._cl = cl;
     });
     R.dbg = { pills: [], bars: [] };
-    var fieldTop = v.bfTop + 2, rowH = (v.rh * 3 - 4) / 3;
+    var fieldTop = v.bfTop + 2, rowH = (v.fieldBot - v.bfTop - 6) / 3;
     Object.keys(lanesC).forEach(function (ln) {
       var lc = lanesC[ln], posCount = {}, shared = false;
       lc.forEach(function (cl) { posCount[cl.pos] = (posCount[cl.pos] || 0) + 1; if (posCount[cl.pos] > 1) shared = true; });
@@ -711,10 +740,26 @@
       ctx.globalAlpha = 1; return true;
     });
   }
-  R.float = function (x, y, text, color, size) {
+  // opts.merge = { key, fmt(n) }: floats with the same key near the same spot become ONE float whose count grows
+  // ("Home!" -> "Home! x2" -> ...). Any other float that would land on top of a live one is stacked above it instead.
+  R.float = function (x, y, text, color, size, opts) {
+    size = size || 20;
+    if (opts && opts.merge) {
+      for (var i = 0; i < R.floats.length; i++) {
+        var g = R.floats[i];
+        if (g.mkey === opts.merge.key && Math.abs(g.x - x) < 34 && Math.abs(g.y0 - y) < 60 && g.life > g.max * 0.35) {
+          g.n++; g.text = opts.merge.fmt(g.n); g.life = g.max; return g;
+        }
+      }
+    }
+    for (var tries = 0; tries < 5; tries++) {
+      var hit = R.floats.some(function (g) { return Math.abs(g.x - x) < 36 && Math.abs(g.y - y) < Math.max(g.size, size) * 0.9; });
+      if (!hit) break; y -= size * 0.95;
+    }
     if (R.floats.length > 14) R.floats.shift();
-    var life = 0.8 * Math.max(0.4, R.speed);
-    R.floats.push({ x: x, y: y, text: text, col: color || '#fff', size: size || 20, life: life, max: life });
+    var life = 0.8 * Math.max(0.4, R.speed), f = { x: x, y: y, y0: y, text: text, col: color || '#fff', size: size, life: life, max: life, n: 1, mkey: opts && opts.merge ? opts.merge.key : null };
+    if (f.mkey) f.text = opts.merge.fmt(1);
+    R.floats.push(f); return f;
   };
   // Big callouts ("BRUTE Spinner!", "Combo x2!") share one slot above the board, one at a time, short-lived.
   R.callout = function (text, color, size) {
@@ -727,7 +772,14 @@
   // so callouts and banners can never cover crabs, HP bars or board tiles. A banner takes the band; callouts wait.
   R.bandRect = function () { var v = R.view; return { x: 0, y: v.cbY, w: v.W, h: v.cbH }; };
   function drawCallouts(dt) {
-    var q = R.callouts, v = R.view; if (!q.length) return;
+    var q = R.callouts, v = R.view;
+    if (!q.length) { // idle: a quiet hint in the band (replaces the old "YOUR CRABS" label that sat under the stacks)
+      if (!R.banner && !R.spotlight && R.hintText !== false) {
+        ctx.save(); ctx.font = 'bold ' + Math.max(11, Math.round(v.cbH * 0.5)) + 'px "Fredoka",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(110,70,20,.62)'; ctx.fillText('Each match sends a crab up its lane', v.W / 2, v.cbY + v.cbH / 2 + 1); ctx.restore();
+      }
+      return;
+    }
     if (R.banner && R.banner.where !== 'field') return;
     var c = q[0];
     if (!c.max) { c.max = c.life = (q.length > 1 ? 0.45 : 0.7) * Math.max(0.4, R.speed); }
@@ -803,7 +855,7 @@
     ctx.restore();
   }
   R.spotlight = null; R._hp = null;
-  R.reset = function () { (R.proj || []).forEach(function (p) { p.done = true; clearTimeout(p.timer); }); R.callouts = []; R.disp = null; R.speed = 1; R.vis = {}; R.spotlight = null; R._hp = null;  R.tvis = {}; R.svis = {}; R.parts = []; R.ghosts = []; R.floats = []; R.proj = []; R.held = {}; R.heldLock = {}; R.keep = {}; R.sel = null; R.lane = -1; R.banner = null; R.hint = null; };
+  R.reset = function () { R.rubble = {}; (R.proj || []).forEach(function (p) { p.done = true; clearTimeout(p.timer); }); R.callouts = []; R.disp = null; R.speed = 1; R.vis = {}; R.spotlight = null; R._hp = null;  R.tvis = {}; R.svis = {}; R.parts = []; R.ghosts = []; R.floats = []; R.proj = []; R.held = {}; R.heldLock = {}; R.keep = {}; R.sel = null; R.lane = -1; R.banner = null; R.hint = null; };
 
   // ---------- home beach scene (title + base screens) ----------
   R.drawScene = function (c, W, H, t, lvl, opt) {

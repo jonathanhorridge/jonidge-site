@@ -63,8 +63,8 @@
           var spd = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) / speed0;
           g.strokeStyle = t.line; g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke(); g.setLineDash([]);
           g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, top, 4, bot - top); g.fillRect(W - 4, top, 4, bot - top);
-          if (duo) { U.text(g, score[0], W - 36, mid + 40, 40, U.P1, 'center', 900); U.textFlip(g, score[1], W - 36, mid - 40, 40, U.P2, true, 900); }
-          else { U.text(g, 'Computer', W - 40, mid - 66, 11, t.soft, 'center', 800); U.text(g, score[1], W - 40, mid - 34, 36, U.P2, 'center', 900); U.text(g, score[0], W - 40, mid + 40, 36, U.P1, 'center', 900); U.text(g, 'You', W - 40, mid + 66, 11, t.soft, 'center', 800); U.text(g, 'Computer', W / 2, top + 12, 12, t.soft, 'center', 800); }
+          if (duo) { U.scoreTag(g, W - U.SCORE_INSET, mid + 48, score[0], 'P1', U.P1, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'P2', U.P2, true, t.soft); }
+          else { U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'Computer', U.P2, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid + 48, score[0], 'You', U.P1, false, t.soft); U.text(g, 'Computer', W / 2, top + 12, 12, t.soft, 'center', 800); }
           if (hits >= 3 && !over) { var rs = 1 + rallyPop * .35; g.save(); g.translate(W * .2, mid); g.scale(rs, rs); g.globalAlpha = .85; U.text(g, 'Rally ' + hits, 0, 0, 20, hits >= 10 ? t.gold : t.soft, 'center', 900); g.restore(); g.globalAlpha = 1; }
           if (flash > 0) { var ptxt = duo ? 'Point!' : flashP === 1 ? 'Your point!' : 'Computer point'; g.globalAlpha = Math.min(1, flash); U.text(g, ptxt, W / 2, mid + 80, 36, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, 'Point!', W / 2, mid - 80, 38, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           if (star) { var pulse = 1 + Math.sin(star.t * 6) * .12; g.fillStyle = 'rgba(255,201,74,.25)'; U.circle(g, star.x, star.y, 26 * pulse); g.fill(); g.fillStyle = '#FFC94A'; U.path(g, 'star', star.x, star.y, 15 * pulse); g.fill(); }

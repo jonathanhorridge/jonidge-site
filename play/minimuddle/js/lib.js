@@ -30,6 +30,14 @@
       g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; g.fillText(s, x, y);
     },
     /** draw text upright for the top player (rotated 180° about x,y) */
+    /** score pill shared by the paddle games (Puckpond, Rallyrim): same size, style and edge inset (SCORE_INSET) everywhere; flip = upright for the far player */
+    SCORE_INSET: 40,
+    scoreTag: function (g, x, y, n, label, col, flip, soft) {
+      g.save(); g.translate(x, y); if (flip) g.rotate(Math.PI);
+      g.fillStyle = 'rgba(0,0,0,.24)'; U.rr(g, -31, -30, 62, 62, 16); g.fill();
+      U.text(g, String(n), 0, -7, 32, col, 'center', 900); U.text(g, label, 0, 19, 11, soft || 'rgba(255,255,255,.75)', 'center', 800);
+      g.restore();
+    },
     textFlip: function (g, s, x, y, size, color, flip, weight) {
       if (!flip) return U.text(g, s, x, y, size, color, 'center', weight);
       g.save(); g.translate(x, y); g.rotate(Math.PI); U.text(g, s, 0, 0, size, color, 'center', weight); g.restore();
@@ -62,6 +70,14 @@
       g.save(); g.translate(x, y);
       if (kind === 'crown') { g.fillStyle = '#FFC94A'; g.beginPath(); g.moveTo(-r * .45, 0); g.lineTo(-r * .5, -r * .5); g.lineTo(-r * .2, -r * .25); g.lineTo(0, -r * .6); g.lineTo(r * .2, -r * .25); g.lineTo(r * .5, -r * .5); g.lineTo(r * .45, 0); g.closePath(); g.fill(); }
       else if (kind === 'leaf') { g.fillStyle = '#6BCB77'; g.beginPath(); g.ellipse(r * .1, -r * .25, r * .18, r * .38, .6, 0, TAU); g.fill(); g.strokeStyle = '#3E8E4A'; g.lineWidth = r * .05; g.beginPath(); g.moveTo(0, 0); g.lineTo(r * .2, -r * .5); g.stroke(); }
+      // earned hats (stars / daily stickers), all drawn here in code
+      else if (kind === 'acorn') { g.fillStyle = '#A8743A'; g.beginPath(); g.arc(0, 0, r * .48, Math.PI, 0); g.fill(); g.strokeStyle = '#7A5226'; g.lineWidth = r * .05; for (var ai = -2; ai <= 2; ai++) { g.beginPath(); g.moveTo(ai * r * .17, -r * .02); g.lineTo(ai * r * .12, -r * .36); g.stroke(); } g.fillStyle = '#6B4320'; g.fillRect(-r * .04, -r * .66, r * .08, r * .2); }
+      else if (kind === 'propel') { g.fillStyle = '#E8524F'; g.beginPath(); g.arc(0, 0, r * .46, Math.PI, 0); g.fill(); g.fillStyle = '#FFC94A'; g.beginPath(); g.arc(0, 0, r * .46, Math.PI, Math.PI * 1.33); g.lineTo(0, 0); g.fill(); g.fillStyle = '#555'; g.fillRect(-r * .03, -r * .62, r * .06, r * .18); g.fillStyle = '#4FB0C6'; g.beginPath(); g.ellipse(-r * .2, -r * .64, r * .22, r * .06, 0, 0, TAU); g.ellipse(r * .2, -r * .64, r * .22, r * .06, 0, 0, TAU); g.fill(); }
+      else if (kind === 'wizard') { g.fillStyle = '#3B3F9E'; g.beginPath(); g.moveTo(-r * .55, 0); g.quadraticCurveTo(-r * .1, -r * .4, r * .15, -r * 1.0); g.quadraticCurveTo(r * .2, -r * .4, r * .55, 0); g.closePath(); g.fill(); g.fillStyle = '#FFD45A'; g.beginPath(); g.arc(-r * .02, -r * .38, r * .11, .6, TAU - .6); g.arc(r * .04, -r * .4, r * .09, TAU - .9, .9, true); g.fill(); }
+      else if (kind === 'starry') { g.fillStyle = '#9B8CFF'; g.fillRect(-r * .46, -r * .16, r * .92, r * .18); g.fillStyle = '#FFC94A'; for (var si = -1; si <= 1; si++) { g.save(); g.translate(si * r * .3, -r * .32 - (si ? 0 : r * .1)); g.beginPath(); for (var sk = 0; sk < 10; sk++) { var sr = sk % 2 ? r * .08 : r * .18, sa = -Math.PI / 2 + sk * Math.PI / 5; g.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr); } g.closePath(); g.fill(); g.restore(); } }
+      else if (kind === 'bow') { g.fillStyle = '#FF7BAC'; g.beginPath(); g.moveTo(0, -r * .2); g.lineTo(-r * .42, -r * .44); g.lineTo(-r * .42, r * .02); g.closePath(); g.moveTo(0, -r * .2); g.lineTo(r * .42, -r * .44); g.lineTo(r * .42, r * .02); g.closePath(); g.fill(); g.fillStyle = '#E04F86'; U.circle(g, 0, -r * .21, r * .11); g.fill(); }
+      else if (kind === 'sunhat') { g.fillStyle = '#F2D27A'; g.beginPath(); g.ellipse(0, -r * .02, r * .78, r * .14, 0, 0, TAU); g.fill(); g.beginPath(); g.arc(0, -r * .06, r * .38, Math.PI, 0); g.fill(); g.fillStyle = '#E8524F'; g.fillRect(-r * .38, -r * .16, r * .76, r * .09); }
+      else if (kind === 'topper') { g.fillStyle = '#2C2440'; g.beginPath(); g.ellipse(0, -r * .02, r * .6, r * .12, 0, 0, TAU); g.fill(); g.fillRect(-r * .36, -r * .76, r * .72, r * .74); g.fillStyle = '#35C6C0'; g.fillRect(-r * .36, -r * .2, r * .72, r * .1); }
       else if (kind === 'beanie') { g.fillStyle = '#7C6CF0'; g.beginPath(); g.arc(0, 0, r * .5, Math.PI, 0); g.fill(); g.fillStyle = '#fff'; U.circle(g, 0, -r * .52, r * .13); g.fill(); }
       g.restore();
     },

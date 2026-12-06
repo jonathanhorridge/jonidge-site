@@ -28,7 +28,7 @@
   MG.register({
     id: 'leaf', name: 'Last Leaf', color: '#5E9C4E', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false, batch: 2,
     tagline: "Don't take the last leaf.",
-    rules: ['Tap a leaf: it and every leaf to its right on that twig are picked.', 'You may only pick from one twig per turn.', 'Tap "Done" to pass the turn.', 'Whoever has to pick the very last leaf loses.'],
+    rules: ['Tap a leaf: it and every leaf to its right on that twig are picked.', 'You may only pick from one twig per turn.', 'Tap "Done" to end your move.', 'Whoever has to pick the very last leaf loses.'],
     icon: function (g, s) { g.strokeStyle = '#7A4E2D'; g.lineWidth = s * .04; g.lineCap = 'round'; for (var r = 0; r < 3; r++) { var y = s * (.3 + r * .2); g.beginPath(); g.moveTo(s * .15, y); g.lineTo(s * .85, y); g.stroke(); for (var k = 0; k <= r * 2; k++) { g.save(); g.translate(s * (.25 + k * .12), y - s * .04); g.rotate(-.5); g.fillStyle = k === r * 2 && r === 2 ? '#FFC94A' : '#8FD16A'; g.beginPath(); g.ellipse(0, 0, s * .05, s * .025, 0, 0, Math.PI * 2); g.fill(); g.restore(); } } },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;
@@ -70,7 +70,7 @@
           }
           fall.forEach(function (f) { g.save(); g.globalAlpha = Math.max(0, 1 - f.t / 1.4); g.translate(f.x, f.y); g.rotate(f.a); g.fillStyle = '#C9A227'; g.beginPath(); g.ellipse(0, 0, lw * .45, lw * .22, 0, 0, Math.PI * 2); g.fill(); g.restore(); });
           if (!duo && turn === 2 && !over) U.thinking(g, W / 2, doneBtn.y + 28, U.P2);
-          else if (sel && !over && (duo || turn === 1)) { g.fillStyle = pc; U.rr(g, doneBtn.x, doneBtn.y, doneBtn.w, doneBtn.h, 28); g.fill(); U.text(g, 'Done · take ' + sel.take, W / 2, doneBtn.y + doneBtn.h / 2, 18, '#fff', 'center', 900); }
+          else if (sel && !over && (duo || turn === 1)) { g.fillStyle = pc; U.rr(g, doneBtn.x, doneBtn.y, doneBtn.w, doneBtn.h, 28); g.fill(); U.text(g, 'Done · take ' + sel.take, W / 2, doneBtn.y + doneBtn.h / 2, 18, '#fff', 'center', 900); U.text(g, 'Tap Done to end your move', W / 2, doneBtn.y - 14, 13, t.soft, 'center', 700); }
           else if (!over) U.text(g, 'Tap a leaf to pick it and the ones to its right', W / 2, doneBtn.y + 28, 13, t.soft, 'center', 700);
         }
       };

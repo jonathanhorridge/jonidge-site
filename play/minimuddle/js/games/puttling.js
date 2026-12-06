@@ -1,5 +1,5 @@
 /* Puttling (original mini-putt): drag back from the ball and let go to putt. Walls bounce, the striped bar slides.
- * Five tiny holes; fewest strokes wins. Solo: beat your best total. 2 players: pass the phone, each plays every hole. */
+ * Five tiny holes; fewest strokes wins. Solo: beat your best total. 2 players: take turns, each plays every hole. */
 (function () {
   'use strict';
   var U = MG_U;
@@ -22,9 +22,9 @@
     }
   };
   MG.register({
-    id: 'putt', batch: 3, name: 'Puttling', color: '#3E9B57', duo: 'pass', solo: 'score', soloNote: 'fewest strokes', countdown: false, lowerIsBetter: true,
+    id: 'putt', batch: 3, name: 'Puttling', color: '#3E9B57', duo: 'pass', duoNote: 'Take turns on the same phone: each player putts every hole.', solo: 'score', soloNote: 'fewest strokes', countdown: false, lowerIsBetter: true,
     tagline: 'Drag, aim, putt it in.',
-    rules: ['Drag back from anywhere and let go to putt – longer drag, harder putt.', 'The ball bounces off walls. Watch the sliding bar on the last hole.', 'Five holes. Each hole is capped at 7 strokes.', '2 players: pass the phone; you both play every hole. Fewest strokes wins.'],
+    rules: ['Drag back from anywhere and let go to putt – longer drag, harder putt.', 'The ball bounces off walls. Watch the sliding bar on the last hole.', 'Five holes. Each hole is capped at 7 strokes.', '2 players: take turns; you both play every hole. Fewest strokes wins.'],
     bestFmt: function (v) { return U.pl(v, 'stroke'); },
     icon: function (g, s) { g.fillStyle = '#5CC46F'; U.rr(g, s * .14, s * .14, s * .72, s * .72, s * .14); g.fill(); g.fillStyle = '#1F3A26'; U.circle(g, s * .62, s * .32, s * .06); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = s * .02; g.beginPath(); g.moveTo(s * .62, s * .32); g.lineTo(s * .62, s * .14); g.stroke(); g.fillStyle = '#FF6F61'; g.beginPath(); g.moveTo(s * .62, s * .14); g.lineTo(s * .74, s * .19); g.lineTo(s * .62, s * .24); g.fill(); g.fillStyle = '#fff'; U.circle(g, s * .38, s * .7, s * .06); g.fill(); },
     create: function (api) {
@@ -96,7 +96,7 @@
             if (d > 6) { g.setLineDash([6, 8]); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(ball.x, ball.y); g.lineTo(ball.x + dx / d * (40 + pw * 160), ball.y + dy / d * (40 + pw * 160)); g.stroke(); g.setLineDash([]);
               g.fillStyle = 'rgba(0,0,0,.3)'; U.rr(g, W / 2 - 80, gy + gh + 22, 160, 14, 7); g.fill(); g.fillStyle = pw > .8 ? '#FF6F61' : '#FFC94A'; U.rr(g, W / 2 - 80, gy + gh + 22, 160 * pw, 14, 7); g.fill(); } }
           if (!(sunk && ball.still)) { g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, ball.x + 2, ball.y + 3, BR); g.fill(); g.fillStyle = '#fff'; U.circle(g, ball.x, ball.y, BR); g.fill(); g.fillStyle = pc; U.circle(g, ball.x - BR * .3, ball.y - BR * .3, BR * .3); g.fill(); }
-          if (phase === 'pass' && !over) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W, H); U.text(g, 'Player ' + player + ' – hole ' + (hole + 1), W / 2, H / 2 - 20, 32, pc, 'center', 900); U.text(g, 'Pass the phone, then tap to putt', W / 2, H / 2 + 22, 16, '#fff', 'center', 700); }
+          if (phase === 'pass' && !over) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W, H); U.text(g, 'Player ' + player + ' – hole ' + (hole + 1), W / 2, H / 2 - 20, 32, pc, 'center', 900); U.text(g, 'Your turn · tap when ready', W / 2, H / 2 + 22, 16, '#fff', 'center', 700); }
         }
       };
     }

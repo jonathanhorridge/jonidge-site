@@ -9,7 +9,14 @@
       if (msgP === 0) return 'Nobody tapped · no point';
       if (msgP === p) return msg === 'Too early!' ? 'Opponent was early · point!' : 'Point! ' + msg;
       return msg === 'Too early!' ? 'You tapped too early' : 'You were too slow';
-    }
+    },
+    WINDOW: 1, GRACE: 0.07, SETTLE: 0.18,
+    /** reaction time in ms, from the real time of the cue to the real time of the tap event (not to the next frame) */
+    reactMs: function (tapAt, goAt) { return Math.max(0, Math.round(tapAt - goAt)); },
+    /** the round only times out GRACE after the 1 s window, so a tap made just before the deadline but delivered after the frame is not lost */
+    expired: function (t) { return t > L.WINDOW + L.GRACE; },
+    /** taps in the first SETTLE s of a new wait were meant for the round that just ended: ignore them instead of calling them early */
+    settling: function (t) { return t < L.SETTLE; }
   };
   MG.register({
     id: 'snap', name: 'Snap Duel', color: '#E0565B', duo: 'split', solo: 'score', soloNote: 'test your reflexes', lowerIsBetter: true,
@@ -19,8 +26,8 @@
     icon: function (g, s) { lantern(g, s / 2, s / 2, s * .3, '#5BE37D', 1); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
-      var st = { phase: 'wait', t: 0, goAt: 0, flick: -1, score: [0, 0], msg: '', msgP: 0, msgT: 0, times: [], round: 0, react: 0, wob: 0 };
-      function arm() { st.phase = 'wait'; st.t = 0; st.goAt = 1.4 + R() * 3; st.flick = R() < .45 ? 0.5 + R() * (st.goAt - 0.9) : -1; st.react = 0; }
+      var st = { wall: 0, goWall: 0, phase: 'wait', t: 0, goAt: 0, flick: -1, score: [0, 0], msg: '', msgP: 0, msgT: 0, times: [], round: 0, react: 0, wob: 0 };
+      function arm(after) { st.phase = 'wait'; st.t = 0; st.goAt = 1.4 + R() * 3; st.flick = R() < .45 ? 0.5 + R() * (st.goAt - 0.9) : -1; st.react = 0; st.settle = !!after; }   // settle only after a finished round, never on the first wait
       function point(p, why) {
         st.score[p - 1]++; st.msg = why; st.msgP = p; st.msgT = 1.4; st.phase = 'show'; st.t = 0;
         api.sfx(why === 'Too early!' ? 'bad' : 'score'); api.buzz(30);
@@ -29,19 +36,25 @@
       return {
         start: arm,
         update: function (dt) {
-          st.t += dt; st.wob += dt;
-          if (st.phase === 'wait' && st.t >= st.goAt) { st.phase = 'go'; st.t = 0; api.sfx('perfect'); }
-          if (st.phase === 'go' && duo && st.t > 1) { st.msg = 'No point'; st.msgP = 0; st.msgT = 1.3; st.phase = 'show'; st.t = 0; api.sfx('soft'); }   // 1 s window after the cue; nobody tapped = no-score round
-          if (st.phase === 'go' && !duo && st.t > 1) { st.times.push(1000); st.msg = 'Too slow'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('bad'); next(true); }
-          if (st.phase === 'show') { st.msgT -= dt; if (st.msgT <= 0) arm(); }
+          st.t += dt; st.wob += dt; var w = now(); if (st.wall && w - st.wall > 250) st.goWall += w - st.wall - dt * 1000; st.wall = w;   // a pause / stall does not count as reaction time
+          if (st.phase === 'wait' && st.t >= st.goAt) { st.phase = 'go'; st.goWall = w - (st.t - st.goAt) * 1000; st.t = st.t - st.goAt; api.sfx('perfect'); }
+          if (st.phase === 'go' && duo && L.expired(st.t)) { st.msg = 'No point'; st.msgP = 0; st.msgT = 1.3; st.phase = 'show'; st.t = 0; api.sfx('soft'); }   // 1 s window after the cue; nobody tapped = no-score round
+          if (st.phase === 'go' && !duo && L.expired(st.t)) { st.times.push(1000); st.msg = 'Too slow'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('bad'); next(true); }
+          if (st.phase === 'show') { st.msgT -= dt; if (st.msgT <= 0) arm(true); }
         },
         down: function (id, x, y) {
           var p = duo ? (y < H / 2 ? 2 : 1) : 1;
           if (st.phase === 'wait') {
+            if (st.settle && L.settling(st.t)) return;   // a late tap from the round that just ended (not the first wait)
             if (duo) point(p === 1 ? 2 : 1, 'Too early!');
             else { st.msg = 'Too early!'; st.msgP = 1; st.msgT = 1.2; st.phase = 'show'; st.times.push(1000); api.sfx('bad'); st.t = 0; st.round++; if (st.round >= 5) done(); }
           } else if (st.phase === 'go') {
-            var ms = Math.round(st.t * 1000); st.react = ms;
+            var ms = L.reactMs(api.tapAt || now(), st.goWall); st.react = ms;
+            if (ms > L.WINDOW * 1000) {   // really after the 1 s window (judged on when the tap happened)
+              if (duo) { st.msg = 'No point'; st.msgP = 0; st.msgT = 1.3; st.phase = 'show'; st.t = 0; api.sfx('soft'); }
+              else { st.times.push(1000); st.msg = 'Too slow'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('bad'); next(true); }
+              return;
+            }
             api.P.burst(duo ? W / 2 : x, duo ? (p === 2 ? H * .25 : H * .75) : y, p === 2 ? U.P2 : U.P1, 16, 200);
             if (duo) point(p, ms + ' ms');
             else { st.times.push(ms); st.msg = ms + ' ms'; st.msgP = 1; st.msgT = 1.1; st.phase = 'show'; st.t = 0; api.sfx('score'); next(true); }
@@ -72,6 +85,7 @@
           }
         }
       };
+      function now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
       function next(ok) { st.round++; if (st.round >= 5) done(); else if (!ok) arm(); }
       function done() {
         var avg = Math.round(st.times.reduce(function (a, b) { return a + b; }, 0) / st.times.length);

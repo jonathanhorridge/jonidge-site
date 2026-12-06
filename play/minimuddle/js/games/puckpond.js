@@ -84,8 +84,8 @@
           g.fillStyle = U.P2; U.rr(g, W / 2 - GW / 2, top - 8, GW, 14, 7); g.fill(); g.fillStyle = U.P1; U.rr(g, W / 2 - GW / 2, bot - 6, GW, 14, 7); g.fill();
           g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, top, GW / 2, 0, Math.PI); g.stroke(); g.beginPath(); g.arc(W / 2, bot, GW / 2, Math.PI, 0); g.stroke();
           // scores (each upright for its owner)
-          if (duo) { U.text(g, score[0], 34, mid + 36, 38, U.P1, 'center', 900); U.text(g, 'P1', 34, mid + 60, 11, t.soft, 'center', 800); U.textFlip(g, score[1], W - 34, mid - 36, 38, U.P2, true, 900); U.textFlip(g, 'P2', W - 34, mid - 60, 11, t.soft, true, 800); }
-          else { U.text(g, score[1], 34, mid - 30, 34, U.P2, 'center', 900); U.text(g, 'Computer', 34, mid - 58, 10, t.soft, 'center', 800); U.text(g, score[0], 34, mid + 44, 34, U.P1, 'center', 900); U.text(g, 'You', 34, mid + 66, 11, t.soft, 'center', 800); }
+          if (duo) { U.scoreTag(g, U.SCORE_INSET, mid + 48, score[0], 'P1', U.P1, false, t.soft); U.scoreTag(g, W - U.SCORE_INSET, mid - 48, score[1], 'P2', U.P2, true, t.soft); }
+          else { U.scoreTag(g, U.SCORE_INSET, mid - 48, score[1], 'Computer', U.P2, false, t.soft); U.scoreTag(g, U.SCORE_INSET, mid + 48, score[0], 'You', U.P1, false, t.soft); }
           if (flash > 0) { var txt = duo ? 'GOAL!' : flashP === 1 ? 'GOAL!' : 'Computer scores'; g.globalAlpha = Math.min(1, flash); U.text(g, txt, W / 2, mid + 90, duo || flashP === 1 ? 44 : 30, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, txt, W / 2, mid - 90, 44, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           trail.forEach(function (p, i) { g.globalAlpha = i / trail.length * .25; g.fillStyle = '#fff'; U.circle(g, p.x, p.y, RK * (i / trail.length)); g.fill(); }); g.globalAlpha = 1;
           g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, pk.x + 3, pk.y + 4, RK); g.fill();

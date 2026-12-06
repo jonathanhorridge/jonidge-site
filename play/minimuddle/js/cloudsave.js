@@ -16,7 +16,7 @@
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var SCHEMA = 1, MAX_BYTES = 200 * 1024, MAX_COINS = 1e9;
-  var FIELDS = ['coins', 'owned', 'eq', 'unlocked', 'best', 'plays', 'diff', 'lastDiff', 'noAds'];
+  var FIELDS = ['coins', 'owned', 'eq', 'unlocked', 'best', 'plays', 'diff', 'lastDiff', 'noAds', 'stars', 'stickers', 'streak'];
 
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
   function num(x, lo, hi) { x = +x; return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null; }
@@ -24,11 +24,12 @@
   function flagMap(x) { var o = {}; if (isObj(x)) Object.keys(x).slice(0, 500).forEach(function (k) { if (x[k]) o[String(k).slice(0, 40)] = 1; }); return o; }
   function ownedMap(x) { var o = {}; if (isObj(x)) Object.keys(x).slice(0, 20).forEach(function (t) { o[String(t).slice(0, 20)] = flagMap(x[t]); }); return o; }
   function strMap(x) { var o = {}; if (isObj(x)) Object.keys(x).slice(0, 50).forEach(function (k) { if (typeof x[k] === 'string') o[String(k).slice(0, 20)] = x[k].slice(0, 40); }); return o; }
+  function streakObj(x) { x = isObj(x) ? x : {}; return { n: Math.round(num(x.n, 0, 1e6) || 0), best: Math.round(num(x.best, 0, 1e6) || 0), last: typeof x.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.last) ? x.last : '', lastAt: Math.round(num(x.lastAt, 0, 1e15) || 0) }; }
   function stable(v) { if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'; if (isObj(v)) return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}'; return JSON.stringify(v); }
 
   /** the synced part of a save, normalised */
   function synced(s) {
-    return { coins: Math.round(num(s.coins, 0, MAX_COINS) || 0), owned: ownedMap(s.owned), eq: strMap(s.eq), unlocked: flagMap(s.unlocked), best: numMap(s.best), plays: numMap(s.plays), diff: strMap(s.diff), lastDiff: typeof s.lastDiff === 'string' ? s.lastDiff.slice(0, 10) : '', noAds: !!s.noAds };
+    return { coins: Math.round(num(s.coins, 0, MAX_COINS) || 0), owned: ownedMap(s.owned), eq: strMap(s.eq), unlocked: flagMap(s.unlocked), best: numMap(s.best), plays: numMap(s.plays), diff: strMap(s.diff), lastDiff: typeof s.lastDiff === 'string' ? s.lastDiff.slice(0, 10) : '', noAds: !!s.noAds, stars: numMap(s.stars), stickers: flagMap(s.stickers), streak: streakObj(s.streak) };
   }
   function hash(s) { return stable(synced(s)); }
 
@@ -61,6 +62,9 @@
     out.best = {}; Object.keys(L.best).concat(Object.keys(R.best)).forEach(function (k) {
       var a = L.best[k], b = R.best[k]; out.best[k] = a == null ? b : b == null ? a : (lowerIsBetter[k] ? Math.min(a, b) : Math.max(a, b)); });
     out.eq = {}; Object.keys(Object.assign({}, O.eq, N.eq)).forEach(function (t) { var id = N.eq[t] != null ? N.eq[t] : O.eq[t]; if (out.owned[t] && out.owned[t][id]) out.eq[t] = id; else if (O.eq[t] != null && out.owned[t] && out.owned[t][O.eq[t]]) out.eq[t] = O.eq[t]; });
+    out.stars = {}; Object.keys(L.stars).concat(Object.keys(R.stars)).forEach(function (k) { out.stars[k] = Math.max(L.stars[k] || 0, R.stars[k] || 0); });   // stars / stickers: max / union
+    out.stickers = Object.assign({}, L.stickers, R.stickers);
+    out.streak = (R.streak.lastAt > L.streak.lastAt ? R.streak : L.streak); out.streak = Object.assign({}, out.streak, { best: Math.max(L.streak.best, R.streak.best) });   // daily streak: the device that played the daily last
     out.diff = Object.assign({}, O.diff, N.diff); out.lastDiff = N.lastDiff || O.lastDiff; out.noAds = L.noAds || R.noAds;
     var s = Object.assign({}, local); FIELDS.forEach(function (f) { s[f] = out[f]; });
     s.cloudTs = Math.max(lts, R.updatedAt);

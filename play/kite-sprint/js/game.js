@@ -106,13 +106,23 @@
     if (dt > 0 && this.countdown <= 0 && !this.breaking && !s.finished) {
       this._groundFx(dt); this._nearMiss();
       if (this.hold) this._holdLong = (this._holdLong || 0) + dt; else this._holdLong = 0;
-      if (this._holdLong > 1.3 && s.vx < 340 && !this.opts.autopilot) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
-      // Top-speed line strain: warn before the sim starts chipping HP (that starts at s.strain > 1.1). No sim change, no grace period in the engine.
+      // Climbing costs speed in every mode (the sim pulls vx down while you hold). Warn once per run after a long hold,
+      // including Daily and World — not only Endless. The vx < 340 gate hid the hint while the kite was still fast.
+      if (this._holdLong > 1.3 && !this.opts.autopilot && !s.dead) this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+      // Top-speed line strain (Endless only: s.strain only accumulates when maxHp is set). Warn before the sim chips HP
+      // (that starts at s.strain > 1.1). No sim change, no grace period in the engine.
       if (s.maxHp && !s.dead && s.strain > 0.25 && !this.opts.autopilot) {
         this._hintOnce('taps', 'Short taps keep your speed', '#FFE08A');
+        this._strainOnT = (this._strainOnT || 0) + dt;
         this._strainWarn = 1;
-        if (!this.reduced) { this.shake = Math.max(this.shake, 4); this.dmgFlash = Math.max(this.dmgFlash, 0.28); }
+        // Shake for about 1 s, then fade; the red halo stays for the whole overspeed stretch.
+        if (!this.reduced && this._strainOnT <= 1) {
+          var sa = this._strainOnT < 0.7 ? 1 : Math.max(0, (1 - this._strainOnT) / 0.3);
+          this.shake = Math.max(this.shake, 4 * sa);
+          if (this._strainOnT < 0.25) this.dmgFlash = Math.max(this.dmgFlash, 0.28);
+        }
       } else {
+        this._strainOnT = 0;
         this._strainWarn = Math.max(0, (this._strainWarn || 0) - dt * 1.8);
       }
     }
@@ -572,17 +582,17 @@
     var g = this.g, s = this.s, d = Math.min(root.devicePixelRatio || 1, 2), Wc = this.c.width, sc = this.scale;
     g.setTransform(d, 0, 0, d, 0, 0);
     var w = Wc / d, top = 14 + (this.opts.safeTop || 0);
-    // progress bar
     var bx = 70, bw = w - 140, by = top + 50, p = S.clamp(s.x / this.course.length, 0, 1), EN = this.endless;
-    g.fillStyle = 'rgba(43,45,66,0.30)'; roundRect(g, 56, top - 6, w - 112, 72, 18); g.fill();   // HUD plate: keeps the timer and bars readable over any sky or kite
-    if (!EN) {
-    g.fillStyle = 'rgba(255,255,255,0.55)'; roundRect(g, bx, by, bw, 8, 4); g.fill();
-    g.fillStyle = '#FF5D73'; roundRect(g, bx, by, Math.max(8, bw * p), 8, 4); g.fill();
-    if (this.ghost) { var gp = S.ghostAt(this.ghost, s.t); g.fillStyle = '#FFFFFF'; g.strokeStyle = '#5D6491'; g.lineWidth = 2; g.beginPath(); g.arc(bx + bw * S.clamp(gp.x / this.course.length, 0, 1), by + 4, 6, 0, TAU); g.fill(); g.stroke(); }
-    g.fillStyle = '#FFD166'; g.strokeStyle = '#FF5D73'; g.beginPath(); g.arc(bx + bw * p, by + 4, 7, 0, TAU); g.fill(); g.stroke();
-    }
-    // timer (daily / region) or distance (endless). Hidden in the tutorial: the coach cards set the pace, not a clock.
+    // Tutorial: hide the HUD plate, progress bar and clock. Coach cards set the pace; the speed gauge and ring count stay.
     if (!this.opts.tutorial) {
+      g.fillStyle = 'rgba(43,45,66,0.30)'; roundRect(g, 56, top - 6, w - 112, 72, 18); g.fill();   // HUD plate: keeps the timer and bars readable over any sky or kite
+      if (!EN) {
+      g.fillStyle = 'rgba(255,255,255,0.55)'; roundRect(g, bx, by, bw, 8, 4); g.fill();
+      g.fillStyle = '#FF5D73'; roundRect(g, bx, by, Math.max(8, bw * p), 8, 4); g.fill();
+      if (this.ghost) { var gp = S.ghostAt(this.ghost, s.t); g.fillStyle = '#FFFFFF'; g.strokeStyle = '#5D6491'; g.lineWidth = 2; g.beginPath(); g.arc(bx + bw * S.clamp(gp.x / this.course.length, 0, 1), by + 4, 6, 0, TAU); g.fill(); g.stroke(); }
+      g.fillStyle = '#FFD166'; g.strokeStyle = '#FF5D73'; g.beginPath(); g.arc(bx + bw * p, by + 4, 7, 0, TAU); g.fill(); g.stroke();
+      }
+      // timer (daily / region) or distance (endless)
       var tt = this.countdown > 0 ? 0 : (s.finished ? s.finishT : s.t), label = fmt(tt);
       if (EN) label = (this.Wd ? this.Wd.metres(s.x) : 0).toLocaleString('en-US') + ' m';
       g.textAlign = 'center'; g.font = '800 34px Fredoka, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(43,45,66,0.35)';

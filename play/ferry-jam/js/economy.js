@@ -37,12 +37,12 @@
     loginCalendar: [10, 15, 20, 25, 30, 40, 80],
     products: [
       { id: 'tickets_100',  title: '100 Coins',       tickets: 100,  priceUSD: 0.99, tag: null },
-      { id: 'tickets_550',  title: '550 Coins',       tickets: 550,  priceUSD: 4.99, tag: 'Popular' },
+      { id: 'tickets_550',  title: '550 Coins',       tickets: 550,  priceUSD: 4.99, tag: null },
       { id: 'tickets_1200', title: '1,200 Coins',     tickets: 1200, priceUSD: 9.99, tag: 'Best' },
       { id: 'tickets_2500', title: '2,500 Coins',     tickets: 2500, priceUSD: 19.99, tag: null },
       { id: 'remove_ads',   title: 'Remove Ads',      tickets: 0,    priceUSD: 3.99, tag: 'No ads', type: 'ads' },
-      { id: 'starter_pack', title: 'Starter Pack',    tickets: 200,  priceUSD: 2.99, tag: 'Value', type: 'starter', extras: { removeAds7d: true, hint: 3 } },
-      { id: 'harbor_pass',  title: 'Harbor Pass',     tickets: 0,    priceUSD: 4.99, tag: 'Pass', type: 'pass', extras: { removeAds: true, dailyBonus: 20, days: 30 } },
+      { id: 'starter_pack', title: 'Starter Pack',    tickets: 200,  priceUSD: 2.99, tag: null, type: 'starter', extras: { adFreeDays: 7, hint: 3 } },
+      { id: 'harbor_pass',  title: 'Harbor Pass',     tickets: 0,    priceUSD: 4.99, tag: 'Pass', type: 'pass', extras: { adFreeDays: 30, dailyBonus: 20, days: 30 } },
       { id: 'skin_car_taxi',   title: 'Taxi Skin',    tickets: 0,    priceUSD: 1.99, tag: 'Cosmetic', type: 'skin', skin: { kind: 'car', id: 'taxi' } },
       { id: 'skin_ferry_stripe', title: 'Stripe Livery', tickets: 0, priceUSD: 1.99, tag: 'Cosmetic', type: 'skin', skin: { kind: 'ferry', id: 'stripe' } }
     ],

@@ -24,6 +24,9 @@
   var lastRewarded = 0;
   var ROAD = 22;
 
+  /* everyday colour words for messages (the art palette has fancy names: Coral, Iris, Mustard, Mint, Plum) */
+  var COLOR_WORDS = { red: 'red', blue: 'purple', yellow: 'yellow', green: 'green', orange: 'pink' };
+  function colorWord(c) { return COLOR_WORDS[c] || 'matching'; }
   function utcToday() {
     try { return new Date().toISOString().slice(0, 10); } catch (e) { return '1970-01-01'; }
   }
@@ -35,7 +38,7 @@
       adsToday: { date: utcToday(), count: 0 },
       levelsSinceInterstitial: 0, seenHelp: false, seenTutorial: false,
       mutedSfx: false, mutedBgm: false,
-      harborPass: false, harborPassUntil: null,
+      harborPass: false, harborPassUntil: null, harborClaim: null, adFreeUntil: null,
       skins: { owned: [], car: 'default', ferry: 'default' },
       streak: { count: 0, last: null, freeze: 0 },
       daily: { date: null, done: false, stars: 0, moves: 0, result: '', tiers: {} },
@@ -88,10 +91,16 @@
 
   function levelById(id) { return LEVELS.filter(function (l) { return l.id === id; })[0]; }
   function isUnlocked(id) { return id <= (save.unlocked || 1); }
-  function adsFree() {
-    if (save.noAds) return true;
-    return !!(save.harborPass && save.harborPassUntil && save.harborPassUntil > Date.now());
+  /* Remove Ads is permanent; the Starter Pack (7 days) and the Harbor Pass (30 days) expire. See js/entitlements.js. */
+  function adsFree() { return Entitlements.adsFree(save, Date.now()); }
+  function passClaimPending() { return Entitlements.passClaimPending(save, Date.now(), utcToday()); }
+  function passDailyCoins() { var hp = Economy.product('harbor_pass'); return (hp && hp.extras && hp.extras.dailyBonus) || 20; }
+  function claimPassNow() {
+    var amt = Entitlements.claimPass(save, Date.now(), utcToday(), passDailyCoins());
+    if (amt) persist();
+    return amt;
   }
+  function fmtDate(ts) { try { return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
 
   /* In play, messages go to the strip between the HUD and the board (never over the board, queue or buttons). */
   var msgTimer = 0;
@@ -292,8 +301,8 @@
               (dailyDone ? '' : '<span class="new-tag">NEW</span>') + '</button>' +
             '<button type="button" class="tile gift-tile" data-go="rewards">' +
               '<span class="tile-ico">' + Art.icon('gift') + '</span><span class="tile-txt"><b>Rewards</b><small>' +
-              (pendingLogin() ? 'Gift ready' : 'Daily quests') + '</small></span>' +
-              (questOpen || pendingLogin() ? '<span class="dot"></span>' : '') + '</button>' +
+              (pendingLogin() || passClaimPending() ? 'Gift ready' : 'Daily quests') + '</small></span>' +
+              (questOpen || pendingLogin() || passClaimPending() ? '<span class="dot"></span>' : '') + '</button>' +
           '</div>' +
           '<div class="home-row">' +
             '<button type="button" class="btn white block" data-go="levels">' + Art.icon('calendar') + ' Levels</button>' +
@@ -356,23 +365,31 @@
     }).join('');
     var ra = P('remove_ads'), hp = P('harbor_pass'), sp = P('starter_pack');
     var taxi = P('skin_car_taxi'), stripe = P('skin_ferry_stripe');
+    var now = Date.now(), passOn = Entitlements.passActive(save, now), winOn = Entitlements.windowActive(save, now);
+    var optional = ' Ads you choose to watch for coins stay optional.';
+    var starterTxt = save.starterBought
+      ? (winOn ? 'Your 7 days without banner or full-screen ads run until ' + fmtDate(save.adFreeUntil) + ' (' + Entitlements.daysLeft(save.adFreeUntil, now) + ' left). After that they come back.' : 'Purchased. The 7 days without banner or full-screen ads have ended.') + optional
+      : '7 days with no banner or full-screen ads. One time only. After 7 days, between-level ads come back.' + optional;
+    var passTxt = (passOn ? 'Active until ' + fmtDate(save.harborPassUntil) + ' (' + Entitlements.daysLeft(save.harborPassUntil, now) + ' left). ' : '') +
+      'No banner or full-screen ads for 30 days, plus ' + passDailyCoins() + ' bonus coins each day you claim. After 30 days, between-level ads come back (unless you own Remove Ads).' + optional;
     view.innerHTML =
       '<div class="screen">' + sceneBits() + topbar('Shop') +
         '<div class="shop-list">' +
-          '<div class="offer starter"><span class="ribbon-tag">Starter Pack</span>' +
-            '<div class="offer-art">' + Art.coinStackSVG(3) + '</div>' +
-            '<div class="offer-txt"><b>' + sp.tickets + ' coins + 3 hints</b><small>Plus a short ad-free window. One time only.</small></div>' +
-            '<button type="button" class="btn sm" data-buy="starter_pack">' + priceOf(sp) + '</button></div>' +
           '<div class="offer free"><div class="offer-art ad-art">' + Art.icon('ad', '#fff') + '</div>' +
             '<div class="offer-txt"><b>Free coins</b><small>Watch a short ad · +' + ECO.adReward.tickets + ' coins</small></div>' +
             '<button type="button" class="btn teal sm" data-act="watch-ad">Watch</button></div>' +
           '<div class="pack-grid">' + packs + '</div>' +
-          '<div class="offer pass"><div class="offer-art">' + Art.ferrySVG({ color: 'yellow', capacity: 2 }) + '</div>' +
-            '<div class="offer-txt"><b>Harbor Pass</b><small>No banner or full-screen ads + ' + ((hp.extras && hp.extras.dailyBonus) || 20) + ' bonus coins a day for 30 days</small></div>' +
-            '<button type="button" class="btn sm" data-buy="harbor_pass">' + priceOf(hp) + '</button></div>' +
-          '<div class="offer noads"><div class="offer-art noads-art">AD<i></i></div>' +
-            '<div class="offer-txt"><b>Remove Ads</b><small>No banner or full-screen ads. Ads you choose to watch for coins stay optional.</small></div>' +
-            '<button type="button" class="btn sm" data-buy="remove_ads">' + priceOf(ra) + '</button></div>' +
+          '<div class="offer starter" data-offer="starter"><div class="offer-art">' + Art.coinStackSVG(3) + '</div>' +
+            '<div class="offer-txt"><b>Starter Pack · ' + sp.tickets + ' coins + 3 hints</b><small>' + starterTxt + '</small></div>' +
+            (save.starterBought ? '<button type="button" class="btn sm" disabled>Owned</button>' : '<button type="button" class="btn sm" data-buy="starter_pack">' + priceOf(sp) + '</button>') + '</div>' +
+          '<div class="offer pass" data-offer="pass"><div class="offer-art">' + Art.ferrySVG({ color: 'yellow', capacity: 2 }) + '</div>' +
+            '<div class="offer-txt"><b>Harbor Pass · 30 days</b><small>' + passTxt + '</small></div>' +
+            '<div class="pass-actions">' +
+              (passOn ? (passClaimPending() ? '<button type="button" class="btn green sm" data-act="claim-pass">Claim ' + passDailyCoins() + ' coins</button>' : '<span class="fine dark pass-claimed">Today\'s ' + passDailyCoins() + ' coins claimed. Back tomorrow.</span>') : '') +
+              '<button type="button" class="btn sm" data-buy="harbor_pass">' + (passOn ? 'Add 30 days · ' : '') + priceOf(hp) + '</button></div></div>' +
+          '<div class="offer noads" data-offer="noads"><div class="offer-art noads-art">AD<i></i></div>' +
+            '<div class="offer-txt"><b>Remove Ads</b><small>No banner or full-screen ads, permanently. Ads you choose to watch for coins stay optional.</small></div>' +
+            (save.noAds ? '<button type="button" class="btn sm" disabled>Owned</button>' : '<button type="button" class="btn sm" data-buy="remove_ads">' + priceOf(ra) + '</button>') + '</div>' +
           '<div class="section-head">Cosmetics</div>' +
           '<div class="pack-grid two">' +
             '<div class="pack skin"><div class="pack-art">' + Art.carSVG({ color: 'yellow', id: 'taxi' }, { dir: 'E', kind: 'sedan' }) + '</div><div class="pack-amt">Taxi skin</div>' +
@@ -467,6 +484,14 @@
       return '<div class="quest' + (q.done ? ' done' : '') + '"><div class="info"><b>' + q.label + '</b><div class="bar"><i style="width:' + pct + '%"></i></div><small>' + (q.progress || 0) + '/' + q.goal + '</small></div>' +
         '<div class="q-rew">' + (q.done ? Art.icon('check', '#17A85C') : Art.ticketSVG() + '+' + q.reward) + '</div></div>';
     }).join('');
+    var passPanel = '';
+    if (Entitlements.passActive(save, Date.now())) {
+      passPanel = '<div class="panel pass-panel" data-panel="pass"><div class="ribbon-title">Harbor Pass</div>' +
+        '<p class="fine dark">' + passDailyCoins() + ' coins once a day while your pass is active. ' + Entitlements.daysLeft(save.harborPassUntil, Date.now()) + ' days left (until ' + fmtDate(save.harborPassUntil) + ').</p>' +
+        (passClaimPending()
+          ? '<div class="home-row"><button type="button" class="btn green block" data-act="claim-pass">Claim ' + passDailyCoins() + ' coins</button></div>'
+          : '<p class="fine dark">Claimed today. Come back tomorrow.</p>') + '</div>';
+    }
     view.innerHTML =
       '<div class="screen">' + sceneBits() + topbar('Rewards') +
         '<div class="panel"><div class="ribbon-title">Daily gift</div><div class="calendar">' + cal + '</div>' +
@@ -475,6 +500,7 @@
             '<button type="button" class="btn teal block" data-act="claim-login-x2">' + Art.icon('ad', '#fff') + ' Claim ×2</button></div>'
           : '<p class="fine dark">Claimed today. Come back tomorrow for day ' + Math.min(7, save.login.day + 1) + '.</p>') +
         '</div>' +
+        passPanel +
         '<div class="panel"><div class="ribbon-title">Daily quests</div>' + quests + '</div>' +
       '</div>';
   }
@@ -646,7 +672,7 @@
     var qMore = V.queue.slice(qShow);
     var q = V.queue.slice(0, qShow).map(function (f, i) {
       var p = pal(f.color);
-      return '<div class="qferry" data-qid="' + f.id + '" title="' + p.name + '" style="--d:' + (i * 0.4) + 's">' +
+      return '<div class="qferry" data-qid="' + f.id + '" title="' + colorWord(f.color) + '" style="--d:' + (i * 0.4) + 's">' +
         '<span class="next-tag" style="--fc:' + p.fill + '">' + (i === 0 ? 'NEXT' : 'THEN') + '</span>' +
         Art.ferrySVG(f, { stripe: save.skins.ferry === 'stripe' }) + '<span class="qcap">' + f.capacity + '</span></div>';
     }).join('');
@@ -1566,7 +1592,7 @@
     var name = '';
     if (blk) {
       var lot = document.getElementById('lot'), node = null;
-      if (blk.kind === 'car') { node = document.querySelector('[data-car="' + blk.id + '"]'); var bc = play.state.cars.filter(function (c) { return c.id === blk.id; })[0]; name = bc ? 'the ' + pal(bc.color).name.toLowerCase() + ((bc.len || 1) > 1 ? ' van' : ' car') : 'another car'; }
+      if (blk.kind === 'car') { node = document.querySelector('[data-car="' + blk.id + '"]'); var bc = play.state.cars.filter(function (c) { return c.id === blk.id; })[0]; name = bc ? 'the ' + colorWord(bc.color) + ((bc.len || 1) > 1 ? ' van' : ' car') : 'another car'; }
       else {
         var cellEl = lot && lot.children[blk.r * lv.cols + blk.c];
         node = cellEl && cellEl.querySelector('.obs, .gate');
@@ -1887,33 +1913,22 @@
     if (!p) return;
     IAP.purchase(id).then(function (res) {
       if (!res || !res.ok) { if (res && res.error && !res.cancelled) toast(res.error); return; }
-      grantProduct(p);
-      toast((window.Monetize && Monetize.native ? 'Thanks! Unlocked: ' : 'Demo unlock: ') + p.title);
+      var g = grantProduct(p);
+      showBanner(screen); /* the web demo banner follows the new ad-free state */
+      toast(g.skipped ? 'You already own the ' + p.title : (window.Monetize && Monetize.native ? 'Thanks! Unlocked: ' : 'Demo unlock: ') + p.title);
       if (screen === 'shop') renderShop();
       if (Cloud) Cloud.pushNow();
     });
   }
   function grantProduct(p) {
-    {
-      if (p.tickets) save.tickets += p.tickets;
-      if (p.type === 'ads' || (p.extras && p.extras.removeAds)) save.noAds = true;
-      if (p.type === 'starter') { save.starterBought = true; save.hintTokens = (save.hintTokens || 0) + 3; }
-      if (p.type === 'pass') { save.harborPass = true; save.harborPassUntil = Date.now() + 30 * 86400000; save.noAds = true; }
-      if (p.type === 'skin' && p.skin) {
-        if (save.skins.owned.indexOf(p.skin.id) === -1) save.skins.owned.push(p.skin.id);
-        save.skins[p.skin.kind] = p.skin.id;
-      }
-      persist();
-    }
+    var g = Entitlements.grant(save, p, Date.now());
+    persist();
+    return g;
   }
-  /* restored non-consumables (native builds; js/monetize.js) */
+  /* restored non-consumables (native builds; js/monetize.js): permanent entitlements only, never coins or a fresh time window */
   if (window.Monetize) Monetize.onEntitlement = function (id) {
     var p = ECO.products ? ECO.products.filter(function (x) { return x.id === id; })[0] : (window.Economy && Economy.product(id));
-    if (!p || p.type === 'pass' || p.type === 'pack') return;
-    /* store restore re-grants the entitlement only: no repeat of one-time bonuses, no re-equipping owned skins */
-    if (p.type === 'ads' || (p.extras && p.extras.removeAds)) save.noAds = true;
-    if (p.type === 'starter') save.starterBought = true;
-    if (p.type === 'skin' && p.skin && save.skins.owned.indexOf(p.skin.id) === -1) { save.skins.owned.push(p.skin.id); save.skins[p.skin.kind] = p.skin.id; }
+    if (!Entitlements.restore(save, p)) return;
     persist();
     if (screen === 'shop') renderShop();
     if (Cloud) Cloud.pushNow();
@@ -2073,6 +2088,10 @@
         var amt = claimLogin(1);
         if (amt) { sfx('coin'); toast('+' + amt + ' coins'); renderRewards(); }
         return;
+      case 'claim-pass':
+        var pa = claimPassNow();
+        if (pa) { sfx('coin'); toast('+' + pa + ' coins from your Harbor Pass'); if (screen === 'shop') renderShop(); else renderRewards(); }
+        return;
       case 'claim-login-x2':
         rewarded('daily-double', function () { var a2 = claimLogin(2); if (a2) { sfx('coin'); toast('+' + a2 + ' coins (×2)'); renderRewards(); } });
         return;
@@ -2219,6 +2238,14 @@
     if (!Cloud.active()) Cloud = null; else Cloud.init();
   }
   refStart();
+  (function () {
+    var hadPass = !!save.harborPass, hadWindow = save.adFreeUntil != null;
+    if (Entitlements.sync(save, Date.now())) {
+      persist();
+      var msg = hadPass && !save.harborPass ? 'Your Harbor Pass has ended. Between-level ads are back.' : hadWindow && save.adFreeUntil == null ? 'Your 7-day ad-free window has ended. Between-level ads are back.' : '';
+      if (msg) setTimeout(function () { toast(msg); }, 600);
+    }
+  })();
   syncStreakOnOpen();
   ensureDailyMeta();
   rollQuests();

@@ -103,7 +103,10 @@
   // grant non-consumables the store says the player owns (never currency: consumables are not restorable)
   C.applyEntitlements = function (save, skus) {
     var added = [];
+    var prefix = 'com.jonidge.pinchshore.';
+    try { var B = root.CCBrand; if (B && B.iap && B.iap.productPrefix) prefix = B.iap.productPrefix + '.'; } catch (e) {}
     (skus || []).forEach(function (sku) {
+      if (sku && sku.indexOf(prefix) === 0) sku = sku.slice(prefix.length);
       if (sku === 'no_ads') sku = 'remove_ads';                 // RevenueCat entitlement name
       if (NON_CONSUMABLE.indexOf(sku) < 0) return;
       save.bought = save.bought || {};

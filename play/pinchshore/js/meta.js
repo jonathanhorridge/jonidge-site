@@ -4,6 +4,7 @@
   'use strict';
   var D = root.CCData || (typeof require !== 'undefined' ? require('./data.js') : null);
   var E = root.CCEngine || (typeof require !== 'undefined' ? require('./engine.js') : null);
+  var Brand = root.CCBrand || (typeof require !== 'undefined' ? require('./brand.js') : null);
   var KEY = 'pinchshore-save-v1';
   var OLD_KEY = 'clawcastle-save-v1';
   var M = {};
@@ -507,19 +508,16 @@
     return { got: M.grant(save, rew, 'pass') };
   };
 
-  // ---------- shop (all simulated; nothing is charged) ----------
-  M.SHOP = [
-    { sku: 'remove_ads', name: 'Remove Ads', price: 'CHF 3.00', gems: 0, desc: 'Hides the optional ad buttons. Bonus videos stay optional.', type: 'iap' },
-    { sku: 'starter_pack', name: 'Starter Chest Pack', price: 'CHF 3.00', desc: '300 Sand, 10 Pearls, 40 Gems and Pirate Hats. One time. Preview only.', type: 'iap', once: true, grant: { sand: 300, pearls: 10, gems: 40, hat: 'pirate' } },
-    { sku: 'tide_pass', name: 'Tide Pass (season)', price: 'CHF 5.00', desc: 'Unlocks the premium reward track. The free track stays generous. Preview only.', type: 'iap' },
-    { sku: 'gems_small', name: 'Pouch of Gems', price: 'CHF 1.00', desc: '40 Tide Gems. Preview only — nothing is charged.', type: 'iap', grant: { gems: 40 } },
-    { sku: 'gems_med', name: 'Bucket of Gems', price: 'CHF 3.00', desc: '130 Tide Gems. Preview only — nothing is charged.', type: 'iap', grant: { gems: 130 } },
-    { sku: 'gems_big', name: 'Treasure of Gems', price: 'CHF 6.00', desc: '300 Tide Gems (best value). Preview only.', type: 'iap', grant: { gems: 300 } },
+  // ---------- shop (IAP rows come from CCBrand.iap.products so the two lists cannot drift) ----------
+  var GEM_SHOP = [
     { sku: 'skin_sunset', name: 'Sunset Castle', price: '80 Gems', gems: 80, desc: 'Warm evening colours for your keep. Cosmetic only.', type: 'gem', grant: { skin: 'sunset' } },
     { sku: 'skin_royal', name: 'Royal Castle', price: '80 Gems', gems: 80, desc: 'A regal gold-and-blue keep. Cosmetic only.', type: 'gem', grant: { skin: 'royal' } },
     { sku: 'hat_pirate', name: 'Pirate Hats', price: '50 Gems', gems: 50, desc: 'Tiny pirate hats for your crew. Cosmetic only.', type: 'gem', grant: { hat: 'pirate' } },
     { sku: 'hat_crown', name: 'Shell Crowns', price: '50 Gems', gems: 50, desc: 'A shiny crown for every crab. Cosmetic only.', type: 'gem', grant: { hat: 'crown' } }
   ];
+  M.SHOP = ((Brand && Brand.iap && Brand.iap.products) || []).map(function (p) {
+    return { sku: p.sku, storeId: p.storeId, kind: p.kind, entitlement: p.entitlement, name: p.name, price: p.price, desc: p.desc, type: 'iap', once: !!p.once, grant: p.grant };
+  }).concat(GEM_SHOP);
   M.buy = function (save, sku, simulated) {
     var p = M.SHOP.filter(function (x) { return x.sku === sku; })[0];
     if (!p) return { err: 'Unknown item.' };

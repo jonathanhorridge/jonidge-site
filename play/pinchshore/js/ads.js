@@ -62,21 +62,69 @@
     }
   };
 
+  function iapKey() {
+    var iap = B.iap || {};
+    return ((P.os === 'ios' ? iap.revenueCatKeyIOS : iap.revenueCatKeyAndroid) || '').trim();
+  }
+  function productList() { return (B.iap && B.iap.products) || []; }
+  // game sku ('remove_ads') <-> store product id ('com.jonidge.pinchshore.remove_ads')
+  function storeIdFor(sku) {
+    var p = productList().filter(function (x) { return x.sku === sku || x.storeId === sku; })[0];
+    return (p && p.storeId) || sku;
+  }
+  function toGameSku(id) {
+    if (!id) return id;
+    var p = productList().filter(function (x) { return x.storeId === id || x.sku === id || x.entitlement === id; })[0];
+    if (p) return p.sku;
+    var ent = (B.iap && B.iap.noAdsEntitlement) || 'no_ads';
+    if (id === ent) return 'remove_ads';
+    var prefix = ((B.iap && B.iap.productPrefix) || 'com.jonidge.pinchshore') + '.';
+    if (id.indexOf(prefix) === 0) return id.slice(prefix.length);
+    return id;
+  }
+
+  var configured = false;
+  // Purchases.configure({ apiKey }) must run once before any purchase or restore. No-op on the web, when the
+  // IAP flag is 'simulated', when the plugin is missing, or when the key placeholders are still empty.
+  // Never invent or hard-code a key: only CCBrand.iap.revenueCatKeyIOS / revenueCatKeyAndroid.
+  function configurePurchases() {
+    var mode = iapMode();
+    if (configured) return Promise.resolve({ ok: true, already: true, mode: mode });
+    if (!P.native) return Promise.resolve({ ok: false, reason: 'web', mode: mode });
+    if (mode === 'simulated') return Promise.resolve({ ok: false, reason: 'simulated', mode: mode });
+    if (!Purchases || typeof Purchases.configure !== 'function') return Promise.resolve({ ok: false, reason: 'no-plugin', mode: mode });
+    var key = iapKey();
+    if (!key) return Promise.resolve({ ok: false, reason: 'no-key', mode: mode });
+    if (mode === 'live' && key.indexOf('appl_') !== 0 && key.indexOf('goog_') !== 0) {
+      return Promise.resolve({ ok: false, reason: 'bad-key', mode: mode });
+    }
+    return Purchases.configure({ apiKey: key }).then(function () {
+      configured = true; IAP.LIVE = mode === 'live';
+      return { ok: true, mode: mode };
+    }).catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode }; });
+  }
+
   var IAP = {
     LIVE: false,
     mode: function () { return iapMode(); },
-    products: (B.iap && B.iap.products) || [],
+    products: productList(),
+    storeIdFor: storeIdFor,
+    toGameSku: toGameSku,
+    configure: configurePurchases,
+    configured: function () { return configured; },
     purchase: function (sku) {
       var mode = iapMode();
-      if (mode === 'simulated' || !Purchases) {
-        return Promise.resolve({ ok: false, reason: 'simulated', sku: sku, mode: mode });
-      }
-      IAP.LIVE = mode === 'live';
-      var tesSku = (B.iap && B.iap.androidTestSku) || 'android.test.purchased';
-      var product = (mode === 'test' && P.os === 'android') ? tesSku : sku;
-      return Purchases.purchaseStoreProduct({ productIdentifier: product })
-        .then(function (res) { return { ok: true, mode: mode, sku: sku, res: res }; })
-        .catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode, sku: sku }; });
+      return configurePurchases().then(function () {
+        if (mode === 'simulated' || !Purchases) {
+          return { ok: false, reason: 'simulated', sku: sku, mode: mode };
+        }
+        IAP.LIVE = mode === 'live';
+        var tesSku = (B.iap && B.iap.androidTestSku) || 'android.test.purchased';
+        var product = (mode === 'test' && P.os === 'android') ? tesSku : storeIdFor(sku);
+        return Purchases.purchaseStoreProduct({ productIdentifier: product })
+          .then(function (res) { return { ok: true, mode: mode, sku: sku, storeId: product, res: res }; })
+          .catch(function (err) { return { ok: false, reason: (err && err.message) || String(err), mode: mode, sku: sku }; });
+      });
     },
     // Restore Purchases (Apple requires the button for non-consumables). Returns the product ids / entitlements the
     // store says this player owns. Consumable currency is never restorable from the stores; cloud save covers it.
@@ -90,10 +138,16 @@
   function stubOn() { try { return root.localStorage && localStorage.getItem('pinchshore-iap-stub') === '1'; } catch (e) { return false; } }
   function stubOwned() { try { return JSON.parse(localStorage.getItem('pinchshore-iap-stub-owned') || '[]'); } catch (e) { return []; } }
   function skusFrom(info) {
-    var ci = (info && (info.customerInfo || info)) || {}, out = [];
-    (ci.allPurchasedProductIdentifiers || []).forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); });
-    Object.keys((ci.entitlements && ci.entitlements.active) || {}).forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); });
-    (ci.nonSubscriptionTransactions || []).forEach(function (t) { var p = t && (t.productIdentifier || t.productId); if (p && out.indexOf(p) < 0) out.push(p); });
+    var ci = (info && (info.customerInfo || info)) || {}, raw = [];
+    (ci.allPurchasedProductIdentifiers || []).forEach(function (p) { if (raw.indexOf(p) < 0) raw.push(p); });
+    Object.keys((ci.entitlements && ci.entitlements.active) || {}).forEach(function (e) { if (raw.indexOf(e) < 0) raw.push(e); });
+    (ci.nonSubscriptionTransactions || []).forEach(function (t) { var p = t && (t.productIdentifier || t.productId); if (p && raw.indexOf(p) < 0) raw.push(p); });
+    var out = [];
+    raw.forEach(function (id) {
+      var sku = toGameSku(id);
+      if (out.indexOf(sku) < 0) out.push(sku);
+      if (id !== sku && out.indexOf(id) < 0) out.push(id);
+    });
     return out;
   }
   function restoreOrQuery(call) {
@@ -102,10 +156,15 @@
       if (stubOn()) return Promise.resolve({ ok: true, mode: 'stub', skus: stubOwned() });
       return Promise.resolve({ ok: !P.native, mode: mode, skus: [], reason: P.native ? 'store_not_set_up' : 'web' });
     }
-    if (typeof Purchases[call] !== 'function') return Promise.resolve({ ok: false, mode: mode, skus: [], reason: 'no_' + call });
-    return Purchases[call]().then(function (info) { return { ok: true, mode: mode, skus: skusFrom(info) }; })
-      .catch(function (err) { return { ok: false, mode: mode, skus: [], reason: (err && err.message) || String(err) }; });
+    return configurePurchases().then(function () {
+      if (typeof Purchases[call] !== 'function') return { ok: false, mode: mode, skus: [], reason: 'no_' + call };
+      return Purchases[call]().then(function (info) { return { ok: true, mode: mode, skus: skusFrom(info) }; })
+        .catch(function (err) { return { ok: false, mode: mode, skus: [], reason: (err && err.message) || String(err) }; });
+    });
   }
+
+  // Kick off configure on load. It is a no-op until a real key is in brand.js, so this never talks to RevenueCat in the shipping default.
+  configurePurchases();
 
   root.Ads = Ads;
   root.IAP = IAP;

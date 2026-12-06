@@ -89,14 +89,23 @@
       maxAdContentRating: 'General'
     },
     iap: {
+      // Placeholders only. Fill these with the RevenueCat public SDK keys (appl_… / goog_…) when Jonathan
+      // creates the project. Empty keys keep Purchases.configure() a no-op. Never commit a real key.
       revenueCatKeyIOS: '',
       revenueCatKeyAndroid: '',
       noAdsEntitlement: 'no_ads',
+      productPrefix: 'com.jonidge.pinchshore',
       androidTestSku: 'android.test.purchased',
+      // Canonical store catalog. Must stay in lockstep with the IAP rows of M.SHOP (www/js/meta.js reads this list).
+      // storeId is what to create in App Store Connect, Play Console and RevenueCat. sku is the game's short id.
+      // See launch/IAP-PRODUCTS.md. Gem-bought cosmetics are NOT store products.
       products: [
-        { sku: 'remove_ads_starter', name: 'No Ads + Starter Chest', price: 'CHF 3.00', desc: 'Removes all ads and gives 300 Sand + 10 Pearls. One time only.' },
-        { sku: 'tide_pass', name: 'Tide Pass (season)', price: 'CHF 5.00', desc: 'Bonus rewards track and a golden crab skin. The free track stays generous.' },
-        { sku: 'skin_pirate', name: 'Pirate Crab Outfits', price: 'CHF 2.00', desc: 'Cosmetic only: hats and eye patches for your crew.' }
+        { sku: 'remove_ads', storeId: 'com.jonidge.pinchshore.remove_ads', kind: 'non_consumable', entitlement: 'no_ads', name: 'Remove Ads', price: 'CHF 3.00', desc: 'Hides the optional ad buttons. Bonus videos stay optional.' },
+        { sku: 'starter_pack', storeId: 'com.jonidge.pinchshore.starter_pack', kind: 'non_consumable', once: true, name: 'Starter Chest Pack', price: 'CHF 3.00', desc: '300 Sand, 10 Pearls, 40 Gems and Pirate Hats. One time.', grant: { sand: 300, pearls: 10, gems: 40, hat: 'pirate' } },
+        { sku: 'tide_pass', storeId: 'com.jonidge.pinchshore.tide_pass', kind: 'non_consumable', name: 'Tide Pass (season)', price: 'CHF 5.00', desc: 'Unlocks the premium reward track. The free track stays generous. Not a recurring subscription.' },
+        { sku: 'gems_small', storeId: 'com.jonidge.pinchshore.gems_small', kind: 'consumable', name: 'Pouch of Gems', price: 'CHF 1.00', desc: '40 Tide Gems.', grant: { gems: 40 } },
+        { sku: 'gems_med', storeId: 'com.jonidge.pinchshore.gems_med', kind: 'consumable', name: 'Bucket of Gems', price: 'CHF 3.00', desc: '130 Tide Gems.', grant: { gems: 130 } },
+        { sku: 'gems_big', storeId: 'com.jonidge.pinchshore.gems_big', kind: 'consumable', name: 'Treasure of Gems', price: 'CHF 6.00', desc: '300 Tide Gems (best value).', grant: { gems: 300 } }
       ]
     },
     copy: {

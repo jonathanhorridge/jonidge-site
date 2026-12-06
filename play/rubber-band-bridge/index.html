@@ -40,7 +40,7 @@
 <body>
 <canvas id="game" aria-label="Rubber Band Bridge game"></canvas>
 <script>
-// Rubber Band Bridge v1.0.4 by Jonidge (jonidge@yahoo.com). Single file, no external assets.
+// Rubber Band Bridge v1.0.5 by Jonidge (jonidge@yahoo.com). Single file, no external assets.
 (function () {
   "use strict";
   // ===== core.js: constants, simulation state and physics (no DOM) =====
@@ -1568,12 +1568,17 @@
   // and the saved stars. First clear: 20 + 5 per star. Replays: 5 per newly earned star only.
   function recordClear(id, stars) {
     const coinsBefore = save.coins;
+    const rec0 = save.levels[id] || { stars: 0, cleared: false };
+    const first = !rec0.cleared;
+    let wouldPay = 0;
+    if (!rec0.cleared) wouldPay = REWARD.firstClear + REWARD.perStar * stars;
+    else if (stars > rec0.stars) wouldPay = REWARD.perStar * (stars - rec0.stars);
     // Web QA sessions must not award coins or write stars into the real save.
+    // wouldPay still reports the designed payout so the win screen can show it (labelled, not saved).
     if (typeof ui !== "undefined" && ui.qa && ui.qa.on) {
-      return { pay: 0, stars: stars, best: Math.max((save.levels[id] && save.levels[id].stars) || 0, stars), first: false, coinsBefore: coinsBefore, coinsAfter: coinsBefore, qa: true };
+      return { pay: 0, wouldPay: wouldPay, stars: stars, best: Math.max((save.levels[id] && save.levels[id].stars) || 0, stars), first: first, coinsBefore: coinsBefore, coinsAfter: coinsBefore, qa: true };
     }
     const rec = save.levels[id] || { stars: 0, cleared: false };
-    const first = !rec.cleared;
     let pay = 0;
     if (!rec.cleared) pay = REWARD.firstClear + REWARD.perStar * stars;
     else if (stars > rec.stars) pay = REWARD.perStar * (stars - rec.stars);
@@ -1584,7 +1589,7 @@
     persist();
     if (pay) addCoins(pay, "clear");
     cloudPush();
-    return { pay: save.coins - coinsBefore, stars: stars, best: rec.stars, first: first, coinsBefore: coinsBefore, coinsAfter: save.coins };
+    return { pay: save.coins - coinsBefore, wouldPay: wouldPay, stars: stars, best: rec.stars, first: first, coinsBefore: coinsBefore, coinsAfter: save.coins };
   }
 
   function adsLeftToday() {
@@ -2550,8 +2555,8 @@
     const pay = award.pay;
     if (REFS) REFS.recordPlayUnit(L.id);
     if (save.resume) { save.resume = null; persist(); }
-    ui.modal = { type: "complete", raw: raw, stars: award.stars, pay: pay, t: 0, wasCleared: wasCleared, best: award.best,
-      used: state.goUsed, par: L.par, coinsAfter: award.coinsAfter };
+    ui.modal = { type: "complete", raw: raw, stars: award.stars, pay: pay, wouldPay: award.wouldPay != null ? award.wouldPay : pay, t: 0, wasCleared: wasCleared, best: award.best,
+      used: state.goUsed, par: L.par, coinsAfter: award.coinsAfter, qa: !!award.qa };
     for (let k = 0; k < award.stars; k++) setTimeout(function () { sfx.star(k); }, 120 + k * 140);
     if (pay) setTimeout(function () { sfx.coin(0); sfx.coin(1); }, 160 + award.stars * 140);
   }
@@ -2571,6 +2576,8 @@
     if (state.mode !== "build") return;
     state.bands = [];
     state.ghosts = [];
+    state.failBand = null;
+    trackResume();
     sfx.click();
   }
 
@@ -2608,7 +2615,7 @@
     persist();
     sfx.coin(0);
     ui.modal = null;
-    toast("Hint: band " + hintCount(s.id) + " of " + L.solution.length + " is glowing.", 3);
+    toast("Hint: band " + hintCount(s.id) + " of " + L.solution.length + " is glowing. Stars stay.", 3.2);
     return true;
   }
 
@@ -3257,7 +3264,7 @@
     coinPill(W - 12, 14, function () { ui.modal = { type: "shop" }; });
     text("★ " + totalStars() + " / " + LEVELS.length * 3, 14, 32, 15, theme.ink, "left");
     // footer: credit + legal links (each link is a real tap target)
-    text("by Jonidge · v1.0.4", 118, 698, 12, "rgba(60,40,20,0.6)", "center", "normal");
+    text("by Jonidge · v1.0.5", 118, 698, 12, "rgba(60,40,20,0.6)", "center", "normal");
     linkText(232, 698, "Privacy", "privacy link", openPrivacy);
     linkText(318, 698, "Terms", "terms link", openTerms);
   }
@@ -3426,7 +3433,7 @@
       y += 74;
     }
     const allShown = shown >= total || s.usedSolution;
-    helpRow(y, "bulb", "Hint (" + Math.min(shown, total) + "/" + total + ")", "Lights up the next band of the answer. Stars stay.",
+    helpRow(y, "bulb", "Hint (" + Math.min(shown, total) + "/" + total + ")", "Lights up the next band of the answer. Stars stay, even after Replay.",
       allShown ? "Shown" : String(PRICES.hint), priceOpts(PRICES.hint, { name: "hint", disabled: allShown }), function () { if (save.coins < PRICES.hint) notEnough(PRICES.hint); else useHint(false); });
     y += 74;
     helpRow(y, "band", "Extra band (" + s.extra + "/" + MAX_EXTRA + ")", "+1 band for this visit. Best result: 2 stars.",
@@ -3676,9 +3683,16 @@
     if (note) text(note, W / 2, 344, 13, "rgba(60,40,20,0.75)", "center", "normal");
     ctx.save(); roundRect(ctx, 90, 364, 220, 52, 26); ctx.fillStyle = "#fff6d8"; ctx.fill(); ctx.restore();
     drawCoin(ctx, 118, 390, 14);
-    m.shown = { stars: m.stars, coins: m.pay > 0 ? "+" + m.pay + " coins" : "+0", par: m.par, used: m.used };
-    if (m.pay > 0) text(m.shown.coins, 140, 391, 20, "#5a3d0c", "left");
-    else text(m.wasCleared ? "Replay: beat your stars for coins" : "+0", 140, 391, 12, "#5a3d0c", "left", "normal");
+    if (m.qa) {
+      m.shown = { stars: m.stars, coins: m.wouldPay > 0 ? "QA: +" + m.wouldPay + " coins (not saved)" : "QA: no new coins (not saved)", par: m.par, used: m.used };
+      text(m.shown.coins, 140, 391, 11, "#5a3d0c", "left", "normal");
+    } else if (m.pay > 0) {
+      m.shown = { stars: m.stars, coins: "+" + m.pay + " coins", par: m.par, used: m.used };
+      text(m.shown.coins, 140, 391, 20, "#5a3d0c", "left");
+    } else {
+      m.shown = { stars: m.stars, coins: m.wasCleared ? "Replay: beat your stars for coins" : "No new coins", par: m.par, used: m.used };
+      text(m.shown.coins, 140, 391, 12, "#5a3d0c", "left", "normal");
+    }
     const hasNext = s.idx + 1 < LEVELS.length;
     button(50, 434, 300, 54, hasNext ? (LEVELS[s.idx + 1].world !== L.world ? "Next world!" : "Next level") : "Finish!", { icon: "play", name: "next", color: "#6cbf5f", fg: "#fff", size: 19 }, nextLevel);
     button(50, 500, 145, 46, "Replay", { icon: "undo", name: "replay" }, function () { setScreen(function () { startLevel(s.idx); }); });
@@ -3830,7 +3844,7 @@
     startLevel: function (i) { startLevel(i); },
     setScreen: function (s) { ui.screen = s; ui.modal = null; },
     openModal: function (t) { ui.modal = { type: t }; },
-    placeBand: placeBand, go: function () { return pressGo(); },
+    placeBand: placeBand, clearBands: clearBands, go: function () { return pressGo(); },
     useHint: useHint, useExtra: useExtra, useSolution: useSolution, watchAd: doAd, buy: function (k) { doBuy(PACKS[k]); },
     simulate: function (i, pairs) { const L = LEVELS[i]; const r = simulate(L, pairs || L.solution); return r; },
     setSpeed: function (n) { ui.speed = Math.max(1, Math.floor(n)); },

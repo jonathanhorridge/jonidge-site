@@ -16,7 +16,8 @@
     tagline: 'Mash to win the rope pull.',
     rules: ['Tap your half of the screen as fast as you can.', 'Every tap pulls the knot toward your line.', 'Fill your Surge meter for one huge heave.', 'Drag the knot over your line to win. After 30 seconds the knot side decides.'],
     modes: [{ id: 'classic', name: 'Classic', note: 'Mash! Every 18 taps fills a Surge for one huge heave. Last 10 s: heavy rope.' },
-      { id: 'rhythm', name: 'Rhythm', note: 'One hard pull per drum beat. Tap off the beat and the rope slips back - no mashing!' }],
+      { id: 'rhythm', name: 'Rhythm', note: 'One hard pull per drum beat. Tap off the beat and the rope slips back - no mashing!',
+        rules: ['Tap once on each drum beat for a hard pull.', 'A tap off the beat slips the rope back toward the other player.', 'Mashing loses: only the on-beat tap counts.', 'Fill your Surge meter with on-beat taps for one huge heave.', 'Drag the knot over your line to win.'] }],
     icon: function (g, s, o) { g.strokeStyle = '#F3E1B6'; g.lineWidth = s * .07; g.beginPath(); g.moveTo(s * .1, s * .5); g.lineTo(s * .9, s * .5); g.stroke(); U.blob(g, s * .22, s * .55, s * .14, U.P1, 'wow', { hat: o.hat === 'none' ? null : o.hat }); U.blob(g, s * .78, s * .55, s * .14, U.P2, 'wow'); g.fillStyle = '#FFC94A'; U.circle(g, s * .5, s * .5, s * .07); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R = api.rng;
@@ -71,12 +72,12 @@
           // HUD per half
           for (var p = 1; p <= 2; p++) {
             U.half.begin(g, p, W, H); var hh = H / 2, me = p === 1 ? U.P1 : U.P2;
-            if (p === 1 || duo) { U.text(g, rhythm ? (onBeat[p - 1] > 0 ? 'ON BEAT!' : slip[p - 1] > 0 ? 'SLIP!' : 'ON THE BEAT') : recent[p - 1].length >= 7 ? 'FASTER!!' : 'MASH!', W * .8, hh * .55, 26, me, 'center', 900); U.text(g, U.pl(taps[p - 1], 'tap'), W * .8, hh * .55 + 26, 14, t.soft, 'center', 800); }
+            if (p === 1 || duo) { U.text(g, rhythm ? (onBeat[p - 1] > 0 ? 'ON BEAT!' : slip[p - 1] > 0 ? 'SLIP!' : 'THE BEAT') : recent[p - 1].length >= 7 ? 'FASTER!!' : 'MASH!', W - 14, hh * .55, 24, me, 'right', 900); U.text(g, U.pl(taps[p - 1], 'tap'), W - 14, hh * .55 + 24, 14, t.soft, 'right', 800); }
             else U.text(g, 'Computer', W * .8, hh * .55, 20, me, 'center', 900);
             // Surge meter (earned by tapping; on-beat taps in Rhythm)
-            var mw = 74, mx = W * .8 - mw / 2, my = hh * .55 + 44, fill = surgeT[p - 1] > 0 ? 1 : meter[p - 1] / SURGE;
+            var mw = 74, mx = W - 14 - mw, my = hh * .55 + 42, fill = surgeT[p - 1] > 0 ? 1 : meter[p - 1] / SURGE;
             g.fillStyle = 'rgba(14,8,36,.55)'; U.rr(g, mx, my, mw, 12, 6); g.fill(); g.fillStyle = surgeT[p - 1] > 0 ? '#fff' : me; U.rr(g, mx, my, Math.max(12, mw * fill), 12, 6); g.fill();
-            U.text(g, 'SURGE', W * .8, my + 24, 11, t.soft, 'center', 900);
+            U.text(g, 'SURGE', W - 14, my + 24, 11, t.soft, 'right', 900);
             if (rhythm) { var ph = (tAll % BEAT) / BEAT, rr = 14 + (1 - ph) * 22; g.strokeStyle = me; g.globalAlpha = .25 + (1 - ph) * .6; g.lineWidth = 4; U.circle(g, W * .2, hh * .55 + 10, rr); g.stroke(); g.globalAlpha = 1; g.fillStyle = me; U.circle(g, W * .2, hh * .55 + 10, 12); g.fill(); }
             U.half.end(g);
           }

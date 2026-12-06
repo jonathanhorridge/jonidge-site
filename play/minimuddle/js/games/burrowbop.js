@@ -7,7 +7,8 @@
     id: 'bop', name: 'Burrow Bop', color: '#7A9A3A', duo: 'split', solo: 'score', soloNote: 'beat your best',
     tagline: 'Bop the critters, spare the hedgehog.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Bop critters, golden ones are worth 3, never the sleepy hedgehog.' },
-      { id: 'twins', name: 'Twin critters', note: 'Pink twins pop up in pairs: bop both within half a second for +5 (two fingers help!).' }],
+      { id: 'twins', name: 'Twin critters', note: 'Pink twins pop up in pairs: bop both within half a second for +5 (two fingers help!).' ,
+        rules: ['Critters pop out of their burrows. Tap them before they hide.', 'Pink twins pop up in pairs: bop both within half a second for +5.', 'Golden critters are still worth 3. Do not bop the sleepy hedgehog: −2.', '40 seconds. Highest score wins.'] }],
     rules: ['Critters pop out of their burrows. Tap them before they hide.', 'Golden critters are worth 3 points.', 'Do not bop the sleepy hedgehog: −2.', '40 seconds. Highest score wins.'],
     icon: function (g, s, o) { g.fillStyle = '#3B2A1E'; g.beginPath(); g.ellipse(s * .5, s * .72, s * .3, s * .09, 0, 0, Math.PI * 2); g.fill(); U.blob(g, s * .5, s * .56, s * .2, '#F7A541', 'wow', { hat: o.hat === 'none' ? null : o.hat }); g.fillStyle = '#6E4B32'; g.beginPath(); g.ellipse(s * .5, s * .76, s * .34, s * .07, 0, 0, Math.PI); g.fill(); },
     create: function (api) {

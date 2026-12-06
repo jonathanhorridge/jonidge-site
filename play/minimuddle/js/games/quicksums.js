@@ -29,8 +29,9 @@
     id: 'sums', name: 'Quick Sums', color: '#4A7FD0', duo: 'split', solo: 'score', soloNote: '60 second sprint', batch: 3,
     tagline: 'Tap the right answer, fast.',
     rules: ['A sum appears. Tap the right answer out of three.', 'Solo: 60 seconds, each sum has a shrinking time bar.', '2 players: same sum on both sides – first right answer scores.', 'A wrong tap freezes your buttons for a second. First to 7.', 'Streaks earn power-ups; gold boss sums are worth 2.'],
-    modes: [{ id: 'classic', name: '60 s sprint', note: 'As many as you can in 60 s. 5 in a row = +5 s Freeze (up to 3 per run). Boss sums count 2.' },
-      { id: 'sudden', name: 'Sudden death', note: 'No clock, but one miss ends it. 5 in a row earns a Shield. Sums speed up.' }],
+    modes: [{ id: 'classic', name: '60 s sprint', soloNote: '60 second sprint', note: 'As many as you can in 60 s. 5 in a row = +5 s Freeze (up to 3 per run). Boss sums count 2.' },
+      { id: 'sudden', name: 'Sudden death', soloNote: 'one miss ends it', note: 'No 60 s clock, but each sum has its own timer. One miss or a timeout ends the run. 5 in a row earns a Shield. Sums speed up.',
+        rules: ['A sum appears. Tap the right answer out of three.', 'There is no 60 second clock: each sum has its own shrinking timer.', 'One miss or a timeout ends the run.', '5 right answers in a row earns a Shield that saves one miss.', 'Sums get faster as you go. Gold boss sums are worth 2.'] }],
     icon: function (g, s) { g.fillStyle = '#FFF6E9'; U.rr(g, s * .14, s * .2, s * .72, s * .3, s * .08); g.fill(); U.text(g, '3+4', s * .5, s * .35, s * .16, '#2B2350', 'center', 900); [0, 1, 2].forEach(function (i) { g.fillStyle = i === 1 ? '#6BCB77' : 'rgba(255,255,255,.35)'; U.rr(g, s * (.14 + i * .25), s * .6, s * .21, s * .2, s * .05); g.fill(); }); U.text(g, '7', s * .5, s * .7, s * .12, '#fff', 'center', 900); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, r = api.rng, GOAL = 7;

@@ -16,7 +16,7 @@
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var SCHEMA = 1, MAX_BYTES = 200 * 1024, MAX_COINS = 1e9;
-  var FIELDS = ['coins', 'owned', 'eq', 'unlocked', 'best', 'plays', 'diff', 'lastDiff', 'noAds', 'stars', 'stickers', 'streak'];
+  var FIELDS = ['coins', 'owned', 'eq', 'unlocked', 'best', 'plays', 'diff', 'lastDiff', 'noAds', 'stars', 'stickers', 'streak', 'ach', 'stat'];
 
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
   function num(x, lo, hi) { x = +x; return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null; }
@@ -29,7 +29,7 @@
 
   /** the synced part of a save, normalised */
   function synced(s) {
-    return { coins: Math.round(num(s.coins, 0, MAX_COINS) || 0), owned: ownedMap(s.owned), eq: strMap(s.eq), unlocked: flagMap(s.unlocked), best: numMap(s.best), plays: numMap(s.plays), diff: strMap(s.diff), lastDiff: typeof s.lastDiff === 'string' ? s.lastDiff.slice(0, 10) : '', noAds: !!s.noAds, stars: numMap(s.stars), stickers: flagMap(s.stickers), streak: streakObj(s.streak) };
+    return { coins: Math.round(num(s.coins, 0, MAX_COINS) || 0), owned: ownedMap(s.owned), eq: strMap(s.eq), unlocked: flagMap(s.unlocked), best: numMap(s.best), plays: numMap(s.plays), diff: strMap(s.diff), lastDiff: typeof s.lastDiff === 'string' ? s.lastDiff.slice(0, 10) : '', noAds: !!s.noAds, stars: numMap(s.stars), stickers: flagMap(s.stickers), streak: streakObj(s.streak), ach: strMap(s.ach), stat: numMap(s.stat) };
   }
   function hash(s) { return stable(synced(s)); }
 
@@ -65,6 +65,8 @@
     out.stars = {}; Object.keys(L.stars).concat(Object.keys(R.stars)).forEach(function (k) { out.stars[k] = Math.max(L.stars[k] || 0, R.stars[k] || 0); });   // stars / stickers: max / union
     out.stickers = Object.assign({}, L.stickers, R.stickers);
     out.streak = (R.streak.lastAt > L.streak.lastAt ? R.streak : L.streak); out.streak = Object.assign({}, out.streak, { best: Math.max(L.streak.best, R.streak.best) });   // daily streak: the device that played the daily last
+    out.ach = Object.assign({}, L.ach, R.ach);   // awards: union (earned stays earned)
+    out.stat = {}; Object.keys(L.stat).concat(Object.keys(R.stat)).forEach(function (k) { out.stat[k] = Math.max(L.stat[k] || 0, R.stat[k] || 0); });   // lifetime counters: max
     out.diff = Object.assign({}, O.diff, N.diff); out.lastDiff = N.lastDiff || O.lastDiff; out.noAds = L.noAds || R.noAds;
     var s = Object.assign({}, local); FIELDS.forEach(function (f) { s[f] = out[f]; });
     s.cloudTs = Math.max(lts, R.updatedAt);

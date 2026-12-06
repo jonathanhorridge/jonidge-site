@@ -33,7 +33,8 @@
     tagline: 'Spot the flower in a different tint.',
     rules: ['A patch of flowers: exactly one is a slightly different tint.', 'Tap it! The patch grows and the tints get closer.', 'Solo: 45 seconds. A wrong tap costs 3 seconds.', '2 players: the same patch on both sides. First to find it scores; a wrong tap freezes you for a second. First to 7.', 'Quick finds in a row earn a Bloom: the next patch lights up the odd flower\'s row.'],
     modes: [{ id: 'classic', name: 'Classic', note: '3 quick finds in a row = Bloom hint. Solo: 6 in a row = +4 s (up to 3 per run).' },
-      { id: 'shift', name: 'Shifting', note: 'The odd flower hops to a new spot every few seconds. Keep your eyes moving!' }],
+      { id: 'shift', name: 'Shifting', note: 'The odd flower hops to a new spot every few seconds. Keep your eyes moving!' ,
+        rules: ['Find the one flower with a slightly different tint.', 'In this mode the odd flower hops to a new spot every few seconds.', '3 quick finds in a row still earn a Bloom hint.', 'Solo: 6 in a row still add +4 s, up to 3 times.'] }],
     icon: function (g, s) { var P = { h: 330, s: 65, l: 58, dl: 18 }; [[.32, .32], [.68, .32], [.32, .68], [.68, .68]].forEach(function (q, i) { flower(g, s * q[0], s * q[1], s * .15, L.color(P, i === 2), i); }); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, r = api.rng, GOAL = 7, TIME = 45;

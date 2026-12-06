@@ -37,7 +37,8 @@
     id: 'pebbles', name: 'Three Pebbles', color: '#B0577F', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Three in a row, but pebbles drift.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Three pebbles each: your 4th lifts your oldest away.' },
-      { id: 'snatch', name: 'Snatch', note: 'Once per round you may drop onto the opponent\'s oldest pebble and take its spot.' }],
+      { id: 'snatch', name: 'Snatch', note: 'Once per round you may drop onto the opponent\'s oldest pebble and take its spot.' ,
+        rules: ['Take turns placing a pebble on the 3×3 grid.', 'Three of yours in a line wins the round.', 'Once per round you may drop onto the opponent\'s oldest pebble and take its spot.', 'You still only have 3 pebbles: your 4th lifts your oldest away.'] }],
     rules: ['Take turns placing a pebble on the 3×3 grid.', 'Three of yours in a line wins the round.', 'You only have 3 pebbles: your 4th lifts your oldest away (it glows first).', 'First to win 2 rounds wins.'],
     icon: function (g, s, o) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = s * .03; g.lineCap = 'round'; for (var i = 1; i < 3; i++) { g.beginPath(); g.moveTo(s * (.2 + i * .2), s * .2); g.lineTo(s * (.2 + i * .2), s * .8); g.stroke(); g.beginPath(); g.moveTo(s * .2, s * (.2 + i * .2)); g.lineTo(s * .8, s * (.2 + i * .2)); g.stroke(); }
       [[0, 1], [4, 1], [8, 2], [2, 2], [6, 1]].forEach(function (q) { U.piece(g, o.piece, s * (.3 + (q[0] % 3) * .2), s * (.3 + Math.floor(q[0] / 3) * .2), s * .07, q[1] === 1 ? U.P1 : U.P2); }); },

@@ -12,12 +12,16 @@
     /** CPU turn choice: -1 left, 0 straight, +1 right */
     ai: function (grid, C, R, me, foe, rnd, diff) {
       var opts = [0, -1, 1], r = rnd || Math.random; diff = diff || 'medium';
+      var deep = diff === 'hard' || diff === 'perfect';
       var score = opts.map(function (t) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; if (!L.free(grid, C, R, x, y)) return -1000;
         if (diff === 'easy') return Math.min(L.room(grid, C, R, x, y, 12), 12) + (t === 0 ? 3 : 0) + r() * 4;
-        var room = L.room(grid, C, R, x, y, diff === 'hard' ? 400 : 60); var s = room + (t === 0 ? 2 : 0) + r() * (diff === 'hard' ? 1 : 6);
-        if (diff === 'hard' && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
+        var room = L.room(grid, C, R, x, y, deep ? 400 : 60); var s = room + (t === 0 ? 2 : 0) + r() * (diff === 'hard' || diff === 'perfect' ? 1 : 6);
+        if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
       if (diff === 'easy' && r() < .03) return opts[Math.floor(r() * 3)];   // the odd blunder
-      var bi = 0; for (var i = 1; i < 3; i++) if (score[i] > score[bi]) bi = i; return opts[bi];
+      var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; });
+      // GT M2 MJ3: Hard sometimes takes the 2nd-best legal move (perfect never does)
+      if (diff === 'hard' && r() < .2 && score[order[1]] > -500) return opts[order[1]];
+      return opts[order[0]];
     }
   };
   MG.register({
@@ -28,14 +32,14 @@
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R0 = api.rng, D = api.diff || 'medium';
       var top = api.safeTop + 6, bot = H - api.safeBottom - 6, C = 26, cs = W / C, R = Math.floor((bot - top) / cs), oy = top + ((bot - top) - R * cs) / 2;
-      var grid, pl, wins = [0, 0], step = .09, acc = 0, phase = 'go', pt = 0, roundMsg = '', over = false, crash = [], rounds = 0;
+      var grid, pl, wins = [0, 0], step = .09, acc = 0, phase = 'go', pt = 0, roundMsg = '', over = false, crash = [], rounds = 0, cpuTick = 0;
       function reset() { grid = new Uint8Array(C * R); var mx = Math.floor(C / 2);
         pl = [{ x: mx - 3, y: R - 4, d: 0, q: [], alive: true, trail: [] }, { x: mx + 2, y: 3, d: 2, q: [], alive: true, trail: [] }];
         pl.forEach(function (p, i) { grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); }); step = .095; acc = 0; phase = 'go'; crash = []; }
       reset();
       function turnP(i, t) { var p = pl[i]; if (p.q.length < 2) p.q.push(t); api.sfx('tick'); }
       function tick() {
-        pl.forEach(function (p, i) { if (!duo && i === 1) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
+        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; if (D !== 'hard' || cpuTick % 2 === 0) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
         var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
         if (pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny) dead = [true, true];
         pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
@@ -47,7 +51,7 @@
       }
       return {
         tension: function () { return MG_JUICE.tension({ scores: wins, goal: 3 }); },
-        debug: function () { return { pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy }; },
+        debug: function () { return { pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy, grid: grid, cpuTick: cpuTick }; },
         update: function (dt) {
           crash.forEach(function (c) { c.t += dt; });
           if (over) return;

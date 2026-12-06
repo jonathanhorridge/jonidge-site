@@ -15,7 +15,7 @@
       lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 0.5;
       loopGain = ctx.createGain(); loopGain.gain.value = 0.0001; lp.connect(loopGain); loopGain.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+    if (ctx.state === 'suspended' && !bg) ctx.resume().catch(function () {});
     return ctx;
   }
   function tone(f, dur, opt) {
@@ -61,7 +61,7 @@
     flip: function () { noise(0.05, { freq: 4000, vol: 0.12 }); tone(700, 0.04, { vol: 0.08 }); }
   };
   var MEL = [0, 2, 4, 7, 4, 2, 5, 4, 0, 4, 7, 9, 7, 4, 2, 0];
-  var want = true, lp = null, loopGain = null, loopSrc = null, loopName = null, inten = 0, mood = null, mstate = 'off';
+  var want = true, lp = null, loopGain = null, loopSrc = null, loopName = null, inten = 0, mood = null, mstate = 'off', bg = false;
   var buf = {}, loading = {};
   function trimmed(b) {   // drop codec padding/silence at both ends so a decoded loop wraps without a gap
     var d = b.getChannelData(0), n = d.length, a = 0, z = n - 1; while (a < n && Math.abs(d[a]) < 1e-4) a++; while (z > a && Math.abs(d[z]) < 1e-4) z--;
@@ -113,8 +113,36 @@
     if (loopSrc) loopSrc.playbackRate.setTargetAtTime(M ? M.rate(md, x) : 1, t, 0.4);
     musicGain.gain.setTargetAtTime(mstate === 'off' || !on.music ? 0.0001 : 0.12 * vol.music / 0.6, t, 0.1);
   }
+  /** GT M2 MJ1: stop the AudioContext and the music loop when the tab or app is hidden (hub included), and resume on return. */
+  function background() {
+    if (bg) return; bg = true;
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (ctx && ctx.state === 'running') ctx.suspend().catch(function () {});
+  }
+  function foreground() {
+    if (!bg) return; bg = false;
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
+    if (mstate !== 'off' && on.music && ctx && !musicTimer) musicTimer = setInterval(musicStep, 380);
+  }
+  function bindBg() {
+    var doc = root.document;
+    if (doc && doc.addEventListener) {
+      doc.addEventListener('visibilitychange', function () { if (doc.hidden) background(); else foreground(); });
+      if (root.addEventListener) { root.addEventListener('pagehide', background); root.addEventListener('pageshow', foreground); }
+    }
+    var N = root.MGNative;
+    if (N && N.App && N.App.addListener) {
+      try {
+        N.App.addListener('appStateChange', function (st) { if (st && st.isActive) foreground(); else background(); });
+        N.App.addListener('pause', background);
+        N.App.addListener('resume', foreground);
+      } catch (e) {}
+    }
+  }
+  bindBg();
   root.MG_AUDIO = {
-    unlock: function () { ac(); },
+    unlock: function () { if (!bg) ac(); },
+    background: background, foreground: foreground,
     play: function (name, a) {
       if (!on.sfx) return; var c = ac(); if (!c) return;
       var o = M ? M.sfxFor(mood, name) : null;   // the game's mood may swap a synth effect for a bundled clip
@@ -135,6 +163,6 @@
       else { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } stopLoop(); if (ctx) applyIntensity(); }
     },
     load: load,
-    state: function () { return { mood: mood && mood.id, intensity: inten, music: mstate, loop: loopName, vol: { sfx: vol.sfx, music: vol.music }, loaded: Object.keys(buf).filter(function (k) { return !!buf[k]; }) }; }
+    state: function () { return { mood: mood && mood.id, intensity: inten, music: mstate, loop: loopName, hidden: bg, ctx: ctx && ctx.state, vol: { sfx: vol.sfx, music: vol.music }, loaded: Object.keys(buf).filter(function (k) { return !!buf[k]; }) }; }
   };
 })(typeof self !== 'undefined' ? self : this);

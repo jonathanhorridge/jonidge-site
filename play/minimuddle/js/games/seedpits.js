@@ -46,7 +46,8 @@
     id: 'seed', batch: 3, name: 'Seedpits', color: '#A0703C', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false,
     tagline: 'Sow seeds, fill your store.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Store = go again; an empty pit of yours captures across.' },
-      { id: 'harvest', name: 'Harvest', note: 'Also: end in a pit on THEIR side that then holds 2 or 3 seeds to take them, plus any 2s and 3s just before it.' }],
+      { id: 'harvest', name: 'Harvest', note: 'Also: end in a pit on THEIR side that then holds 2 or 3 seeds to take them, plus any 2s and 3s just before it.' ,
+        rules: ['Tap one of your pits to scoop its seeds and sow them one by one, anticlockwise.', 'Last seed in your store? Go again.', 'Last seed in an empty pit on your side still captures across.', 'Also: end in a pit on their side that then holds 2 or 3 seeds to take them, plus any 2s and 3s just before it.'] }],
     rules: ['Tap one of your pits to scoop its seeds and sow them one by one, anticlockwise.', 'Last seed in your store? Go again.', 'Last seed in an empty pit on your side captures the seeds across from it.', 'When a side runs dry, the game ends. Most seeds in your store wins.'],
     icon: function (g, s) { g.fillStyle = '#C98A4B'; U.rr(g, s * .08, s * .3, s * .84, s * .4, s * .18); g.fill(); g.fillStyle = '#6E4423'; for (var i = 0; i < 3; i++) { g.beginPath(); g.ellipse(s * (.3 + i * .2), s * .5, s * .07, s * .1, 0, 0, Math.PI * 2); g.fill(); } ['#FFC94A', '#8FD16A', '#FF8FA3', '#9B8CFF'].forEach(function (c, k) { g.fillStyle = c; U.circle(g, s * (.27 + k * .03 + (k % 2) * .2), s * (.47 + (k % 2) * .05), s * .025); g.fill(); }); },
     create: function (api) {

@@ -8,7 +8,8 @@
     id: 'pop', name: 'Pop Parade', color: '#E36FA6', duo: 'split', solo: 'score', soloNote: 'beat your best', batch: 3,
     tagline: 'Pop only your colour.',
     modes: [{ id: 'classic', name: 'Classic', note: 'Pop only your colour. Quick pops in a row add a chain bonus.' },
-      { id: 'windy', name: 'Windy day', note: 'Gusts blow the balloons sideways. Watch the arrow and lead your taps!' }],
+      { id: 'windy', name: 'Windy day', note: 'Gusts blow the balloons sideways. Watch the arrow and lead your taps!' ,
+        rules: ['Pop only balloons in your banner colour.', 'Gusts blow the balloons sideways: watch the arrow and lead your taps.', 'Right colour: +1, and quick pops in a row add a chain bonus.', 'Wrong colour: −2 and the chain breaks.'] }],
     rules: ['Balloons float up. Your banner shows which colour to pop.', 'Right colour: +1, and quick pops in a row add a chain bonus.', 'Wrong colour: −2 and the chain breaks.', 'The banner colour changes every few seconds. 45 seconds.'],
     icon: function (g, s) { [[.32, .45, 0], [.55, .35, 2], [.7, .55, 1]].forEach(function (b) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = s * .015; g.beginPath(); g.moveTo(s * b[0], s * (b[1] + .13)); g.lineTo(s * b[0], s * (b[1] + .3)); g.stroke(); g.fillStyle = COLS[b[2]][0]; g.beginPath(); g.ellipse(s * b[0], s * b[1], s * .11, s * .14, 0, 0, Math.PI * 2); g.fill(); }); },
     create: function (api) {

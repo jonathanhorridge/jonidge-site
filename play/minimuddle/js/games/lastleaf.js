@@ -33,7 +33,8 @@
     id: 'leaf', hintBottom: 100, name: 'Last Leaf', color: '#5E9C4E', duo: 'pass', duoNote: 'Take turns on the same screen, one move at a time.', solo: 'cpu', countdown: false, batch: 2,
     tagline: "Don't take the last leaf.",
     modes: [{ id: 'classic', name: 'Don\'t take it', note: 'Whoever has to pick the very last leaf loses.' },
-      { id: 'keep', name: 'Keep it', note: 'Reversed: whoever picks the very last leaf WINS. Same rows, a whole new plan.' }],
+      { id: 'keep', name: 'Keep it', note: 'Reversed: whoever picks the very last leaf WINS. Same rows, a whole new plan.' ,
+        rules: ['Tap a leaf: it and every leaf to its right on that twig are picked.', 'You may only pick from one twig per turn.', 'Tap "Done" to end your move.', 'In this mode, whoever picks the very last leaf WINS.'] }],
     rules: ['Tap a leaf: it and every leaf to its right on that twig are picked.', 'You may only pick from one twig per turn.', 'Tap "Done" to end your move.', 'Whoever has to pick the very last leaf loses.', 'On Hard the computer moves first. With the right replies you can always win.'],
     icon: function (g, s) { g.strokeStyle = '#7A4E2D'; g.lineWidth = s * .04; g.lineCap = 'round'; for (var r = 0; r < 3; r++) { var y = s * (.3 + r * .2); g.beginPath(); g.moveTo(s * .15, y); g.lineTo(s * .85, y); g.stroke(); for (var k = 0; k <= r * 2; k++) { g.save(); g.translate(s * (.25 + k * .12), y - s * .04); g.rotate(-.5); g.fillStyle = k === r * 2 && r === 2 ? '#FFC94A' : '#8FD16A'; g.beginPath(); g.ellipse(0, 0, s * .05, s * .025, 0, 0, Math.PI * 2); g.fill(); g.restore(); } } },
     create: function (api) {

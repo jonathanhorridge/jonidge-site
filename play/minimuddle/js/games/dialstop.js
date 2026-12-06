@@ -37,7 +37,8 @@
     tagline: 'Stop the needle in the gold.',
     rules: ['The needle sweeps around your dial.', 'Tap when it is inside the golden zone.', 'Each hit shrinks the zone and speeds up the needle.', 'Solo: 3 misses and you are out. 2 players: first to 6 hits.'],
     modes: [{ id: 'classic', name: 'Classic', note: 'The gold sits still; the needle speeds up after every hit.' },
-      { id: 'drift', name: 'Drifting gold', note: 'The gold zone slides around the rim too, a little faster after every hit.' }],
+      { id: 'drift', name: 'Drifting gold', note: 'The gold zone slides around the rim too, a little faster after every hit.' ,
+        rules: ['Stop the needle in the gold zone.', 'In this mode the gold zone slides around the rim as well as the needle.', 'It drifts a little faster after every hit.', 'You have 3 lives.'] }],
     icon: function (g, s) { g.fillStyle = '#FFF6E9'; U.circle(g, s / 2, s / 2, s * .32); g.fill(); g.strokeStyle = '#FFC94A'; g.lineWidth = s * .08; g.beginPath(); g.arc(s / 2, s / 2, s * .25, -1.2, -.4); g.stroke(); g.strokeStyle = '#2B2350'; g.lineWidth = s * .035; g.lineCap = 'round'; g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + Math.cos(-.8) * s * .27, s / 2 + Math.sin(-.8) * s * .27); g.stroke(); g.fillStyle = '#2B2350'; U.circle(g, s / 2, s / 2, s * .04); g.fill(); },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, seed = Math.floor(api.rng() * 1e9), GOAL = 6;

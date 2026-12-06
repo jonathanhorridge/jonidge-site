@@ -67,7 +67,8 @@
     tagline: 'Drop pebbles, line up four.',
     rules: ['Tap a column to drop your pebble to the lowest free slot.', 'Take turns.', 'Four of your pebbles in a row wins: across, up or diagonal.', 'A full rack with no line is a draw.'],
     modes: [{ id: 'classic', name: 'Classic', note: 'Line up four across, up or diagonal.' },
-      { id: 'flip', name: 'Topsy-turvy', note: 'After every 6th pebble the rack turns over and everything falls the other way. Two lines at once = draw.' }],
+      { id: 'flip', name: 'Topsy-turvy', note: 'After every 6th pebble the rack turns over and everything falls the other way. Two lines at once = draw.' ,
+        rules: ['Tap a column to drop your pebble. Make four in a line.', 'After every 6th pebble the rack turns over and everything falls the other way.', 'Two lines at once is a draw.', 'Take turns. First to make a line wins.'] }],
     icon: function (g, s, o) { g.fillStyle = '#1D3C78'; U.rr(g, s * .12, s * .2, s * .76, s * .66, s * .08); g.fill(); for (var c = 0; c < 4; c++) for (var r = 0; r < 3; r++) { var x = s * (.24 + c * .17), y = s * (.34 + r * .19), v = (c + r * 3) % 5; if (v === 1 || v === 3) U.piece(g, o.piece, x, y, s * .065, v === 1 ? U.P1 : U.P2); else { g.fillStyle = 'rgba(0,0,0,.35)'; U.circle(g, x, y, s * .065); g.fill(); } } },
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng;

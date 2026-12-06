@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var CFG = root.MG_CONFIG, U = root.MG_U, A = root.MG_AUDIO, ADS = root.MG_ADS, IAP = root.MG_IAP, PL = root.MG_PLATFORM;
-  var META = root.MG_META, JU = root.MG_JUICE;
+  var META = root.MG_META, JU = root.MG_JUICE, ACH = root.MG_ACH, PARTY = root.MG_PARTY;
   // URL test hooks (?coins ?unlockall ?reset ?noads ?seed ?day ...) work only on a local dev server or a file:// copy, never on
   // jonidge.com and never inside the native app (Capacitor serves it from https://localhost, so native is excluded explicitly).
   var LOCALDEV = (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname || '') || location.protocol === 'file:') && !(root.MGNative && root.MGNative.isNative);
@@ -30,7 +30,7 @@
       eq: { theme: 'dusk', piece: 'round', effect: 'dot', hat: 'none' }, unlocked: {}, best: {}, plays: {},
       settings: { sfx: true, music: true, haptics: true, sfxVol: 0.8, musicVol: 0.6 }, ads: { day: '', rewardedToday: 0, interToday: 0, roundsSinceInter: 0, lastInterAt: 0, lastRewardAt: 0 },
       diff: {}, noAds: false, created: Date.now(), deviceId: '', cloudTs: 0, cloudHash: '', cloudSeen: false,
-      stars: {}, stickers: {}, streak: { n: 0, best: 0, last: '', lastAt: 0 }, daily: { day: '', i: 0, pts: [], scores: [], complete: false, best: 0 }, dailyDone: 0, hinted: {}, tips: {}, gmode: {}, hardRun: {} };
+      stars: {}, stickers: {}, streak: { n: 0, best: 0, last: '', lastAt: 0 }, daily: { day: '', i: 0, pts: [], scores: [], complete: false, best: 0 }, dailyDone: 0, hinted: {}, tips: {}, gmode: {}, hardRun: {}, ach: {}, stat: {} };
   }
   function load() {
     if (Q.get('reset') === '1') PL.Store.clear();
@@ -100,6 +100,11 @@
     if (q && ids.indexOf(q) >= 0) return q; var m = S.gmode && S.gmode[g.id]; return ids.indexOf(m) >= 0 ? m : ids[0];
   }
   function bestKey(g, gm) { return gm && g.modes && gm !== g.modes[0].id ? g.id + ':' + gm : g.id; }
+  function modeDef(g, m) { return g.modes && g.modes.filter(function (x) { return x.id === m; })[0] || null; }
+  function rulesOf(g, m) { var md = modeDef(g, m); return (md && md.rules) || g.rules; }
+  function soloNoteOf(g, m) { var md = modeDef(g, m); return (md && md.soloNote) || g.soloNote || 'beat your best'; }
+  function soloLabelOf(g, m) { return g.solo === 'cpu' ? '1 Player <small>vs computer</small>' : '1 Player <small>' + esc(soloNoteOf(g, m)) + '</small>'; }
+  function rulesHtml(g, m) { return rulesOf(g, m).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join(''); }
   function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; S.lastDiff = d; save(); }
 
   /* ---------- layered sheets ---------- */
@@ -163,7 +168,7 @@
   var filter = 'all';
   function renderHub() {
     $('#brand').textContent = CFG.brand; $('#tagline').textContent = CFG.tagline; document.title = CFG.brand;
-    coinsUI(); renderDaily(); renderStrip(); var grid = $('#grid'); grid.innerHTML = '';
+    coinsUI(); renderDaily(); renderStrip(); awardsBtn(); var grid = $('#grid'); grid.innerHTML = '';
     GAMES.filter(function (g) { return filter === 'all' || (filter === 'duo' ? !!g.duo : true); }).forEach(function (g) {
       var b = document.createElement('button'), lk = !isUnlocked(g);
       b.className = 'card' + (lk ? ' locked' : ''); b.dataset.id = g.id; accent(b, g); b.style.setProperty('--ianim', ICON_ANIMS[iconAnimIdx(g)]); b.style.setProperty('--idelay', (-(GAMES.indexOf(g) * 0.37) % 3).toFixed(2) + 's');
@@ -186,6 +191,28 @@
       META.REWARD_HATS.map(function (h) { var own = !!S.owned.hat[h.id], nextH = !own && nx && nx.hat.id === h.id; return '<canvas class="sh' + (own ? ' on' : '') + (nextH ? ' next' : '') + '" data-h="' + h.id + '" title="' + esc(h.name) + '"></canvas>'; }).join('') + '</span>';
     $('#strip').querySelectorAll('.sh').forEach(function (c) { drawSwatch(c, 'hat', c.dataset.h); });
   }
+  /* ---------- achievements (earned by playing; badges only: no coins, nothing sold, nothing changes gameplay) ---------- */
+  function twistTotal() { var n = 0; GAMES.forEach(function (g) { if (g.modes) n += g.modes.length - 1; }); return n; }
+  function achCtx() { return ACH.context(S, { games: GAMES.length, twists: twistTotal(), rewardHats: META.REWARD_HATS.length, rewardHatIds: META.REWARD_HATS.map(function (h) { return h.id; }) }); }
+  /** apply a finished round (or null = just re-check) and record any newly earned achievements; returns their ids */
+  function checkAch(r) { if (!S.stat) S.stat = {}; if (!S.ach) S.ach = {}; if (r) ACH.noteRound(S.stat, r); var nw = ACH.fresh(S.ach, achCtx()); nw.forEach(function (id) { S.ach[id] = today(); }); return nw; }
+  function achLine(ids) { return '<i class="trophy"></i> Award' + (ids.length > 1 ? 's' : '') + ' earned: ' + ids.map(function (id) { return esc(ACH.byId(id).name); }).join(', '); }
+  var CAT_COL = { play: '#6BCB77', win: '#FF6F61', star: '#FFC94A', daily: '#F2A93B', twist: '#9B8CFF', party: '#E36FA6', look: '#35C6C0' };
+  function achHtml(a, ctx) {
+    var on = !!S.ach[a.id], pr = ACH.progress(a, ctx), pct = Math.round(100 * pr.cur / pr.goal);
+    return '<div class="ach' + (on ? ' on' : '') + '" data-a="' + a.id + '"><span class="ab" style="--c:' + CAT_COL[a.cat] + '">' + esc(a.glyph) + '</span><span class="at"><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small>' +
+      (on ? '<em>Earned ' + esc(dateLabel(S.ach[a.id])) + '</em>' : a.goal > 1 ? '<span class="apb" aria-hidden="true"><i style="width:' + pct + '%"></i></span><em>' + fmt(pr.cur) + ' / ' + fmt(pr.goal) + '</em>' : '') + '</span></div>';
+  }
+  function achCount() { return ACH.LIST.filter(function (a) { return S.ach[a.id]; }).length; }
+  function openAwards() {
+    var ctx = achCtx(), n = achCount(), tot = ACH.LIST.length, nx = ACH.nextUp(S.ach, ctx);
+    var body = ACH.CATS.map(function (c) { var l = ACH.LIST.filter(function (a) { return a.cat === c.id; }), got = l.filter(function (a) { return S.ach[a.id]; }).length;
+      return '<h3 class="sec">' + esc(c.name) + ' · ' + got + ' of ' + l.length + '</h3><div class="achs">' + l.map(function (a) { return achHtml(a, ctx); }).join('') + '</div>'; }).join('');
+    openLayer('<h2>Awards</h2><p class="sub">' + n + ' of ' + tot + ' earned. Every award comes from playing: nothing here can be bought, and none changes how a game plays.</p>' +
+      '<div class="apb big" aria-hidden="true"><i style="width:' + Math.round(100 * n / tot) + '%"></i></div>' + (nx ? '<p class="goal">Closest: ' + esc(nx.name) + ' · ' + esc(nx.desc) + '</p>' : '<p class="goal">Every award earned!</p>') + body);
+  }
+  function awardsBtn() { var b = $('#awardsBtn'); if (b) b.querySelector('b').textContent = achCount() + '/' + ACH.LIST.length; }
+
   /* ---------- Muddle of the Day (device date only; no account, no network) ---------- */
   function today() { var k = Q.get('day'); return META.validKey(k) ? k : META.dayKey(new Date()); }   // ?day=YYYY-MM-DD: local test hook
   function nowMs() { var k = Q.get('day'); return META.validKey(k) ? new Date(k + 'T12:00:00').getTime() + (+Q.get('hour') || 0) * 3600000 : Date.now(); }
@@ -239,6 +266,7 @@
     var v = openLayer('<div class="res"><div class="big">' + fmt(f.total) + '</div><p class="sub">points in today\'s Muddle' + (f.total >= f.best && f.counted === false && f.best > 0 ? '' : '') + '</p>' +
       (f.counted ? '<p class="dline"><i class="flame"></i> ' + U.pl(f.streak, 'day') + ' in a row · +' + f.bonus + ' coins</p>' : '<p class="dline">Best today: ' + fmt(f.best) + '. Your streak already counts for today.</p>') +
       (f.stickers.length ? '<h3 class="sec">New sticker' + (f.stickers.length > 1 ? 's' : '') + '</h3><div class="stks">' + META.STICKERS.filter(function (st) { return f.stickers.indexOf(st.id) >= 0; }).map(function (st) { return stickerHtml(st, true); }).join('') + '</div>' : '') +
+      (f.ach && f.ach.length ? '<p class="dline ach">' + achLine(f.ach) + '</p>' : '') +
       (f.hats && f.hats.length ? '<p class="dline">New hat: ' + f.hats.map(hatName).map(esc).join(', ') + ' (Shop › Critter hats)</p>' : '') +
       '<p class="mode-note">A new Muddle arrives tomorrow.</p><button class="btn p1" id="dOk">Back to the games</button></div>', { center: true });
     v.querySelector('#dOk').onclick = function () { v.close(); };
@@ -258,11 +286,11 @@
     if (!isUnlocked(g)) return openUnlock(g);
     var curM = modeOf(g), best = S.best[bestKey(g, curM)], plays = S.plays[g.id] || 0;
     var modeHtml = g.modes ? '<p class="diff-label">Mode</p><div class="diffpick modepick" role="radiogroup" aria-label="Mode">' + g.modes.map(function (m) { return '<button type="button" class="modebtn' + (m.id === curM ? ' on' : '') + '" data-m="' + m.id + '" role="radio" aria-checked="' + (m.id === curM) + '">' + esc(m.name) + '</button>'; }).join('') + '</div><p class="mode-note" id="modeNote">' + esc((g.modes.filter(function (m) { return m.id === curM; })[0] || {}).note || '') + '</p>' : '';
-    var soloLabel = g.solo === 'cpu' ? '1 Player <small>vs computer</small>' : '1 Player <small>' + esc(g.soloNote || 'beat your best') + '</small>';
+    var soloLabel = soloLabelOf(g, curM);
     var curD = g.solo === 'cpu' ? gameDiff(g) : null;
     var diffHtml = g.solo === 'cpu' ? '<p class="diff-label">Computer difficulty</p><div class="diffpick" role="radiogroup" aria-label="Computer difficulty">' +
       DIFFS.map(function (d) { return '<button type="button" class="diffbtn' + (d === curD ? ' on' : '') + '" data-d="' + d + '" role="radio" aria-checked="' + (d === curD) + '">' + DIFF_LABEL[d] + '</button>'; }).join('') + '</div>' : '';
-    var html = '<h2>' + esc(g.name) + '</h2><p class="sub">' + esc(g.tagline) + '</p><ul class="rules">' + g.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
+    var html = '<h2>' + esc(g.name) + '</h2><p class="sub">' + esc(g.tagline) + '</p><ul class="rules" id="rulesList">' + rulesHtml(g, curM) + '</ul>' +
       '<div class="best"><div>Best<b id="bestV">' + (best != null ? esc(g.bestFmt ? g.bestFmt(best) : best) : '–') + '</b></div><div>Played<b>' + plays + '</b></div></div>' +
       modeHtml + diffHtml +
       '<div class="row"><button class="btn p1" id="goSolo"><span class="stack">' + soloLabel + '</span></button>' +
@@ -271,7 +299,7 @@
     var v = openLayer(html); accent(v, g); v.classList.add('gsheet');
     v.querySelectorAll('.diffbtn').forEach(function (b) { b.onclick = function () { setGameDiff(g, b.dataset.d); curD = b.dataset.d; v.querySelectorAll('.diffbtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); sfx('soft'); }; });
     v.querySelectorAll('.modebtn').forEach(function (b) { b.onclick = function () { var m = b.dataset.m; S.gmode[g.id] = m; save(); v.querySelectorAll('.modebtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
-      var md = g.modes.filter(function (x) { return x.id === m; })[0]; v.querySelector('#modeNote').textContent = md.note || ''; var bv = S.best[bestKey(g, m)]; v.querySelector('#bestV').textContent = bv != null ? (g.bestFmt ? g.bestFmt(bv) : bv) : '–'; sfx('soft'); }; });
+      var md = modeDef(g, m); v.querySelector('#modeNote').textContent = (md && md.note) || ''; var bv = S.best[bestKey(g, m)]; v.querySelector('#bestV').textContent = bv != null ? (g.bestFmt ? g.bestFmt(bv) : bv) : '–'; v.querySelector('#rulesList').innerHTML = rulesHtml(g, m); var sl = v.querySelector('#goSolo .stack'); if (sl) sl.innerHTML = soloLabelOf(g, m); sfx('soft'); }; });
     v.querySelector('#goSolo').onclick = function () { v.close(); start(g, 'solo'); };
     var d = v.querySelector('#goDuo'); if (d) d.onclick = function () { v.close(); start(g, 'duo'); };
   }
@@ -384,11 +412,11 @@
     if (diff && !Q.get('diff')) { S.diff[g.id] = diff; S.lastDiff = diff; }
     run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles(),
       J: JU.create({ reducedMotion: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) }) };
-    var seed = opt.daily ? opt.daily.seed : Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;   // daily: the same seed for everyone today
-    run.daily = opt.daily || null; run.gm = g.modes ? (run.daily ? g.modes[0].id : modeOf(g)) : null;   // the daily always plays the classic mode
+    var seed = opt.party ? opt.party.seed : opt.daily ? opt.daily.seed : Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;   // daily: the same seed for everyone today
+    run.daily = opt.daily || null; run.party = opt.party || null; run.gm = g.modes ? (run.daily || run.party ? g.modes[0].id : modeOf(g)) : null;   // the daily always plays the classic mode
     // first-play hint: one line on a player's first round of each game (mirrored for the far player in split screen)
-    var hint = !S.hinted[g.id] && !(S.plays[g.id] > 0) ? META.HINTS[g.id] : null;
-    if (hint) { S.hinted[g.id] = 1; save(); run.hint = { t: 0 }; }
+    var hint = run.party ? (opt.party.p === 0 ? META.HINTS[g.id] : null) : !S.hinted[g.id] && !(S.plays[g.id] > 0) ? META.HINTS[g.id] : null;   // party: the first player of a round sees the one-liner, and it never marks the game as hinted
+    if (hint) { if (!run.party) { S.hinted[g.id] = 1; save(); } run.hint = { t: 0 }; }
     showHint(hint, split, g);
     if (split && !S.tips.hold) { S.tips.hold = 1; save(); run.holdTip = true; if (run.cd <= 0) holdTipNow(); }   // shown at Go, after the hint
     var api = {
@@ -506,20 +534,90 @@
   function pause() {
     run.paused = true;
     run.paused = true; hideTip(); if (run.hint) hideHint();
-    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : '') + '</p><button class="btn" id="res">Resume</button><div class="row"><button class="btn ghost" id="rules">Rules</button><button class="btn ghost" id="rst">Restart</button><button class="btn ghost" id="quit">Menu</button></div>', { center: true, modal: true, noClose: true });
-    v.querySelector('#rules').onclick = function () { sfx('soft'); var g = run.g; openLayer('<h2>How to play ' + esc(g.name) + '</h2><ul class="rules">' + g.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' + (META.HINTS[g.id] ? '<p class="mode-note">Tip: ' + esc(META.HINTS[g.id]) + '</p>' : ''), { center: true }); };
+    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : run.party ? ' · Party · ' + partyName(run.party.p) + ' · round ' + (run.party.round + 1) + '/' + party.rounds : '') + '</p><button class="btn" id="res">Resume</button><div class="row"><button class="btn ghost" id="rules">Rules</button>' + (run.party ? '' : '<button class="btn ghost" id="rst">Restart</button>') + '<button class="btn ghost" id="quit">' + (run.party ? 'Quit party' : 'Menu') + '</button></div>', { center: true, modal: true, noClose: true });
+    v.querySelector('#rules').onclick = function () { sfx('soft'); var g = run.g, md = modeDef(g, run.gm), title = esc(g.name) + (md && md.name && md.id !== (g.modes && g.modes[0].id) ? ' · ' + esc(md.name) : ''); openLayer('<h2>How to play ' + title + '</h2><ul class="rules">' + rulesHtml(g, run.gm) + '</ul>' + (META.HINTS[g.id] ? '<p class="mode-note">Tip: ' + esc(META.HINTS[g.id]) + '</p>' : ''), { center: true }); };
     v.querySelector('#res').onclick = function () { v.close(); run.paused = false; lastT = performance.now(); };
-    v.querySelector('#rst').onclick = function () { v.close(); start(run.g, run.mode, run.daily ? { daily: run.daily } : null); };
+    var rb = v.querySelector('#rst'); if (rb) rb.onclick = function () { v.close(); start(run.g, run.mode, run.daily ? { daily: run.daily } : null); };
     v.querySelector('#quit').onclick = function () { v.close(); toHub(); };
   }
-  function toHub() { run = null; showHint(null); hideTip(); $('#pauseBtn2').classList.remove('on'); $('#play').classList.remove('on'); $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); if (INV()) INV().onHub(); if (CLOUD) CLOUD.onHub(); }
+  function toHub() { run = null; party = null; showHint(null); hideTip(); $('#pauseBtn2').classList.remove('on'); $('#play').classList.remove('on'); $('#hub').classList.add('on'); closeAll(); renderHub(); if (S.settings.music) A.music(true); if (INV()) INV().onHub(); if (CLOUD) CLOUD.onHub(); }
+
+
+  /* ---------- party mode: pass-and-play mini-tournament, 2-4 players, same device (nothing here touches stars, bests, coins or ads) ---------- */
+  var party = null, partyPrefs = { players: 2, rounds: 5 };
+  function partyName(p) { return 'Player ' + (p + 1); }
+  function pdot(p) { return '<i class="pdot" style="background:' + PARTY.COLORS[p] + '"></i>'; }
+  function scoreText(g, sc) { return sc == null ? '–' : g.bestFmt ? g.bestFmt(sc) : String(sc); }
+  function openParty() {
+    var pp = partyPrefs;
+    var pick = function (id, label, vals, cur, fmtv) { return '<p class="diff-label">' + label + '</p><div class="diffpick" id="' + id + '" role="radiogroup" aria-label="' + label + '">' + vals.map(function (x) { return '<button type="button" class="diffbtn pbtn' + (x === cur ? ' on' : '') + '" data-v="' + x + '" role="radio" aria-checked="' + (x === cur) + '">' + fmtv(x) + '</button>'; }).join('') + '</div>'; };
+    var v = openLayer('<h2>Party mode</h2><p class="sub">Pass the phone around. Everyone plays the same game with the same setup, one after another, then the scoreboard ranks you. Placement points: 1st gets the most.</p>' +
+      pick('pPlayers', 'Players', [2, 3, 4], pp.players, function (x) { return x; }) + pick('pRounds', 'Games', PARTY.ROUND_CHOICES, pp.rounds, function (x) { return x; }) +
+      '<button class="btn p1" id="pStart">Start the party</button><p class="mode-note">Party games are short solo games, picked at random. Nothing here changes your stars, best scores or coins, and there are no videos or continues.</p>');
+    [['#pPlayers', 'players'], ['#pRounds', 'rounds']].forEach(function (a) { v.querySelectorAll(a[0] + ' .pbtn').forEach(function (b) { b.onclick = function () { partyPrefs[a[1]] = +b.dataset.v; v.querySelectorAll(a[0] + ' .pbtn').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); sfx('soft'); }; }); });
+    v.querySelector('#pStart').onclick = function () { v.close(); startParty(); };
+  }
+  function startParty(id) {
+    var avail = GAMES.map(function (g) { return g.id; }), id2 = id || (+Q.get('partyid') | 0) || ((Math.random() * 1e9) | 0) + 1;   // ?partyid=N: local test hook (fixed games)
+    party = PARTY.create({ players: partyPrefs.players, rounds: partyPrefs.rounds, id: id2, rng: META.rng(id2), pool: META.DAILY_POOL.filter(function (x) { return avail.indexOf(x) >= 0; }) });
+    partyIntro();
+  }
+  function boardHtml(upto) {
+    var st = PARTY.standings(party), last = upto != null ? PARTY.roundResult(party, upto) : null;
+    return '<ol class="pboard">' + st.map(function (x) { var rr = last && last[x.p];
+      return '<li><span class="pk">' + x.rank + '</span>' + pdot(x.p) + '<b>' + partyName(x.p) + '</b>' + (rr ? '<small>' + scoreText(BY[party.games[upto]], rr.score) + ' · +' + rr.place + '</small>' : '') + '<span class="pt">' + x.place + '</span></li>'; }).join('') + '</ol>';
+  }
+  function partyIntro() {
+    var g = BY[party.games[party.round]], p = party.p, first = p === 0 && party.round === 0 && !party.turns[0][0];
+    var v = openLayer('<div class="res pint"><p class="sub">Game ' + (party.round + 1) + ' of ' + party.rounds + ' · ' + esc(g.name) + '</p><div class="big" style="color:' + PARTY.COLORS[p] + '">' + partyName(p) + '</div><p class="sub">' + (p === 0 ? 'You are up first. ' : 'Pass the phone to ' + partyName(p) + '. ') + esc(META.HINTS[g.id] || g.tagline) + '</p>' +
+      (party.round || p ? '<p class="goal">Score so far</p>' + boardHtml() : '') +
+      '<button class="btn p1" id="pGo">I\'m ready</button><button class="btn ghost" id="pQuit">Quit party</button></div>', { center: true, modal: true, noClose: true });
+    v.querySelector('#pGo').onclick = function () { v.close(); sfx('tap'); start(g, 'solo', { party: { seed: PARTY.seedFor(party, party.round), p: p, round: party.round } }); };
+    v.querySelector('#pQuit').onclick = function () { sfx('soft'); v.close(); party = null; toHub(); };
+  }
+  function finishParty(g, res) {
+    var pr = run.party, sc = res.score, pts = META.dailyPoints(g.id, sc), r = run, rd = pr.round;
+    if (!g.ownFlash) run.flash = { res: { title: scoreText(g, sc) }, t: 0, split: false };
+    sfx('score'); haptic('medium'); A.intensity && A.intensity(0);
+    var out = PARTY.submit(party, sc, pts);
+    setTimeout(function () { if (run !== r || !party) return; showPartyTurn(g, rd, pr.p, sc, pts, out); }, res.delay != null ? res.delay : 900);
+  }
+  function showPartyTurn(g, rd, p, sc, pts, out) {
+    var html, wait = null;
+    if (!out.roundDone) {
+      html = '<div class="res pint"><div class="big" style="color:' + PARTY.COLORS[p] + '">' + scoreText(g, sc) + '</div><p class="sub">' + partyName(p) + ' · ' + esc(g.name) + ' · ' + fmt(pts) + ' game points</p>' +
+        '<button class="btn p1" id="pNext">Pass to ' + partyName(party.p) + '</button><button class="btn ghost" id="pQuit">Quit party</button></div>'; wait = 'turn';
+    } else if (!out.partyDone) {
+      html = '<div class="res pint"><p class="sub">Game ' + (rd + 1) + ' of ' + party.rounds + ' · ' + esc(g.name) + '</p><div class="big">Scoreboard</div>' + boardHtml(rd) + '<p class="mode-note">Right-hand number: placement points so far. Small text: this game\'s score and points won.</p>' +
+        '<button class="btn p1" id="pNext">Next game ▶</button><button class="btn ghost" id="pQuit">Quit party</button></div>'; wait = 'round';
+    } else { return partyFinal(g, rd); }
+    var v = openLayer(html, { center: true, modal: true, noClose: true });
+    v.querySelector('#pNext').onclick = function () { sfx('tap'); v.close(); toHubKeepParty(); partyIntro(); };
+    v.querySelector('#pQuit').onclick = function () { sfx('soft'); v.close(); party = null; toHub(); };
+  }
+  /** back to a neutral screen between turns without dropping the party (toHub clears it) */
+  function toHubKeepParty() { var pt = party; toHub(); party = pt; }
+  function partyFinal(g, rd) {
+    var st = PARTY.standings(party), win = PARTY.winners(party), tie = PARTY.tiedAtTop(party), n = party.n;
+    S.stat = ACH.noteParty(S.stat || {}, { players: n, rounds: party.rounds, tie: tie }); var nw = checkAch(null); save(); cloudNow();
+    sfx('win'); haptic('success');
+    var html = '<div class="res pint"><p class="sub">' + party.rounds + ' games · ' + n + ' players</p><div class="big" style="color:' + PARTY.COLORS[win[0]] + '">' + (win.length > 1 ? 'It\'s a tie!' : partyName(win[0]) + ' wins!') + '</div>' +
+      '<p class="sub">' + (win.length > 1 ? win.map(partyName).join(' and ') + ' finish level on placement points and game points.' : tie ? 'A photo finish: level on placement points, decided by game points.' : 'Most placement points after ' + party.rounds + ' games.') + '</p>' + boardHtml() +
+      (nw.length ? '<p class="dline ach">' + achLine(nw) + '</p>' : '') +
+      '<div class="row"><button class="btn ghost" id="pMenu">Menu</button><button class="btn duo" id="pAgain">Play again</button></div></div>';
+    var v = openLayer(html, { center: true, modal: true, noClose: true });
+    v.querySelector('#pAgain').onclick = function () { sfx('tap'); v.close(); var pt = party; toHub(); party = pt; startParty(); };
+    v.querySelector('#pMenu').onclick = function () { sfx('soft'); v.close(); toHub(); };
+  }
 
   /* ---------- results ---------- */
   function finish(res) {
     if (!run || run.ended) return;
     run.ended = true; var g = run.g, mode = run.mode, solo = mode === 'solo'; if (run.hint) hideHint(); hideTip();
+    if (run.party) return finishParty(g, res);
     var newBest = false;
     var bk = bestKey(g, run.gm), classic = bk === g.id;
+    var hadBest = S.best[bk] != null;   // awards: "beat your own best" needs an earlier best to beat
     if (res.score != null && solo) { var b = S.best[bk], better = b == null || (g.lowerIsBetter ? res.score < b : res.score > b); if (better) { S.best[bk] = res.score; newBest = b != null || res.score > 0; } }
     var coins = res.coins != null ? res.coins : solo ? (res.winner === 1 ? 30 : res.winner === 0 ? 15 : 10) : 20;
     if (solo && res.winner === 1 && run.diff === 'hard') coins += 10;   // cosmetic-only bonus
@@ -534,6 +632,7 @@
     if (run.daily && !run.dailyDone) { run.dailyDone = true; var D = S.daily;
       if (D && D.day === run.daily.day && D.i === run.daily.i) { run.dailyPts = META.dailyPoints(g.id, res.score); D.pts[D.i] = run.dailyPts; D.scores[D.i] = res.score == null ? null : res.score; D.i++; D.at = nowMs(); if (D.i >= 3) run.dailyFinal = completeDaily(D); } }
     run.newHats = grantHats(); if (run.dailyFinal) run.dailyFinal.hats = run.newHats;
+    if (!run.achDone) { run.achDone = true; run.newAch = checkAch({ game: g.id, mode: mode, cpu: g.solo === 'cpu', winner: res.winner, diff: run.diff, newBest: newBest && hadBest, score: res.score, twist: g.modes && run.gm && run.gm !== g.modes[0].id ? run.gm : null }); if (run.dailyFinal) run.dailyFinal.ach = run.newAch; }
     save(); cloudNow();   // a finished round: back up progress now
     if (res.winner === 1 || (solo && newBest) || (!solo && res.winner)) { sfx('win'); haptic('success'); } else if (solo && res.winner === 2) { sfx('lose'); haptic('fail'); }
     A.intensity && A.intensity(0);
@@ -552,6 +651,7 @@
       '<div class="big" style="color:' + col + '">' + esc(title) + '</div><p class="sub">' + esc(res.detail || '') + (newBest ? '<span class="nb">NEW BEST</span>' : '') + '</p>' +
       (solo ? '<div class="rstars" aria-label="' + (run.stars || 0) + ' of 3 stars this round">' + starHtml(run.stars || 0) + (run.starUp ? '<span class="nb">NEW STAR' + (run.stars - run.starHad > 1 ? 'S' : '') + '</span>' : '') + '</div><p class="goal">' + esc(META.nextGoal(g, S.stars[g.id] || 0)) + '</p>' : '') +
       (dly ? '<p class="dline">Muddle of the Day · game ' + (dly.i + 1) + ' of 3 · <b>+' + fmt(run.dailyPts || 0) + '</b> points</p>' : '') +
+      (run.newAch && run.newAch.length && !dlast ? '<p class="dline ach">' + achLine(run.newAch) + '</p>' : '') +
       (run.newHats && run.newHats.length && !dlast ? '<p class="dline">New hat earned: ' + run.newHats.map(hatName).map(esc).join(', ') + '</p>' : '') +
       '<div class="earn"><i class="coin"></i>+<span id="earnN">' + coins + '</span></div>' +
       (canCont ? '<button class="btn ad" id="cont">▶ Watch a video to continue</button>' : '') +
@@ -579,6 +679,8 @@
     ui: { openLayer: function (h, o) { return openLayer(h, o); }, toast: function (m) { toast(m); }, addCoins: function (n) { addCoins(n); }, esc: function (x) { return esc(x); }, closeAll: function () { closeAll(); } },
     open: function (id, mode, d, gm) { if (d) setGameDiff(BY[id], d); if (gm) S.gmode[id] = gm; start(BY[id], mode || 'solo'); }, modeOf: function (id) { return modeOf(BY[id]); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
     daily: { open: function () { openDaily(); }, games: function () { return dailyGames(); }, today: function () { return today(); }, play: function () { startDailyGame(); }, collection: function () { openCollection(); } },
+    party: { open: function () { openParty(); }, state: function () { return party; }, logic: PARTY },
+    ach: { open: function () { openAwards(); }, count: function () { return achCount(); }, check: function () { var n = checkAch(null); save(); return n; } },
     meta: META, localDev: LOCALDEV,
     boot: function () {
       PL.Store.whenReady(function () {
@@ -592,9 +694,11 @@
         $('#shopBtn').onclick = function () { A.unlock(); sfx('tap'); openShop(); };
         $('#setBtn').onclick = function () { A.unlock(); sfx('tap'); openSettings(); };
         $('#coinsBtn').onclick = function () { A.unlock(); sfx('tap'); openShop(); };
+        $('#partyCard').onclick = function () { A.unlock(); sfx('tap'); openParty(); };
+        $('#awardsBtn').onclick = function () { A.unlock(); sfx('tap'); openAwards(); };
         $('#dailyCard').onclick = function () { A.unlock(); sfx('tap'); openDaily(); };
         $('#strip').onclick = function () { A.unlock(); sfx('tap'); openCollection(); };
-        if (grantHats().length) save();   // e.g. stars credited from an older save's bests
+        if (grantHats().length || checkAch(null).length) save();   // e.g. stars credited from an older save's bests; awards the save already qualifies for   // e.g. stars credited from an older save's bests
         document.addEventListener('pointerdown', function first() { document.removeEventListener('pointerdown', first); A.unlock(); A.volume('sfx', S.settings.sfxVol); A.volume('music', S.settings.musicVol); A.set('music', S.settings.music); if (S.settings.music) A.music(run ? 'round' : true); }, { once: true });
         renderHub();
         ADS.start(); IAP.onChange = function (own) { if (own) { S.noAds = true; save(); cloudNow(); } }; IAP.init();

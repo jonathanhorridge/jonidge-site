@@ -71,6 +71,8 @@
   function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('on'); }, ms || 2200); }
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
   function fmt(n) { n = Math.round(n * 10) / 10; return String(n); }
+  function whole(n) { return String(Math.max(1, Math.round(n))); } // damage numbers on screen are whole (0.7 shows as 1)
+  function dmgSum(key, v, prefix) { return { key: key, value: v, fmt: function (t) { return (prefix || '-') + whole(t); } }; }
   function walletHTML() {
     return '<span class="chip sand"><i class="ico-sand"></i><b class="w-sand">0</b></span>' +
       '<span class="chip pearls"><i class="ico-pearl"></i><b class="w-pearls">0</b></span>' +
@@ -840,7 +842,7 @@
     var p = structPos(e.id, e.lane), vs = R.svis[e.id];
     if (vs) vs.flash = 0.35;
     R.hitHp(e.id, e.dmg);
-    R.float(p.x, p.y - 10, '-' + fmt(e.dmg), '#FFE36E', 24);
+    R.float(p.x, p.y - 10, '', '#FFE36E', 24, { sum: dmgSum('s' + e.id, e.dmg) });
     Sfx.play('hit');
     if (e.k === 'flag' && R._hp) R._hp.pulse = 1;
     if (e.killed) {
@@ -950,7 +952,7 @@
               var vt2 = R.tvis[id], p = troopPos(id);
               R.hitHp(id, e.dmg, true);
               if (vt2) { vt2.hurt = 0.4; var alive = s.troops.filter(function (t) { return t.id === id; })[0]; if (!alive) { vt2.hp = 0; vt2.dying = 'fade'; } }
-              if (p) { R.float(p.x, p.y - 14, '-' + fmt(e.dmg), '#FF6B6B', 18); R.burst(p.x, p.y, e.k === 'cat' ? '#8D6E63' : '#455A64', 8, 0.8); }
+              if (p) { R.float(p.x, p.y - 14, '', '#FF6B6B', 18, { sum: dmgSum('t' + id, e.dmg) }); R.burst(p.x, p.y, e.k === 'cat' ? '#8D6E63' : '#455A64', 8, 0.8); }
             });
             Sfx.play('hit'); R.shake = Math.max(R.shake, 5);
           });

@@ -34,7 +34,7 @@
     var top = 56, bottom = 8, band = 46;
     // Rows, top to bottom (each has its own space, nothing shares a row):
     //   flag bar | back-slot clearance | castle (3 slots) | moat | battlefield | lane numbers | callout band | board
-    function capPad(t) { return Math.ceil(0.16 * t) + 9; }          // keeps a back-slot Flag Tower's art below the bar
+    function capPad(t) { return Math.ceil(0.16 * t) + 10; }          // keeps a back-slot Flag Tower's art below the bar
     function cbOf(t) { return Math.max(24, Math.round(t * 0.55)); }
     function content(t) { return band + 2 + capPad(t) + t * 0.82 * 3 + 20 + t * 0.62 * 3 + 8 + 22 + cbOf(t) + 16 + t * COLS; }
     var ts = Math.floor(Math.min((W - 12) / COLS, 74));
@@ -340,7 +340,7 @@
   };
 
   // Flag art: pole top = body top - h*FLAG_POLE (+ h*FLAG_WAVE of cloth wave). Layout + tests use the same numbers.
-  R.FLAG_POLE = 0.55; R.FLAG_WAVE = 0.04;
+  R.FLAG_POLE = 0.5; R.FLAG_WAVE = 0.04;
   var flashCv = null;
   // The hit flash tints the SPRITE only: it is drawn on a scratch canvas and tinted with source-atop there, so it can never wash out the scene behind the building.
   R.drawBuilding = function (c, k, x, y, w, h, t, opt) {
@@ -503,14 +503,14 @@
   // (up to 3 side by side, one per fallen building), drawn after the buildings and before the crabs.
   R.rubbleRect = function (lane) {
     var v = R.view, x = R.laneX(lane), w = v.ts * 0.84, hm = v.ts * 0.26;
-    return { x: x - w / 2, y: v.bfTop + 3 - hm * 1.1, w: w, h: hm * 1.1 + 2, cx: x, cy: v.bfTop + 3 - hm * 0.35 };
+    return { x: x - w / 2, y: v.bfTop + 5 - hm * 1.1, w: w, h: hm * 1.1 + 2, cx: x, cy: v.bfTop + 5 - hm * 0.35 };
   };
   function drawRubble() {
     var v = R.view, r = R.rubble; if (!r) return;
     var ts = v.ts, hm = ts * 0.26;
     Object.keys(r).forEach(function (ln) {
-      var n = Math.min(3, r[ln]), x = R.laneX(+ln), yb = v.bfTop + 3, wm = ts * (n > 1 ? 0.58 : 0.84);
-      ctx.save(); ctx.lineJoin = 'round';
+      var n = Math.min(3, r[ln]), x = R.laneX(+ln), yb = v.bfTop + 5, wm = ts * (n > 1 ? 0.58 : 0.84);
+      ctx.save(); ctx.lineJoin = 'round'; ctx.globalAlpha = 0.78; // a little soft so crabs and Home! notes on the lane line stay the focus
       for (var i = 0; i < n; i++) {
         var cx = n === 1 ? x : x + (i - (n - 1) / 2) * (ts * 0.27), k = n === 1 ? 1 : 0.9 - (i === 1 ? 0 : 0.08);
         var hh = hm * k * (i === 1 && n === 3 ? 1.1 : 1);
@@ -590,15 +590,15 @@
         // Badge sits in the free band of the building's body: below the chip of the building BEHIND it, above its own chip
         // (the Flag Tower has nothing behind it, so its badge rides above the GOAL tag instead). Never on another HP chip.
         var urgent = vs.b.t <= 1, shs = v.sh;
-        var radB = Math.max(6, Math.min(11, (shs - 16) / 2)), cyl;
-        if (vs.k === 'flag') cyl = h * 0.42 - 15.5 - radB;
+        var radB = Math.max(5.2, Math.min(11, (shs - 16) / 2 - 2.4)), cyl; // keeps >= 2 px of air to every neighbouring HP chip / GOAL tag
+        if (vs.k === 'flag') cyl = h * 0.42 - 18 - radB;
         else cyl = ((-shs + h * 0.42 + 13.5) + (h * 0.42 - 2.5)) / 2;
-        var bx2 = x + w * 0.4, by2 = vs.y + cyl, rad = radB * (urgent ? 1 + 0.1 * Math.sin(t * 10) : 1);
+        var bx2 = x + w * 0.4, by2 = vs.y + cyl, rad = radB * (urgent ? 1 + 0.05 * Math.sin(t * 10) : 1);
         R.dbg2.badges.push({ x: bx2 - radB - 1, y: by2 - radB - 1, w: 2 * radB + 2, h: 2 * radB + 2, lane: vs.lane, slot: vs.slot, id: vs.id, flag: vs.k === 'flag' });
         ctx.beginPath(); ctx.arc(bx2, by2, rad, 0, 7);
         ctx.fillStyle = urgent ? '#FF3D3D' : '#2E3A42'; ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(radB * 1.3) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(8, Math.round(radB * 1.4)) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(vs.b.t, bx2, by2 + 0.5);
       }
       };
@@ -781,12 +781,13 @@
   R.floatRect = function (f, life) {
     var drift = 40 * Math.max(0, life == null ? f.life : life);
     ctx.save(); ctx.font = f.size + 'px ' + FONT; var tw = ctx.measureText(f.text).width; ctx.restore();
-    return { x: f.x - tw / 2 - 3, y: f.y - f.size * 0.62 - drift, w: tw + 6, h: f.size * 1.24 + drift };
+    return { x: f.x - tw / 2 - 3, y: f.y - f.size * 0.62 - 2 - drift, w: tw + 6, h: f.size * 1.24 + 4 + drift };
   };
   function hit2(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
   function floatObstacles() {
     var o = [], d = R.dbg2 || {}, p = R.dbg || {};
     [d.chips, d.badges, d.goal, p.pills, p.bars].forEach(function (a) { (a || []).forEach(function (r) { o.push(r); }); });
+    Object.keys(R.rubble || {}).forEach(function (ln) { var r = R.rubbleRect(+ln); o.push({ x: r.x, y: r.y, w: r.w, h: r.h }); });
     return o;
   }
   // opts.merge = { key, fmt(n) }: floats with the same key become ONE float whose count grows ("Home!" -> "Home! x2" ...), whatever lane
@@ -800,9 +801,16 @@
         if (g.mkey === opts.merge.key && g.max - g.life < 0.55) { g.n++; g.text = opts.merge.fmt(g.n); g.life = g.max; return g; }
       }
     }
-    var life = 0.8 * Math.max(0.4, R.speed), f = { x: x, y: y, y0: y, text: opts && opts.merge ? opts.merge.fmt(1) : text, col: color || '#fff', size: size, life: life, max: life, n: 1, mkey: opts && opts.merge ? opts.merge.key : null };
+    if (opts && opts.sum) { // one combined float per target: hits landing within ~0.45 s add up (whole numbers)
+      for (var j = 0; j < R.floats.length; j++) {
+        var g2 = R.floats[j];
+        if (g2.skey === opts.sum.key && g2.max - g2.life < 0.45) { g2.val += opts.sum.value; g2.text = opts.sum.fmt(g2.val); g2.life = g2.max; return g2; }
+      }
+      text = opts.sum.fmt(opts.sum.value);
+    }
+    var life = 0.8 * Math.max(0.4, R.speed), f = { x: x, y: y, y0: y, text: opts && opts.merge ? opts.merge.fmt(1) : text, skey: opts && opts.sum ? opts.sum.key : null, val: opts && opts.sum ? opts.sum.value : 0, col: color || '#fff', size: size, life: life, max: life, n: 1, mkey: opts && opts.merge ? opts.merge.key : null };
     var obs = floatObstacles(), live = R.floats.map(function (g) { return R.floatRect(g); });
-    var W = R.view.W || 400, best = null, bestCost = 1e9, step = size * 0.95;
+    var W = R.view.W || 400, best = null, bestCost = 1e9, step = size * 0.95 + 3;
     var cands = [[0, 0], [0, -1], [0, 1], [0, -2], [-1, -1], [1, -1], [-1, 0], [1, 0], [0, -3], [-1, -2], [1, -2], [0, 2], [-2, -1], [2, -1]];
     for (var ci = 0; ci < cands.length; ci++) {
       var f2 = { x: f.x, y: f.y, text: f.text, size: size, life: life };

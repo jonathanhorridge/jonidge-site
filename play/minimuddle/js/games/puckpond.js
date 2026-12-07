@@ -25,7 +25,7 @@
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
       var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1150 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' || D === 'hard' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 10 : 28, R = api.rng;
-      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockPB = .7, cpuBlockErr = 28, cpuReads = -1, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
+      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockPB = .7, cpuBlockErr = 28, cpuBlockErrS = 70, cpuReads = -1, cpuSlipX = 0, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);
@@ -45,12 +45,16 @@
         // GT M4: on Hard a shot heading for the goal (straight, or a bank off a side wall) is read first: the rebounds are unfolded to find where it crosses the
         // goal line, and the paddle blocks there instead of chasing the puck from behind
         var block = false;
-        if (seen.vy >= -cpuBlockV) cpuReads = -1;
+        if (seen.vy >= -cpuBlockV) { cpuReads = -1; cpuSlipX = 0; }
         if (D === 'hard' && cpuBack <= 0 && seen.vy < -cpuBlockV && seen.y > home.y + RD * 2.2) {
           var tb = (seen.y - home.y) / -seen.vy, bx0 = seen.x + seen.vx * tb, blo = left + RK, bhi = right - RK, bsp = bhi - blo, bq = (bx0 - blo) % (2 * bsp); if (bq < 0) bq += 2 * bsp; var bx = blo + (bq > bsp ? 2 * bsp - bq : bq), banked = bx0 < blo || bx0 > bhi;
           // each new shot is read (or missed) once; a shot that bounces off a side wall is read far more often (cpuBlockPB) than a straight one (cpuBlockP): banks used to be the easy way past Hard
-          if (cpuReads < 0) cpuReads = R() < (banked ? cpuBlockPB : cpuBlockP) ? 1 : 0;
-          if (cpuReads === 1 && Math.abs(bx - W / 2) < GW / 2 + RD * .9) { block = true; p.tx = bx + (R() - .5) * cpuBlockErr; p.ty = home.y + RD * .4; }
+          if (cpuReads < 0) {
+            cpuReads = R() < (banked ? cpuBlockPB : cpuBlockP) ? 1 : 0;
+            // missed straight-shot reads sometimes hold a little off the post, so a 0.25 s player who does not bank still has a modest chance
+            cpuSlipX = (!banked && cpuReads === 0 && R() < .32) ? ((R() < .5 ? -1 : 1) * (44 + R() * 24)) : 0;
+          }
+          if (cpuReads === 1 && Math.abs(bx - W / 2) < GW / 2 + RD * .9) { block = true; p.tx = bx + (R() - .5) * (banked ? cpuBlockErr : cpuBlockErrS); p.ty = home.y + RD * .4; }
         }
         if (block) { /* blocking */ }
         else if (cpuBack <= 0 && seen.y < mid + cpuReach && (seen.vy < 120 || seen.y < p.y + 30) && !(D === 'hard' && seen.vy < -cpuHold && seen.y > p.y + 60)) {
@@ -59,8 +63,9 @@
           p.tx += (R() - .5) * cpuErr;
         } else {
           if (D === 'hard' && seen.vy < -60) {   // Hard defends: it reads where the puck (and a bank off the side walls) will cross its line and covers that, instead of only shadowing it
-            var tt = (seen.y - home.y) / -seen.vy, px = seen.x + seen.vx * tt, lo = left + RK, hi = right - RK, span = hi - lo, q = (px - lo) % (2 * span); if (q < 0) q += 2 * span; px = lo + (q > span ? 2 * span - q : q);
-            home.x = U.lerp(home.x, px, cpuRead);
+            var tt = (seen.y - home.y) / -seen.vy, px0 = seen.x + seen.vx * tt, lo = left + RK, hi = right - RK, span = hi - lo, q = (px0 - lo) % (2 * span); if (q < 0) q += 2 * span; var px = lo + (q > span ? 2 * span - q : q), banked2 = px0 < lo || px0 > hi;
+            if (cpuSlipX && !banked2) home.x = W / 2 + cpuSlipX;
+            else home.x = U.lerp(home.x, px, cpuRead);
           }
           p.tx = home.x; p.ty = home.y; }
         var sp = cpuSp + score[0] * cpuRamp, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.sqrt(dx * dx + dy * dy), m = Math.min(d, sp * dt);

@@ -9,6 +9,33 @@
     /** flood-fill reachable free cells from (x,y), capped */
     room: function (grid, C, R, x, y, cap) { if (!L.free(grid, C, R, x, y)) return 0; var seen = {}, st = [[x, y]], n = 0; seen[y * C + x] = 1;
       while (st.length && n < cap) { var q = st.pop(); n++; for (var d = 0; d < 4; d++) { var nx = q[0] + DX[d], ny = q[1] + DY[d], k = ny * C + nx; if (!seen[k] && L.free(grid, C, R, nx, ny)) { seen[k] = 1; st.push([nx, ny]); } } } return n; },
+    /** remaining space after occupying (x,y): the largest region a follow-up step can still reach.
+     *  Room measured from (x,y) before occupying it over-counts, because a choke still connects both sides. */
+    roomAfter: function (grid, C, R, x, y, cap) {
+      if (!L.free(grid, C, R, x, y)) return 0;
+      var k = y * C + x, best = 0, d;
+      grid[k] = 9;
+      for (d = 0; d < 4; d++) { var n = L.room(grid, C, R, x + DX[d], y + DY[d], cap); if (n > best) best = n; }
+      grid[k] = 0;
+      return best;
+    },
+    /** can we still reach a cell next to the foe from (x,y)? if not, the board is already cut and Hard should fill space, not hunt. */
+    reaches: function (grid, C, R, x, y, foe, cap) {
+      if (!foe) return false;
+      var seen = {}, st = [[x, y]], n = 0, i;
+      if (!L.free(grid, C, R, x, y)) return false;
+      seen[y * C + x] = 1;
+      while (st.length && n < cap) {
+        var q = st.pop(); n++;
+        for (i = 0; i < 4; i++) {
+          var nx = q[0] + DX[i], ny = q[1] + DY[i];
+          if (nx === foe.x && ny === foe.y) return true;
+          var k = ny * C + nx;
+          if (!seen[k] && L.free(grid, C, R, nx, ny)) { seen[k] = 1; st.push([nx, ny]); }
+        }
+      }
+      return false;
+    },
     /** true when a wall or trail is 1..look cells straight ahead (default 2): the CPU must decide on this tick (never skips) */
     danger: function (grid, C, R, me, look) { for (var k = 1; k <= (look || 2); k++) if (!L.free(grid, C, R, me.x + DX[me.d] * k, me.y + DY[me.d] * k)) return true; return false; },
     /** Per-level CPU model (GT M4.5, tuned against two independent look-ahead bots at 0.10-0.20 s, see tests/hard.test.js):
@@ -21,7 +48,7 @@
      *  s0/s1  start / minimum tick step in seconds (the ribbon speeds up by RAMP per tick). */
     RAMP: .0004,
     LV: { easy: { look: 2, skipN: 3, ignore: .2, s0: .16, s1: .15 }, medium: { look: 2, skipN: 2, ignore: .08, s0: .15, s1: .14 },
-      hard: { look: 2, skipN: 0, ignore: .05, vor: 1, vcap: 60, wob: .3, s0: .15, s1: .13 }, perfect: { look: 2, skipN: 0, ignore: 0, s0: .15, s1: .13 } },
+      hard: { look: 2, skipN: 0, ignore: .05, vor: 1, vcap: 60, wob: .45, s0: .15, s1: .13 }, perfect: { look: 2, skipN: 0, ignore: 0, s0: .15, s1: .13 } },
     /** Voronoi territory: cells that (x,y) reaches before the foe head does, minus the cells the foe reaches first (breadth-first from both, depth <= cap).
      * A move that cuts the board so that more of it is "mine" scores high: this is how Hard cuts a player off instead of just wandering. */
     voronoi: function (grid, C, R, x, y, foe, cap) {
@@ -37,12 +64,31 @@
       var opts = [0, -1, 1], r = rnd || Math.random, P_ = L.LV[diff || 'medium'] || L.LV.medium; diff = diff || 'medium';
       var deep = diff === 'hard' || diff === 'perfect', cap = diff === 'easy' ? 12 : deep ? 400 : 60, room = [];
       var score = opts.map(function (t, i) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; room[i] = 0; if (!L.free(grid, C, R, x, y)) return -1000;
-        room[i] = L.room(grid, C, R, x, y, cap);
+        var pre = L.room(grid, C, R, x, y, cap);
+        room[i] = deep ? L.roomAfter(grid, C, R, x, y, cap) : pre;
         if (diff === 'easy') return Math.min(room[i], 12) + (t === 0 ? 3 : 0) + r() * 4;
-        var s = P_.vor && foe ? L.voronoi(grid, C, R, x, y, foe, P_.vcap || 60) + (t === 0 ? 1 : 0) + r() : room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
+        var cut = P_.vor && foe && L.reaches(grid, C, R, x, y, foe, C * R);
+        var s = cut ? L.voronoi(grid, C, R, x, y, foe, P_.vcap || 60) + (t === 0 ? 1 : 0) + r() : room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
+        if (cut && room[i] < pre * .6) s -= 80;                 // the cut sits on a choke and would seal off our own space
+        if (deep && !cut) {                                     // already boxed off: fill from the edge, never dive through the middle
+          var w = 0, k; for (k = 0; k < 4; k++) if (!L.free(grid, C, R, x + DX[k], y + DY[k])) w++;
+          if (w > 0 && w < 3) s += w * 3;
+        }
         if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
       var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; }), best = order[0], second = order[1];
-      // P8: a Voronoi cut-off that leaves under 15 reachable cells boxes Hard in on a busy board — take the roomiest legal move instead
+      // already cut off from the player: follow the right-hand wall so Hard fills its region instead of cutting through it and boxing itself in
+      if (P_.vor) {
+        var hunting = false, i;
+        for (i = 0; i < 3; i++) if (score[i] > -500) {
+          var hd = (me.d + opts[i] + 4) % 4;
+          if (L.reaches(grid, C, R, me.x + DX[hd], me.y + DY[hd], foe, C * R)) hunting = true;
+        }
+        if (!hunting) {
+          var mx = Math.max(room[0], room[1], room[2]), hand = [1, 0, -1], h;
+          for (h = 0; h < 3; h++) { var hi = opts.indexOf(hand[h]); if (score[hi] > -500 && room[hi] >= mx * .5) return hand[h]; }
+        }
+      }
+      // a Voronoi cut-off that leaves little reachable space after the move: take the roomiest legal move instead
       var roomy = [0, 1, 2].sort(function (a, b) { return room[b] - room[a] || score[b] - score[a]; })[0];
       if (P_.vor && (room[best] < 15 || (room[roomy] >= 20 && room[best] < .5 * room[roomy]))) return opts[roomy];
       var safe2 = score[second] > -500 && room[second] >= .5 * room[best] && !(P_.vor && room[second] < 15);

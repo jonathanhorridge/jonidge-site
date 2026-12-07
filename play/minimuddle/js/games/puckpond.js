@@ -25,7 +25,7 @@
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
       var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1150 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' || D === 'hard' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 10 : 28, R = api.rng;
-      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockPB = .8, cpuBlockErr = 22, cpuReads = -1, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
+      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockPB = .7, cpuBlockErr = 28, cpuReads = -1, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);

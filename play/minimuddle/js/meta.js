@@ -59,7 +59,7 @@
     have = have | 0; if (have >= 3) return '★★★ all stars';
     var want = have + 1, mark = '★'.repeat(want);
     if (def.solo === 'cpu' && want === 3 && def.star3) return 'Next ★★★: ' + (def.star3 === 'margin2' ? 'beat Hard by 2 (3–0 or 3–1)' : 'beat Hard twice in a row');
-    if (def.solo === 'cpu') return 'Next ' + mark + ': beat the computer on ' + ['Easy', 'Medium', 'Hard'][want - 1];
+    if (def.solo === 'cpu') return want === 1 ? 'First ★: beat Easy' : 'Next ' + mark + ': beat the computer on ' + ['Easy', 'Medium', 'Hard'][want - 1];
     var c = STARS[def.id]; if (!c) return have ? 'Next ' + mark : 'Play once for ★';
     if (def.id === 'slide' && want === 1) return 'Next ★: solve it';
     return 'Next ' + mark + ': ' + (c.lower ? 'at most ' : '') + qty(c.t[want - 1], c.unit, c.raw);

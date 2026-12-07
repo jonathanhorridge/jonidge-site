@@ -1,1 +1,1 @@
-minimuddle web build 0.1.0 from 6a4260f 2026-12-07T08:21:58+01:00
+minimuddle web build 0.1.0 from db53096 2026-12-07T11:22:05+01:00

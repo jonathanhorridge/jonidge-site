@@ -42,9 +42,12 @@
         var s = P_.vor && foe ? L.voronoi(grid, C, R, x, y, foe, P_.vcap || 60) + (t === 0 ? 1 : 0) + r() : room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
         if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
       var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; }), best = order[0], second = order[1];
-      var safe2 = score[second] > -500 && room[second] >= .5 * room[best];
+      // P8: a Voronoi cut-off that leaves under 15 reachable cells boxes Hard in on a busy board — take the roomiest legal move instead
+      var roomy = [0, 1, 2].sort(function (a, b) { return room[b] - room[a] || score[b] - score[a]; })[0];
+      if (P_.vor && (room[best] < 15 || (room[roomy] >= 20 && room[best] < .5 * room[roomy]))) return opts[roomy];
+      var safe2 = score[second] > -500 && room[second] >= .5 * room[best] && !(P_.vor && room[second] < 15);
       if (diff === 'easy' && r() < .03 && safe2) return opts[second];    // the odd blunder
-      if (diff === 'hard' && r() < (P_.wob == null ? .55 : P_.wob) && safe2) return opts[second];     // Hard takes the 2nd-best safe move about 40% of the time (perfect never does)
+      if (diff === 'hard' && r() < (P_.wob == null ? .55 : P_.wob) && safe2) return opts[second];
       return opts[best];
     }
   };

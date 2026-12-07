@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .lock{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);background:var(--sh-60);padding:var(--sp-7) var(--sp-12);border-radius:var(--r-pill);font-weight:var(--fw-black);font-size:var(--fs-14);display:flex;gap:var(--sp-6);align-items:center;white-space:nowrap}
 .lock .coin{width:16px;height:16px}
 .foot{color:var(--soft);font-size:var(--fs-12);text-align:center;margin:var(--sp-18) 0 0;font-weight:var(--fw-bold);opacity:.8}
-.bar{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 12px);display:flex;gap:var(--sp-10);padding:var(--sp-8);border-radius:var(--r-24);background:rgba(10,6,30,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+ .bar{align-items:stretch;position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 12px);display:flex;gap:var(--sp-10);padding:var(--sp-8);border-radius:var(--r-24);background:rgba(10,6,30,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .bar button{flex:1;padding:var(--sp-12);border-radius:var(--r-lg);font-weight:var(--fw-black);font-size:var(--fs-16);display:flex;align-items:center;justify-content:center;gap:var(--sp-8);background:var(--wh-08)}
 .ico{flex:none;width:20px;height:20px;display:inline-block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .ico-shop{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 9h16l-1.3 11a2 2 0 0 1-2 1.8H7.3a2 2 0 0 1-2-1.8zM8 9V7a4 4 0 0 1 8 0v2h-2V7a2 2 0 0 0-4 0v2z'/%3E%3C/svg%3E")}
@@ -268,7 +268,8 @@ body.light .st{color:rgba(30,40,70,.2)}body.light .st.on{color:var(--gold)}
 .apb{display:block;height:6px;border-radius:var(--r-pill);background:var(--wh-12);overflow:hidden;margin-top:3px}
 .apb i{display:block;height:100%;border-radius:var(--r-pill);background:var(--gold)}
 .apb.big{height:10px;margin:var(--sp-8) 0 var(--sp-6)}
-.bar button{min-width:0;flex-wrap:wrap;row-gap:var(--sp-2);text-align:center;line-height:1.15}   /* big text (130% / Dynamic Type): when icon + label do not fit side by side the label drops under the icon instead of overflowing (DE Optionen/Erfolge) */
+.bar button{min-width:0;flex-wrap:wrap;row-gap:var(--sp-2);text-align:center;line-height:1.15;align-self:stretch}   /* big text: label wraps under the icon instead of overflowing */
+body.xltext .bar button{flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:var(--sp-2);padding-top:var(--sp-8);padding-bottom:var(--sp-8)}   /* P1b: at 130% every nav button stacks the same way, so Shop / Erfolge / Optionen share one height */
 @media (max-width:380px){.bar{gap:var(--sp-6);padding:var(--sp-6)}.bar button{font-size:var(--fs-14);gap:var(--sp-5);padding:13px var(--sp-4);min-height:46px}.ico{width:18px;height:18px}}
 
 /* M3: party mode */

@@ -81,7 +81,7 @@
   /** reduced motion: the player's own switch wins, else the system setting */
   function reducedMotion() { if (S && S.settings.reduceMotion != null) return !!S.settings.reduceMotion; return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   /** accessibility looks: body.rm (no animation) and body.cb (colour-blind palette: blue/orange player colours + markers) */
-  function applyA11y() { document.body.classList.toggle('rm', reducedMotion()); document.body.classList.toggle('cb', !!S.settings.cb); U.setPalette(!!S.settings.cb); var r = document.documentElement.style; r.setProperty('--p1', U.P1); r.setProperty('--p2', U.P2); r.setProperty('--ts', String(S.settings.textScale || 1)); if (run) run.reduced = reducedMotion(); }
+  function applyA11y() { document.body.classList.toggle('rm', reducedMotion()); document.body.classList.toggle('cb', !!S.settings.cb); document.body.classList.toggle('xltext', (S.settings.textScale || 1) >= 1.2); U.setPalette(!!S.settings.cb); var r = document.documentElement.style; r.setProperty('--p1', U.P1); r.setProperty('--p2', U.P2); r.setProperty('--ts', String(S.settings.textScale || 1)); if (run) run.reduced = reducedMotion(); }
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
   function coinsUI(bump) { $('#coins').textContent = META.short(S.coins); $('#coinsBtn').setAttribute('aria-label', S.coins + ' coins'); if (bump) { var b = $('#coinsBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
   function addCoins(n) { S.coins = Math.max(0, S.coins + n); save(); coinsUI(true); if (n > 0) A.play('coin'); }

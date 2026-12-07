@@ -61,11 +61,11 @@
               g.globalAlpha = a; g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, b.y + br * 1.2); g.quadraticCurveTo(x + 6, b.y + br * 1.7, x, b.y + br * 2.3); g.stroke();
               g.fillStyle = COLS[b.c][0]; g.beginPath(); g.ellipse(x, b.y, br * k, br * 1.18 * k, 0, 0, Math.PI * 2); g.fill();
               g.beginPath(); g.moveTo(x - 5, b.y + br * 1.24); g.lineTo(x + 5, b.y + br * 1.24); g.lineTo(x, b.y + br * 1.1); g.fill();
-              g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(x - br * .35, b.y - br * .45, br * .18, br * .3, -.4, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; });
+              g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(x - br * .35, b.y - br * .45, br * .18, br * .3, -.4, 0, Math.PI * 2); g.fill(); U.pat(g, b.c, x, b.y + br * .1, br * k); g.globalAlpha = 1; });
             S.pops.forEach(function (q) { g.globalAlpha = 1 - q.t / .8; U.text(g, q.txt, q.x, q.y - q.t * 50, 22, q.c, 'center', 900); g.globalAlpha = 1; });
             // banner: always at the player's own side (bottom of their view)
             var by = fieldH - 50, warn = S.tT < 1.2 && Math.floor(S.tT * 6) % 2;
-            g.fillStyle = 'rgba(14,8,36,.78)'; U.rr(g, 12, by, W - 24, 42, 21); g.fill(); g.fillStyle = tc[0]; g.beginPath(); g.ellipse(40, by + 21, 12, 15, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = 'rgba(14,8,36,.78)'; U.rr(g, 12, by, W - 24, 42, 21); g.fill(); g.fillStyle = tc[0]; g.beginPath(); g.ellipse(40, by + 21, 12, 15, 0, 0, Math.PI * 2); g.fill(); U.pat(g, S.target, 40, by + 22, 13);
             U.text(g, (warn ? 'changing… ' : 'Pop ') + tc[1], 64, by + 21, 17, warn ? t.soft : tc[0], 'left', 900);
             U.text(g, S.score, W - 76, by + 21, 22, p === 1 ? U.P1 : U.P2, 'center', 900); U.text(g, Math.ceil(time) + 's', W - 34, by + 21, 14, t.soft, 'center', 800);
             if (S.chain >= 2) U.text(g, 'chain ' + S.chain, W / 2 + 40, by + 21, 13, t.gold, 'center', 800);

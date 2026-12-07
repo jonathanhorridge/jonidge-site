@@ -57,7 +57,7 @@
             var p = at(i), sx = Math.abs(Math.cos(c.f * Math.PI)), face = c.f > .5;
             g.save(); g.translate(p.x + cw / 2, p.y + ch / 2); g.scale(Math.max(.02, sx), 1);
             g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, -cw / 2 + 2, -ch / 2 + 4, cw, ch, 14); g.fill();
-            if (face) { g.fillStyle = c.done ? (duo ? (c.owner === 1 ? '#FFE3DF' : '#DDF7F5') : '#FFF6E9') : '#FFF6E9'; U.rr(g, -cw / 2, -ch / 2, cw, ch, 14); g.fill(); sym(g, SYM[c.k][0], 0, 0, cw * .26, SYM[c.k][1]); if (c.done && duo) { g.fillStyle = c.owner === 1 ? U.P1 : U.P2; U.circle(g, cw * .32, -ch * .35, 6); g.fill(); } }
+            if (face) { g.fillStyle = c.done ? (duo ? (c.owner === 1 ? '#FFE3DF' : '#DDF7F5') : '#FFF6E9') : '#FFF6E9'; U.rr(g, -cw / 2, -ch / 2, cw, ch, 14); g.fill(); sym(g, SYM[c.k][0], 0, 0, cw * .26, SYM[c.k][1]); if (c.done && duo) { var oc = c.owner === 1 ? U.P1 : U.P2; g.fillStyle = oc; U.circle(g, cw * .32, -ch * .35, U.cb ? 9 : 6); g.fill(); U.mark(g, oc, cw * .32, -ch * .35, 15); } }
             else { var gr = g.createLinearGradient(-cw / 2, -ch / 2, cw / 2, ch / 2); gr.addColorStop(0, '#6A4BC0'); gr.addColorStop(1, '#4A3290'); g.fillStyle = gr; U.rr(g, -cw / 2, -ch / 2, cw, ch, 14); g.fill();
               g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; U.rr(g, -cw / 2 + 6, -ch / 2 + 6, cw - 12, ch - 12, 10); g.stroke();
               g.fillStyle = 'rgba(255,255,255,.22)'; for (var k = 0; k < 4; k++) { U.circle(g, (k % 2 ? 1 : -1) * cw * .16, (k < 2 ? -1 : 1) * ch * .16, cw * .06); g.fill(); } U.circle(g, 0, 0, cw * .1); g.fill(); }

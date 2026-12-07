@@ -69,10 +69,10 @@
           // field
           g.fillStyle = 'rgba(90,170,90,.16)'; U.rr(g, bx - 16, by - 16, bw + 32, bw + 32, 20); g.fill();
           for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) { var o = s.own[r][c]; if (!o) continue; var pp = pop.filter(function (q) { return q.r === r && q.c === c; })[0], k = pp ? U.easeBack(Math.min(1, pp.t * 3)) : 1;
-            g.fillStyle = o === 1 ? 'rgba(255,111,97,.38)' : 'rgba(53,198,192,.38)'; g.fillRect(bx + c * cell + 3, by + r * cell + 3, cell - 6, cell - 6);
+            g.globalAlpha = .38; g.fillStyle = o === 1 ? U.P1 : U.P2; g.fillRect(bx + c * cell + 3, by + r * cell + 3, cell - 6, cell - 6); g.globalAlpha = 1;
             U.piece(g, api.piece, bx + (c + .5) * cell, by + (r + .5) * cell, cell * .2 * k, o === 1 ? U.P1 : U.P2); }
           g.lineCap = 'round';
-          function edge(x1, y1, x2, y2, p, isLast) { g.strokeStyle = p ? (p === 1 ? U.P1 : U.P2) : 'rgba(255,255,255,.10)'; g.lineWidth = p ? 7 : 3; if (!p) g.setLineDash([4, 8]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); if (isLast) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } }
+          function edge(x1, y1, x2, y2, p, isLast) { g.strokeStyle = p ? (p === 1 ? U.P1 : U.P2) : 'rgba(255,255,255,.10)'; g.lineWidth = p ? 7 : 3; if (!p) g.setLineDash([4, 8]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); if (p === 2 && U.cb) { g.strokeStyle = 'rgba(25,14,50,.8)'; g.lineWidth = 2.5; g.setLineDash([3, 7]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); } if (isLast) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } }
           for (var r1 = 0; r1 <= N; r1++) for (var c1 = 0; c1 < N; c1++) edge(bx + c1 * cell, by + r1 * cell, bx + (c1 + 1) * cell, by + r1 * cell, s.h[r1][c1], lastE && lastE[0] === 'h' && lastE[1] === r1 && lastE[2] === c1);
           for (var r3 = 0; r3 < N; r3++) for (var c3 = 0; c3 <= N; c3++) edge(bx + c3 * cell, by + r3 * cell, bx + c3 * cell, by + (r3 + 1) * cell, s.v[r3][c3], lastE && lastE[0] === 'v' && lastE[1] === r3 && lastE[2] === c3);
           for (var i = 0; i <= N; i++) for (var j = 0; j <= N; j++) { g.fillStyle = '#7A5A3A'; U.circle(g, bx + j * cell, by + i * cell, 7); g.fill(); g.fillStyle = '#F3E1B6'; U.circle(g, bx + j * cell, by + i * cell - 1, 5); g.fill(); }

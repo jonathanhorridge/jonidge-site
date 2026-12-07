@@ -9,19 +9,23 @@
     /** flood-fill reachable free cells from (x,y), capped */
     room: function (grid, C, R, x, y, cap) { if (!L.free(grid, C, R, x, y)) return 0; var seen = {}, st = [[x, y]], n = 0; seen[y * C + x] = 1;
       while (st.length && n < cap) { var q = st.pop(); n++; for (var d = 0; d < 4; d++) { var nx = q[0] + DX[d], ny = q[1] + DY[d], k = ny * C + nx; if (!seen[k] && L.free(grid, C, R, nx, ny)) { seen[k] = 1; st.push([nx, ny]); } } } return n; },
-    /** CPU turn choice: -1 left, 0 straight, +1 right */
+    /** true when a wall or trail is 1-2 cells straight ahead: the CPU must decide on this tick (never skips) */
+    danger: function (grid, C, R, me) { for (var k = 1; k <= 2; k++) if (!L.free(grid, C, R, me.x + DX[me.d] * k, me.y + DY[me.d] * k)) return true; return false; },
+    /** CPU turn choice: -1 left, 0 straight, +1 right.
+     * GT M3.1: a second-best move is only taken when it keeps at least half the free space of the best one, so a "mistake" never steers into a dead end. */
     ai: function (grid, C, R, me, foe, rnd, diff) {
       var opts = [0, -1, 1], r = rnd || Math.random; diff = diff || 'medium';
-      var deep = diff === 'hard' || diff === 'perfect';
-      var score = opts.map(function (t) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; if (!L.free(grid, C, R, x, y)) return -1000;
-        if (diff === 'easy') return Math.min(L.room(grid, C, R, x, y, 12), 12) + (t === 0 ? 3 : 0) + r() * 4;
-        var room = L.room(grid, C, R, x, y, deep ? 400 : 60); var s = room + (t === 0 ? 2 : 0) + r() * (diff === 'hard' || diff === 'perfect' ? 1 : 6);
+      var deep = diff === 'hard' || diff === 'perfect', cap = diff === 'easy' ? 12 : deep ? 400 : 60, room = [];
+      var score = opts.map(function (t, i) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; room[i] = 0; if (!L.free(grid, C, R, x, y)) return -1000;
+        room[i] = L.room(grid, C, R, x, y, cap);
+        if (diff === 'easy') return Math.min(room[i], 12) + (t === 0 ? 3 : 0) + r() * 4;
+        var s = room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
         if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
-      if (diff === 'easy' && r() < .03) return opts[Math.floor(r() * 3)];   // the odd blunder
-      var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; });
-      // GT M2.1 MJ3: Hard decides every tick and takes the 2nd-best legal move about 40% of the time (perfect never does)
-      if (diff === 'hard' && r() < .4 && score[order[1]] > -500) return opts[order[1]];
-      return opts[order[0]];
+      var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; }), best = order[0], second = order[1];
+      var safe2 = score[second] > -500 && room[second] >= .5 * room[best];
+      if (diff === 'easy' && r() < .03 && safe2) return opts[second];    // the odd blunder
+      if (diff === 'hard' && r() < .55 && safe2) return opts[second];     // Hard takes the 2nd-best safe move about 40% of the time (perfect never does)
+      return opts[best];
     }
   };
   MG.register({
@@ -39,13 +43,13 @@
       reset();
       function turnP(i, t) { var p = pl[i]; if (p.q.length < 2) p.q.push(t); api.sfx('tick'); }
       function tick() {
-        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; var skip = (D === 'medium' && cpuTick % 2) || (D === 'easy' && cpuTick % 3); if (!skip) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
+        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; var skip = !L.danger(grid, C, R, p) && ((D === 'medium' && cpuTick % 2) || (D === 'easy' && cpuTick % 3)); if (!skip) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
         var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
-        if (pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny) dead = [true, true];
+        var headOn = pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny; if (headOn) dead = [true, true];
         pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
         if (dead[0] || dead[1]) { rounds++; var w = dead[0] && dead[1] ? 0 : dead[0] ? 2 : 1; if (w) wins[w - 1]++; api.sfx(w ? 'bad' : 'soft'); api.impact('heavy');
           pl.forEach(function (p, i) { if (dead[i]) api.P.burst(cs * (U.clamp(p.nx, 0, C - 1) + .5), oy + cs * (U.clamp(p.ny, 0, R - 1) + .5), i === 0 ? U.P1 : U.P2, 22, 200); });
-          roundMsg = w ? (duo ? 'Round to Player ' + w : w === 1 ? 'Your round!' : 'Computer takes the round') : 'Head-on – no point'; phase = 'pause'; pt = 0;
+          roundMsg = w ? (duo ? 'Round to Player ' + w : w === 1 ? 'Your round!' : 'Computer takes the round') : headOn ? 'Head-on – no point' : 'Both crashed'; phase = 'pause'; pt = 0;
           if (wins[0] >= 3 || wins[1] >= 3) { over = true; var W1 = wins[0] >= 3 ? 1 : 2; api.end({ winner: W1, detail: duo ? wins[0] + ' – ' + wins[1] + ' rounds' : 'You ' + wins[0] + ' – ' + wins[1] + ' Computer', delay: 900 }); } }
         step = Math.max(.055, step - .0006);
       }

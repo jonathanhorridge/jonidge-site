@@ -75,9 +75,13 @@
     var t = theme(), r = document.documentElement.style;
     r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]); r.setProperty('--panel', t.panel); r.setProperty('--ink', t.ink);
     r.setProperty('--soft', t.soft); r.setProperty('--gold', t.gold); r.setProperty('--line', t.line);
-    document.body.classList.toggle('light', !!t.dark);
+    document.body.classList.toggle('light', !!t.dark); U.light = !!t.dark;
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.bg[0];
   }
+  /** reduced motion: the player's own switch wins, else the system setting */
+  function reducedMotion() { if (S && S.settings.reduceMotion != null) return !!S.settings.reduceMotion; return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  /** accessibility looks: body.rm (no animation) and body.cb (colour-blind palette: blue/orange player colours + markers) */
+  function applyA11y() { document.body.classList.toggle('rm', reducedMotion()); document.body.classList.toggle('cb', !!S.settings.cb); U.setPalette(!!S.settings.cb); var r = document.documentElement.style; r.setProperty('--p1', U.P1); r.setProperty('--p2', U.P2); r.setProperty('--ts', String(S.settings.textScale || 1)); if (run) run.reduced = reducedMotion(); }
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
   function coinsUI(bump) { $('#coins').textContent = META.short(S.coins); $('#coinsBtn').setAttribute('aria-label', S.coins + ' coins'); if (bump) { var b = $('#coinsBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
   function addCoins(n) { S.coins = Math.max(0, S.coins + n); save(); coinsUI(true); if (n > 0) A.play('coin'); }
@@ -108,15 +112,49 @@
   function setGameDiff(g, d) { if (DIFFS.indexOf(d) < 0) return; S.diff[g.id] = d; S.lastDiff = d; save(); }
 
   /* ---------- layered sheets ---------- */
+  var dlgN = 0;
   function openLayer(html, opt) {
     opt = opt || {};
     var v = document.createElement('div'); v.className = 'veil' + (opt.center ? ' center' : '');
-    v.innerHTML = '<div class="sheet">' + (opt.noClose ? '' : '<button class="x" aria-label="Close">×</button>') + html + '</div>';
-    $('#layer').appendChild(v);
+    v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">' + (opt.noClose ? '' : '<button class="x" aria-label="Close">×</button>') + html + '</div>';
+    var sh = v.firstChild, hd = sh.querySelector('h1,h2,h3'); if (hd) { hd.id = hd.id || 'dlg' + (++dlgN); sh.setAttribute('aria-labelledby', hd.id); } else sh.setAttribute('aria-label', document.title);
+    v._noEsc = !!(opt.noClose || opt.modal); $('#layer').appendChild(v);
     v.addEventListener('click', function (e) { if (e.target === v && !opt.modal) close(); });
     var x = v.querySelector('.x'); if (x) x.onclick = function () { sfx('soft'); close(); };
     function close() { if (v.parentNode) v.parentNode.removeChild(v); if (opt.onClose) opt.onClose(); }
     v.close = close; return v;
+  }
+  /** modal behaviour for every sheet in #layer: the page behind is inert, focus moves into the sheet and comes back, Tab stays inside, Escape closes */
+  function initModal() {
+    var layer = $('#layer'), prev = null, behind = ['#hub', '#play'];
+    function sync() {
+      var open = layer.querySelectorAll('.veil').length > 0;
+      behind.forEach(function (q) { var e = $(q); if (e) { if (open) e.setAttribute('inert', ''); else e.removeAttribute('inert'); } });
+      return open;
+    }
+    new MutationObserver(function (list) {
+      var added = null; list.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) if (m.addedNodes[i].classList && m.addedNodes[i].classList.contains('veil')) added = m.addedNodes[i]; });
+      var was = !!prev, open = sync();
+      if (added) { if (!was) prev = document.activeElement; var sh = added.querySelector('.sheet'); if (sh) setTimeout(function () { try { sh.focus({ preventScroll: true }); } catch (e) {} }, 0); }
+      else if (!open && was) { var p = prev; prev = null; if (p && document.contains(p) && p.focus) { try { p.focus({ preventScroll: true }); } catch (e) {} } }
+    }).observe(layer, { childList: true });
+    document.addEventListener('keydown', function (e) {
+      var vs = layer.querySelectorAll('.veil'), top = vs[vs.length - 1]; if (!top) return;
+      if (e.key === 'Escape' && !top._noEsc && top.close) { e.preventDefault(); top.close(); return; }
+      if (e.key !== 'Tab') return;
+      var f = [].slice.call(top.querySelectorAll('button:not([disabled]),a[href],select,input,[tabindex]:not([tabindex="-1"])')).filter(function (x) { return x.offsetParent !== null; }); if (!f.length) return;
+      var a = document.activeElement, i = f.indexOf(a);
+      if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0 && !top.contains(a))) { e.preventDefault(); f[0].focus(); }
+    });
+  }
+  /** choice buttons that show their state with the "on" class also tell assistive tech (aria-pressed) */
+  var PRESSED = '#filters button, .modebtn, .diffbtn, .pbtn';
+  function initPressed() {
+    function one(e) { if (e.matches && e.matches(PRESSED)) e.setAttribute('aria-pressed', e.classList.contains('on') ? 'true' : 'false'); }
+    function all(n) { if (n.nodeType !== 1) return; one(n); [].forEach.call(n.querySelectorAll(PRESSED), one); }
+    all(document.body);
+    new MutationObserver(function (list) { list.forEach(function (m) { if (m.type === 'attributes') one(m.target); else for (var i = 0; i < m.addedNodes.length; i++) all(m.addedNodes[i]); }); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   }
   function closeAll() { $('#layer').innerHTML = ''; }
 
@@ -127,7 +165,8 @@
     d.innerHTML = '<span class="lbl">TEST AD · SIMULATED</span><h2>' + (kind === 'rewarded' ? 'Rewarded test ad' : 'Between-rounds test ad') + '</h2>' +
       '<p>Web test build: this stands in for a Google AdMob ' + kind + ' ad. Nothing is loaded from any network.</p><div class="cnt">' + secs + '</div>';
     // the Collect/Close button is laid out from the start (hidden) so the text doesn't jump when it appears
-    var b = document.createElement('button'); b.className = 'adbtn'; b.textContent = kind === 'rewarded' ? 'Collect reward' : 'Close'; b.style.visibility = 'hidden'; b.disabled = true; d.appendChild(b);
+    // GT M3.1: only the rewarded ad has a centre button (Collect reward); the between-rounds ad has just the one corner Close
+    var b = document.createElement('button'); b.className = 'adbtn'; b.textContent = 'Collect reward'; b.style.visibility = 'hidden'; b.disabled = true; if (kind === 'rewarded') d.appendChild(b);
     b.onclick = function () { if (b.disabled) return; d.remove(); done(true); };
     // skip (rewarded, no reward) / close (between-rounds, once the count ends) sits in the top corner, far from Play again,
     // and nothing on the overlay reacts for the first 0.6 s so a quick double tap on "Watch a video" can't press it
@@ -366,17 +405,21 @@
 
   /* ---------- settings ---------- */
   function openSettings() {
-    var sw = function (k, label) { return '<div class="set">' + label + '<button class="sw' + (S.settings[k] ? ' on' : '') + '" data-k="' + k + '" aria-label="' + label + '"></button></div>'; };
+    var sw = function (k, label, val) { var on = val == null ? S.settings[k] : val; return '<div class="set">' + label + '<button class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" data-k="' + k + '" aria-label="' + label + '"></button></div>'; };
+    var langRow = '<div class="set"><label for="langSel">Language</label><select id="langSel" aria-label="Language"><option value="auto">Auto (device language)</option>' + (root.MG_I18N ? root.MG_I18N.LANGS : []).map(function (l) { return '<option value="' + l[0] + '">' + l[1] + '</option>'; }).join('') + '</select></div>';
+    var tsRow = '<div class="set"><label for="tsSel">Text size</label><select id="tsSel" aria-label="Text size"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Extra large</option></select></div>';
     var L = CFG.legalUrl;
     var sl = function (k, label) { var v = Math.round((S.settings[k] == null ? .7 : S.settings[k]) * 100); return '<div class="set vol">' + label + '<input type="range" min="0" max="100" step="5" value="' + v + '" data-v="' + k + '" aria-label="' + label + '"></div>'; };
-    var html = '<h2>Settings</h2>' + sw('sfx', 'Sound effects') + sl('sfxVol', 'Effects volume') + sw('music', 'Music') + sl('musicVol', 'Music volume') + sw('haptics', 'Vibration') +
+    var html = '<h2>Settings</h2>' + sw('sfx', 'Sound effects') + sl('sfxVol', 'Effects volume') + sw('music', 'Music') + sl('musicVol', 'Music volume') + sw('haptics', 'Vibration') + sw('reduceMotion', 'Reduce motion', reducedMotion()) + sw('cb', 'Colour-blind friendly colours') + tsRow + langRow +
       '<div class="links"><a href="' + L + 'privacy" target="_blank" rel="noopener">Privacy policy</a><a href="' + L + 'terms" target="_blank" rel="noopener">Terms</a>' +
       '<a href="mailto:' + CFG.supportEmail + '">Contact ' + CFG.publisher + '</a>' + (IAP.visible() || CLOUD ? '<button id="restore">Restore purchases</button>' : '') +
       (ADS.privacyRequired ? '<button id="privacy">Ad privacy choices</button>' : '') + (INV() && INV().on() ? '<button id="inviteBtn">Invite a friend</button>' : '') + '<button id="resetBtn">Reset progress</button></div>' +
       '<p class="note">' + CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · © ' + new Date().getFullYear() + ' ' + CFG.publisher + '<br>Plays fully offline. No account, no sign-up.' + (CLOUD ? '<br>' + (PL.os === 'ios' ? 'Progress is backed up to your iCloud.' : PL.os === 'android' ? 'Progress is backed up to your Google Play Games account.' : 'Progress backup (test).') + ' We cannot see it.' : '') + (ADS.simulated ? '<br>Web test build: ads and purchases are simulated.' : '') + '</p>';
     var v = openLayer(html);
-    v.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; S.settings[k] = !S.settings[k]; save(); b.classList.toggle('on', S.settings[k]); A.set(k, S.settings[k]); sfx('tap'); if (k === 'haptics' && S.settings.haptics) haptic('medium'); }; });
+    v.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; S.settings[k] = !b.classList.contains('on'); save(); b.classList.toggle('on', S.settings[k]); b.setAttribute('aria-checked', S.settings[k] ? 'true' : 'false'); if (k === 'reduceMotion' || k === 'cb') applyA11y(); else A.set(k, S.settings[k]); sfx('tap'); if (k === 'haptics' && S.settings.haptics) haptic('medium'); }; });
     v.querySelectorAll('input[data-v]').forEach(function (r) { r.oninput = function () { var k = r.dataset.v; S.settings[k] = Math.max(0, Math.min(1, (+r.value || 0) / 100)); A.volume(k === 'sfxVol' ? 'sfx' : 'music', S.settings[k]); }; r.onchange = function () { save(); if (r.dataset.v === 'sfxVol') sfx('score'); }; });
+    var ts = v.querySelector('#tsSel'); if (ts) { ts.value = String(S.settings.textScale || 1); ts.onchange = function () { S.settings.textScale = +ts.value; save(); applyA11y(); sfx('tap'); }; }
+    var ls = v.querySelector('#langSel'); if (ls) { ls.value = S.settings.lang || 'auto'; ls.onchange = function () { S.settings.lang = ls.value; save(); root.MG_I18N.setLang(ls.value); sfx('tap'); var h = $('#hub'); if (h.classList.contains('on')) renderHub(); }; }
     var r = v.querySelector('#restore'); if (r) r.onclick = function () {
       // Restore purchases (RevenueCat, keyless/off by default) re-grants remove-ads from the store, then pulls the cloud backup when it is on
       var got = false;
@@ -413,7 +456,7 @@
     var diff = (mode === 'solo' && g.solo === 'cpu') ? gameDiff(g) : null;
     if (diff && !Q.get('diff')) { S.diff[g.id] = diff; S.lastDiff = diff; }
     run = { g: g, mode: mode, diff: diff, W: cv.clientWidth || innerWidth, H: cv.clientHeight || innerHeight, cd: g.countdown === false ? 0 : 3.2, paused: false, ended: false, continued: false, t: 0, P: U.Particles(),
-      reduced: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) };
+      reduced: reducedMotion() };
     run.J = JU.create({ reducedMotion: run.reduced });
     var seed = opt.party ? opt.party.seed : opt.daily ? opt.daily.seed : Q.get('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;   // daily: the same seed for everyone today
     run.daily = opt.daily || null; run.party = opt.party || null; run.gm = g.modes ? (run.party ? g.modes[0].id : run.daily ? (modeDef(g, run.daily.mode) ? run.daily.mode : g.modes[0].id) : modeOf(g)) : null;   // the daily plays the day's seeded mode (one twist a day, else classic); a party always plays classic
@@ -691,7 +734,7 @@
   var MG = {
     U: U, games: GAMES, logic: {},
     defs: GAMES,
-    register: function (def) { if (def.batch === 2 && !(CFG.features.batch2 || Q.get('batch2') === '1')) return; GAMES.push(def); BY[def.id] = def; },
+    register: function (def) { if (root.MG_I18N) root.MG_I18N.keep(def.name); if (def.batch === 2 && !(CFG.features.batch2 || Q.get('batch2') === '1')) return; GAMES.push(def); BY[def.id] = def; },
     state: function () { return S; }, cloud: function () { return CLOUD; }, save: save, run: function () { return run; },
     ui: { openLayer: function (h, o) { return openLayer(h, o); }, toast: function (m) { toast(m); }, addCoins: function (n) { addCoins(n); }, esc: function (x) { return esc(x); }, closeAll: function () { closeAll(); } },
     open: function (id, mode, d, gm) { if (d) setGameDiff(BY[id], d); if (gm) S.gmode[id] = gm; start(BY[id], mode || 'solo'); }, modeOf: function (id) { return modeOf(BY[id]); }, hub: toHub, shop: openShop, settings: openSettings, card: function (id) { openGame(BY[id]); },
@@ -702,8 +745,9 @@
     boot: function () {
       PL.Store.whenReady(function () {
         S = load();
+        if (root.MG_I18N) root.MG_I18N.setLang((LOCALDEV && Q.get('lang')) || S.settings.lang || 'auto');   // device language unless the player picked one in Settings
         if (Q.get('coins')) S.coins = +Q.get('coins');
-        save(); applyTheme();
+        save(); applyTheme(); applyA11y(); initModal(); initPressed();
         A.set('sfx', S.settings.sfx); A.volume('sfx', S.settings.sfxVol); A.volume('music', S.settings.musicVol); A.set('music', false); on();
         cv = $('#cv'); g2 = cv.getContext('2d'); bindInput();
         addEventListener('resize', function () { if (run) sizeCanvas(); });

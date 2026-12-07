@@ -42,26 +42,26 @@
     <button class="dcard" id="dailyCard" aria-label="Muddle of the Day"></button>
     <button class="pcard" id="partyCard" aria-label="Party mode"><span class="pdots"><i></i><i></i><i></i><i></i></span><span class="ptxt"><b>Party mode</b><small>2–4 players · pass the phone</small></span><span class="chev">›</span></button>
     <button class="strip" id="strip" aria-label="Stars and reward hats"></button>
-    <div class="filters" id="filters">
+    <div class="filters" id="filters" role="group" aria-label="Show games">
       <button data-f="all" class="on">All</button><button data-f="duo">2 players</button><button data-f="solo">Solo</button>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="grid" id="grid" role="list" aria-label="Games"></div>
     <p class="foot" id="foot"></p>
-    <nav class="bar">
+    <nav class="bar" aria-label="Main">
       <button id="shopBtn"><span class="ico ico-shop"></span>Shop</button>
-      <button id="awardsBtn"><span class="ico ico-trophy"></span>Awards <b>0/0</b></button>
+      <button id="awardsBtn"><span class="ico ico-trophy"></span>Awards <b></b></button>
       <button id="setBtn"><span class="ico ico-gear"></span>Settings</button>
     </nav>
   </section>
   <section id="play" class="screen">
-    <canvas id="cv"></canvas>
-    <button id="pauseBtn" class="pause" aria-label="Pause"><span></span><span></span></button>
-    <button id="pauseBtn2" class="pause mid p2" aria-label="Pause (player 2: hold)"><span></span><span></span></button>
+    <canvas id="cv" role="img" aria-label="Game area"></canvas>
+    <button id="pauseBtn" class="pause" data-hold="Hold" aria-label="Pause"><span></span><span></span></button>
+    <button id="pauseBtn2" class="pause mid p2" data-hold="Hold" aria-label="Pause (player 2: hold)"><span></span><span></span></button>
     <div id="hint" class="hint" aria-live="polite"></div>
     <div id="ptip" class="ptip" aria-live="polite"></div>
   </section>
   <div id="layer"></div>
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <div id="safe" aria-hidden="true"></div>
 </div>
 <script src="js/config.js"></script>
@@ -72,6 +72,11 @@
 <script src="js/audio.js"></script>
 <script src="js/ads.js"></script>
 <script src="js/iap.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/i18n-ui.js"></script>
+<script src="js/i18n-meta.js"></script>
+<script src="js/i18n-games.js"></script>
+<script src="js/i18n-canvas.js"></script>
 <script src="js/lib.js"></script>
 <script src="js/cloudsave.js"></script>
 <script src="js/meta.js"></script>

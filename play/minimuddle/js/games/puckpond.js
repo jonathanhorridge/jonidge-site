@@ -24,15 +24,15 @@
       var RK = Math.min(W * .05, 20), RD = Math.min(W * .095, 38), GW = (right - left) * .4, GOAL = 5;
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
-      var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1100 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 8 : 28, R = api.rng;
-      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
+      var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1150 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' || D === 'hard' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 10 : 28, R = api.rng;
+      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);
         p.ty = i === 0 ? U.clamp(p.ty, mid + RD * .4, bot - RD) : U.clamp(p.ty, top + RD, mid - RD * .4);
       }
       function goal(p) {
-        score[p - 1]++; flash = 1.2; flashP = p; api.sfx('score'); api.impact('heavy'); api.popText('Goal!', W / 2, p === 1 ? mid + 70 : mid - 70, { color: p === 1 ? U.P1 : U.P2, size: 40, flip: duo && p === 2 }); api.P.burst(pk.x, p === 1 ? top : bot, p === 1 ? U.P1 : U.P2, 30, 260);
+        score[p - 1]++; flash = 1.2; flashP = p; api.sfx('score'); api.impact('heavy'); api.P.burst(pk.x, p === 1 ? top : bot, p === 1 ? U.P1 : U.P2, 30, 260);
         if (score[p - 1] >= GOAL) { over = true; api.celebrate(W / 2, mid, p === 1 ? U.P1 : U.P2); api.end({ winner: p, detail: duo ? score[0] + ' – ' + score[1] : 'You ' + score[0] + ' – ' + score[1] + ' Computer', delay: 700 }); }
         else reset(p === 1 ? 2 : 1);
       }
@@ -42,11 +42,16 @@
         var seen0 = cpuHist[0], lead = cpuLead * cpuLag;   // the CPU sees the puck cpuLag late but, like a player, extrapolates its last known velocity (cpuLead = how much of the delay it makes up)
         var seen = { x: U.clamp(seen0.x + seen0.vx * lead, left + RK, right - RK), y: seen0.y + seen0.vy * lead, vx: seen0.vx, vy: seen0.vy }, p = pad[1], home = { x: W / 2 + (seen.x - W / 2) * cpuFollow, y: top + RD * 2.2 };
         cpuBack = Math.max(0, cpuBack - dt);
-        if (cpuBack <= 0 && seen.y < mid + cpuReach && (seen.vy < 120 || seen.y < p.y + 30)) {
+        if (cpuBack <= 0 && seen.y < mid + cpuReach && (seen.vy < 120 || seen.y < p.y + 30) && !(D === 'hard' && seen.vy < -cpuHold && seen.y > p.y + 60)) {
           if (seen.y < p.y) { p.tx = seen.x + (seen.x < W / 2 ? RD : -RD); p.ty = seen.y - RD * 2; }
           else { p.tx = seen.x + (seen.x - W / 2) * -.08; p.ty = seen.y - RD * .6; }
           p.tx += (R() - .5) * cpuErr;
-        } else { p.tx = home.x; p.ty = home.y; }
+        } else {
+          if (D === 'hard' && seen.vy < -60) {   // Hard defends: it reads where the puck (and a bank off the side walls) will cross its line and covers that, instead of only shadowing it
+            var tt = (seen.y - home.y) / -seen.vy, px = seen.x + seen.vx * tt, lo = left + RK, hi = right - RK, span = hi - lo, q = (px - lo) % (2 * span); if (q < 0) q += 2 * span; px = lo + (q > span ? 2 * span - q : q);
+            home.x = U.lerp(home.x, px, cpuRead);
+          }
+          p.tx = home.x; p.ty = home.y; }
         var sp = cpuSp + score[0] * cpuRamp, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.sqrt(dx * dx + dy * dy), m = Math.min(d, sp * dt);
         if (d > 0) { p.tx = p.x + dx / d * m; p.ty = p.y + dy / d * m; }
       }
@@ -98,7 +103,7 @@
           if (flash > 0) { var txt = duo ? 'GOAL!' : flashP === 1 ? 'GOAL!' : 'Computer scores'; g.globalAlpha = Math.min(1, flash); U.text(g, txt, W / 2, mid + 90, duo || flashP === 1 ? 44 : 30, flashP === 1 ? U.P1 : U.P2, 'center', 900); if (duo) U.textFlip(g, txt, W / 2, mid - 90, 44, flashP === 1 ? U.P1 : U.P2, true, 900); g.globalAlpha = 1; }
           trail.forEach(function (p, i) { g.globalAlpha = i / trail.length * .25; g.fillStyle = '#fff'; U.circle(g, p.x, p.y, RK * (i / trail.length)); g.fill(); }); g.globalAlpha = 1;
           g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, pk.x + 3, pk.y + 4, RK); g.fill();
-          g.fillStyle = '#1F2440'; U.circle(g, pk.x, pk.y, RK); g.fill(); g.strokeStyle = t.gold; g.lineWidth = 3; U.circle(g, pk.x, pk.y, RK * .62); g.stroke();
+          g.fillStyle = '#2B3566'; U.circle(g, pk.x, pk.y, RK); g.fill(); g.strokeStyle = 'rgba(255,246,233,.9)'; g.lineWidth = 2.5; U.circle(g, pk.x, pk.y, RK - 1.2); g.stroke(); g.strokeStyle = t.gold; g.lineWidth = 3; U.circle(g, pk.x, pk.y, RK * .62); g.stroke();
           paddle(g, pad[0].x, pad[0].y, RD, U.P1); paddle(g, pad[1].x, pad[1].y, RD, U.P2);
           if (!duo) U.text(g, 'Computer', W / 2, top + 22, 13, t.soft, 'center', 800);
         }

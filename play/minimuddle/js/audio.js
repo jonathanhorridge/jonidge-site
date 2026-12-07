@@ -61,7 +61,7 @@
     flip: function () { noise(0.05, { freq: 4000, vol: 0.12 }); tone(700, 0.04, { vol: 0.08 }); }
   };
   var MEL = [0, 2, 4, 7, 4, 2, 5, 4, 0, 4, 7, 9, 7, 4, 2, 0];
-  var want = true, lp = null, loopGain = null, loopSrc = null, loopName = null, inten = 0, mood = null, mstate = 'off', bg = false;
+  var want = true, lp = null, loopGain = null, loopSrc = null, loopG = null, loopName = null, inten = 0, mood = null, mstate = 'off', bg = false;
   var buf = {}, loading = {};
   function trimmed(b) {   // drop codec padding/silence at both ends so a decoded loop wraps without a gap
     var d = b.getChannelData(0), n = d.length, a = 0, z = n - 1; while (a < n && Math.abs(d[a]) < 1e-4) a++; while (z > a && Math.abs(d[z]) < 1e-4) z--;
@@ -97,12 +97,14 @@
     }
     step++;
   }
-  function stopLoop() { if (loopSrc) { try { var s = loopSrc; loopGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15); setTimeout(function () { try { s.stop(); } catch (e) {} }, 600); } catch (e) {} loopSrc = null; loopName = null; } }
+  /** GT M3.1: every loop has its OWN gain (src -> own gain -> filter -> loop level), so a switch fades only the outgoing loop out while the new one fades in */
+  function stopLoop() { if (loopSrc) { try { var s = loopSrc, g = loopG; g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15); setTimeout(function () { try { s.stop(); s.disconnect(); g.disconnect(); } catch (e) {} }, 700); } catch (e) {} loopSrc = null; loopG = null; loopName = null; } }
   function startLoop(name) {
     if (!ctx || !on.music) return; if (loopName === name && loopSrc) return; stopLoop();
     var b = buf[name]; if (!b) { load([name]).then(function () { if (mstate !== 'off' && wantLoop() === name && buf[name]) startLoop(name); }); return; }
     var s = ctx.createBufferSource(); s.buffer = b; s.loop = true; if (b.trim) { s.loopStart = b.trim.start; s.loopEnd = b.trim.end; }
-    s.connect(lp); s.start(ctx.currentTime + 0.02, b.trim ? b.trim.start : 0); loopSrc = s; loopName = name; applyIntensity(true);
+    var lg = ctx.createGain(); lg.gain.value = 0.0001; s.connect(lg); lg.connect(lp); lg.gain.setTargetAtTime(1, ctx.currentTime + 0.05, 0.25);
+    s.start(ctx.currentTime + 0.02, b.trim ? b.trim.start : 0); loopSrc = s; loopG = lg; loopName = name; applyIntensity(true);
   }
   function wantLoop() { var md = mstate === 'hub' ? (M && M.hub) : mood; return md && md.loop ? 'music_' + md.loop : null; }
   function applyIntensity(fade) {

@@ -4,16 +4,19 @@
   var TAU = Math.PI * 2;
   var THEMES = {
     dusk:   { name: 'Dusk',        bg: ['#2B2350', '#40306E'], panel: '#3A2F66', line: 'rgba(255,255,255,.10)', ink: '#FFF6E9', soft: '#B9AEDC', gold: '#FFC94A', dark: false },
-    meadow: { name: 'Meadow',      bg: ['#1E4A3A', '#2E6E50'], panel: '#2A5E47', line: 'rgba(255,255,255,.11)', ink: '#F4FFE9', soft: '#A9D8B8', gold: '#FFD45A', dark: false },
+    meadow: { name: 'Meadow',      bg: ['#143528', '#1F5239'], panel: '#1B4533', line: 'rgba(255,255,255,.11)', ink: '#F4FFE9', soft: '#C6E8D1', gold: '#FFE07A', dark: false },
     ember:  { name: 'Ember',       bg: ['#4A1F33', '#7A3346'], panel: '#5E2A3E', line: 'rgba(255,255,255,.10)', ink: '#FFF0E6', soft: '#E3AFB8', gold: '#FFCF5C', dark: false },
     deep:   { name: 'Deep Sea',    bg: ['#0F2D47', '#1A5277'], panel: '#173F60', line: 'rgba(255,255,255,.10)', ink: '#EAF8FF', soft: '#9CC6E0', gold: '#FFD25E', dark: false },
-    paper:  { name: 'Paper Snow',  bg: ['#EEF2F8', '#D3DDEB'], panel: '#FFFFFF', line: 'rgba(30,40,70,.10)',    ink: '#23304A', soft: '#5E6E8C', gold: '#E0A21E', dark: true }
+    paper:  { name: 'Paper Snow',  bg: ['#EEF2F8', '#D3DDEB'], panel: '#FFFFFF', line: 'rgba(30,40,70,.10)',    ink: '#23304A', soft: '#4A5A78', gold: '#E0A21E', dark: true }
   };
-  var P1 = '#FF6F61', P2 = '#35C6C0', P1D = '#C9473D', P2D = '#1E8F8B';
+  var P1 = '#FF6F61', P2 = '#35C6C0', P1D = '#C9473D', P2D = '#15706A';
   var U = {
     /** '1 hit' / '2 hits' (rounds the number like a person would read it) */
     pl: function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); },
     TAU: TAU, THEMES: THEMES, P1: P1, P2: P2, P1D: P1D, P2D: P2D,
+    /** colour-blind palette (Okabe-Ito orange + sky blue) instead of coral + teal; U.cb also switches on the P1/P2 markers */
+    cb: false,
+    setPalette: function (cb) { U.cb = !!cb; U.P1 = cb ? '#E69F00' : '#FF6F61'; U.P2 = cb ? '#8ED1F5' : '#35C6C0'; U.P1D = cb ? '#A06B00' : '#C9473D'; U.P2D = cb ? '#2F7CAB' : '#15706A'; },
     /** '#RRGGBB' + alpha -> 'rgba(r,g,b,a)' (used by glows/gradients) */
     hexA: function (hex, a) { var n = parseInt(String(hex).replace('#', '').slice(0, 6), 16); if (isNaN(n)) return hex; return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (a == null ? 1 : +a) + ')'; },
     clamp: function (v, a, b) { return v < a ? a : v > b ? b : v; },
@@ -27,7 +30,8 @@
     circle: function (g, x, y, r) { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); },
     font: function (size, w) { return (w || 800) + ' ' + Math.round(size) + 'px ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; },
     text: function (g, s, x, y, size, color, align, weight, base) {
-      g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; g.fillText(s, x, y);
+      if (U.light) color = color === U.P1 ? U.P1D : color === U.P2 ? U.P2D : color;   // player-coloured words stay readable on the light theme
+      g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; g.fillText(root.MG_I18N ? root.MG_I18N.tr(s) : s, x, y);
     },
     /** draw text upright for the top player (rotated 180° about x,y) */
     /** score pill shared by the paddle games (Puckpond, Rallyrim): same size, style and edge inset (SCORE_INSET) everywhere; flip = upright for the far player */
@@ -100,6 +104,22 @@
       var gr = g.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r * 1.1); gr.addColorStop(0, U.shade(color, 40)); gr.addColorStop(1, color);
       g.fillStyle = gr; U.path(g, kind, 0, 0, r); g.fill(); g.strokeStyle = dk; g.lineWidth = Math.max(1.5, r * .08); g.stroke();
       g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-r * .3, -r * .38, r * .22, r * .12, -.6, 0, TAU); g.fill();
+      if (U.cb && opt.mark !== false) U.mark(g, color, 0, 0, r);
+      g.restore();
+    },
+    /** colour-blind option: a second cue besides colour. Player 1 = a filled dot, player 2 = a ring (only in the colour-blind palette) */
+    mark: function (g, color, x, y, r) {
+      var who = color === U.P1 ? 1 : color === U.P2 ? 2 : 0; if (!who || r < 7) return;
+      g.save(); g.lineWidth = Math.max(2, r * .13); g.strokeStyle = 'rgba(25,14,50,.85)'; g.fillStyle = 'rgba(25,14,50,.85)'; g.beginPath(); g.arc(x, y, r * (who === 1 ? .2 : .36), 0, TAU); who === 1 ? g.fill() : g.stroke(); g.restore();
+    },
+    /** colour-blind option: a shape per colour index (dot, plus, ring, triangle, diamond) for games where the colour itself is the puzzle */
+    pat: function (g, i, x, y, r) {
+      if (!U.cb) return; g.save(); g.translate(x, y); g.fillStyle = g.strokeStyle = 'rgba(25,14,50,.82)'; g.lineWidth = Math.max(2, r * .16); g.lineCap = 'round'; g.beginPath();
+      if (i === 0) { g.arc(0, 0, r * .3, 0, TAU); g.fill(); }
+      else if (i === 1) { g.moveTo(-r * .42, 0); g.lineTo(r * .42, 0); g.moveTo(0, -r * .42); g.lineTo(0, r * .42); g.stroke(); }
+      else if (i === 2) { g.arc(0, 0, r * .34, 0, TAU); g.stroke(); }
+      else if (i === 3) { g.moveTo(0, -r * .42); g.lineTo(r * .4, r * .32); g.lineTo(-r * .4, r * .32); g.closePath(); g.fill(); }
+      else { g.moveTo(0, -r * .44); g.lineTo(r * .36, 0); g.lineTo(0, r * .44); g.lineTo(-r * .36, 0); g.closePath(); g.fill(); }
       g.restore();
     },
     path: function (g, kind, x, y, r) {

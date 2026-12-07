@@ -45,7 +45,7 @@
         var dy = p.rise * (1 - Math.pow(1 - Math.min(1, k * 1.6), 2));
         g.save(); g.globalAlpha = Math.max(0, a); g.translate(p.x, p.y + (p.flip ? dy : -dy)); if (p.flip) g.rotate(Math.PI); g.scale(s, s);
         g.lineWidth = Math.max(3, p.size / 6); g.strokeStyle = 'rgba(14,8,36,.75)'; g.font = (U ? U.font(p.size, 900) : '900 ' + p.size + 'px sans-serif');
-        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeText(p.text, 0, 0); g.fillStyle = p.color; g.fillText(p.text, 0, 0);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; var tx = root.MG_I18N ? root.MG_I18N.tr(p.text) : p.text; g.strokeText(tx, 0, 0); g.fillStyle = p.color; g.fillText(tx, 0, 0);
         g.restore();
       }
     };

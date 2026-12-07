@@ -85,7 +85,7 @@
             var sc = a && a.place ? Math.max(0, U.easeBack(U.clamp(a.t * 4, 0, 1))) : 1;
             g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx + 1, cy + 3, cell * .38 * Math.max(.1, sx) * sc, cell * .38 * sc, 0, 0, Math.PI * 2); g.fill();
             g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, cell * .38 * Math.max(.06, sx) * sc, cell * .38 * sc, 0, 0, Math.PI * 2); g.fill();
-            g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(cx - cell * .08 * sx, cy - cell * .1, cell * .14 * Math.max(.06, sx) * sc, cell * .08 * sc, 0, 0, Math.PI * 2); g.fill(); }
+            g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(cx - cell * .08 * sx, cy - cell * .1, cell * .14 * Math.max(.06, sx) * sc, cell * .08 * sc, 0, 0, Math.PI * 2); g.fill(); if (U.cb && sx > .6 && sc > .6) U.mark(g, col, cx, cy, cell * .38 * sc); }
           if (last) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; U.circle(g, bx + (last.c + .5) * cell, by + (last.r + .5) * cell, cell * .44); g.stroke(); }
           if (!duo && turn === 2 && !over) { U.dim(g, bx - 10, by - 10, size + 20, size + 20, 20); U.thinking(g, W / 2, by + size + 46, U.P2); }
         }

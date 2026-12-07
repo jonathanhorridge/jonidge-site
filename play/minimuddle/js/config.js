@@ -18,7 +18,7 @@
   'use strict';
   root.MG_CONFIG = {
     version: '0.1.0',
-    build: '14cd159',                              // git short hash, stamped in by tools/stamp-build.sh at build time (empty in the source tree)
+    build: '6a4260f',                              // git short hash, stamped in by tools/stamp-build.sh at build time (empty in the source tree)
     brand: 'Minimuddle',                    // <- the ONE display-name value (locked)
     tagline: 'a muddle of tiny games',
     slug: 'minimuddle',                     // web path jonidge.com/play/minimuddle/ and legal path jonidge.com/minimuddle/

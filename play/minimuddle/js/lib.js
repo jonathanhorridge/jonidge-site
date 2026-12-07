@@ -31,7 +31,17 @@
     font: function (size, w) { return (w || 800) + ' ' + Math.round(size) + 'px ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; },
     text: function (g, s, x, y, size, color, align, weight, base) {
       if (U.light) color = color === U.P1 ? U.P1D : color === U.P2 ? U.P2D : color;   // player-coloured words stay readable on the light theme
-      g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; g.fillText(root.MG_I18N ? root.MG_I18N.tr(s) : s, x, y);
+      g.font = U.font(size, weight); g.fillStyle = color; g.textAlign = align || 'center'; g.textBaseline = base || 'middle'; var out = root.MG_I18N ? root.MG_I18N.tr(s) : s;
+      U.fit(g, out, x, size, align || 'center'); g.fillText(out, x, y);
+    },
+    /** Generic fit-to-width for canvas text (every language): when the line would run past the stage edge (12 px margin) its font shrinks to fit, down to 72%.
+     * U.stage = { W, a, e } is set by the shell before each frame (stage width, scale, x offset in device px); text drawn under a scale() other than the stage's is left alone. */
+    fit: function (g, str, x, size, align) {
+      var st = U.stage; if (!st || !g.getTransform || !str) return;
+      var m = g.getTransform(), sc = Math.hypot(m.a, m.b) / st.a; if (!(sc > .96 && sc < 1.04) || Math.abs(m.a) < .7 * Math.hypot(m.a, m.b)) return;   // upright or upside-down only
+      var xs = (m.a * x + m.e - st.e) / st.a, dir = m.a > 0 ? 1 : -1, avail = align === 'center' ? 2 * Math.min(xs, st.W - xs) - 16 : (align === 'right' || align === 'end') === (dir > 0) ? xs - 12 : st.W - xs - 12;
+      var w = g.measureText(str).width; if (w <= avail || avail < 40) return;
+      g.font = g.font.replace(/(\d+(?:\.\d+)?)px/, function (_, n) { return Math.max(+n * .72, Math.floor(+n * avail / w * 10) / 10) + 'px'; });
     },
     /** draw text upright for the top player (rotated 180° about x,y) */
     /** score pill shared by the paddle games (Puckpond, Rallyrim): same size, style and edge inset (SCORE_INSET) everywhere; flip = upright for the far player */
@@ -159,10 +169,11 @@
     },
     /** shared "Computer thinking…" pill (animated dots), used by every vs-computer game during the CPU turn */
     thinking: function (g, x, y, color, label) {
-      var dots = '.'.repeat(1 + Math.floor(Date.now() / 300) % 3), txt = (label || 'Computer thinking') , w = 214;
-      g.save(); g.fillStyle = 'rgba(14,8,36,.86)'; U.rr(g, x - w / 2, y - 22, w, 44, 22); g.fill();
-      g.fillStyle = color || '#35C6C0'; for (var i = 0; i < 3; i++) { g.globalAlpha = .35 + .65 * (Math.floor(Date.now() / 180) % 3 === i ? 1 : 0); U.circle(g, x - w / 2 + 22 + i * 9, y, 3.2); g.fill(); }
-      g.globalAlpha = 1; U.text(g, txt + dots, x - w / 2 + 52, y, 15, color || '#35C6C0', 'left', 900); g.restore();
+      var dots = '.'.repeat(1 + Math.floor(Date.now() / 300) % 3), txt = (label || 'Computer thinking') + dots, out = root.MG_I18N ? root.MG_I18N.tr(txt) : txt;
+      g.font = U.font(15, 900); var tw = g.measureText(out).width, padL = 52, padR = 18, W = (U.stage && U.stage.W) || 390, w = Math.min(W - 16, Math.max(214, padL + tw + padR)), left = Math.max(8, Math.min(x - w / 2, W - 8 - w));
+      g.save(); g.fillStyle = 'rgba(14,8,36,.86)'; U.rr(g, left, y - 22, w, 44, 22); g.fill();
+      g.fillStyle = color || '#35C6C0'; for (var i = 0; i < 3; i++) { g.globalAlpha = .35 + .65 * (Math.floor(Date.now() / 180) % 3 === i ? 1 : 0); U.circle(g, left + 22 + i * 9, y, 3.2); g.fill(); }
+      g.globalAlpha = 1; U.text(g, txt, left + padL, y, 15, color || '#35C6C0', 'left', 900); g.restore();
     },
     /** dim a board area while it isn't your turn */
     dim: function (g, x, y, w, h, r) { g.fillStyle = 'rgba(8,4,24,.36)'; U.rr(g, x, y, w, h, r || 18); g.fill(); },

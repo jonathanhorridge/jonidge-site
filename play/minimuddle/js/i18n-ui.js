@@ -257,7 +257,7 @@
     ["Play again", "Nochmal spielen", "Rejouer", "Rigioca", "Jugar otra vez", "Jogar de novo"],
     ["Rematch", "Revanche", "Revanche", "Rivincita", "Revancha", "Revanche"],
     ["You win!", "Du gewinnst!", "Tu gagnes !", "Hai vinto!", "¡Ganas!", "Você venceu!"],
-    ["Computer wins", "Computer gewinnt", "L'ordinateur gagne", "Vince il computer", "Gana el ordenador", "O computador venceu"],
+    ["Computer wins", "Computer gewinnt", "L'ordinateur gagne", "Vince il computer", "Gana el ordenador", "Computador vence"],
     ["Draw!", "Unentschieden!", "Match nul !", "Pareggio!", "¡Empate!", "Empate!"],
     ["Nice round!", "Schöne Runde!", "Belle manche !", "Bel round!", "¡Buena ronda!", "Boa rodada!"],
     ["Done!", "Fertig!", "Terminé !", "Fatto!", "¡Hecho!", "Pronto!"],

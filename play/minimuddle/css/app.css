@@ -268,7 +268,7 @@ body.light .st{color:rgba(30,40,70,.2)}body.light .st.on{color:var(--gold)}
 .apb{display:block;height:6px;border-radius:var(--r-pill);background:var(--wh-12);overflow:hidden;margin-top:3px}
 .apb i{display:block;height:100%;border-radius:var(--r-pill);background:var(--gold)}
 .apb.big{height:10px;margin:var(--sp-8) 0 var(--sp-6)}
-.bar button{min-width:0}
+.bar button{min-width:0;flex-wrap:wrap;row-gap:var(--sp-2);text-align:center;line-height:1.15}   /* big text (130% / Dynamic Type): when icon + label do not fit side by side the label drops under the icon instead of overflowing (DE Optionen/Erfolge) */
 @media (max-width:380px){.bar{gap:var(--sp-6);padding:var(--sp-6)}.bar button{font-size:var(--fs-14);gap:var(--sp-5);padding:13px var(--sp-4);min-height:46px}.ico{width:18px;height:18px}}
 
 /* M3: party mode */

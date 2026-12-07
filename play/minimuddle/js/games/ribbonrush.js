@@ -11,24 +11,40 @@
       while (st.length && n < cap) { var q = st.pop(); n++; for (var d = 0; d < 4; d++) { var nx = q[0] + DX[d], ny = q[1] + DY[d], k = ny * C + nx; if (!seen[k] && L.free(grid, C, R, nx, ny)) { seen[k] = 1; st.push([nx, ny]); } } } return n; },
     /** true when a wall or trail is 1..look cells straight ahead (default 2): the CPU must decide on this tick (never skips) */
     danger: function (grid, C, R, me, look) { for (var k = 1; k <= (look || 2); k++) if (!L.free(grid, C, R, me.x + DX[me.d] * k, me.y + DY[me.d] * k)) return true; return false; },
-    /** GT M4: human-speed tuning. look = how many cells ahead the computer notices a wall or trail, skipN = it decides on every Nth tick away
-     * from danger, ignore = chance it fails to react to danger it noticed (a human's late reaction). Hard keeps the M3.1 behaviour. */
+    /** Per-level CPU model (GT M4.5, tuned against two independent look-ahead bots at 0.10-0.20 s, see tests/hard.test.js):
+     *  look   how many cells ahead the computer notices a wall or trail (it never skips a decision when one is in view, except through `ignore`),
+     *  skipN  away from danger it only decides on every Nth tick (Easy 3, Medium 2),
+     *  ignore chance, on a tick with something in view, that it does not react: ONE such slip per round at most (a human's single mis-timed turn,
+     *         never a run of crashes), and none until it could have crossed the board (rt > R) so an idle player never wins,
+     *  vor    Hard picks the move with the best Voronoi territory (cells it reaches first), i.e. it cuts the player off; vcap bounds the search, wob = chance
+     *         of the second-best safe move (so it is not a perfect machine),
+     *  s0/s1  start / minimum tick step in seconds (the ribbon speeds up by RAMP per tick). */
     RAMP: .0004,
-    LV: { easy: { look: 1, skipN: 3, ignore: .2, s0: .16, s1: .15 }, medium: { look: 1, skipN: 2, ignore: .12, s0: .15, s1: .14 }, hard: { look: 2, skipN: 0, ignore: .12, s0: .15, s1: .13 }, perfect: { look: 2, skipN: 0, ignore: 0, s0: .15, s1: .13 } },
+    LV: { easy: { look: 2, skipN: 3, ignore: .2, s0: .16, s1: .15 }, medium: { look: 2, skipN: 2, ignore: .08, s0: .15, s1: .14 },
+      hard: { look: 2, skipN: 0, ignore: .05, vor: 1, vcap: 60, wob: .3, s0: .15, s1: .13 }, perfect: { look: 2, skipN: 0, ignore: 0, s0: .15, s1: .13 } },
+    /** Voronoi territory: cells that (x,y) reaches before the foe head does, minus the cells the foe reaches first (breadth-first from both, depth <= cap).
+     * A move that cuts the board so that more of it is "mine" scores high: this is how Hard cuts a player off instead of just wandering. */
+    voronoi: function (grid, C, R, x, y, foe, cap) {
+      var n = C * R, dm = new Int16Array(n).fill(-1), df = new Int16Array(n).fill(-1), q = [], i, h, k, d, nx, ny, c;
+      function bfs(dist, sx, sy) { q.length = 0; q.push(sx + sy * C); dist[sx + sy * C] = 0; h = 0;
+        while (h < q.length) { k = q[h++]; var cx = k % C, cy = (k / C) | 0; if (dist[k] >= cap) continue; for (d = 0; d < 4; d++) { nx = cx + DX[d]; ny = cy + DY[d]; c = nx + ny * C; if (nx >= 0 && ny >= 0 && nx < C && ny < R && !grid[c] && dist[c] < 0) { dist[c] = dist[k] + 1; q.push(c); } } } }
+      bfs(dm, x, y); if (foe) bfs(df, foe.x, foe.y); var s = 0;
+      for (i = 0; i < n; i++) { if (dm[i] < 0 && df[i] < 0) continue; if (dm[i] >= 0 && (df[i] < 0 || dm[i] < df[i])) s++; else if (df[i] >= 0 && (dm[i] < 0 || df[i] < dm[i])) s--; }
+      return s; },
     /** CPU turn choice: -1 left, 0 straight, +1 right.
      * GT M3.1: a second-best move is only taken when it keeps at least half the free space of the best one, so a "mistake" never steers into a dead end. */
     ai: function (grid, C, R, me, foe, rnd, diff) {
-      var opts = [0, -1, 1], r = rnd || Math.random; diff = diff || 'medium';
+      var opts = [0, -1, 1], r = rnd || Math.random, P_ = L.LV[diff || 'medium'] || L.LV.medium; diff = diff || 'medium';
       var deep = diff === 'hard' || diff === 'perfect', cap = diff === 'easy' ? 12 : deep ? 400 : 60, room = [];
       var score = opts.map(function (t, i) { var d = (me.d + t + 4) % 4, x = me.x + DX[d], y = me.y + DY[d]; room[i] = 0; if (!L.free(grid, C, R, x, y)) return -1000;
         room[i] = L.room(grid, C, R, x, y, cap);
         if (diff === 'easy') return Math.min(room[i], 12) + (t === 0 ? 3 : 0) + r() * 4;
-        var s = room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
+        var s = P_.vor && foe ? L.voronoi(grid, C, R, x, y, foe, P_.vcap || 60) + (t === 0 ? 1 : 0) + r() : room[i] + (t === 0 ? 2 : 0) + r() * (deep ? 1 : 6);
         if (deep && foe) { var fd = Math.abs(foe.x - x) + Math.abs(foe.y - y); s -= fd < 3 ? 15 : 0; } return s; });
       var order = [0, 1, 2].sort(function (a, b) { return score[b] - score[a]; }), best = order[0], second = order[1];
       var safe2 = score[second] > -500 && room[second] >= .5 * room[best];
       if (diff === 'easy' && r() < .03 && safe2) return opts[second];    // the odd blunder
-      if (diff === 'hard' && r() < .55 && safe2) return opts[second];     // Hard takes the 2nd-best safe move about 40% of the time (perfect never does)
+      if (diff === 'hard' && r() < (P_.wob == null ? .55 : P_.wob) && safe2) return opts[second];     // Hard takes the 2nd-best safe move about 40% of the time (perfect never does)
       return opts[best];
     }
   };
@@ -40,15 +56,15 @@
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, R0 = api.rng, D = api.diff || 'medium';
       var top = api.safeTop + 6, bot = H - api.safeBottom - 6, C = 26, cs = W / C, R = Math.floor((bot - top) / cs), oy = top + ((bot - top) - R * cs) / 2;
-      var grid, pl, wins = [0, 0], step = .09, acc = 0, phase = 'go', pt = 0, roundMsg = '', over = false, crash = [], rounds = 0, cpuTick = 0, rt = 0;   // rt: ticks since the round began (the computer makes no late reactions until it could have crossed the board)
+      var grid, pl, wins = [0, 0], step = .09, acc = 0, phase = 'go', pt = 0, roundMsg = '', over = false, crash = [], rounds = 0, cpuTick = 0, rt = 0, slip = false;   // rt: ticks since the round began (the computer makes no late reactions until it could have crossed the board)
       function reset() { grid = new Uint8Array(C * R); var mx = Math.floor(C / 2);
         pl = [{ x: mx - 3, y: R - 4, d: 0, q: [], alive: true, trail: [] }, { x: mx + 2, y: 3, d: 2, q: [], alive: true, trail: [] }];
-        pl.forEach(function (p, i) { grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); }); step = (L.LV[D] || L.LV.medium).s0; acc = 0; phase = 'go'; crash = []; rt = 0; }
+        pl.forEach(function (p, i) { grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); }); step = (L.LV[D] || L.LV.medium).s0; acc = 0; phase = 'go'; crash = []; rt = 0; slip = false; }
       reset();
       function turnP(i, t) { var p = pl[i]; if (p.q.length < 2) p.q.push(t); api.sfx('tick'); }
       function tick() {
         rt++;
-        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; var P = L.LV[D] || L.LV.medium, dng = L.danger(grid, C, R, p, P.look), skip = (!dng && P.skipN && cpuTick % P.skipN) || (dng && P.ignore && rt > R && R0() < P.ignore); if (!skip) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
+        pl.forEach(function (p, i) { if (!duo && i === 1) { cpuTick++; var P = L.LV[D] || L.LV.medium, dng = L.danger(grid, C, R, p, P.look), skip = (!dng && P.skipN && cpuTick % P.skipN) || (dng && P.ignore && !slip && rt > R && R0() < P.ignore); if (skip && dng) slip = true; if (!skip) { var t = L.ai(grid, C, R, p, pl[0], R0, D); if (t) p.q = [t]; } } if (p.q.length) p.d = (p.d + p.q.shift() + 4) % 4; p.nx = p.x + DX[p.d]; p.ny = p.y + DY[p.d]; });
         var dead = pl.map(function (p) { return !L.free(grid, C, R, p.nx, p.ny); });
         var headOn = pl[0].nx === pl[1].nx && pl[0].ny === pl[1].ny; if (headOn) dead = [true, true];
         pl.forEach(function (p, i) { if (!dead[i]) { p.x = p.nx; p.y = p.ny; grid[p.y * C + p.x] = i + 1; p.trail.push([p.x, p.y]); } else { p.alive = false; crash.push({ x: p.nx, y: p.ny, t: 0 }); } });
@@ -60,7 +76,7 @@
       }
       return {
         tension: function () { return MG_JUICE.tension({ scores: wins, goal: 3 }); },
-        debug: function () { return { pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy, grid: grid, cpuTick: cpuTick }; },
+        debug: function () { return { plRef: pl, pl: pl.map(function (p) { return { x: p.x, y: p.y, d: p.d, alive: p.alive, q: p.q.slice() }; }), wins: wins, phase: phase, C: C, R: R, cs: cs, oy: oy, grid: grid, cpuTick: cpuTick }; },
         update: function (dt) {
           crash.forEach(function (c) { c.t += dt; });
           if (over) return;

@@ -25,7 +25,7 @@
       var pk = { x: W / 2, y: mid, vx: 0, vy: 0 }, pad = [{ x: W / 2, y: bot - 80, vx: 0, vy: 0, tx: W / 2, ty: bot - 80 }, { x: W / 2, y: top + 80, vx: 0, vy: 0, tx: W / 2, ty: top + 80 }];
       var still = 0, nudge = 0, cpuBack = 0, anc = { x: 0, y: 0 }, owner = {}, active = [null, null], score = [0, 0], wait = 0.6, flash = 0, flashP = 0, over = false, trail = [];
       var D = api.diff || 'medium', cpuSp = D === 'easy' ? 300 : D === 'hard' ? 1150 : 620, cpuRamp = D === 'easy' ? 12 : D === 'hard' ? 0 : 40, cpuReach = D === 'easy' || D === 'hard' ? -30 : 20, cpuErr = D === 'easy' ? 70 : D === 'hard' ? 10 : 28, R = api.rng;
-      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockErr = 40, cpuReads = -1, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
+      var cpuLag = D === 'hard' ? 0.08 : D === 'medium' ? 0.05 : 0, cpuFollow = .5, cpuRead = .7, cpuHold = 1350, cpuBlockV = 220, cpuBlockP = .3, cpuBlockPB = .55, cpuBlockErr = 40, cpuReads = -1, cpuHist = [], cpuT = 0, cpuLead = D === 'hard' ? 0.17 : 0;   // GT M2.1: start from their numbers, then reach 20, 0.08 s lag, follow 0.5, no goal widening, 1100 px/s, lead 0.17 so Hard is actually harder than Medium
       function reset(toward) { pk.x = W / 2; pk.y = mid + (toward === 1 ? 50 : toward === 2 ? -50 : 0); pk.vx = pk.vy = 0; wait = 0.8; }
       function clampPad(p, i) {
         p.tx = U.clamp(p.tx, left + RD, right - RD);
@@ -45,10 +45,12 @@
         // GT M4: on Hard a shot heading for the goal (straight, or a bank off a side wall) is read first: the rebounds are unfolded to find where it crosses the
         // goal line, and the paddle blocks there instead of chasing the puck from behind
         var block = false;
-        if (seen.vy >= -cpuBlockV) cpuReads = -1; else if (cpuReads < 0) cpuReads = R() < cpuBlockP ? 1 : 0;   // each new shot is read (or missed) once
-        if (D === 'hard' && cpuBack <= 0 && cpuReads === 1 && seen.vy < -cpuBlockV && seen.y > home.y + RD * 2.2) {
-          var tb = (seen.y - home.y) / -seen.vy, bx = seen.x + seen.vx * tb, blo = left + RK, bhi = right - RK, bsp = bhi - blo, bq = (bx - blo) % (2 * bsp); if (bq < 0) bq += 2 * bsp; bx = blo + (bq > bsp ? 2 * bsp - bq : bq);
-          if (Math.abs(bx - W / 2) < GW / 2 + RD * .9) { block = true; p.tx = bx + (R() - .5) * cpuBlockErr; p.ty = home.y + RD * .4; }
+        if (seen.vy >= -cpuBlockV) cpuReads = -1;
+        if (D === 'hard' && cpuBack <= 0 && seen.vy < -cpuBlockV && seen.y > home.y + RD * 2.2) {
+          var tb = (seen.y - home.y) / -seen.vy, bx0 = seen.x + seen.vx * tb, blo = left + RK, bhi = right - RK, bsp = bhi - blo, bq = (bx0 - blo) % (2 * bsp); if (bq < 0) bq += 2 * bsp; var bx = blo + (bq > bsp ? 2 * bsp - bq : bq), banked = bx0 < blo || bx0 > bhi;
+          // each new shot is read (or missed) once; a shot that bounces off a side wall is read far more often (cpuBlockPB) than a straight one (cpuBlockP): banks used to be the easy way past Hard
+          if (cpuReads < 0) cpuReads = R() < (banked ? cpuBlockPB : cpuBlockP) ? 1 : 0;
+          if (cpuReads === 1 && Math.abs(bx - W / 2) < GW / 2 + RD * .9) { block = true; p.tx = bx + (R() - .5) * cpuBlockErr; p.ty = home.y + RD * .4; }
         }
         if (block) { /* blocking */ }
         else if (cpuBack <= 0 && seen.y < mid + cpuReach && (seen.vy < 120 || seen.y < p.y + 30) && !(D === 'hard' && seen.vy < -cpuHold && seen.y > p.y + 60)) {

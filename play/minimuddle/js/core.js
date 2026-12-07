@@ -501,7 +501,7 @@
     }
     var vw = cv.clientWidth || innerWidth, vh = cv.clientHeight || innerHeight, d = cv.width / vw, f = run.fit || (run.fit = fit(vw, vh));
     g2.setTransform(d, 0, 0, d, 0, 0); g2.fillStyle = theme().bg[0]; g2.fillRect(0, 0, vw, vh);
-    g2.setTransform(d * f.s, 0, 0, d * f.s, d * f.ox, d * f.oy);
+    g2.setTransform(d * f.s, 0, 0, d * f.s, d * f.ox, d * f.oy); U.stage = { W: run.W, a: d * f.s, e: d * f.ox };
     U.bg(g2, run.W, run.H, theme());
     if (run.J.ox || run.J.oy) { g2.save(); g2.translate(run.J.ox, run.J.oy); }
     try { run.inst.draw(g2); } catch (e) { console.error(e); }

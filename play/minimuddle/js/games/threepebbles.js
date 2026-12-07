@@ -90,8 +90,10 @@
           if (snatch) U.text(g, (duo ? 'Snatches left: P1 ' : 'Snatches left: you ') + s.sn[1] + (duo ? ' · P2 ' : ' · computer ') + s.sn[2], W / 2, by + size + 68, 12, t.soft, 'center', 800);
           if (ghost) { g.globalAlpha = Math.max(0, 1 - ghost.t / .22); U.piece(g, api.piece, cx(ghost.i), cy(ghost.i) - ghost.t * 90, cell * .3 * (1 - ghost.t * 1.5), ghost.p === 1 ? U.P1 : U.P2); g.globalAlpha = 1; }
           if (line) { g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx(line[0]), cy(line[0])); g.lineTo(cx(line[2]), cy(line[2])); g.stroke(); }
-          var warn = !over && roundEnd <= 0 && s.q[turn].length >= 3, who = duo ? 'Player ' + turn + "'s" : turn === 1 ? 'Your' : "Computer's";
-          U.text(g, over || roundEnd > 0 ? 'Only three pebbles each: a 4th pushes out the oldest' : warn ? who + ' next pebble removes the glowing one' : 'Only three pebbles each: a 4th pushes out the oldest', W / 2, by + size + 44, 14, warn ? t.gold : t.soft, 'center', 800);
+          var warn = !over && roundEnd <= 0 && s.q[turn].length >= 3, hint = 'Only three pebbles each: a 4th pushes out the oldest';
+          // whole sentences (never glue pieces together: every language orders the words differently)
+          if (warn) hint = duo ? 'Player ' + turn + "'s next pebble removes the glowing one" : turn === 1 ? 'Your next pebble removes the glowing one' : "Computer's next pebble removes the glowing one";
+          U.text(g, hint, W / 2, by + size + 44, 14, warn ? t.gold : t.soft, 'center', 800);
         }
       };
     }

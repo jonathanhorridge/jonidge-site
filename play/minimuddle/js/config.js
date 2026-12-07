@@ -7,8 +7,8 @@
  * Change it to the final name BEFORE the first store upload (it is permanent after that): bash tools/rename.sh <Name> <bundleid>
  *
  * FEATURE FLAGS (native app only; the web build is always a clearly labelled, simulated test mode):
- *   features.ads       false = no ad SDK calls at all (default until the studio owner approves)
- *   features.purchases false = no Remove-ads purchase in the app (default until the studio owner approves)
+ *   features.ads       false = no ad SDK calls at all. The STORE profile (tools/apply-profile.js, run by the Capacitor/APK build) sets it true, with Google's test ids only
+ *   features.purchases false = no Remove-ads purchase in the app. The STORE profile sets it true; with no RevenueCat key a debug build uses the labelled test purchase and a release build shows it unavailable (nothing is ever granted or charged)
  *   features.referrals false = no invite-a-friend UI, no stored invite data, no network (default until the Firebase backend exists
  *                      and the studio owner approves). On + empty firebase-config.js = local-only stub (code shown, events queued, no network).
  *                      Spec: /workspace/referrals/SPEC.md, notes: docs/REFERRALS.md
@@ -18,7 +18,7 @@
   'use strict';
   root.MG_CONFIG = {
     version: '0.1.0',
-    build: 'ff45d77',                              // git short hash, stamped in by tools/stamp-build.sh at build time (empty in the source tree)
+    build: '14cd159',                              // git short hash, stamped in by tools/stamp-build.sh at build time (empty in the source tree)
     brand: 'Minimuddle',                    // <- the ONE display-name value (locked)
     tagline: 'a muddle of tiny games',
     slug: 'minimuddle',                     // web path jonidge.com/play/minimuddle/ and legal path jonidge.com/minimuddle/
@@ -28,6 +28,7 @@
     supportEmail: 'jonidge@yahoo.com',
     legalUrl: 'https://jonidge.com/minimuddle/',
     CLOUD_SAVE_ENABLED: false,              // cloud save (iCloud key-value on iOS, Play Games Saved Games on Android). OFF until the owner enables the capabilities (docs/CLOUD_SAVE.md)
+    webSim: false,                           // true: the web page shows simulated (labelled) test ads and a test purchase (dev server, tests). The hosted play page and the store apps are built by tools/apply-profile.js: web = webSim false (no ads, no purchase), store = features.ads and features.purchases true with test ids only
     features: { ads: false, purchases: false, batch2: true, referrals: false },   // referrals: invite-a-friend, OFF until the backend exists    // batch2: Last Leaf + Pebble Paper Snip, unhidden 5 Dec 2026
     ads: {
       useTestAds: null,                     // null = automatic: test ads everywhere except a native RELEASE build with real units

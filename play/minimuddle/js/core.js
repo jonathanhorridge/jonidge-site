@@ -217,7 +217,7 @@
       grid.appendChild(b); drawIcon(b.querySelector('canvas'), g);
       b.onclick = function () { A.unlock(); sfx('tap'); openGame(g); };
     });
-    $('#foot').textContent = CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · ' + CFG.publisher + (ADS.simulated ? ' · web test build (ads and purchases are simulated)' : '');
+    $('#foot').textContent = CFG.brand + ' ' + CFG.version + (CFG.build ? ' (' + CFG.build + ')' : '') + ' · ' + CFG.publisher + (ADS.simulated ? ' · web test build (ads and purchases are simulated)' : !PL.native ? ' · web test build' : '');
   }
   function starHtml(n) { var h = ''; for (var i = 0; i < 3; i++) h += '<i class="st' + (i < n ? ' on' : '') + '">★</i>'; return h; }
   function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -466,19 +466,22 @@
     if (hint) { if (!run.party) { S.hinted[g.id] = 1; save(); } run.hint = { t: 0 }; }
     showHint(hint, split, g);
     if (split && !S.tips.hold) { S.tips.hold = 1; save(); run.holdTip = true; if (run.cd <= 0) holdTipNow(); }   // shown at Go, after the hint
+    var myRun = run;   // GT M4 (P13): an old round's timers or late calls (a computer move 450 ms after Menu) must never touch the next round
     var api = {
       W: run.W, H: run.H, mode: mode, duo: mode === 'duo', diff: diff, reduced: run.reduced,   // reduced: the player's reduced-motion setting, for any game that draws its own shake diffN: diff === 'hard' ? 2 : diff === 'easy' ? 0 : 1,
       safeTop: Math.max(sf.top, 8), safeBottom: Math.max(sf.bottom, 8),
       theme: theme(), piece: S.eq.piece, hat: S.eq.hat === 'none' ? null : S.eq.hat, effect: S.eq.effect,
       rng: U.rng(seed), sfx: sfx, buzz: buzz, haptic: haptic, P: run.P,
       // juice: shake(magnitude px, seconds), hitstop(seconds, capped at 0.12), popText(text, x, y, {color,size,flip})
-      shake: function (m, d) { run.J.shake(m, d); }, hitstop: function (s) { run.J.hitstop(s); },
-      popText: function (t, x, y, o) { run.J.pop(t, x, y, o); },
+      shake: function (m, d) { if (run === myRun) run.J.shake(m, d); }, hitstop: function (s) { if (run === myRun) run.J.hitstop(s); },
+      popText: function (t, x, y, o) { if (run === myRun) run.J.pop(t, x, y, o); },
+      /** a game's own timer: it is dropped when the round has ended or the player has left (instead of firing into the menu or the next game) */
+      later: function (fn, ms) { setTimeout(function () { if (run === myRun) fn(); }, ms); },
       /** one call for a hit: shake + optional hit-stop + haptic grade */
-      impact: function (k) { var L = { light: [3, .12, 0], medium: [6, .2, .035], heavy: [11, .3, .07] }[k] || [3, .12, 0]; run.J.shake(L[0], L[1]); if (L[2]) run.J.hitstop(L[2]); haptic(k in { light: 1, medium: 1, heavy: 1 } ? k : 'light'); },
+      impact: function (k) { if (run !== myRun) return; var L = { light: [3, .12, 0], medium: [6, .2, .035], heavy: [11, .3, .07] }[k] || [3, .12, 0]; run.J.shake(L[0], L[1]); if (L[2]) run.J.hitstop(L[2]); haptic(k in { light: 1, medium: 1, heavy: 1 } ? k : 'light'); },
       music: function (x) { if (A.intensity) A.intensity(x); },
-      celebrate: function (x, y, c) { run.P.burst(x, y, c || [U.P1, U.P2, '#FFC94A', '#9B8CFF', '#fff'], 36, 260, S.eq.effect === 'dot' ? 'dot' : S.eq.effect); },
-      gmode: run.gm || 'classic', best: S.best[bestKey(g, run.gm)], end: function (res) { finish(res); }
+      celebrate: function (x, y, c) { if (run !== myRun) return; run.P.burst(x, y, c || [U.P1, U.P2, '#FFC94A', '#9B8CFF', '#fff'], 36, 260, S.eq.effect === 'dot' ? 'dot' : S.eq.effect); },
+      gmode: run.gm || 'classic', best: S.best[bestKey(g, run.gm)], end: function (res) { if (run === myRun) finish(res); }
     };
     run.api = api; run.inst = g.create(api); sizeCanvas();
     if (run.inst.start) run.inst.start();
@@ -590,7 +593,7 @@
   function pause() {
     run.paused = true;
     run.paused = true; hideTip(); if (run.hint) hideHint();
-    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : run.party ? ' · Party · ' + partyName(run.party.p) + ' · round ' + (run.party.round + 1) + '/' + party.rounds : '') + '</p><button class="btn" id="res">Resume</button><button class="btn ghost" id="mute"></button><div class="row"><button class="btn ghost" id="rules">Rules</button>' + (run.party ? '' : '<button class="btn ghost" id="rst">Restart</button>') + '<button class="btn ghost" id="quit">' + (run.party ? 'Quit party' : 'Menu') + '</button></div>', { center: true, modal: true, noClose: true });
+    var v = openLayer('<h2>Paused</h2><p class="sub">' + esc(run.g.name) + (run.daily ? ' · Muddle of the Day ' + (run.daily.i + 1) + '/3' : run.party ? ' · Party · ' + partyName(run.party.p) + ' · round ' + (run.party.round + 1) + '/' + party.rounds : '') + '</p><button class="btn" id="res">Resume</button><button class="btn ghost" id="mute"></button><div class="row prow"><button class="btn ghost" id="rules">Rules</button>' + (run.party ? '' : '<button class="btn ghost" id="rst">Restart</button>') + '<button class="btn ghost" id="quit">' + (run.party ? 'Quit party' : 'Menu') + '</button></div>', { center: true, modal: true, noClose: true });
     v.querySelector('#rules').onclick = function () { sfx('soft'); var g = run.g, md = modeDef(g, run.gm), title = esc(g.name) + (md && md.name && md.id !== (g.modes && g.modes[0].id) ? ' · ' + esc(md.name) : ''); openLayer('<h2>How to play ' + title + '</h2><ul class="rules">' + rulesHtml(g, run.gm) + '</ul>' + (META.HINTS[g.id] ? '<p class="mode-note">Tip: ' + esc(META.HINTS[g.id]) + '</p>' : ''), { center: true }); };
     v.querySelector('#res').onclick = function () { v.close(); run.paused = false; lastT = performance.now(); };
     var mb = v.querySelector('#mute'); function muteLabel() { mb.textContent = isMuted() ? 'Sound is off · tap to unmute' : 'Mute sound'; mb.setAttribute('aria-pressed', isMuted() ? 'true' : 'false'); }

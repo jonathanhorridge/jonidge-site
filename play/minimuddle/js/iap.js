@@ -8,7 +8,7 @@
   var N = root.MGNative || null, NATIVE = !!(N && N.isNative), OS = NATIVE ? N.platform : 'web';
   var key = OS === 'ios' ? C.revenueCatKeyIOS : OS === 'android' ? C.revenueCatKeyAndroid : '';
   var release = !!(NATIVE && root.Capacitor && root.Capacitor.DEBUG === false);
-  var MODE = !NATIVE ? 'sim' : F.purchases !== true ? 'off' : (N.Purchases && key) ? 'store' : release ? 'unavailable' : 'sim';
+  var MODE = !NATIVE ? (CFG.webSim === false ? 'off' : 'sim') : F.purchases !== true ? 'off' : (N.Purchases && key) ? 'store' : release ? 'unavailable' : 'sim';
   var RC = MODE === 'store' ? N.Purchases : null, P = C.removeAds || { sku: 'remove_ads', usd: 2.99 };
   var IAP = {
     mode: MODE, simulated: MODE === 'sim', product: null, onChange: null,

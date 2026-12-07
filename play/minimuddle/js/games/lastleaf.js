@@ -55,7 +55,7 @@
       return {
         update: function (dt) {
           fall.forEach(function (f) { f.t += dt; f.vy += 420 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 4; }); fall = fall.filter(function (f) { return f.t < 1.4; });
-          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) { var m = L.ai(rows, rnd, api.diff || 'medium', keep); sel = m; think = 99; setTimeout(function () { if (!over && turn === 2) commit(m.row, m.take); }, 450); } }
+          if (!duo && turn === 2 && !over) { think -= dt; if (think <= 0) { var m = L.ai(rows, rnd, api.diff || 'medium', keep); sel = m; think = 99; (api.later || setTimeout)(function () { if (!over && turn === 2) commit(m.row, m.take); }, 450); } }
         },
         down: function (id, x, y) {
           if (over || (!duo && turn === 2)) return;

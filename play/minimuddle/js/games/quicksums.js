@@ -51,7 +51,7 @@
           else if (pu === 'shield') { shield++; api.popText('Shield earned', W / 2, api.safeTop + 96, { color: '#9EE6FF', size: 28 }); api.haptic('success'); }
           else if (pu === 'double') { dbl[p - 1] = 1; api.popText('Next one ×2', W / 2, p === 1 ? H * .56 : H * .44, { color: '#FFC94A', size: 26, flip: p === 2 }); api.haptic('success'); }
           if (duo && score[p - 1] >= GOAL) { over = true; api.end({ winner: p, detail: score[0] + ' – ' + score[1], delay: 700 }); return; }
-          setTimeout(function () { if (!over) next(); }, 380); }
+          (api.later || setTimeout)(function () { if (!over) next(); }, 380); }
         else { lock[p - 1] = 1; streak[p - 1] = 0; flash = { p: p, ok: false, t: 0, v: v }; api.sfx('bad'); api.haptic('heavy'); api.shake(6, .22); if (sudden) lock[0] = .4; if (!duo) { if (lose('Wrong answer')) return; setTimeout(function () { if (!over) next(); }, 450); } }
       }
       return {

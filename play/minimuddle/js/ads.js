@@ -3,7 +3,7 @@
  *   interstitial  only between rounds; caps in MG_CONFIG.ads.caps (see MONETIZATION.md and Policy below); never for remove-ads owners
  * Modes:
  *   'sim'  web build / browser tests: a labelled "test ad" screen, nothing is requested from any network.
- *   'off'  native app with features.ads === false (default): no SDK call is ever made.
+ *   'off'  native app with features.ads === false, or the hosted web build (config webSim:false, see tools/apply-profile.js): no SDK call, no ad screen.
  *   'live' native app with features.ads === true: Google UMP consent first, then the Mobile Ads SDK (after ATT on iOS).
  *          Test units are used unless this is a native RELEASE build with real units set. */
 (function (root) {
@@ -11,7 +11,7 @@
   var CFG = root.MG_CONFIG || {}, C = CFG.ads || {}, F = CFG.features || {}, CAPS = C.caps || {};
   var N = root.MGNative || null, NATIVE = !!(N && N.isNative), OS = NATIVE ? N.platform : 'web';
   var AdMob = NATIVE && N.AdMob ? N.AdMob : null;
-  var MODE = !NATIVE ? 'sim' : (F.ads === true && AdMob) ? 'live' : 'off';
+  var MODE = !NATIVE ? (CFG.webSim === false ? 'off' : 'sim') : (F.ads === true && AdMob) ? 'live' : 'off';   // webSim false = the hosted web build (jonidge.com/play): no ads at all
   function release() { return !!(NATIVE && root.Capacitor && root.Capacitor.DEBUG === false); }
   function real(kind) { return ((C.units || {})[OS] || {})[kind] || ''; }
   function testing() {

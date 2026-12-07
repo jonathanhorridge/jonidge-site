@@ -105,7 +105,8 @@
         draw: function (g) {
           var t = api.theme, pc = turn === 1 ? U.P1 : U.P2;
           var label = over ? '' : duo ? 'Player ' + turn + "'s turn" : turn === 1 ? 'Your turn' : 'Computer is thinking…';
-          if (label) { g.font = U.font(24, 900); var tw = g.measureText(label).width; U.piece(g, api.piece, W / 2 - tw / 2 - 6, api.safeTop + 52, 13, pc); U.text(g, label, W / 2 + 14, api.safeTop + 52, 24, pc, 'center', 900); }
+          if (label) { g.font = U.font(24, 900); var tw = g.measureText(window.MG_I18N ? MG_I18N.tr(label) : label).width, x0 = W / 2 - (tw + 36) / 2;   // GT M4: measure the translated words, so the coin never lands on them (and it works with the colour-blind marker)
+            U.piece(g, api.piece, x0 + 13, api.safeTop + 52, 13, pc); U.text(g, label, x0 + 36, api.safeTop + 52, 24, pc, 'left', 900); }
           if (duo && !over) U.text(g, 'Tap a column to drop your pebble', W / 2, api.safeTop + 82, 14, t.soft, 'center', 700);
           if (hoverC >= 0 && !falling) { g.fillStyle = 'rgba(255,255,255,.12)'; U.rr(g, bx + hoverC * cell + 3, by - cell * .9, cell - 6, bh + cell * .9, cell * .3); g.fill(); U.piece(g, api.piece, cx(hoverC), by - cell * .5, cell * .36, pc); }
           // rack, drawn like a real board: back + slot interiors, then the pebbles, then the front face with holes

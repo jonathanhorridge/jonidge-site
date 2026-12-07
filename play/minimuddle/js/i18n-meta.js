@@ -6,7 +6,7 @@
     ["Winning", "Gewinnen", "Gagner", "Vincere", "Ganar", "Vencer"],
     ["Stars and records", "Sterne und Rekorde", "Étoiles et records", "Stelle e record", "Estrellas y récords", "Estrelas e recordes"],
     ["Twists", "Varianten", "Variantes", "Varianti", "Variantes", "Variantes"],
-    ["Looks", "Looks", "Styles", "Stili", "Estilos", "Visuais"],
+    ["Looks", "Stile", "Styles", "Stili", "Estilos", "Visuais"],
     ["First steps", "Erste Schritte", "Premiers pas", "Primi passi", "Primeros pasos", "Primeiros passos"],
     ["Finish your first round", "Beende deine erste Runde", "Termine ta première manche", "Finisci il tuo primo round", "Termina tu primera ronda", "Termine sua primeira rodada"],
     ["Warmed up", "Warmgespielt", "Échauffé", "Riscaldato", "Calentado", "Aquecido"],

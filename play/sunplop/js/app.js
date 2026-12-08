@@ -245,9 +245,13 @@ SunplopStore.whenReady(function () {
     var v = $('#view'); v.style.animation = 'none'; void v.offsetWidth; v.style.animation = '';
     // new screen -> start at the top (the level map scrolls to the current level; that scroll must not carry over)
     var key = G ? 'game:' + G.id : tab; if (key !== lastView) { lastView = key; window.scrollTo(0, 0); }
-    if (G) return renderGame();
-    ({ today: renderToday, levels: renderLevels, shop: renderShop })[tab]();
-    if (tab === 'levels') { var cur = $('.lvl.current'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'center' }); }
+    if (G) renderGame();
+    else {
+      ({ today: renderToday, levels: renderLevels, shop: renderShop })[tab]();
+      if (tab === 'levels') { var cur = $('.lvl.current'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'center' }); }
+    }
+    syncDockHeight();   // after the tab bar / ad strip were updated for this screen
+    fitBoard();         // after the puzzle board exists
   }
 
   // ---------- Today ----------
@@ -1087,7 +1091,50 @@ SunplopStore.whenReady(function () {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     var top = topModal(); if (top && !top.dataset.sticky && top._close) { e.preventDefault(); top._close(); }
   });
-  function layoutChrome() { var tb = document.querySelector('.topbar'); document.documentElement.style.setProperty('--topbar-h', (tb ? Math.round(tb.getBoundingClientRect().height) : 0) + 'px'); }
+  // --dock-h = height of the fixed bottom dock (tab bar + ad strip), so #app padding keeps page content above it.
+  // Set here (every render + resize), not only from the ads module: the static web build stubs Ads.setBanner (GameTester 99320f5 P2).
+  // P3 (GameTester 99320f5): the puzzle board is at most 440 px wide, so on short, wide windows (desktop 1280x650, 1366x680)
+  // and on zoomed tablets the puzzle page scrolled. Size the board from the leftover viewport height instead:
+  // --board-max = the board-wrap width at which the board plus header, controls, legend, paddings and dock fit the screen.
+  // Lengths are CSS px (offsetHeight, rect / currentCSSZoom), so the tablet scale-up (html zoom 1.5) is handled.
+  var BOARD_MIN_CELL = 26;   // QA floor for 9x9 cells on 320 px phones; smaller windows keep the sticky-header scroll fallback
+  function fitBoard() {
+    var root = document.documentElement, wrap = document.querySelector('.board-wrap'), board = document.getElementById('board');
+    root.style.removeProperty('--board-max');
+    if (!G || !wrap || !board) return;
+    var lg = document.querySelector('.legend'), view = document.getElementById('view'), app = document.getElementById('app');
+    if (!lg || !view || !app) return;
+    var z = root.currentCSSZoom || 1, oy = window.scrollY;
+    var br = board.getBoundingClientRect();
+    var boardTop = (br.top + oy) / z;                                                   // top bar + game header + par hint above the board
+    var below = ((lg.getBoundingClientRect().bottom + oy) - (br.bottom + oy)) / z        // controls + legend under the board
+      + parseFloat(getComputedStyle(view).paddingBottom) + parseFloat(getComputedStyle(app).paddingBottom);
+    var avail = window.innerHeight / z - boardTop - below - 1;                          // 1 px slack against rounding
+    var wrapW = wrap.offsetWidth, bh = board.offsetHeight;
+    if (bh <= avail) return;                                                            // fits at its natural (width-limited) size
+    // board height falls ~1:1 with the wrap width (square cells); one proportional step, then correct rounding / minimums
+    var w = Math.floor(wrapW - (bh - avail));
+    for (var i = 0; i < 3; i++) {
+      root.style.setProperty('--board-max', w + 'px');
+      var over = board.offsetHeight - avail;
+      if (over <= 0) break;
+      w -= Math.ceil(over);
+    }
+    var cell = board.querySelector('.cell'), cellPx = cell ? Math.min(cell.offsetWidth, cell.offsetHeight) : 99;
+    if (cellPx < BOARD_MIN_CELL) {                                                      // too small to play: undo, page may scroll
+      root.style.removeProperty('--board-max');
+    }
+  }
+  function syncDockHeight() {
+    var app = document.getElementById('app'), dock = document.getElementById('dock');
+    if (Ads && Ads._syncDock) return Ads._syncDock();
+    if (app) app.style.setProperty('--dock-h', (dock ? dock.offsetHeight : 0) + 'px');
+  }
+  function layoutChrome() {
+    var tb = document.querySelector('.topbar'); document.documentElement.style.setProperty('--topbar-h', (tb ? Math.round(tb.getBoundingClientRect().height) : 0) + 'px');
+    syncDockHeight();
+    fitBoard();
+  }
   window.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
   if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });
   window.addEventListener('pagehide', function () { pageGone = true; syncClock(); if (!deleting) persist(); });

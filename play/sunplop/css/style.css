@@ -93,11 +93,20 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .timer{font-variant-numeric:tabular-nums;font-weight:900;font-size:18px;background:#fff;padding:6px 12px;border-radius:12px;box-shadow:0 2px 8px #c98a3a1a;min-width:72px;text-align:center}
 .back{width:44px;height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 2px 8px #c98a3a1a}
 .back svg{width:20px;height:20px}
-.board-wrap{position:relative;margin:4px auto 0;width:min(100%,440px)}
+.board-wrap{position:relative;margin:4px auto 0;width:min(100%,440px);container-type:inline-size}
+/* P3: --board-max (set by fitBoard in app.js) shrinks the board to the leftover viewport height on short windows;
+   tighter gaps on the puzzle screen on short windows (taller windows keep the original spacing) */
+@media (max-height:620px){
+  .in-game #view{padding-bottom:6px}
+  .in-game .controls{margin-top:10px}
+  .in-game .legend{margin-top:8px}
+}
+.in-game .board-wrap{width:min(100%,440px,var(--board-max,440px))}
 .board{display:grid;gap:5px;padding:10px;background:#fff;border-radius:22px;box-shadow:0 1px 0 var(--line),0 10px 30px #c98a3a2a;touch-action:manipulation}
-.cell{position:relative;aspect-ratio:1;border-radius:12px;background:#FBF4EA;display:grid;place-items:center;box-shadow:inset 0 -3px 0 #EFE2CF;transition:background .15s}
+/* cells may shrink below the browser's button padding + clue text minimum when the board is sized to a short window (P3) */
+.cell{min-width:0;min-height:0;padding:0;position:relative;aspect-ratio:1;border-radius:12px;background:#FBF4EA;display:grid;place-items:center;box-shadow:inset 0 -3px 0 #EFE2CF;transition:background .15s}
 .cell:active{transform:scale(.94)}
-.cell.clue{background:var(--sky);box-shadow:inset 0 -3px 0 #C3D4EC;color:var(--sky-ink);font-weight:900;font-size:clamp(18px,6vw,28px);cursor:default}
+.cell.clue{background:var(--sky);box-shadow:inset 0 -3px 0 #C3D4EC;color:var(--sky-ink);font-weight:900;font-size:min(clamp(18px,6vw,28px),max(12px,7cqw));cursor:default}
 .cell.clue.done{background:#E2F2E8;box-shadow:inset 0 -3px 0 #BFE3CC;color:var(--sky-ink)}
 .cell.clue.done::before{content:"✓";position:absolute;bottom:3%;right:9%;font-size:.38em;font-weight:900;color:#1F7A4D;line-height:1}
 .cell.clue.err{background:#FFD9D9;color:var(--bad);box-shadow:inset 0 -3px 0 #F5B5B5;animation:shake .3s}
@@ -219,7 +228,9 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 .lvl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
 .lvl{aspect-ratio:1;border-radius:14px;background:#FFF6EA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:inset 0 -3px 0 #F0DFC7;font-weight:900;font-size:16px}
 .lvl.current{background:linear-gradient(135deg,#FFC83D,#FF7A3D);color:#fff;box-shadow:0 3px 0 #D85A24;animation:pulse 1.6s infinite}
-.lvl.current .stars svg{fill:#ffffff88}
+/* current (not yet played) tile: only earned stars are lit; empty stars are a clear outline, never a pale fill (GameTester 99320f5 P1) */
+.lvl.current .stars svg{fill:none;stroke:#fff;stroke-opacity:.8;stroke-width:2.2;stroke-linejoin:round}
+.lvl.current .stars i.on svg{fill:#fff;stroke:none}
 @keyframes pulse{50%{transform:scale(1.07)}}
 .lvl.lk{opacity:.45;color:var(--muted)}
 .lvl.lk svg{width:14px;height:14px}
@@ -234,7 +245,7 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 .cell.cloud svg{width:72%;height:72%}
 .board.n8,.board.n9{gap:3px;padding:7px}
 .board.n8 .cell,.board.n9 .cell{border-radius:8px}
-.board.n8 .cell.clue,.board.n9 .cell.clue{font-size:clamp(14px,4.6vw,22px)}
+.board.n8 .cell.clue,.board.n9 .cell.clue{font-size:min(clamp(14px,4.6vw,22px),max(10px,5.5cqw))}
 .board.n8 .cell.clue.plus,.board.n9 .cell.clue.plus{border-radius:50%}
 .big-stars{display:flex;justify-content:center;gap:6px;margin:6px 0 4px}
 .big-stars i{display:inline-flex;animation:starpop .5s cubic-bezier(.3,1.7,.5,1) both}

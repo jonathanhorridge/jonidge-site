@@ -196,7 +196,8 @@
     // Units: CSS px = dp in the Android WebView (device-width viewport, no zoom) and = pt in WKWebView, the plugin's units.
     _syncDock: function () {
       var app = root.document && document.getElementById('app'), dock = document.getElementById('dock');
-      if (app) app.style.setProperty('--dock-h', (dock ? Math.round(dock.getBoundingClientRect().height) : 0) + 'px');
+      // offsetHeight = CSS px: on tablets (html zoom 1.5) getBoundingClientRect() is in zoomed px and would over-reserve by 50%
+      if (app) app.style.setProperty('--dock-h', (dock ? dock.offsetHeight : 0) + 'px');
     },
     _strip: function (h) {
       h = Math.max(0, Math.round(h || 0)); if (h) Ads._lastSize = h;

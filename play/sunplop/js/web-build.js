@@ -30,7 +30,8 @@
     Ads.bannerWanted = false;
     Ads.bannerShown = false;
     Ads.start = function () { return Promise.resolve(Ads); };
-    Ads.setBanner = function () {};
+    // no ad requests, but still keep #app's bottom padding (--dock-h) equal to the tab bar height (GameTester 99320f5 P2)
+    Ads.setBanner = function () { if (Ads._syncDock) Ads._syncDock(); };
     Ads._showBanner = function () {};
     Ads._loadInterstitial = function () {};
     Ads._loadRewarded = function () {};

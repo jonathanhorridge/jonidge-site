@@ -33,6 +33,9 @@
   }
   /** Short content fingerprint (FNV-1a, 2 x 32 bit) stored on the device instead of a copy of the last upload. */
   function hash(s) { var a = 0x811c9dc5, b = 0x01000193 ^ s.length; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; } return a.toString(36) + '.' + b.toString(36); }
+  function isDay(k) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k); }
+  /** The earlier of two 'YYYY-MM-DD' day keys (either may be missing). */
+  function earliestDay(a, b) { return isDay(a) && isDay(b) ? (a < b ? a : b) : (isDay(a) ? a : (isDay(b) ? b : undefined)); }
   function ascii(s) { return s.replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); }); }
   function stringify(blob) { return ascii(canon(blob)); }
   /** Content only (no timestamps / device) -> decides whether two saves differ. */
@@ -45,7 +48,7 @@
     keys(db.levels).forEach(function (k) { var r = db.levels[k] || {}; if (r.stars || r.skipped || r.best) lv[k] = [r.stars || 0, r.best || 0, r.skipped ? 1 : 0]; });
     keys(db.daily).forEach(function (k) { var r = db.daily[k] || {}; if (r.solved) dl[k] = [Math.max(0, Math.round(r.time || 0)), r.hints || 0, r.onDay ? 1 : 0, r.at || 0]; });
     var granted = {}; keys(db.iap && db.iap.granted).forEach(function (t) { var g = db.iap.granted[t]; granted[t] = [g.sku, g.coins || 0, g.jokers || 0, g.at || 0, g.refunded ? 1 : 0]; });
-    return {
+    var b = {
       schemaVersion: SCHEMA, updatedAt: meta.updatedAt || 0, currencyAt: meta.currencyAt || 0, deviceId: meta.deviceId || '',
       levelSet: db.levelSet || 4,
       wallet: db.wallet || 0, jokers: db.jokers || 0,
@@ -54,6 +57,8 @@
       daily: dl, jokered: trueSet(db.jokered, null), milestones: trueSet(db.milestones, null), best: db.best || 0,
       welcomed: !!db.welcomed, seenHelp: !!(db.settings && db.settings.seenHelp), seenIntro: trueSet(db.seenIntro, null)
     };
+    if (isDay(db.dailyAnchor)) b.dailyAnchor = db.dailyAnchor;   // Daily Sun number anchor (earliest wins on merge); omitted when unset
+    return b;
   }
 
   function parse(str) {
@@ -121,6 +126,8 @@
       welcomed: !!(local.welcomed || cloud.welcomed), seenHelp: !!(local.seenHelp || cloud.seenHelp),
       seenIntro: trueSet(local.seenIntro, cloud.seenIntro)
     };
+    var anchorDay = earliestDay(local.dailyAnchor, cloud.dailyAnchor);
+    if (anchorDay) blob.dailyAnchor = anchorDay;
     return { blob: blob, winner: winner, addedRays: addR, addedJokers: addJ };
   }
 
@@ -151,6 +158,7 @@
     if (b.welcomed) db.welcomed = true;
     if (b.seenHelp) { db.settings = db.settings || {}; db.settings.seenHelp = true; }
     db.levelSet = Math.max(db.levelSet || 4, b.levelSet || 4);
+    var ad = earliestDay(db.dailyAnchor, b.dailyAnchor); if (ad) db.dailyAnchor = ad;   // keep the earliest Daily Sun anchor
     return db;
   }
 

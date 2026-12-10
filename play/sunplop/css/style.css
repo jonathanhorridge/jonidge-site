@@ -200,8 +200,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:#fff}
 .set-row{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);font-weight:800}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:30;width:100%;height:100%}
-#toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-weight:800;padding:10px 16px;border-radius:14px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;width:max-content;bottom:90px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-weight:800;padding:10px 16px;border-radius:14px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:90%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+/* P-d: the first-launch welcome gift toast sits under the top bar, so it never covers the Stats button / tab bar (still pointer-events:none) */
+#toast.top{bottom:auto;top:calc(var(--safe-t) + var(--topbar-h,56px) + 6px);transform:translate(-50%,-20px)}
+#toast.top.show{transform:translate(-50%,0)}
 @media (min-width:700px){ #view{padding-top:12px} }
 
 /* ---- v2: levels ---- */
@@ -229,7 +232,8 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 .lvl{aspect-ratio:1;border-radius:14px;background:#FFF6EA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:inset 0 -3px 0 #F0DFC7;font-weight:900;font-size:16px}
 .lvl.current{background:linear-gradient(135deg,#FFC83D,#FF7A3D);color:#fff;box-shadow:0 3px 0 #D85A24;animation:pulse 1.6s infinite}
 /* current (not yet played) tile: only earned stars are lit; empty stars are a clear outline, never a pale fill (GameTester 99320f5 P1) */
-.lvl.current .stars svg{fill:none;stroke:#fff;stroke-opacity:.8;stroke-width:2.2;stroke-linejoin:round}
+/* P-a (GameTester 51675f1): white could never reach 3:1 on the yellow end of the gradient, so the empty outline is a full-opacity dark brown (#7A3200: 5.9:1 on #FFC83D, 3.5:1 on #FF7A3D) */
+.lvl.current .stars svg{fill:none;stroke:#7A3200;stroke-opacity:1;stroke-width:2.6;stroke-linejoin:round}
 .lvl.current .stars i.on svg{fill:#fff;stroke:none}
 @keyframes pulse{50%{transform:scale(1.07)}}
 .lvl.lk{opacity:.45;color:var(--muted)}
@@ -243,7 +247,10 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 .cell.clue.plus::after{content:"+";position:absolute;top:4%;right:12%;font-size:.45em;opacity:.6}
 .cell.cloud{background:#EEF3FA;box-shadow:inset 0 -3px 0 #DAE3F0;cursor:default}
 .cell.cloud svg{width:72%;height:72%}
-.board.n8,.board.n9{gap:3px;padding:7px}
+/* P-c: 8x8 / 9x9 get a little more of the width: tighter padding and gaps, a 10 px pip column, and on phones the board may use 6 px of the page margin on each side */
+.board.n8,.board.n9{gap:2px;padding:5px;grid-template-columns:repeat(var(--n),1fr) 10px!important}
+.board.n8{--n:8}.board.n9{--n:9}
+@media (max-width:500px){ .in-game .board-wrap.big{margin-left:-6px;margin-right:-6px;width:min(calc(100% + 12px),452px,var(--board-max,452px))} }
 .board.n8 .cell,.board.n9 .cell{border-radius:8px}
 .board.n8 .cell.clue,.board.n9 .cell.clue{font-size:min(clamp(14px,4.6vw,22px),max(10px,5.5cqw))}
 .board.n8 .cell.clue.plus,.board.n9 .cell.clue.plus{border-radius:50%}
@@ -273,11 +280,33 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
   .logo{gap:6px;font-size:20px}
   .chip{padding:5px 8px 5px 5px}
 }
+/* P-e: at 320-359 px the chapter pill and the progress line stay on one line each (smaller number tile, tighter gaps, compact button) */
+.cont-card .pill,.cont-card small{white-space:nowrap}
+.cont-card > div:nth-child(2){min-width:0}
+@media (max-width:359px){
+  .cont-card{gap:8px;padding-left:12px;padding-right:12px}
+  .cont-num{width:44px;height:44px;font-size:19px;border-radius:13px;flex:none}
+  .cont-card .pill{font-size:12px;padding:3px 7px}
+  .cont-card small{font-size:12px}
+  .cont-card .btn{padding-left:12px;padding-right:12px;flex:none}
+}
 @media (max-width:359px){
   .logo-text{display:none}
   .topbar{padding:10px 10px 6px}
   .chips{gap:4px}
   .chip{font-size:14px;padding:4px 8px 4px 5px}
+}
+/* P-b: landscape phones (e.g. 844x390, 740x360, 667x375): puzzle on the left, header / hint / controls / legend on the right, so the
+   whole puzzle is on screen without scrolling. fitBoard (app.js) sets --board-max = the largest board that fits the height (and leaves room
+   for the right column). The same media query is mirrored in app.js (LANDSCAPE_MQ). Portrait, tablets and tall windows are unchanged. */
+@media (orientation:landscape) and (max-height:500px) and (min-width:640px){
+  .in-game #app{max-width:none}
+  .in-game #view{display:grid;grid-template-columns:var(--board-max,300px) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:20px;align-content:start;padding:4px calc(14px + env(safe-area-inset-left,0px)) 6px calc(14px + env(safe-area-inset-right,0px))}
+  .in-game .board-wrap,.in-game .board-wrap.big{grid-column:1;grid-row:1 / span 5;margin:0;width:var(--board-max,300px)}
+  .in-game .game-head{grid-column:2;grid-row:1;position:static;margin:0 0 4px;padding:0;background:none}
+  .in-game .par-hint{grid-column:2;grid-row:2;margin:0 0 6px}
+  .in-game .controls{grid-column:2;grid-row:3;margin:6px 0 0;width:100%;max-width:440px}
+  .in-game .legend{grid-column:2;grid-row:4;margin-top:12px;justify-content:flex-start}
 }
 /* ---- store build: legal links, settings list, waiver, policy viewer ---- */
 .native .ad-banner{color:transparent}

@@ -3,7 +3,6 @@
 SunplopStore.whenReady(function () {
   'use strict';
   var E = window.SunplopEngine, T = I18N.t, EC = Economy.ECONOMY;
-  var EPOCH = '2026-11-01';          // daily puzzle #1
   var STORE_KEY = 'sunplop:v2';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var params = new URLSearchParams(location.search);
@@ -39,7 +38,31 @@ SunplopStore.whenReady(function () {
   function addDays(k, n) { var d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
   function dayDiff(a, b) { return Math.round((parseKey(b) - parseKey(a)) / 864e5); }
   function todayKey() { var o = params.get('date'); return /^\d{4}-\d\d-\d\d$/.test(o || '') ? o : keyOf(new Date()); }
-  function puzzleNo(k) { return dayDiff(EPOCH, k) + 1; }
+  // ---------- Daily Sun number (per player) ----------
+  // The daily PUZZLE is shared by date (E.getDaily(date)); only the NUMBER shown to the player is personal:
+  //   number = 1 + calendar days (local date) between the player's anchor date and the puzzle's date.
+  // Anchor = the date the player first opened the daily, kept under a stable versioned key (never reset by updates).
+  // Existing players (no anchor key yet): the date of their earliest daily in the stored history, else today.
+  // The anchor only ever moves EARLIER (an earlier daily found in a cloud/restored save), never later.
+  // A date before the anchor has no number (dailyNo returns null; the UI then shows no '#').
+  var ANCHOR_KEY = 'sunplop:daily-anchor:v1', anchor = null;
+  function validKey(k) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && keyOf(parseKey(k)) === k; }
+  function readAnchor() { try { var v = localStorage.getItem(ANCHOR_KEY); return validKey(v) ? v : null; } catch (e) { return null; } }
+  function reconcileAnchor() {
+    var t = todayKey(), c = [], stored = readAnchor();
+    if (stored) c.push(stored);
+    if (validKey(db.dailyAnchor)) c.push(db.dailyAnchor);
+    Object.keys(db.daily || {}).forEach(function (k) { if (validKey(k) && k <= t) c.push(k); });
+    var a = c.length ? c.sort()[0] : t;
+    if (a > t) a = t;                                   // device clock moved back: never a future anchor
+    anchor = a;
+    if (stored !== a) { try { SunplopStore.write(ANCHOR_KEY, a); } catch (e) {} }
+    if (db.dailyAnchor !== a) { db.dailyAnchor = a; save(); }   // mirror inside the save: cloud save keeps the earliest
+    return a;
+  }
+  /** The player's own Daily Sun number for the puzzle of date k (1 = their first day), or null before their anchor. */
+  function dailyNoLabel(k) { var n = dailyNo(k); return n ? '#' + n + ' · ' : ''; }
+  function dailyNo(k) { var a = anchor || reconcileAnchor(), n = dayDiff(a, k) + 1; return n >= 1 ? n : null; }
   function fmtDate(k) { try { return parseKey(k).toLocaleDateString(I18N.lang, { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return k; } }
   function fmtTime(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + pad(s % 60); }
 
@@ -94,11 +117,13 @@ SunplopStore.whenReady(function () {
     enabled: CLOUD_ON, backend: CLOUD_ON ? CloudSave.backendFor(SUNPLOP_CONFIG.cloudSave, Platform) : null,
     getDb: function () { return db; }, save: save, debounceMs: (SUNPLOP_CONFIG.cloudSave || {}).debounceMs,
     onApplied: function (info) {
+      reconcileAnchor();
       if (info.changedLocal) { render(); updateChips(true); }
       if (info.restored) toast(T('cloud_restored'), 2600);
     }
   }) : null;
   function cloudPush(kind) { if (Cloud) Cloud.push(kind); }
+  reconcileAnchor();
   I18N.setLang(db.settings.lang || I18N.detect());
   var COUNTRY = Economy.detectCountry();
   // Invite a friend (js/referrals.js + js/referrals-ui.js). Off unless SUNPLOP_CONFIG.referrals.enabled: then nothing is
@@ -161,7 +186,7 @@ SunplopStore.whenReady(function () {
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
   // ---------- UI helpers ----------
-  function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 1900); }
+  function toast(msg, ms, top) { var t = $('#toast'); t.textContent = msg; t.classList.toggle('top', !!top); t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 1900); }
   // Every popup goes through modal(). Closable popups (not sticky) get an X button (44 px) and close on Escape, Back or a
   // backdrop tap. Sticky popups (rewards, purchase/consent steps, intros) need their own button. While any popup is open
   // the puzzle clock is paused (syncClock). On close the overlay stops taking pointer events at once and is removed, so
@@ -262,7 +287,7 @@ SunplopStore.whenReady(function () {
     if (b) h += '<div class="card joker-banner row" data-act="joker"><div style="font-size:30px">🃏</div><div style="flex:1"><b>' + T('joker_title') + '</b><br><small>' +
       T('joker_body', { n: b.len }) + '</small></div><button class="btn white sm">→</button></div>';
     h += '<div class="card hero"><svg class="big-sun" viewBox="0 0 40 40">' + ICON.sun.replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg>' +
-      '<div class="pill on-dark">☀ #' + puzzleNo(t) + ' · 6×6</div><h2>' + T('main_title') + '</h2><div class="meta">' + T('main_sub') + '</div>' +
+      '<div class="pill on-dark">☀ ' + dailyNoLabel(t) + '6×6</div><h2>' + T('main_title') + '</h2><div class="meta">' + T('main_sub') + '</div>' +
       '<div class="row">' + (solved ? '<span class="btn white" data-open="daily:' + t + '">' + ICON.check + fmtTime(r.time) + '</span>' :
         '<button class="btn white" data-open="daily:' + t + '">' + T(r && r.board ? 'resume' : 'play') + '</button><span class="pill on-dark">' + ICON.coin + '+' + EC.daily.base + '</span>') + '</div></div>';
     var L = currentLevel(), ch = E.chapterOf(L), st = chapterStats(ch), info = E.levelConfig(L);
@@ -592,14 +617,14 @@ SunplopStore.whenReady(function () {
     save();
   }
   function titleOf() {
-    if (G.mode === 'daily') return '☀ ' + T('main_title') + ' #' + puzzleNo(G.date);
+    if (G.mode === 'daily') return '☀ ' + T('main_title') + (dailyNo(G.date) ? ' #' + dailyNo(G.date) : '');
     return T('level', { n: G.L }) + '<small>' + T('chapter', { n: E.chapterOf(G.L) }) + '</small>';
   }
   function renderGame() {
     var p = G.p, n = p.n;
     var h = '<div class="game-head"><button class="back" data-act="back" aria-label="' + T('back') + '">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div></div>';
     h += '<div class="par-hint">' + (G.mode === 'level' ? T('par_hint', { t: fmtTime(starTarget(p)) }) : T('daily_target', { t: fmtTime(EC.daily.par) })) + '</div>';
-    h += '<div class="board-wrap"><div class="board n' + n + '" id="board" style="grid-template-columns:repeat(' + n + ',1fr) 12px">';
+    h += '<div class="board-wrap' + (n >= 8 ? ' big' : '') + '"><div class="board n' + n + '" id="board" style="grid-template-columns:repeat(' + n + ',1fr) 12px">';
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
         var i = r * n + c, ty = p.types[i];
@@ -736,7 +761,7 @@ SunplopStore.whenReady(function () {
     var suns = ratio <= 0.5 ? 5 : ratio <= 1 ? 4 : ratio <= 1.5 ? 3 : ratio <= 2.5 ? 2 : 1;
     suns = Math.max(1, suns - G.hints);
     var bar = ''; for (var i = 0; i < 5; i++) bar += i < suns ? '☀️' : '🌥️';
-    var lines = ['Sunplop #' + puzzleNo(G.date), bar, '⏱️ ' + fmtTime(G.elapsed) + (G.hints ? '  💡' + G.hints : '') + '  🔥' + currentStreak()];
+    var lines = ['Sunplop' + (dailyNo(G.date) ? ' #' + dailyNo(G.date) : ''), bar, '⏱️ ' + fmtTime(G.elapsed) + (G.hints ? '  💡' + G.hints : '') + '  🔥' + currentStreak()];
     if (!Platform.native && /^https?:/.test(location.protocol)) lines.push(location.origin + location.pathname);
     return lines.join('\n');
   }
@@ -858,7 +883,7 @@ SunplopStore.whenReady(function () {
     modal(h, function (el, close) {
       el.querySelector('[data-go]').onclick = function () {
         close(); db.settings.seenHelp = true;
-        if (!db.welcomed) { db.welcomed = true; db.wallet += EC.welcomeGift; toast(T('welcome_gift', { n: EC.welcomeGift })); snd('coins'); }
+        if (!db.welcomed) { db.welcomed = true; db.wallet += EC.welcomeGift; toast(T('welcome_gift', { n: EC.welcomeGift }), 1900, true); snd('coins'); }
         save(); updateChips(true);
         if (first && RefUI) RefUI.maybeFirstLaunch();   // optional, skippable "Have a friend's code?"
       };
@@ -1098,10 +1123,27 @@ SunplopStore.whenReady(function () {
   // --board-max = the board-wrap width at which the board plus header, controls, legend, paddings and dock fit the screen.
   // Lengths are CSS px (offsetHeight, rect / currentCSSZoom), so the tablet scale-up (html zoom 1.5) is handled.
   var BOARD_MIN_CELL = 26;   // QA floor for 9x9 cells on 320 px phones; smaller windows keep the sticky-header scroll fallback
+  // P-b: landscape phones put the board in a left column (css: same media query); right column keeps >= 230 px for the controls.
+  var LANDSCAPE_MQ = '(orientation: landscape) and (max-height: 500px) and (min-width: 640px)';
+  function fitBoardLandscape(root, wrap, board) {
+    var view = document.getElementById('view'), app = document.getElementById('app'), z = root.currentCSSZoom || 1, oy = window.scrollY;
+    var cs = getComputedStyle(view), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    var top = (wrap.getBoundingClientRect().top + oy) / z;
+    var availH = window.innerHeight / z - top - parseFloat(cs.paddingBottom) - parseFloat(getComputedStyle(app).paddingBottom) - 1;
+    var availW = window.innerWidth / z - padX - 20 - 230;
+    var w = Math.floor(Math.min(452, availW, availH + 8));
+    for (var i = 0; i < 4; i++) {
+      root.style.setProperty('--board-max', w + 'px');
+      var over = board.offsetHeight - availH;
+      if (over <= 0) break;
+      w -= Math.ceil(over);
+    }
+  }
   function fitBoard() {
     var root = document.documentElement, wrap = document.querySelector('.board-wrap'), board = document.getElementById('board');
     root.style.removeProperty('--board-max');
     if (!G || !wrap || !board) return;
+    if (window.matchMedia && window.matchMedia(LANDSCAPE_MQ).matches) return fitBoardLandscape(root, wrap, board);
     var lg = document.querySelector('.legend'), view = document.getElementById('view'), app = document.getElementById('app');
     if (!lg || !view || !app) return;
     var z = root.currentCSSZoom || 1, oy = window.scrollY;
@@ -1150,7 +1192,7 @@ SunplopStore.whenReady(function () {
   window.__sunplop = { cloud: function () { return Cloud; }, audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
     solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { if (isHinted(i)) { G.board[i] = 1; continue; } G.board[i] = cnt >= left ? 1 : 0; cnt++; } else if (!isHinted(i)) G.board[i] = 2; } paintBoard(); persist(); },   // never leaves a locked hint cell as the one to tap
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
-    setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
+    setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, dailyNo: dailyNo, anchor: function () { return anchor; }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
 
   // Midnight rollover: a new local day refreshes Today (new daily, streak/Joker state) unless a puzzle is open.
   var shownDay = todayKey();

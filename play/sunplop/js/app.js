@@ -43,26 +43,44 @@ SunplopStore.whenReady(function () {
   //   number = 1 + calendar days (local date) between the player's anchor date and the puzzle's date.
   // Anchor = the date the player first opened the daily, kept under a stable versioned key (never reset by updates).
   // Existing players (no anchor key yet): the date of their earliest daily in the stored history, else today.
-  // The anchor only ever moves EARLIER (an earlier daily found in a cloud/restored save), never later.
+  // The anchor may only move EARLIER through a trusted source: the one-time migration from existing history (no anchor stored yet),
+  // or a cloud-save merge that brings an earlier anchor from another device (db.dailyAnchor). It is NEVER lowered from the bare clock
+  // and NOT from a daily recorded while the clock was wrong. A monotonic 'last seen date' (sunplop:daily-lastseen:v1) spots a wrong clock:
+  // if today is earlier than the last date seen, the clock is treated as wrong: no number is shown and nothing is changed until it catches up.
   // A date before the anchor has no number (dailyNo returns null; the UI then shows no '#').
-  var ANCHOR_KEY = 'sunplop:daily-anchor:v1', anchor = null;
+  var ANCHOR_KEY = 'sunplop:daily-anchor:v1', SEEN_KEY = 'sunplop:daily-lastseen:v1', anchor = null, clockBad = false;
+  var hadSaveAtLaunch = (function () { try { return !!localStorage.getItem(STORE_KEY); } catch (e) { return false; } })();
   function validKey(k) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && keyOf(parseKey(k)) === k; }
-  function readAnchor() { try { var v = localStorage.getItem(ANCHOR_KEY); return validKey(v) ? v : null; } catch (e) { return null; } }
+  function readDay(key) { try { var v = localStorage.getItem(key); return validKey(v) ? v : null; } catch (e) { return null; } }
   function reconcileAnchor() {
-    var t = todayKey(), c = [], stored = readAnchor();
-    if (stored) c.push(stored);
-    if (validKey(db.dailyAnchor)) c.push(db.dailyAnchor);
-    Object.keys(db.daily || {}).forEach(function (k) { if (validKey(k) && k <= t) c.push(k); });
-    var a = c.length ? c.sort()[0] : t;
-    if (a > t) a = t;                                   // device clock moved back: never a future anchor
+    var t = todayKey(), stored = readDay(ANCHOR_KEY), mirror = validKey(db.dailyAnchor) ? db.dailyAnchor : null, seen = readDay(SEEN_KEY);
+    var hist = Object.keys(db.daily || {}).filter(validKey).sort();
+    var latest = hist.length ? hist[hist.length - 1] : null;
+    // wrong clock: today is before the newest date this device has seen (or before a recorded daily)
+    clockBad = !!((seen && t < seen) || (latest && t < latest));
+    var a;
+    if (stored || mirror) {
+      var c = []; if (stored) c.push(stored); if (mirror) c.push(mirror);
+      a = c.sort()[0];                                   // stored anchor; an earlier cloud anchor (mirror) wins
+    } else {
+      a = hist.length ? hist[0] : t;                     // one-time migration: earliest daily in the history, else first open
+    }
     anchor = a;
     if (stored !== a) { try { SunplopStore.write(ANCHOR_KEY, a); } catch (e) {} }
     if (db.dailyAnchor !== a) { db.dailyAnchor = a; save(); }   // mirror inside the save: cloud save keeps the earliest
+    if (!clockBad) {
+      var ns = seen && seen > t ? seen : t;
+      if (latest && latest > ns) ns = latest;
+      if (ns !== seen) { try { SunplopStore.write(SEEN_KEY, ns); } catch (e) {} }
+    }
     return a;
   }
-  /** The player's own Daily Sun number for the puzzle of date k (1 = their first day), or null before their anchor. */
+  /** The player's own Daily Sun number for the puzzle of date k (1 = their first day), or null before their anchor / while the clock looks wrong. */
   function dailyNoLabel(k) { var n = dailyNo(k); return n ? '#' + n + ' · ' : ''; }
-  function dailyNo(k) { var a = anchor || reconcileAnchor(), n = dayDiff(a, k) + 1; return n >= 1 ? n : null; }
+  function dailyNo(k) { var a = anchor || reconcileAnchor(); if (clockBad) return null; var n = dayDiff(a, k) + 1; return n >= 1 ? n : null; }
+  // N1: the shared result names the puzzle by its DATE (short, localized, day first: "12 Dec", "12. Dez."), so friends with different
+  // personal numbers can see they solved the same puzzle. English uses en-GB ordering.
+  function fmtShareDate(k) { try { return new Intl.DateTimeFormat(I18N.lang === 'en' ? 'en-GB' : I18N.lang, { day: 'numeric', month: 'short' }).format(parseKey(k)); } catch (e) { return k; } }
   function fmtDate(k) { try { return parseKey(k).toLocaleDateString(I18N.lang, { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return k; } }
   function fmtTime(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + pad(s % 60); }
 
@@ -186,7 +204,14 @@ SunplopStore.whenReady(function () {
   function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
   // ---------- UI helpers ----------
-  function toast(msg, ms, top) { var t = $('#toast'); t.textContent = msg; t.classList.toggle('top', !!top); t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 1900); }
+  // N3: a top toast is placed from the MEASURED bottom of the top bar (+ 8 px), so it never touches the bar, whatever its height
+  // (the web build's test badge, wrapped logos, safe-area insets). --toast-top overrides the CSS fallback.
+  var welcomeToast = false;
+  function placeTopToast(t) {
+    var tb = document.querySelector('.topbar'), z = document.documentElement.currentCSSZoom || 1;
+    if (tb) t.style.setProperty('--toast-top', (Math.ceil(tb.getBoundingClientRect().bottom / z) + 8) + 'px');
+  }
+  function toast(msg, ms, top) { var t = $('#toast'); t.textContent = msg; t.classList.toggle('top', !!top); if (top) placeTopToast(t); t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, ms || 1900); }
   // Every popup goes through modal(). Closable popups (not sticky) get an X button (44 px) and close on Escape, Back or a
   // backdrop tap. Sticky popups (rewards, purchase/consent steps, intros) need their own button. While any popup is open
   // the puzzle clock is paused (syncClock). On close the overlay stops taking pointer events at once and is removed, so
@@ -761,7 +786,7 @@ SunplopStore.whenReady(function () {
     var suns = ratio <= 0.5 ? 5 : ratio <= 1 ? 4 : ratio <= 1.5 ? 3 : ratio <= 2.5 ? 2 : 1;
     suns = Math.max(1, suns - G.hints);
     var bar = ''; for (var i = 0; i < 5; i++) bar += i < suns ? '☀️' : '🌥️';
-    var lines = ['Sunplop' + (dailyNo(G.date) ? ' #' + dailyNo(G.date) : ''), bar, '⏱️ ' + fmtTime(G.elapsed) + (G.hints ? '  💡' + G.hints : '') + '  🔥' + currentStreak()];
+    var lines = ['Sunplop' + (dailyNo(G.date) ? ' #' + dailyNo(G.date) : '') + ' \u00b7 ' + fmtShareDate(G.date), bar, '⏱️ ' + fmtTime(G.elapsed) + (G.hints ? '  💡' + G.hints : '') + '  🔥' + currentStreak()];
     if (!Platform.native && /^https?:/.test(location.protocol)) lines.push(location.origin + location.pathname);
     return lines.join('\n');
   }
@@ -883,8 +908,9 @@ SunplopStore.whenReady(function () {
     modal(h, function (el, close) {
       el.querySelector('[data-go]').onclick = function () {
         close(); db.settings.seenHelp = true;
-        if (!db.welcomed) { db.welcomed = true; db.wallet += EC.welcomeGift; toast(T('welcome_gift', { n: EC.welcomeGift }), 1900, true); snd('coins'); }
+        if (!db.welcomed) { db.welcomed = true; db.wallet += EC.welcomeGift; snd('coins'); welcomeToast = true; }
         save(); updateChips(true);
+        if (welcomeToast) { welcomeToast = false; toast(T('welcome_gift', { n: EC.welcomeGift }), 1900, true); }   // after updateChips: the top bar may change height (web test badge wraps)
         if (first && RefUI) RefUI.maybeFirstLaunch();   // optional, skippable "Have a friend's code?"
       };
     }, { sticky: !!first });
@@ -1194,9 +1220,20 @@ SunplopStore.whenReady(function () {
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
     setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, dailyNo: dailyNo, anchor: function () { return anchor; }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
 
+  // N5: one-time, non-blocking note for players who already had a save before this version (their Daily Sun number may have dropped).
+  // Brand-new players never see it. The flag sunplop:daily-number-note:v1 is written once, so it never shows again.
+  var NOTE_KEY = 'sunplop:daily-number-note:v1';
+  function maybeNumberNote() {
+    var seen = null; try { seen = localStorage.getItem(NOTE_KEY); } catch (e) {}
+    if (seen) return;
+    try { SunplopStore.write(NOTE_KEY, '1'); } catch (e) {}
+    if (!hadSaveAtLaunch) return;
+    setTimeout(function () { if (!document.querySelector('#modal-root > .backdrop')) toast(T('daily_number_note'), 5000, true); else { try { localStorage.removeItem(NOTE_KEY); } catch (e) {} } }, 900);
+  }
   // Midnight rollover: a new local day refreshes Today (new daily, streak/Joker state) unless a puzzle is open.
   var shownDay = todayKey();
-  function checkDay() { var k = todayKey(); if (k === shownDay) return; shownDay = k; syncReminders(); if (RefUI) RefUI.recordDayOpen(k); if (!G && !document.querySelector('#modal-root > .backdrop')) { render(); if (brokenStreak()) openJoker(); } }
+  function checkDay() { var k = todayKey(); if (k === shownDay) return; shownDay = k; reconcileAnchor();   // day changed (or the clock was changed): re-check the last-seen date
+    syncReminders(); if (RefUI) RefUI.recordDayOpen(k); if (!G && !document.querySelector('#modal-root > .backdrop')) { render(); if (brokenStreak()) openJoker(); } }
   setInterval(checkDay, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
 
@@ -1226,4 +1263,5 @@ SunplopStore.whenReady(function () {
   render();
   if (!db.settings.seenHelp) openHelp(true);
   else if (brokenStreak() && !G) setTimeout(openJoker, 400);
+  maybeNumberNote();
 });

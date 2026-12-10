@@ -203,7 +203,7 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 #toast{position:fixed;left:50%;width:max-content;bottom:90px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-weight:800;padding:10px 16px;border-radius:14px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:90%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 /* P-d: the first-launch welcome gift toast sits under the top bar, so it never covers the Stats button / tab bar (still pointer-events:none) */
-#toast.top{bottom:auto;top:calc(var(--safe-t) + var(--topbar-h,56px) + 6px);transform:translate(-50%,-20px)}
+#toast.top{bottom:auto;top:var(--toast-top, calc(var(--safe-t) + var(--topbar-h,56px) + 8px));transform:translate(-50%,-20px)}
 #toast.top.show{transform:translate(-50%,0)}
 @media (min-width:700px){ #view{padding-top:12px} }
 
@@ -347,6 +347,31 @@ select{font:inherit;font-weight:800;padding:8px 10px;border-radius:10px;border:2
 
 .legend b{font-weight:800;color:var(--ink,#4A3B30)}
 .miss-why{margin:6px 0 0;text-align:center;font-size:13px;font-weight:800;color:var(--muted)}
+
+/* N4: bigger 8x8 / 9x9 cells. Portrait phones: board nearly edge to edge (2 px), minimal board padding / gaps, slim 6 px pip column;
+   on short portrait phones the chrome above and below the board is tightened so the height does not limit the board.
+   Landscape phones in a puzzle: the top bar is hidden (the puzzle header keeps Back, title and timer) so the board gets the full height. */
+@media (orientation:landscape) and (max-height:500px) and (min-width:640px){
+ .in-game .topbar{display:none}
+ .in-game #view{padding:6px 6px 6px}
+ .board.n8,.board.n9{padding:3px;gap:2px;grid-template-columns:repeat(var(--n),1fr) 8px!important}
+}
+@media (max-width:500px) and (orientation:portrait){
+ .in-game #view:has(.board-wrap.big){padding-left:2px;padding-right:2px}
+ .in-game #view:has(.board-wrap.big) .game-head{margin-left:-2px;margin-right:-2px;padding-left:2px;padding-right:2px}
+ .in-game .board-wrap.big{margin-left:0;margin-right:0;width:min(100%,452px,var(--board-max,452px))}
+ .board.n8,.board.n9{padding:2px;gap:1px;grid-template-columns:repeat(var(--n),1fr) 6px!important}
+ .board.n8 .pip,.board.n9 .pip{width:5px;height:5px}
+ .board.n8 .pips-r,.board.n9 .pips-r,.board.n8 .pips-c,.board.n9 .pips-c{gap:2px}
+}
+@media (max-width:500px) and (max-height:620px) and (orientation:portrait){
+ .in-game .topbar{padding-top:4px;padding-bottom:2px}
+ .in-game .game-head{margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:4px}
+ .in-game .par-hint{margin:-2px 0 2px}
+ .in-game .board-wrap{margin-top:0}
+ .in-game .controls{margin-top:6px}
+ .in-game .legend{margin-top:4px}
+}
 
 /* web build only (tools/build-web.sh): unobtrusive test marker */
 .test-build-badge{

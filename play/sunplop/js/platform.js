@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var N = root.SunplopNative || null, NATIVE = !!(N && N.isNative), OS = NATIVE ? N.platform : 'web';
-  var KEYS = ['sunplop:v2', 'sunplop:daily-anchor:v1'];   // the save + the player's Daily Sun anchor date (app.js ANCHOR_KEY)
+  var KEYS = ['sunplop:v2', 'sunplop:daily-anchor:v1', 'sunplop:daily-lastseen:v1', 'sunplop:daily-number-note:v1'];   // the save + the player's Daily Sun anchor date (app.js ANCHOR_KEY)
 
   // ---------- durable storage (B10) ----------
   // In the app the save game lives in @capacitor/preferences (Android SharedPreferences / iOS UserDefaults): iOS may purge

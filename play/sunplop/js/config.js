@@ -7,7 +7,7 @@
   root.SUNPLOP_CONFIG = {
     version: '1.0.2',                              // keep in sync with android versionName / iOS MARKETING_VERSION
     versionCode: 7,                                // Android versionCode (keep in sync); native copies get the platform's real build number from tools/stamp-build.py
-    build: '8e8a5b5',                                  // git short hash, stamped into the build copies by tools/stamp-build.py (web + native)
+    build: '178ead0',                                  // git short hash, stamped into the build copies by tools/stamp-build.py (web + native)
     brand: 'Sunplop',
     copyrightYear: 2026,
     supportEmail: 'jonidge@yahoo.com',

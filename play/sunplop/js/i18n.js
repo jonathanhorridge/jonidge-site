@@ -208,7 +208,7 @@
     intro_size_title: 'Bigger grid: {n}×{n}', intro_size_body: 'Same rule: still exactly 2 suns in every row and every column.',
     intro_cloud_title: 'Clouds', intro_cloud_body: 'A cloud is never a sun and counts nothing. It just takes up space.',
     intro_plus_title: 'Green numbers', intro_plus_body: 'A green number counts only the 4 tiles directly beside it. Diagonals don’t count.',
-    ad_interstitial: 'Ad break', ad_close_in: 'Close in {n}s', ad_close: 'Close ✕', main_sub: 'Same puzzle for everyone · keeps your streak'
+    ad_interstitial: 'Ad break', ad_close_in: 'Close in {n}s', ad_close: 'Close ✕', main_sub: 'Today’s puzzle is the same for everyone. Your number counts your days.'
   });
   Object.assign(S.de, {
     tab_levels: 'Level', levels_title: 'Level', chapter: 'Kapitel {n}', level: 'Level {n}',
@@ -220,7 +220,7 @@
     intro_size_title: 'Größeres Feld: {n}×{n}', intro_size_body: 'Gleiche Regel: genau 2 Sonnen in jeder Zeile und Spalte.',
     intro_cloud_title: 'Wolken', intro_cloud_body: 'Eine Wolke ist nie eine Sonne und zählt nichts. Sie belegt nur Platz.',
     intro_plus_title: 'Grüne Zahlen', intro_plus_body: 'Eine grüne Zahl zählt nur die 4 direkt angrenzenden Felder. Diagonalen zählen nicht.',
-    ad_interstitial: 'Werbepause', ad_close_in: 'Schließen in {n}s', ad_close: 'Schließen ✕', main_sub: 'Gleiches Rätsel für alle · hält deine Serie'
+    ad_interstitial: 'Werbepause', ad_close_in: 'Schließen in {n}s', ad_close: 'Schließen ✕', main_sub: 'Das heutige Rätsel ist für alle gleich. Deine Nummer zählt deine Tage.'
   });
   Object.assign(S.fr, {
     tab_levels: 'Niveaux', levels_title: 'Niveaux', chapter: 'Chapitre {n}', level: 'Niveau {n}',
@@ -232,7 +232,7 @@
     intro_size_title: 'Grille plus grande : {n}×{n}', intro_size_body: 'Même règle : exactement 2 soleils par ligne et par colonne.',
     intro_cloud_title: 'Nuages', intro_cloud_body: 'Un nuage n’est jamais un soleil et ne compte rien. Il prend juste de la place.',
     intro_plus_title: 'Chiffres verts', intro_plus_body: 'Un chiffre vert ne compte que les 4 cases juste à côté. Les diagonales ne comptent pas.',
-    ad_interstitial: 'Pause pub', ad_close_in: 'Fermer dans {n}s', ad_close: 'Fermer ✕', main_sub: 'Le même pour tous · garde ta série'
+    ad_interstitial: 'Pause pub', ad_close_in: 'Fermer dans {n}s', ad_close: 'Fermer ✕', main_sub: 'Le puzzle du jour est le même pour tous. Ton numéro compte tes jours.'
   });
   Object.assign(S.es, {
     tab_levels: 'Niveles', levels_title: 'Niveles', chapter: 'Capítulo {n}', level: 'Nivel {n}',
@@ -244,7 +244,7 @@
     intro_size_title: 'Cuadrícula más grande: {n}×{n}', intro_size_body: 'Misma regla: exactamente 2 soles en cada fila y columna.',
     intro_cloud_title: 'Nubes', intro_cloud_body: 'Una nube nunca es un sol y no cuenta nada. Solo ocupa espacio.',
     intro_plus_title: 'Números verdes', intro_plus_body: 'Un número verde solo cuenta las 4 casillas de al lado. Las diagonales no cuentan.',
-    ad_interstitial: 'Pausa publicitaria', ad_close_in: 'Cerrar en {n}s', ad_close: 'Cerrar ✕', main_sub: 'El mismo para todos · mantiene tu racha'
+    ad_interstitial: 'Pausa publicitaria', ad_close_in: 'Cerrar en {n}s', ad_close: 'Cerrar ✕', main_sub: 'El puzzle de hoy es el mismo para todos. Tu número cuenta tus días.'
   });
   Object.assign(S.pt, {
     tab_levels: 'Níveis', levels_title: 'Níveis', chapter: 'Capítulo {n}', level: 'Nível {n}',
@@ -256,7 +256,7 @@
     intro_size_title: 'Grade maior: {n}×{n}', intro_size_body: 'Mesma regra: exatamente 2 sóis em cada linha e coluna.',
     intro_cloud_title: 'Nuvens', intro_cloud_body: 'Uma nuvem nunca é um sol e não conta nada. Só ocupa espaço.',
     intro_plus_title: 'Números verdes', intro_plus_body: 'Um número verde conta só as 4 casas logo ao lado. Diagonais não contam.',
-    ad_interstitial: 'Intervalo', ad_close_in: 'Fechar em {n}s', ad_close: 'Fechar ✕', main_sub: 'O mesmo para todos · mantém sua sequência'
+    ad_interstitial: 'Intervalo', ad_close_in: 'Fechar em {n}s', ad_close: 'Fechar ✕', main_sub: 'O puzzle de hoje é o mesmo para todos. Seu número conta seus dias.'
   });
   // ---- v4: store build (legal/guides/build-requirements.md B1-B9) ----
   Object.assign(S.en, {
@@ -458,6 +458,11 @@
     stats_three_star: 'Níveis com 3 estrelas', stats_daily: 'Sóis do dia resolvidos'
   });
 
+  Object.assign(S.en, { daily_number_note: 'Daily Sun numbers are now personal: #1 is your first day.' });
+  Object.assign(S.de, { daily_number_note: 'Daily-Sun-Nummern sind jetzt persönlich: #1 ist dein erster Tag.' });
+  Object.assign(S.fr, { daily_number_note: 'Les numéros du Soleil du jour sont maintenant personnels : le n° 1 est ton premier jour.' });
+  Object.assign(S.es, { daily_number_note: 'Los números del Sol del día ahora son personales: el n.º 1 es tu primer día.' });
+  Object.assign(S.pt, { daily_number_note: 'Os números do Sol do dia agora são pessoais: o n.º 1 é o seu primeiro dia.' });
   function detect() {
     var langs = (typeof navigator !== 'undefined' && (navigator.languages || [navigator.language])) || ['en'];
     for (var i = 0; i < langs.length; i++) {

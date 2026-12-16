@@ -45,8 +45,8 @@ window.JONIDGE_INVITE_GAMES = [
     "slug": "sunplop",
     "name": "Sunplop",
     "package": "com.sunplop.game",
-    "appStoreUrl": null,
-    "playUrl": null
+    "appStoreUrl": "https://apps.apple.com/app/id6837958710",
+    "playUrl": "https://play.google.com/store/apps/details?id=com.sunplop.game"
   },
   {
     "slug": "hexglen",

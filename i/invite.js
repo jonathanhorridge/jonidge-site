@@ -55,7 +55,27 @@
 
   function show(id, on) {
     var el = document.getElementById(id);
-    if (el) el.hidden = !on;
+    if (!el) return;
+    el.hidden = !on;
+    // Author CSS such as display:flex / inline-flex overrides the hidden attribute, so also set display.
+    if (on) el.style.removeProperty("display");
+    else el.style.setProperty("display", "none");
+  }
+
+  function badgeLink(a, on, src, alt, cls, w, h) {
+    if (!a || !on) return;
+    a.classList.remove("btn-play");
+    var img = a.querySelector("img");
+    if (!img) {
+      img = document.createElement("img");
+      a.textContent = "";
+      a.appendChild(img);
+    }
+    img.className = cls;
+    img.src = src;
+    img.alt = alt;
+    img.width = w;
+    img.height = h;
   }
 
   function render() {
@@ -146,6 +166,13 @@
     }
     show("invite-stores", hasPlay || hasApp);
     show("invite-soon", !(hasPlay || hasApp));
+    // Games that are live on a store show the official store badges instead of text buttons.
+    var stores = document.getElementById("invite-stores");
+    if (stores && (hasPlay || hasApp)) {
+      stores.classList.add("store-badges");
+      badgeLink(appA, hasApp, siteBase() + "assets/badges/download-on-the-app-store.svg", "Download on the App Store", "badge-apple", 120, 40);
+      badgeLink(playA, hasPlay, siteBase() + "assets/badges/google-play-badge.png", "Get it on Google Play", "badge-google", 646, 250);
+    }
 
     // One automatic Android try so a phone with the app installed can open it.
     // iOS Universal Links are handled by the system before this page loads.

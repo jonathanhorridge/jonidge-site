@@ -818,3 +818,4 @@ video:focus-visible {
     margin: calc(-40px * 41 / 168) calc(-40px * 41 / 168);
   }
 }
+.invite-stores.store-badges { align-items: center; gap: 0.25rem 0.5rem; }

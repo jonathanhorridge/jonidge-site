@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>HexTactics — Tactical Roguelike · Jonidge</title>
+  <meta name="description" content="Lead a squad of heroes across procedural hex battlefields with elevation, cover and hazards. Plan every move, outsmart tactical enemies and climb a branching roguelike campaign.">
+  <meta name="theme-color" content="#141026">
+  <meta name="application-name" content="HexTactics">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <section class="screen" id="scrMenu">
+      <div class="logo"><img src="./icon.svg" alt="" width="88" height="88"><h1>Hex<span>Tactics</span></h1><p>Plan · Flank · Conquer</p></div>
+      <div class="menu-col">
+        <button type="button" class="btn primary big" id="btnContinue" hidden>▶ Continue Run</button>
+        <button type="button" class="btn primary big" id="btnNewRun">⚔ New Campaign Run</button>
+        <button type="button" class="btn big" id="btnDaily">📅 Daily Challenge <small id="dailyLabel"></small></button>
+        <button type="button" class="btn big" data-go="heroes">🛡 Heroes &amp; Upgrades</button>
+        <button type="button" class="btn big" data-go="settings">⚙ Settings &amp; How to Play</button>
+        <button type="button" class="btn big pro-cta" id="menuPro">✦ HexTactics Pro</button>
+      </div>
+      <div class="menu-foot"><span id="menuShards">◆ 0</span><span id="menuBest">Best: —</span><span id="menuStatus">Free</span></div>
+    </section>
+
+    <section class="screen" id="scrHeroes" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Heroes &amp; Upgrades</h2><span class="pill" id="heroShards">◆ 0</span></header>
+      <div class="panel"><h3>Squad</h3><p class="muted small-txt">Pick 3 heroes for your next run.</p><div class="hero-grid" id="heroGrid"></div></div>
+      <div class="panel"><h3>Permanent Upgrades</h3><p class="muted small-txt">Spend ◆ shards earned at the end of every run.</p><div id="metaList" class="meta-list"></div></div>
+      <div class="panel"><h3>Abilities</h3><div id="abilityBook" class="meta-list"></div></div>
+    </section>
+
+    <section class="screen" id="scrSettings" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Settings &amp; How to Play</h2></header>
+      <div class="panel settings">
+        <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="optSound"></label>
+        <label class="toggle-row"><span>Show danger zone on enemy turns</span><input type="checkbox" id="optDanger"></label>
+        <label class="toggle-row"><span>Fast animations</span><input type="checkbox" id="optFast"></label>
+        <hr>
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+        <div class="row"><button type="button" class="btn small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="row"><button type="button" class="btn small" id="resetBtn">Reset progress</button></div>
+        <h3>How to play</h3>
+        <ul class="howto">
+          <li>Each hero has <b>2 AP</b> per turn. Moving to a neighbouring hex or using an ability costs AP.</li>
+          <li>Tap a hero, then tap a blue hex to move, or pick an ability and tap a target.</li>
+          <li><b>High ground</b> grants +1 damage and +15% hit chance. <b>Forest</b> gives cover (−20% to be hit). <b>Water</b> is impassable; <b>lava</b> burns.</li>
+          <li>Push enemies into lava, water, crates or other units for bonus damage.</li>
+          <li>Flank: attacking from behind or the side ignores cover.</li>
+          <li>Undo reverts your last action. Keyboard: 1–3 select heroes, U undo, E end turn, Esc menu.</li>
+        </ul>
+        <p class="muted small-txt">HexTactics by Jonidge. Progress is stored only on this device.</p>
+        <div class="link-row"><a href="../../hex-tactics/privacy/">Privacy Policy</a><a href="../../hex-tactics/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+      </div>
+    </section>
+
+    <section class="screen" id="scrMap" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" id="mapMenu" aria-label="Menu">☰</button><h2 id="mapTitle">Campaign</h2><span class="pill" id="mapGold">● 0</span></header>
+      <div class="squad-bar" id="mapSquad"></div>
+      <div class="map-wrap"><canvas id="mapCanvas" aria-label="Campaign map"></canvas></div>
+      <p class="muted small-txt center" id="mapHint">Tap a glowing node to travel there.</p>
+    </section>
+
+    <section class="screen play" id="scrBattle" hidden>
+      <header class="battle-head">
+        <button type="button" class="icon-btn" id="battleMenu" aria-label="Menu">☰</button>
+        <div class="bh-info"><b id="battleTitle">Battle</b><small id="turnLabel">Turn 1 · Your turn</small></div>
+        <button type="button" class="btn small" id="undoBtn">↶ Undo</button>
+        <button type="button" class="btn small primary" id="endTurnBtn">End Turn</button>
+      </header>
+      <div class="stage" id="battleStage"><canvas id="battle" aria-label="Hex battlefield"></canvas><div id="banner" hidden></div></div>
+      <div class="unit-card" id="unitCard"></div>
+      <div class="action-bar" id="actionBar"></div>
+    </section>
+  </div>
+
+  <dialog class="modal" id="evtDialog" aria-labelledby="evtTitle">
+    <div class="pw-body">
+      <h2 id="evtTitle">Reward</h2>
+      <div id="evtBody"></div>
+      <div class="menu-col" id="evtActions"></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">HexTactics Pro</h2>
+      <p>Remove ads and unlock every hero class.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>3 Pro hero classes</strong><small>Chrono-Mage, Golem-Smith and Shadow-Blade join your roster.</small></div></li>
+        <li><span>✓</span><div><strong>Hard mode &amp; extra relic choices</strong><small>Tougher enemies with richer rewards.</small></div></li>
+        <li><span>✓</span><div><strong>Double shards</strong><small>Unlock permanent upgrades faster.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>Plan without the banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../hex-tactics/privacy/">Privacy Policy</a><a href="../../hex-tactics/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

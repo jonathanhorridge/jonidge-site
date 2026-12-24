@@ -1,0 +1,19 @@
+{
+  "name": "OrbitalSlingshot — Gravity Physics Puzzle",
+  "short_name": "OrbitalSlingshot",
+  "description": "Aim your probe, bend its path around planets, moons and black holes, and slingshot to the beacon.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05071a",
+  "theme_color": "#0b1030",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

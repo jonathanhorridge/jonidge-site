@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d0f22">
+<meta name="description" content="PrismRay: a light-bending optics puzzle with prisms, mirrors, lenses, filters and portals.">
+<title>PrismRay — Light-Bending Optics Puzzle</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <div class="title-block">
+      <div class="lvl-name" id="lvlName">PrismRay</div>
+      <div class="lvl-sub" id="lvlSub">Light-bending puzzle</div>
+    </div>
+    <span class="pill" id="movePill" title="Moves">Moves <b id="moveVal">0</b></span>
+    <button type="button" class="icon-btn pro-btn" id="proBtn" aria-label="Pro">✦</button>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="Puzzle field"></canvas>
+    <div class="hint-bar" id="hintBar" hidden></div>
+    <div class="target-strip" id="targetStrip"></div>
+
+    <div class="tools" id="tools">
+      <button type="button" class="tool" id="undoBtn" title="Undo">↶<small>Undo</small></button>
+      <button type="button" class="tool" id="resetBtn" title="Reset level">↻<small>Reset</small></button>
+      <button type="button" class="tool" id="hintBtn" title="Hint">💡<small>Hint</small></button>
+      <button type="button" class="tool" id="levelsBtn2" title="Levels">🗺<small>Levels</small></button>
+    </div>
+
+    <div class="rotate-pad" id="rotatePad" hidden>
+      <button type="button" class="rb" data-rot="-15" aria-label="Rotate left 15 degrees">⟲15</button>
+      <button type="button" class="rb" data-rot="-1" aria-label="Rotate left 1 degree">−1°</button>
+      <button type="button" class="rb" data-rot="1" aria-label="Rotate right 1 degree">+1°</button>
+      <button type="button" class="rb" data-rot="15" aria-label="Rotate right 15 degrees">⟳15</button>
+    </div>
+
+    <div class="editor-bar" id="editorBar" hidden>
+      <div class="ed-tools" id="edTools"></div>
+      <div class="ed-actions">
+        <button type="button" class="btn small" id="edRotate">⟳ Rotate</button>
+        <button type="button" class="btn small" id="edColor">🎨 Color</button>
+        <button type="button" class="btn small" id="edDelete">🗑 Delete</button>
+        <button type="button" class="btn small" id="edClear">✖ Clear</button>
+        <button type="button" class="btn small" id="edTest">▶ Test</button>
+        <button type="button" class="btn small" id="edExport">⇪ Share code</button>
+        <button type="button" class="btn small" id="edImport">⇩ Load code</button>
+        <button type="button" class="btn small" id="edExit">⌂ Exit</button>
+      </div>
+    </div>
+
+    <section class="screen" id="menuScreen">
+      <div class="menu-card">
+        <div class="logo-prism" aria-hidden="true"></div>
+        <h1>Prism<span>Ray</span></h1>
+        <p class="tag">Split the light. Bend the beam. Light every crystal.</p>
+        <div class="menu-progress" id="menuProgress"></div>
+        <button type="button" class="btn primary big" id="playBtn">▶ Play</button>
+        <div class="menu-grid">
+          <button type="button" class="btn" id="levelsBtn">🗺 Levels</button>
+          <button type="button" class="btn" id="editorBtn">🛠 Sandbox Editor</button>
+          <button type="button" class="btn" id="howBtn">❔ How to Play</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+        </div>
+        <p class="studio">A Jonidge game</p>
+      </div>
+    </section>
+
+    <section class="screen" id="levelsScreen" hidden>
+      <div class="panel">
+        <div class="panel-head"><button type="button" class="icon-btn" data-close="levelsScreen" aria-label="Back">←</button><h2>Levels</h2><span class="pill" id="totalStars"></span></div>
+        <div id="chapterList" class="sector-list"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="resultScreen" hidden>
+      <div class="result-card">
+        <h2 id="resultTitle">All crystals lit!</h2>
+        <div class="stars-row" id="resultStars"></div>
+        <p id="resultText"></p>
+        <div class="result-actions">
+          <button type="button" class="btn" id="resLevels">Levels</button>
+          <button type="button" class="btn" id="resRetry">↻ Replay</button>
+          <button type="button" class="btn primary" id="resNext">Next ▶</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+</div>
+
+<dialog class="modal" id="howDialog" aria-labelledby="howTitle">
+  <h2 id="howTitle">How to Play</h2>
+  <ul class="how-list">
+    <li><b>Goal:</b> light every crystal target with exactly the color shown in its ring.</li>
+    <li><b>Mirrors</b> bounce light. Drag a piece to move it (if it can move); drag the round handle, or use the rotate buttons, to turn it.</li>
+    <li><b>Prisms</b> split white light into red, green and blue beams that bend by different amounts.</li>
+    <li><b>Filters</b> only let their own color through.</li>
+    <li><b>Lenses:</b> convex lenses focus beams together, concave lenses spread them apart.</li>
+    <li><b>Portals</b> teleport a beam to their twin, keeping its direction relative to the portal.</li>
+    <li><b>Mixing:</b> red + green = yellow, red + blue = magenta, green + blue = cyan, all three = white. Some crystals need mixed colors.</li>
+    <li>Each move counts when you finish dragging or rotating. Solve within par for 3★. 💡 Hint shows which piece to adjust.</li>
+  </ul>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="howDialog">Got it</button></div>
+</dialog>
+
+<dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="soundToggle"></label>
+  <label class="toggle-row"><span>Snap rotation to 5°</span><input type="checkbox" id="snapToggle"></label>
+  <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+  <div class="modal-actions">
+    <button type="button" class="btn danger" id="resetProgressBtn">Reset progress</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="restoreBtn">Restore Purchases</button>
+  </div>
+  <div class="link-row"><a href="../../prism-ray/privacy/">Privacy Policy</a><a href="../../prism-ray/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+  <p class="fine">PrismRay by Jonidge. Progress is stored only on this device.</p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="settingsDialog">Done</button></div>
+</dialog>
+
+<dialog class="modal" id="codeDialog" aria-labelledby="codeTitle">
+  <h2 id="codeTitle">Level code</h2>
+  <p class="fine" id="codeHelp"></p>
+  <textarea id="codeText" rows="5" spellcheck="false"></textarea>
+  <div class="modal-actions"><button type="button" class="btn" id="codeCopy">Copy</button><span class="spacer"></span><button type="button" class="btn" data-close-dialog="codeDialog">Close</button><button type="button" class="btn primary" id="codeLoad" hidden>Load</button></div>
+</dialog>
+
+<dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Are you sure?</h2><p id="confirmText"></p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+</dialog>
+
+<dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+  <div class="pw-hero">
+    <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+    <h2 id="proTitle">PrismRay Pro</h2>
+    <p>Every chapter, no ads.</p>
+  </div>
+  <div class="pw-body">
+    <p class="pw-reason" id="proReason" hidden></p>
+    <ul class="pro-list">
+      <li><span>✓</span><div><strong>All chapters unlocked</strong><small>Free includes the first two chapters (16 levels).</small></div></li>
+      <li><span>✓</span><div><strong>Remove ads</strong><small>No banner while you puzzle.</small></div></li>
+      <li><span>✓</span><div><strong>Unlimited hints</strong><small>Free includes 3 hints per level.</small></div></li>
+      <li><span>✓</span><div><strong>Support new Jonidge games</strong></div></li>
+    </ul>
+    <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+      <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+      <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+      <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+    </div>
+    <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+    <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../prism-ray/privacy/">Privacy Policy</a><a href="../../prism-ray/terms/">Terms</a></div>
+    <div class="demo-box">
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+      <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+    </div>
+    <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

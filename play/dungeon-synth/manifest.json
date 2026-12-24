@@ -1,0 +1,19 @@
+{
+  "name": "DungeonSynth — Retro 3D Dungeon Crawler",
+  "short_name": "DungeonSynth",
+  "description": "First-person raycasted dungeon crawler with procedural floors, keys, secrets, loot, spells and a boss.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0712",
+  "theme_color": "#3b2a5c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

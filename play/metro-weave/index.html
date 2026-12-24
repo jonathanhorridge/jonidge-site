@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>MetroWeave — Transit Network Strategy · Jonidge</title>
+  <meta name="description" content="Draw transit lines across growing cities, route commuters with transfers, cross rivers with bridges and tunnels, and keep stations from overcrowding.">
+  <meta name="theme-color" content="#e5484d">
+  <meta name="application-name" content="MetroWeave">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="cv" aria-label="City map"></canvas>
+    <div class="topbar" id="topbar" hidden>
+      <div class="chip"><small>Week</small><span id="hudWeek">1</span></div>
+      <div class="chip"><small>Delivered</small><span id="hudScore">0</span></div>
+      <div class="chip"><small id="hudResLbl">Bridges</small><span id="hudRes">3</span></div>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="spd0" aria-label="Pause">❚❚</button>
+      <button type="button" class="icon-btn on" id="spd1" aria-label="Normal speed">1×</button>
+      <button type="button" class="icon-btn" id="spd2" aria-label="Double speed">2×</button>
+      <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+    </div>
+    <div class="bottombar" id="bottombar" hidden>
+      <div class="lines" id="lineButtons"></div>
+      <div class="tools">
+        <button type="button" class="tool" id="removeBtn">✂ Remove</button>
+      </div>
+    </div>
+    <div class="msg" id="msg"></div>
+
+    <div class="screen" id="menuScreen">
+      <div class="panel">
+        <div class="logo"><img src="./icon.svg" alt=""><h1>MetroWeave</h1></div>
+        <p class="tagline">Grow a transit network before the crowds overflow.</p>
+        <div class="maps" id="mapList" role="group" aria-label="Choose a city"></div>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="playBtn">▶ Start City</button>
+          <button type="button" class="btn" id="continueBtn" hidden>↻ Continue</button>
+          <button type="button" class="btn" id="scoresBtn">🏆 Records</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+          <button type="button" class="btn" id="proBtn">✦ MetroWeave Pro</button>
+        </div>
+        <p class="help">Drag from one station to another to lay track on the selected line. Drag from the end of a line to extend it, or drag onto an existing segment to insert a station. Commuters are shapes: a circle wants to reach a circle station, a triangle a triangle, and so on. They change lines at stations where lines meet.<br>Stations that stay overcrowded fill a timer — if it runs out, the city gives up. Every week, choose an upgrade.</p>
+        <div class="legend"><span>○ □ △ ◇ ★ station shapes</span><span>≈ rivers need bridges</span></div>
+      </div>
+    </div>
+
+    <div class="screen" id="pauseScreen" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="resumeBtn">▶ Resume</button>
+          <button type="button" class="btn" id="restartBtn">↻ Restart City</button>
+          <button type="button" class="btn" id="quitBtn">⌂ Save &amp; Menu</button>
+        </div>
+        <p class="help">Drag between stations to build. Select a line colour below. Use ✂ Remove, then tap a station on a line to detach it.</p>
+      </div>
+    </div>
+
+    <div class="screen" id="upgradeScreen" hidden>
+      <div class="panel">
+        <h2 id="upgradeTitle">Week 2 — choose an upgrade</h2>
+        <div class="upgrades" id="upgradeList"></div>
+      </div>
+    </div>
+
+    <div class="screen" id="overScreen" hidden>
+      <div class="panel">
+        <h2>The city gave up on transit</h2>
+        <p class="tagline" id="overText"></p>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="againBtn">▶ Try Again</button>
+          <button type="button" class="btn" id="overScoresBtn">🏆 Records</button>
+          <button type="button" class="btn" id="overMenuBtn">⌂ Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="scoresScreen" hidden>
+      <div class="panel">
+        <h2>Records</h2>
+        <table class="hs-table"><tbody id="scoreBody"></tbody></table>
+        <div class="menu-actions"><button type="button" class="btn play" id="scoresBack">Back</button></div>
+      </div>
+    </div>
+
+    <div class="screen" id="settingsScreen" hidden>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>Settings</h2><span class="plan-status" id="planStatus" style="font-size:.8rem;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)">Free</span></div>
+        <label class="toggle-row"><span>Sound</span><input type="checkbox" id="soundToggle"></label>
+        <label class="toggle-row"><span>Show commuter shapes on platforms</span><input type="checkbox" id="paxToggle"></label>
+        <label class="toggle-row"><span>Pro Preview <small style="color:var(--muted)">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../metro-weave/privacy/">Privacy Policy</a><a href="../../metro-weave/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="help">Your city and settings stay on this device. MetroWeave works offline once opened.</p>
+        <div class="menu-actions"><button type="button" class="btn play" id="settingsBack">Back</button></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">MetroWeave Pro</h2>
+      <p>Remove ads and unlock every city.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Twin Rivers, Mega Grid &amp; Island Chain</strong><small>Three extra cities with trickier water and more stations. Free includes Alpine Lake and Harbor Bay.</small></div></li>
+        <li><span>✓</span><div><strong>Extra starting bridge</strong><small>Begin every city with one more bridge or tunnel.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>A clean map with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../metro-weave/privacy/">Privacy Policy</a><a href="../../metro-weave/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

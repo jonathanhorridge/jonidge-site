@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>VoxelDrift — Drift Racing · Jonidge</title>
+  <meta name="description" content="Slide through six circuits in a top-down drift racer: build turbo by drifting, race smart rivals and chase your own ghost lap.">
+  <meta name="theme-color" content="#15122b">
+  <meta name="application-name" content="VoxelDrift">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="VoxelDrift race view"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" hidden>
+      <div class="hud-top">
+        <div class="hud-box"><small>LAP</small><b id="hudLap">1/3</b></div>
+        <div class="hud-box"><small>TIME</small><b id="hudTime">0:00.00</b></div>
+        <div class="hud-box"><small>POS</small><b id="hudPos">1/4</b></div>
+        <button type="button" class="icon-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
+      <div class="hud-left">
+        <div class="hud-box small-box"><small>BEST LAP</small><b id="hudBest">—</b></div>
+        <div class="hud-box small-box"><small>DRIFT</small><b id="hudDrift">0</b></div>
+      </div>
+      <div id="countdown" hidden>3</div>
+      <div id="toastRace" hidden></div>
+      <div class="hud-bottom">
+        <div class="gauge-wrap"><div class="gauge" id="boostGauge"><div id="boostFill"></div></div><small>BOOST <span class="kbd">Shift</span></small></div>
+        <div class="speedo"><b id="hudSpeed">0</b><small>km/h</small></div>
+      </div>
+      <div id="touch" aria-hidden="false">
+        <div class="touch-left">
+          <button type="button" class="tbtn steer" id="btnLeft" aria-label="Steer left">◀</button>
+          <button type="button" class="tbtn steer" id="btnRight" aria-label="Steer right">▶</button>
+        </div>
+        <div class="touch-right">
+          <button type="button" class="tbtn" id="btnBrake" aria-label="Brake">BRAKE</button>
+          <button type="button" class="tbtn drift" id="btnDrift" aria-label="Drift">DRIFT</button>
+          <button type="button" class="tbtn boost" id="btnBoost" aria-label="Boost">BOOST</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menus -->
+    <div id="menus">
+      <section class="screen" id="scrMenu">
+        <div class="logo"><img src="./icon.svg" alt="" width="84" height="84"><h1>Voxel<span>Drift</span></h1><p>Slide. Charge. Boost.</p></div>
+        <div class="menu-col">
+          <button type="button" class="btn primary big" data-go="tracks">▶ Quick Race</button>
+          <button type="button" class="btn big" data-go="tracks" data-ghost="1">👻 Time Trial vs Ghost</button>
+          <button type="button" class="btn big" data-go="garage">🏎 Garage</button>
+          <button type="button" class="btn big" data-go="settings">⚙ Settings</button>
+          <button type="button" class="btn big pro-cta" id="menuPro">✦ VoxelDrift Pro</button>
+        </div>
+        <div class="menu-foot"><span id="menuCoins">🪙 0</span><span id="menuStatus">Free</span></div>
+      </section>
+
+      <section class="screen" id="scrTracks" hidden>
+        <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2 id="tracksTitle">Choose Circuit</h2><span class="coins" id="tracksCoins">🪙 0</span></header>
+        <div class="grid tracks" id="trackGrid"></div>
+        <div class="row center"><label class="lapsel">Laps <select id="lapSel"><option>2</option><option selected>3</option><option>5</option></select></label></div>
+      </section>
+
+      <section class="screen" id="scrGarage" hidden>
+        <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Garage</h2><span class="coins" id="garageCoins">🪙 0</span></header>
+        <div class="garage">
+          <canvas id="garagePreview" width="360" height="220" aria-label="Car preview"></canvas>
+          <div class="car-tabs" id="carTabs"></div>
+          <h3 id="carName">Pebble</h3>
+          <p class="muted" id="carDesc"></p>
+          <div class="stats" id="carStats"></div>
+          <div class="paints" id="paintRow"></div>
+          <div class="row center" id="carActions"></div>
+        </div>
+      </section>
+
+      <section class="screen" id="scrSettings" hidden>
+        <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Settings</h2></header>
+        <div class="panel settings">
+          <label class="toggle-row"><span>Sound effects &amp; engine</span><input type="checkbox" id="optSound"></label>
+          <label class="toggle-row"><span>Auto-accelerate (touch)</span><input type="checkbox" id="optAuto"></label>
+          <label class="toggle-row"><span>Steering assist</span><input type="checkbox" id="optAssist"></label>
+          <label class="toggle-row"><span>Show ghost lap</span><input type="checkbox" id="optGhost"></label>
+          <label class="toggle-row"><span>Camera tilt (pseudo-3D look)</span><input type="checkbox" id="optTilt"></label>
+          <hr>
+          <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+          <div class="row"><button type="button" class="btn small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+          <div class="row"><button type="button" class="btn small" id="resetBtn">Reset progress</button></div>
+          <p class="muted small-txt">Keyboard: ← → or A D steer · ↑ W accelerate · ↓ S brake · Space drift · Shift boost · Esc / P pause.<br>Touch: left/right arrows steer, DRIFT slides the rear, BOOST spends the turbo gauge.</p>
+          <p class="muted small-txt">VoxelDrift by Jonidge. Progress is stored only on this device.</p>
+          <div class="link-row"><a href="../../voxel-drift/privacy/">Privacy Policy</a><a href="../../voxel-drift/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        </div>
+      </section>
+
+      <section class="screen overlay" id="scrPause" hidden>
+        <div class="panel dialog-panel">
+          <h2>Paused</h2>
+          <div class="menu-col">
+            <button type="button" class="btn primary big" id="resumeBtn">Resume</button>
+            <button type="button" class="btn big" id="restartBtn">Restart Race</button>
+            <button type="button" class="btn big" id="quitBtn">Quit to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen overlay" id="scrResults" hidden>
+        <div class="panel dialog-panel">
+          <h2 id="resTitle">Race Complete</h2>
+          <div id="resBody"></div>
+          <div class="menu-col">
+            <button type="button" class="btn primary big" id="resAgain">Race Again</button>
+            <button type="button" class="btn big" id="resTracks">Circuits</button>
+            <button type="button" class="btn big" data-go="menu">Menu</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Pro paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">VoxelDrift Pro</h2>
+      <p>Remove ads and unlock every circuit and car.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>All 6 circuits</strong><small>Free includes Sunset Highway and Alpine Hairpins.</small></div></li>
+        <li><span>✓</span><div><strong>All 6 cars &amp; paint themes</strong><small>Free includes 3 cars.</small></div></li>
+        <li><span>✓</span><div><strong>Double coins</strong><small>Upgrade your garage twice as fast.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>Race without the banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../voxel-drift/privacy/">Privacy Policy</a><a href="../../voxel-drift/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

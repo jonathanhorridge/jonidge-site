@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>FluidForge — Falling-Sand Alchemy Puzzles · Jonidge</title>
+  <meta name="description" content="Pour, burn, freeze and conduct your way through 20 alchemy puzzles, then experiment freely in the sandbox with 17 reactive elements.">
+  <meta name="theme-color" content="#101820">
+  <meta name="application-name" content="FluidForge">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- MENU -->
+    <section class="screen" id="scrMenu">
+      <div class="logo"><img src="./icon.svg" alt="" width="88" height="88"><h1>Fluid<span>Forge</span></h1><p>Pour · React · Solve</p></div>
+      <div class="menu-col">
+        <button type="button" class="btn primary big" data-go="levels">🧩 Puzzle Campaign <small id="campProgress"></small></button>
+        <button type="button" class="btn big" data-go="sandbox">⚗ Alchemy Sandbox</button>
+        <button type="button" class="btn big" data-go="book">📖 Element Encyclopedia</button>
+        <button type="button" class="btn big" data-go="settings">⚙ Settings</button>
+        <button type="button" class="btn big pro-cta" id="menuPro">✦ FluidForge Pro</button>
+      </div>
+      <div class="menu-foot"><span id="menuStars">★ 0</span><span id="menuStatus">Free</span></div>
+    </section>
+
+    <!-- LEVEL SELECT -->
+    <section class="screen" id="scrLevels" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Puzzle Campaign</h2><span class="pill" id="lvlStars">★ 0/60</span></header>
+      <div class="levels" id="levelGrid"></div>
+    </section>
+
+    <!-- PLAY -->
+    <section class="screen play" id="scrPlay" hidden>
+      <header class="play-head">
+        <button type="button" class="icon-btn" id="playBack" aria-label="Back">←</button>
+        <div class="play-title"><b id="playTitle">Sandbox</b><small id="playGoal"></small></div>
+        <div class="goal-meter" id="goalMeter" hidden><div id="goalFill"></div><span id="goalText"></span></div>
+        <button type="button" class="icon-btn" id="playPause" aria-label="Pause simulation">❚❚</button>
+        <button type="button" class="icon-btn" id="playMenu" aria-label="Tools and options">☰</button>
+      </header>
+      <div class="stage" id="stage"><canvas id="sim" aria-label="Simulation canvas"></canvas><div id="hint" hidden></div></div>
+      <div class="toolbar" id="toolbar">
+        <div class="elements" id="elemBar"></div>
+        <div class="tools" id="toolBar">
+          <button type="button" class="tool" data-tool="brush" title="Brush size">● <span id="brushLbl">M</span></button>
+          <button type="button" class="tool" data-tool="erase" title="Eraser">⌫</button>
+          <button type="button" class="tool sb-only" data-tool="heat" title="Heat">🔥</button>
+          <button type="button" class="tool sb-only" data-tool="cool" title="Cool">❄</button>
+          <button type="button" class="tool sb-only" data-tool="gravity" title="Flip gravity">⇅</button>
+          <button type="button" class="tool" data-tool="undo" title="Undo">↶</button>
+          <button type="button" class="tool" data-tool="clear" title="Reset">⟳</button>
+          <button type="button" class="btn primary run" id="runBtn">▶ Pour</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ENCYCLOPEDIA -->
+    <section class="screen" id="scrBook" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Element Encyclopedia</h2></header>
+      <div class="book" id="bookList"></div>
+      <div class="panel"><h3>Reactions</h3><ul class="reactions" id="reactionList"></ul></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen" id="scrSettings" hidden>
+      <header class="scr-head"><button type="button" class="icon-btn" data-go="menu" aria-label="Back">←</button><h2>Settings</h2></header>
+      <div class="panel settings">
+        <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="optSound"></label>
+        <label class="toggle-row"><span>Show element names on buttons</span><input type="checkbox" id="optNames"></label>
+        <hr>
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+        <div class="row"><button type="button" class="btn small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="row"><button type="button" class="btn small" id="resetBtn">Reset progress</button></div>
+        <p class="muted small-txt">Draw with a finger or mouse. In puzzles, place your elements while paused, press ▶ Pour, and watch the reactions. Press ■ Stop to edit again.</p>
+        <p class="muted small-txt">FluidForge by Jonidge. Progress is stored only on this device.</p>
+        <div class="link-row"><a href="../../fluid-forge/privacy/">Privacy Policy</a><a href="../../fluid-forge/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Play options -->
+  <dialog class="modal" id="optDialog" aria-labelledby="optTitle">
+    <div class="pw-body">
+      <h2 id="optTitle">Options</h2>
+      <div class="menu-col" id="optList">
+        <button type="button" class="btn" id="optRestart">⟳ Restart level</button>
+        <button type="button" class="btn sb-only" id="optSave">💾 Save / Load slots</button>
+        <button type="button" class="btn sb-only" id="optExport">🖼 Export PNG</button>
+        <button type="button" class="btn" id="optBook">📖 Encyclopedia</button>
+        <button type="button" class="btn" id="optSettings">⚙ Settings</button>
+        <button type="button" class="btn" id="optQuit">⌂ Main menu</button>
+        <button type="button" class="btn ghost" id="optClose">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Slots -->
+  <dialog class="modal" id="slotDialog" aria-labelledby="slotTitle">
+    <div class="pw-body">
+      <h2 id="slotTitle">Sandbox slots</h2>
+      <div id="slotList" class="slots"></div>
+      <button type="button" class="btn ghost" id="slotClose">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Level complete -->
+  <dialog class="modal" id="winDialog" aria-labelledby="winTitle">
+    <div class="pw-body center">
+      <h2 id="winTitle">Level Complete!</h2>
+      <div class="stars-big" id="winStars">★★★</div>
+      <p id="winText" class="muted"></p>
+      <div class="menu-col">
+        <button type="button" class="btn primary" id="winNext">Next level ▶</button>
+        <button type="button" class="btn" id="winRetry">↻ Retry for more stars</button>
+        <button type="button" class="btn ghost" id="winLevels">Level select</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Pro paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">FluidForge Pro</h2>
+      <p>Remove ads and unlock the full laboratory.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>All 20 puzzle levels</strong><small>Free includes levels 1–10.</small></div></li>
+        <li><span>✓</span><div><strong>Pro elements: Crystal &amp; Clone</strong><small>Plus unlimited sandbox experiments.</small></div></li>
+        <li><span>✓</span><div><strong>6 sandbox save slots</strong><small>Free includes 2 slots.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>A clean laboratory with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../fluid-forge/privacy/">Privacy Policy</a><a href="../../fluid-forge/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

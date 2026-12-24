@@ -101,6 +101,86 @@
       "notes": []
     },
     {
+      "name": "VoxelDrift",
+      "slug": "voxel-drift",
+      "kind": "game",
+      "blurb": "Slide through six stylized circuits, chain drifts to charge your boost, and race your own ghost lap to the finish.",
+      "icon": "/play/voxel-drift/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "FluidForge",
+      "slug": "fluid-forge",
+      "kind": "game",
+      "blurb": "Pour, burn, freeze and spark your way through 20 chemistry puzzles, then experiment freely in the alchemy sandbox.",
+      "icon": "/play/fluid-forge/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "HexTactics",
+      "slug": "hex-tactics",
+      "kind": "game",
+      "blurb": "Lead a squad of heroes across shifting hex battlefields in a turn-based roguelike where every move, flank and push counts.",
+      "icon": "/play/hex-tactics/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "OrbitalSlingshot",
+      "slug": "orbital-slingshot",
+      "kind": "game",
+      "blurb": "Launch your probe through planets, moons and black holes, bend its path with gravity, and steer it to the beacon with mid-flight thruster burns.",
+      "icon": "/play/orbital-slingshot/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "DeckDungeon",
+      "slug": "deck-dungeon",
+      "kind": "game",
+      "blurb": "Build your deck, read enemy intents and chain combos through a branching three-act dungeon in this tactical card-battler roguelike.",
+      "icon": "/play/deck-dungeon/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "PrismRay",
+      "slug": "prism-ray",
+      "kind": "game",
+      "blurb": "Split, bend and recombine beams of light with prisms, mirrors, lenses, filters and portals to light every crystal in the right color.",
+      "icon": "/play/prism-ray/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "PinballForge",
+      "slug": "pinball-forge",
+      "kind": "game",
+      "blurb": "Flip, nudge and chase multiball jackpots on a custom physics pinball table with ramps, bumpers, spinners and a built-in table editor.",
+      "icon": "/play/pinball-forge/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "DungeonSynth",
+      "slug": "dungeon-synth",
+      "kind": "game",
+      "blurb": "Descend a procedurally generated dungeon with real-time shadowcasting, tactical turn-based combat, loot and boss fights.",
+      "icon": "/play/dungeon-synth/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "MetroWeave",
+      "slug": "metro-weave",
+      "kind": "game",
+      "blurb": "Design and rewire growing transit lines across dynamic city maps to keep commuters moving before stations overcrowd.",
+      "icon": "/play/metro-weave/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "BeatBlade",
+      "slug": "beat-blade",
+      "kind": "game",
+      "blurb": "Slice incoming beats across four lanes in time with original synthesized tracks, building combos and chasing full-combo ranks.",
+      "icon": "/play/beat-blade/icon.svg",
+      "notes": []
+    },
+    {
       "name": "FlipGlow",
       "slug": "flip-glow",
       "kind": "app",

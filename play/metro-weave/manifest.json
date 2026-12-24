@@ -1,0 +1,19 @@
+{
+  "name": "MetroWeave — Transit Network Strategy",
+  "short_name": "MetroWeave",
+  "description": "Draw transit lines across growing cities, route commuters with transfers, and keep stations from overcrowding.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4efe4",
+  "theme_color": "#e5484d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

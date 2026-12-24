@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>DungeonSynth — Retro 3D Dungeon Crawler · Jonidge</title>
+  <meta name="description" content="First-person textured raycasted dungeon crawler with procedural floors, locked doors, secrets, loot, spells and a boss.">
+  <meta name="theme-color" content="#3b2a5c">
+  <meta name="application-name" content="DungeonSynth">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="cv" aria-label="Dungeon view"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="bars">
+        <div id="hudFloor" style="font-weight:800">Floor 1</div>
+        <div class="bar hp"><i id="hpBar"></i><span id="hpTxt"></span></div>
+        <div class="bar mp"><i id="mpBar"></i><span id="mpTxt"></span></div>
+        <div class="bar xp"><i id="xpBar"></i></div>
+        <div id="hudLvl">Lv 1 · 0 gold</div>
+      </div>
+      <div class="right">
+        <div class="keys" id="keyCount">🔑 0</div>
+        <button type="button" class="icon-btn" id="invBtn" aria-label="Inventory">🎒</button>
+        <button type="button" class="icon-btn" id="mapBtn" aria-label="Toggle minimap">🗺</button>
+        <button type="button" class="icon-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="log" id="log"></div>
+
+    <div id="touch">
+      <div class="dpad">
+        <button type="button" class="up" data-k="fwd" aria-label="Move forward">▲</button>
+        <button type="button" class="down" data-k="back" aria-label="Move back">▼</button>
+        <button type="button" class="tl" data-k="tl" aria-label="Turn left">◀</button>
+        <button type="button" class="tr" data-k="tr" aria-label="Turn right">▶</button>
+      </div>
+      <div class="strafe-row">
+        <button type="button" data-k="sl" aria-label="Strafe left">⇤ strafe</button>
+        <button type="button" data-k="sr" aria-label="Strafe right">strafe ⇥</button>
+      </div>
+      <div class="acts">
+        <button type="button" id="btnAtk" data-k="atk" aria-label="Attack">⚔<br>Attack</button>
+        <button type="button" id="btnSpell" data-k="spell" aria-label="Cast spell">✦<br>Spell</button>
+        <button type="button" id="btnUse" data-k="use" aria-label="Interact">✋<br>Use</button>
+      </div>
+    </div>
+
+    <div class="screen" id="menuScreen">
+      <div class="panel">
+        <div class="logo"><img src="./icon.svg" alt=""><h1>DungeonSynth</h1></div>
+        <p class="tagline">Torchlit depths, procedurally woven. Find the keys, uncover secrets, fell the boss.</p>
+        <div class="cards" id="modeList" role="group" aria-label="Game mode">
+          <button type="button" class="card-opt" data-mode="quest" aria-pressed="true"><span>🏰 <strong>Quest of the Depths</strong><small>6 floors. Find each floor's stairs, beat the boss on floor 6.</small></span></button>
+          <button type="button" class="card-opt" data-mode="endless" aria-pressed="false"><span>♾ <strong>Endless Descent</strong><small>Floors keep going and get harder. How deep can you go?</small></span><span class="lock" id="endlessLock">✦ PRO</span></button>
+        </div>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="playBtn">▶ New Run</button>
+          <button type="button" class="btn" id="continueBtn" hidden>↻ Continue Run</button>
+          <button type="button" class="btn" id="scoresBtn">🏆 Records</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+          <button type="button" class="btn" id="proBtn">✦ DungeonSynth Pro</button>
+        </div>
+        <p class="help">Desktop: WASD or arrows to move and turn, Q/E to strafe, mouse drag to look, Space or click to attack, F to cast the selected spell, R to switch spell, E or Enter to use/open, I or Tab for inventory, M for the map, P to pause.<br>Mobile: on-screen D-pad, strafe buttons, Attack, Spell and Use. Drag the right side of the view to look around.</p>
+      </div>
+    </div>
+
+    <div class="screen" id="pauseScreen" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="resumeBtn">▶ Resume</button>
+          <button type="button" class="btn" id="pauseInvBtn">🎒 Inventory</button>
+          <button type="button" class="btn" id="quitBtn">⌂ Save &amp; Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="invScreen" hidden>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>Inventory</h2><span id="invGold"></span></div>
+        <div class="equip" id="equipSlots"></div>
+        <div class="inv-grid" id="invGrid"></div>
+        <p id="itemInfo">Tap an item to inspect it.</p>
+        <div class="row"><button type="button" class="btn small" id="itemUseBtn" disabled>Use / Equip</button><button type="button" class="btn small ghost" id="itemDropBtn" disabled>Drop</button><button type="button" class="btn small" id="spellSwitchBtn">Switch spell</button></div>
+        <div class="stats" id="statsBox"></div>
+        <div class="menu-actions"><button type="button" class="btn play" id="invBack">Back to dungeon</button></div>
+      </div>
+    </div>
+
+    <div class="screen" id="levelScreen" hidden>
+      <div class="panel">
+        <h2 id="levelTitle">Level up!</h2>
+        <p class="tagline">Choose a blessing:</p>
+        <div class="cards" id="levelChoices"></div>
+      </div>
+    </div>
+
+    <div class="screen" id="overScreen" hidden>
+      <div class="panel">
+        <h2 id="overTitle">You fell in the depths</h2>
+        <p class="tagline" id="overText"></p>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="againBtn">▶ New Run</button>
+          <button type="button" class="btn" id="overScoresBtn">🏆 Records</button>
+          <button type="button" class="btn" id="overMenuBtn">⌂ Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="scoresScreen" hidden>
+      <div class="panel">
+        <h2>Records</h2>
+        <table class="hs-table"><tbody id="scoreBody"></tbody></table>
+        <div class="menu-actions"><button type="button" class="btn play" id="scoresBack">Back</button></div>
+      </div>
+    </div>
+
+    <div class="screen" id="settingsScreen" hidden>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>Settings</h2><span class="plan-status" id="planStatus" style="font-size:.8rem;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)">Free</span></div>
+        <label class="toggle-row"><span>Sound &amp; music</span><input type="checkbox" id="soundToggle"></label>
+        <label class="toggle-row"><span>Minimap</span><input type="checkbox" id="minimapToggle"></label>
+        <label class="field"><span>Look sensitivity</span><input type="range" id="sensRange" min="0.4" max="2.5" step="0.1"></label>
+        <label class="toggle-row"><span>Pro Preview <small style="color:var(--muted)">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../dungeon-synth/privacy/">Privacy Policy</a><a href="../../dungeon-synth/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="help">Your run and settings stay on this device. DungeonSynth works offline once opened.</p>
+        <div class="menu-actions"><button type="button" class="btn play" id="settingsBack">Back</button></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">DungeonSynth Pro</h2>
+      <p>Remove ads and unlock the Endless Descent.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Endless Descent mode</strong><small>Infinite procedural floors with rising danger and a depth record.</small></div></li>
+        <li><span>✓</span><div><strong>Hero's Satchel</strong><small>Start every run with a bonus potion and 25 gold.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>Full-screen dungeons with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../dungeon-synth/privacy/">Privacy Policy</a><a href="../../dungeon-synth/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

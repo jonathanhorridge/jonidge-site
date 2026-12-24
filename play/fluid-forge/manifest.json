@@ -1,0 +1,19 @@
+{
+  "name": "FluidForge — Falling-Sand Alchemy Puzzles",
+  "short_name": "FluidForge",
+  "description": "Falling-sand chemistry puzzles and a free alchemy sandbox.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

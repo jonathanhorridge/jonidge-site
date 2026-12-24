@@ -1,0 +1,19 @@
+{
+  "name": "PrismRay — Light-Bending Optics Puzzle",
+  "short_name": "PrismRay",
+  "description": "Rotate mirrors, split white light through prisms and guide colored beams to crystal targets.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070812",
+  "theme_color": "#0d0f22",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

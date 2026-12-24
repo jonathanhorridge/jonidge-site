@@ -1,0 +1,19 @@
+{
+  "name": "PinballForge — Arcade Pinball Tables",
+  "short_name": "PinballForge",
+  "description": "Physics pinball with three themed tables, missions, multiball and local high scores.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07081a",
+  "theme_color": "#2a1166",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

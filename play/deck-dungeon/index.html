@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1d1310">
+<meta name="description" content="DeckDungeon: a tactical card-battler roguelike with three heroes, relics and a branching dungeon.">
+<title>DeckDungeon — Card-Battler Roguelike</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar" id="topbar">
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <div class="run-stats" id="runStats"></div>
+    <button type="button" class="icon-btn" id="deckBtn" aria-label="View deck" title="Deck">🂠</button>
+    <button type="button" class="icon-btn" id="mapBtn" aria-label="View map" title="Map">🗺</button>
+    <button type="button" class="icon-btn pro-btn" id="proBtn" aria-label="Pro">✦</button>
+  </header>
+  <main class="stage" id="stage">
+    <!-- Title -->
+    <section class="screen" id="titleScreen">
+      <div class="menu-card">
+        <div class="logo-cards" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1>Deck<span>Dungeon</span></h1>
+        <p class="tag">Build your deck. Read their moves. Conquer three acts.</p>
+        <div class="menu-progress" id="titleProgress"></div>
+        <button type="button" class="btn primary big" id="newRunBtn">⚔ New Run</button>
+        <button type="button" class="btn big" id="continueBtn" hidden>▶ Continue Run</button>
+        <div class="menu-grid">
+          <button type="button" class="btn" id="dailyBtn">📅 Daily Run</button>
+          <button type="button" class="btn" id="cardsBtn">📚 Card Library</button>
+          <button type="button" class="btn" id="howBtn">❔ How to Play</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+        </div>
+        <p class="studio">A Jonidge game</p>
+      </div>
+    </section>
+
+    <!-- Hero select -->
+    <section class="screen" id="heroScreen" hidden>
+      <div class="panel">
+        <div class="panel-head"><button type="button" class="icon-btn" id="heroBack" aria-label="Back">←</button><h2 id="heroTitle">Choose your hero</h2></div>
+        <div class="hero-list" id="heroList"></div>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section class="screen map-screen" id="mapScreen" hidden>
+      <div class="map-wrap" id="mapWrap"><div class="map-inner" id="mapInner"></div></div>
+    </section>
+
+    <!-- Combat -->
+    <section class="screen combat" id="combatScreen" hidden>
+      <div class="enemies" id="enemies"></div>
+      <div class="combat-mid">
+        <div class="player-box" id="playerBox"></div>
+        <div class="combat-log" id="combatLog"></div>
+      </div>
+      <div class="hand-area">
+        <div class="pile draw-pile" id="drawPile" title="Draw pile"><b>0</b><small>Draw</small></div>
+        <div class="hand" id="hand"></div>
+        <div class="pile discard-pile" id="discardPile" title="Discard pile"><b>0</b><small>Discard</small></div>
+      </div>
+      <div class="combat-bar">
+        <div class="energy" id="energyOrb" title="Energy"><b>3</b><span>/3</span></div>
+        <div class="combo-badge" id="comboBadge" hidden>Combo ×<b>0</b></div>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="infoBtn" hidden>🔍</button><button type="button" class="btn primary" id="playBtn2" hidden>Play ▶</button><button type="button" class="btn" id="exhaustBtn" title="Exhaust pile">Exhaust <b id="exhaustCount">0</b></button>
+        <button type="button" class="btn primary" id="endTurnBtn">End Turn ▶</button>
+      </div>
+    </section>
+
+    <!-- Generic room / overlay screens -->
+    <section class="screen" id="roomScreen" hidden>
+      <div class="panel room-panel" id="roomPanel"></div>
+    </section>
+  </main>
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+</div>
+
+<dialog class="modal" id="cardDialog" aria-labelledby="cardDlgTitle"><h2 id="cardDlgTitle">Card</h2><div id="cardDlgBody" class="card-dlg-body"></div><div class="modal-actions" id="cardDlgActions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="cardDialog">Close</button></div></dialog>
+
+<dialog class="modal wide" id="deckDialog" aria-labelledby="deckDlgTitle"><h2 id="deckDlgTitle">Deck</h2><div class="card-grid" id="deckGrid"></div><div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="deckDialog">Close</button></div></dialog>
+
+<dialog class="modal" id="howDialog" aria-labelledby="howTitle">
+  <h2 id="howTitle">How to Play</h2>
+  <ul class="how-list">
+    <li><b>Turns:</b> each turn you get 3 Energy and draw 5 cards. Tap a card to inspect it, then tap Play. Attack cards need a target when several enemies are present.</li>
+    <li><b>Intent:</b> every enemy shows what it will do next turn (attack, defend, buff, debuff). Plan around it.</li>
+    <li><b>Block</b> absorbs damage but fades at the start of your next turn.</li>
+    <li><b>Statuses:</b> Strength adds damage. Poison hurts at turn start then drops by 1. Burn hurts at turn end then drops by 1. Fragile makes you take 50% more attack damage.</li>
+    <li><b>Combo</b> grows with each card the Clockwork Rogue plays in a turn.</li>
+    <li><b>Map:</b> choose your path through battles, elites, rest sites, merchants and mysteries. Each act ends with a boss.</li>
+    <li><b>Rest</b> to heal or upgrade a card. <b>Relics</b> give passive powers for the whole run.</li>
+    <li>Piles: draw pile (left), discard pile (right). Exhausted cards leave the combat.</li>
+  </ul>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="howDialog">Got it</button></div>
+</dialog>
+
+<dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="soundToggle"></label>
+  <label class="toggle-row"><span>Fast animations</span><input type="checkbox" id="fastToggle"></label>
+  <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+  <div class="modal-actions">
+    <button type="button" class="btn danger" id="abandonBtn">Abandon run</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="restoreBtn">Restore Purchases</button>
+  </div>
+  <div class="link-row"><a href="../../deck-dungeon/privacy/">Privacy Policy</a><a href="../../deck-dungeon/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+  <p class="fine">DeckDungeon by Jonidge. Progress is stored only on this device.</p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="settingsDialog">Done</button></div>
+</dialog>
+
+<dialog class="modal" id="menuDialog" aria-labelledby="menuDlgTitle">
+  <h2 id="menuDlgTitle">Menu</h2>
+  <div class="menu-stack">
+    <button type="button" class="btn" id="mdResume">▶ Back to game</button>
+    <button type="button" class="btn" id="mdDeck">🂠 View deck</button>
+    <button type="button" class="btn" id="mdRelics">◆ Relics</button>
+    <button type="button" class="btn" id="mdHow">❔ How to Play</button>
+    <button type="button" class="btn" id="mdSettings">⚙ Settings</button>
+    <button type="button" class="btn" id="mdTitle">⌂ Title screen (run is saved)</button>
+  </div>
+</dialog>
+
+<dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Are you sure?</h2><p id="confirmText"></p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+</dialog>
+
+<dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+  <div class="pw-hero">
+    <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+    <h2 id="proTitle">DeckDungeon Pro</h2>
+    <p>All heroes, no ads.</p>
+  </div>
+  <div class="pw-body">
+    <p class="pw-reason" id="proReason" hidden></p>
+    <ul class="pro-list">
+      <li><span>✓</span><div><strong>Play the Ember Weaver</strong><small>Burn, ember economy and explosive spells.</small></div></li>
+      <li><span>✓</span><div><strong>Play the Clockwork Rogue</strong><small>Poison, combos and card draw chains.</small></div></li>
+      <li><span>✓</span><div><strong>Remove ads</strong><small>No banner during your runs.</small></div></li>
+      <li><span>✓</span><div><strong>Support new Jonidge games</strong></div></li>
+    </ul>
+    <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+      <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+      <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+      <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+    </div>
+    <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+    <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../deck-dungeon/privacy/">Privacy Policy</a><a href="../../deck-dungeon/terms/">Terms</a></div>
+    <div class="demo-box">
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+      <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+    </div>
+    <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>PinballForge — Arcade Pinball Tables · Jonidge</title>
+  <meta name="description" content="Physics pinball with flippers, slingshots, bumpers, drop targets, spinners, multiball and three themed tables.">
+  <meta name="theme-color" content="#2a1166">
+  <meta name="application-name" content="PinballForge">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="cv" aria-label="Pinball table"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="score-box">
+        <div class="lbl" id="hudTable">Neon Arcade</div>
+        <div class="score" id="hudScore">0</div>
+        <div class="sub" id="hudInfo">Ball 1 · ×1</div>
+      </div>
+      <div class="right">
+        <button type="button" class="icon-btn" id="muteBtn" aria-label="Toggle sound">🔊</button>
+        <button type="button" class="icon-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="touch-pad" id="touchPad" hidden>
+      <button type="button" id="nudgeL" aria-label="Nudge left">◀</button>
+      <button type="button" id="nudgeR" aria-label="Nudge right">▶</button>
+    </div>
+
+    <div class="screen" id="menuScreen">
+      <div class="panel">
+        <div class="logo"><img src="./icon.svg" alt=""><h1>PinballForge</h1></div>
+        <p class="tagline">Build your score on three handcrafted physics tables.</p>
+        <div class="tables" id="tableList" role="group" aria-label="Choose a table"></div>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="playBtn">▶ Play</button>
+          <button type="button" class="btn" id="scoresBtn">🏆 High Scores</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+          <button type="button" class="btn" id="proBtn">✦ PinballForge Pro</button>
+        </div>
+        <p class="help" id="helpText">Touch the left or right half of the screen for the flippers. Pull down in the lower-right plunger lane and release to launch. Tap the ◀ ▶ buttons to nudge.<br>Keyboard: Z or ← left flipper · M, / or → right flipper · hold Space or ↓ to pull the plunger · Shift or ↑ to nudge · P to pause.</p>
+      </div>
+    </div>
+
+    <div class="screen" id="pauseScreen" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="resumeBtn">▶ Resume</button>
+          <button type="button" class="btn" id="restartBtn">↻ Restart</button>
+          <button type="button" class="btn" id="quitBtn">⌂ Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="overScreen" hidden>
+      <div class="panel">
+        <h2 id="overTitle">Game Over</h2>
+        <p class="tagline" id="overScore"></p>
+        <div id="initialsBox" hidden>
+          <p style="margin:0 0 6px">New high score! Enter your initials:</p>
+          <div class="row"><input id="initials" maxlength="3" value="AAA" aria-label="Initials" style="font:inherit;font-size:1.3rem;width:90px;text-transform:uppercase;text-align:center;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button type="button" class="btn primary" id="saveInitials">Save</button></div>
+        </div>
+        <div class="menu-actions">
+          <button type="button" class="btn primary play" id="againBtn">▶ Play Again</button>
+          <button type="button" class="btn" id="overScoresBtn">🏆 High Scores</button>
+          <button type="button" class="btn" id="overMenuBtn">⌂ Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="scoresScreen" hidden>
+      <div class="panel">
+        <h2>High Scores</h2>
+        <div class="tabs" id="scoreTabs" role="tablist"></div>
+        <table class="hs-table"><tbody id="scoreBody"></tbody></table>
+        <div class="menu-actions"><button type="button" class="btn play" id="scoresBack">Back</button></div>
+      </div>
+    </div>
+
+    <div class="screen" id="settingsScreen" hidden>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h2>Settings</h2><span class="plan-status" id="planStatus" style="font-size:.8rem;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)">Free</span></div>
+        <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="soundToggle"></label>
+        <label class="field"><span>Balls per game</span><select id="ballsSel" style="font:inherit;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="3">3</option><option value="5">5</option></select></label>
+        <label class="toggle-row"><span>Pro Preview <small style="color:var(--muted)">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../pinball-forge/privacy/">Privacy Policy</a><a href="../../pinball-forge/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="help">Scores and settings stay on this device. PinballForge works offline once opened.</p>
+        <div class="menu-actions"><button type="button" class="btn play" id="settingsBack">Back</button></div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">PinballForge Pro</h2>
+      <p>Remove ads and unlock every table.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Pirate Cove table</strong><small>Cannons, treasure locks and a kraken multiball.</small></div></li>
+        <li><span>✓</span><div><strong>Clockwork Foundry table</strong><small>Spinning gears, steam kickers and the gear-train mission.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>Full-screen play with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../pinball-forge/privacy/">Privacy Policy</a><a href="../../pinball-forge/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

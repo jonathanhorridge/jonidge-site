@@ -1,0 +1,19 @@
+{
+  "name": "BeatBlade — Synthwave Rhythm Slicer",
+  "short_name": "BeatBlade",
+  "description": "Slash notes on a four-lane highway to procedurally synthesized electronic tracks, with combos, fever mode and rank grades.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0520",
+  "theme_color": "#ff3fa4",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

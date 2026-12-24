@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1030">
+<meta name="description" content="OrbitalSlingshot: a gravity physics puzzle. Aim, slingshot around planets and reach the beacon.">
+<title>OrbitalSlingshot — Gravity Physics Puzzle</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <div class="title-block">
+      <div class="lvl-name" id="lvlName">OrbitalSlingshot</div>
+      <div class="lvl-sub" id="lvlSub">Gravity puzzle</div>
+    </div>
+    <div class="hud-stats">
+      <span class="pill" id="fuelPill" title="Thruster burns left">🔥 <b id="fuelVal">0</b></span>
+      <span class="pill" id="ringPill" title="Star rings">✦ <b id="ringVal">0/0</b></span>
+    </div>
+    <button type="button" class="icon-btn pro-btn" id="proBtn" aria-label="Pro">✦</button>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="Game field"></canvas>
+
+    <div class="hint-bar" id="hintBar">Drag from the probe to aim. Release to launch.</div>
+
+    <div class="tools" id="tools">
+      <button type="button" class="tool" id="slowBtn" aria-pressed="false" title="Slow motion">🐢<small>Slow</small></button>
+      <button type="button" class="tool" id="zoomInBtn" title="Zoom in">＋<small>Zoom</small></button>
+      <button type="button" class="tool" id="zoomOutBtn" title="Zoom out">－<small>Zoom</small></button>
+      <button type="button" class="tool" id="camBtn" title="Reset camera">⌖<small>View</small></button>
+      <button type="button" class="tool" id="retryBtn" title="Retry level">↻<small>Retry</small></button>
+    </div>
+
+    <div class="burn-pad" id="burnPad" hidden>
+      <div class="burn-title">Thruster <b id="burnLeft">0</b></div>
+      <button type="button" class="burn" data-dir="up" aria-label="Burn up">▲</button>
+      <div class="burn-row"><button type="button" class="burn" data-dir="left" aria-label="Burn left">◀</button><button type="button" class="burn mid" data-dir="fwd" aria-label="Burn forward" title="Boost along flight path">➤</button><button type="button" class="burn" data-dir="right" aria-label="Burn right">▶</button></div>
+      <button type="button" class="burn" data-dir="down" aria-label="Burn down">▼</button>
+    </div>
+
+    <!-- Screens -->
+    <section class="screen" id="menuScreen">
+      <div class="menu-card">
+        <div class="logo-orb" aria-hidden="true"></div>
+        <h1>Orbital<span>Slingshot</span></h1>
+        <p class="tag">Bend gravity. Catch the stars. Reach the beacon.</p>
+        <div class="menu-progress" id="menuProgress"></div>
+        <button type="button" class="btn primary big" id="playBtn">▶ Play</button>
+        <div class="menu-grid">
+          <button type="button" class="btn" id="levelsBtn">🗺 Star Chart</button>
+          <button type="button" class="btn" id="dailyBtn">📅 Daily System</button>
+          <button type="button" class="btn" id="howBtn">❔ How to Play</button>
+          <button type="button" class="btn" id="settingsBtn">⚙ Settings</button>
+        </div>
+        <p class="studio">A Jonidge game</p>
+      </div>
+    </section>
+
+    <section class="screen" id="levelsScreen" hidden>
+      <div class="panel">
+        <div class="panel-head"><button type="button" class="icon-btn" data-close="levelsScreen" aria-label="Back">←</button><h2>Star Chart</h2><span class="pill" id="totalStars"></span></div>
+        <div id="sectorList" class="sector-list"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="resultScreen" hidden>
+      <div class="result-card">
+        <h2 id="resultTitle">Beacon reached!</h2>
+        <div class="stars-row" id="resultStars"></div>
+        <p id="resultText"></p>
+        <div class="result-actions">
+          <button type="button" class="btn" id="resLevels">Star Chart</button>
+          <button type="button" class="btn" id="resRetry">↻ Retry</button>
+          <button type="button" class="btn primary" id="resNext">Next ▶</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+</div>
+
+<!-- How to play -->
+<dialog class="modal" id="howDialog" aria-labelledby="howTitle">
+  <h2 id="howTitle">How to Play</h2>
+  <ul class="how-list">
+    <li><b>Aim:</b> drag from the probe. The dotted line predicts your orbit in real time. Pull further for more speed. Release to launch.</li>
+    <li><b>Gravity</b> bends every path: planets, orbiting moons, drifting asteroids and black holes all pull on your probe.</li>
+    <li><b>Thruster burns:</b> after launch, use the thruster pad to nudge the probe. Each burn costs fuel; finish within par fuel for 3★.</li>
+    <li><b>Star rings ✦:</b> fly through them. Collecting every ring on the way to the beacon earns a bonus star.</li>
+    <li><b>Hazards:</b> crashing into a body, falling into a black hole or drifting out of the system ends the flight.</li>
+    <li><b>Wormholes</b> teleport the probe to their twin, keeping its speed.</li>
+    <li><b>Camera:</b> pinch or scroll to zoom, drag empty space to pan, ⌖ resets the view. 🐢 slows time.</li>
+  </ul>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="howDialog">Got it</button></div>
+</dialog>
+
+<!-- Settings -->
+<dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="soundToggle"></label>
+  <label class="toggle-row"><span>Trajectory prediction</span><input type="checkbox" id="predToggle"></label>
+  <label class="toggle-row"><span>Camera follows probe</span><input type="checkbox" id="followToggle"></label>
+  <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+  <div class="modal-actions">
+    <button type="button" class="btn danger" id="resetProgressBtn">Reset progress</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="restoreBtn">Restore Purchases</button>
+  </div>
+  <div class="link-row"><a href="../../orbital-slingshot/privacy/">Privacy Policy</a><a href="../../orbital-slingshot/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+  <p class="fine">OrbitalSlingshot by Jonidge. Progress is stored only on this device.</p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" data-close-dialog="settingsDialog">Done</button></div>
+</dialog>
+
+<!-- Confirm -->
+<dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Are you sure?</h2>
+  <p id="confirmText"></p>
+  <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+</dialog>
+
+<!-- Paywall -->
+<dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+  <div class="pw-hero">
+    <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+    <h2 id="proTitle">OrbitalSlingshot Pro</h2>
+    <p>Every star system, no ads.</p>
+  </div>
+  <div class="pw-body">
+    <p class="pw-reason" id="proReason" hidden></p>
+    <ul class="pro-list">
+      <li><span>✓</span><div><strong>All sectors unlocked</strong><small>Free includes the first two sectors (12 systems).</small></div></li>
+      <li><span>✓</span><div><strong>Remove ads</strong><small>No banner, pure space.</small></div></li>
+      <li><span>✓</span><div><strong>Pro trajectory colors</strong><small>Golden prediction trail.</small></div></li>
+      <li><span>✓</span><div><strong>Support new Jonidge games</strong></div></li>
+    </ul>
+    <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+      <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+      <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+      <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+    </div>
+    <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+    <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../orbital-slingshot/privacy/">Privacy Policy</a><a href="../../orbital-slingshot/terms/">Terms</a></div>
+    <div class="demo-box">
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+      <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+    </div>
+    <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

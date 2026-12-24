@@ -1,0 +1,22 @@
+{
+  "name": "TempoTap · Visual Metronome & Rhythm Trainer",
+  "short_name": "TempoTap",
+  "description": "Visual metronome with tap tempo, time signatures, subdivisions and saved song tempos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14121f",
+  "theme_color": "#14121f",
+  "categories": [
+    "music",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

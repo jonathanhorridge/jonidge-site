@@ -1,0 +1,23 @@
+{
+  "name": "FlipGlow — Retro Flip Clock & Desk Screensaver",
+  "short_name": "FlipGlow",
+  "description": "A retro split-flap flip clock and desk screensaver with focus timer, ambient sounds and themes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "categories": [
+    "lifestyle",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

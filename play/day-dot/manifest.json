@@ -1,0 +1,19 @@
+{
+  "name": "DayDot — Year Progress & Countdown Widgets",
+  "short_name": "DayDot",
+  "description": "Year progress dot grid, day and month progress, and custom countdowns with downloadable widget cards and wallpapers.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f4ef",
+  "theme_color": "#f0603a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

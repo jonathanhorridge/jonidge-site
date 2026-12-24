@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WinJar — Daily Wins &amp; Moment Jar · Jonidge</title>
+  <meta name="description" content="Drop a glossy marble into your jar for every daily win, highlight and fun moment. Calendar views, streaks, stats and a jar widget preview.">
+  <meta name="theme-color" content="#f5f3ff">
+  <meta name="application-name" content="WinJar">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="38" height="38" class="brand-icon">
+      <div>
+        <h1>WinJar</h1>
+        <p class="brand-sub" id="todayLabel">Daily Wins &amp; Moment Jar</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="plan-status" id="planStatus">Free</span>
+      <button type="button" class="btn ghost" id="proBtn">✦ WinJar Pro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card jar-card" aria-labelledby="jarTitle">
+      <div class="section-head">
+        <h2 id="jarTitle"><span id="jarScopeLabel">This month's jar</span></h2>
+        <div class="seg" role="radiogroup" aria-label="Jar contents" id="scopeSeg">
+          <button type="button" role="radio" data-scope="month" aria-checked="true">Month</button>
+          <button type="button" role="radio" data-scope="year" aria-checked="false">Year</button>
+          <button type="button" role="radio" data-scope="all" aria-checked="false">All</button>
+        </div>
+      </div>
+      <div class="jar-stage" id="jarStage">
+        <canvas id="jar" aria-label="Jar of wins. Tap a marble to read it." role="img"></canvas>
+        <div class="jar-empty" id="jarEmpty" hidden>
+          <p><strong>Your jar is empty</strong></p>
+          <p>Add your first win below, or load a 7-day demo to see it fill up.</p>
+          <div class="row-center">
+            <button type="button" class="btn primary small" id="demoBtn">Load 7-day Demo</button>
+            <button type="button" class="btn ghost small" id="freshBtn">Start fresh</button>
+          </div>
+        </div>
+        <div class="jar-count" id="jarCount">0 wins</div>
+      </div>
+      <p class="hint center">Tap any marble to read or edit that moment.</p>
+
+      <form class="checkin" id="checkinForm" autocomplete="off">
+        <div class="row-between">
+          <span class="field-label" id="catLabel">What kind of win?</span>
+          <button type="button" class="link-btn" id="manageCatsBtn">Manage categories</button>
+        </div>
+        <div class="cats" id="catPicker" role="radiogroup" aria-labelledby="catLabel"></div>
+        <div class="note-row">
+          <input type="text" id="noteInput" maxlength="120" placeholder="One line about it (optional)">
+          <input type="date" id="dateInput" aria-label="Date">
+        </div>
+        <button type="submit" class="btn primary big" id="dropBtn">Drop it in the jar</button>
+      </form>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-labelledby="calTitle">
+        <div class="section-head">
+          <h2 id="calTitle">Calendar</h2>
+          <div class="seg" role="tablist" aria-label="Calendar view" id="calSeg">
+            <button type="button" role="tab" data-cal="month" aria-selected="true">Monthly</button>
+            <button type="button" role="tab" data-cal="year" aria-selected="false">Yearly</button>
+          </div>
+        </div>
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" id="calPrev" aria-label="Previous">‹</button>
+          <strong id="calLabel">—</strong>
+          <button type="button" class="icon-btn" id="calNext" aria-label="Next">›</button>
+        </div>
+        <div id="monthCal" class="month-cal"></div>
+        <div id="yearCal" class="year-cal" hidden></div>
+        <div class="day-detail" id="dayDetail" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="statsTitle">
+        <div class="section-head"><h2 id="statsTitle">Stats &amp; milestones</h2></div>
+        <div class="stat-grid">
+          <div class="stat"><strong id="stTotal">0</strong><span>total wins</span></div>
+          <div class="stat"><strong id="stCurrent">0</strong><span>current streak</span></div>
+          <div class="stat"><strong id="stLongest">0</strong><span>longest streak</span></div>
+          <div class="stat"><strong id="stTop">—</strong><span>top category</span></div>
+        </div>
+        <h3 class="sub">Last 8 weeks</h3>
+        <div class="week-chart" id="weekChart" role="img" aria-label="Wins per week for the last 8 weeks"></div>
+        <h3 class="sub">Categories</h3>
+        <div class="dist" id="dist"></div>
+        <h3 class="sub">Milestones</h3>
+        <div class="badges" id="badges"></div>
+      </section>
+
+      <section class="card" aria-labelledby="journalTitle">
+        <div class="section-head"><h2 id="journalTitle">Journal</h2><span class="pill" id="journalCount">0</span></div>
+        <div class="filters">
+          <input type="search" id="searchInput" placeholder="Search notes…" aria-label="Search journal">
+          <select id="filterCat" aria-label="Filter by category"></select>
+        </div>
+        <ul class="journal" id="journal"></ul>
+        <p class="empty" id="journalEmpty">No moments yet.</p>
+      </section>
+
+      <section class="card" aria-labelledby="styleTitle">
+        <div class="section-head"><h2 id="styleTitle">Jar studio</h2></div>
+        <div class="field"><span class="field-label" id="jarStyleLabel">Jar shape</span><div class="chips" id="jarStyles" role="radiogroup" aria-labelledby="jarStyleLabel"></div></div>
+        <div class="field"><span class="field-label" id="marbleLabel">Marble style</span><div class="chips" id="marbleStyles" role="radiogroup" aria-labelledby="marbleLabel"></div></div>
+        <div class="field"><span class="field-label" id="bgLabel">Background theme</span><div class="swatches" id="bgThemes" role="radiogroup" aria-labelledby="bgLabel"></div></div>
+        <label class="toggle-row"><span>Shake the jar on tap</span><input type="checkbox" id="shakeToggle"></label>
+        <button type="button" class="btn ghost small" id="shakeBtn">Shake jar</button>
+      </section>
+
+      <section class="card" aria-labelledby="widgetTitle">
+        <div class="section-head">
+          <h2 id="widgetTitle">Widget preview</h2>
+          <div class="seg" role="radiogroup" aria-label="Widget size" id="widgetSeg">
+            <button type="button" role="radio" data-wsize="small" aria-checked="false">Small</button>
+            <button type="button" role="radio" data-wsize="medium" aria-checked="true">Medium</button>
+            <button type="button" role="radio" data-wsize="large" aria-checked="false">Large</button>
+          </div>
+        </div>
+        <div class="widget-stage"><canvas id="widgetPreview" role="img" aria-label="Home-screen jar widget preview"></canvas></div>
+        <div class="settings-actions">
+          <button type="button" class="btn primary small" id="snapWidgetBtn">Save widget PNG</button>
+          <button type="button" class="btn ghost small" id="snapJarBtn">Save jar snapshot</button>
+        </div>
+      </section>
+
+      <section class="card settings" aria-labelledby="settingsTitle">
+        <div class="section-head"><h2 id="settingsTitle">Settings &amp; data</h2></div>
+        <label class="toggle-row"><span>Pro Preview <small class="muted">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <label class="toggle-row"><span>Week starts on Monday</span><input type="checkbox" id="mondayToggle"></label>
+        <div class="settings-actions">
+          <button type="button" class="btn ghost small" id="exportJsonBtn">Export backup</button>
+          <button type="button" class="btn ghost small" id="importJsonBtn">Import backup</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <button type="button" class="btn ghost small" id="demoBtn2">Load 7-day Demo</button>
+          <button type="button" class="btn ghost small danger-text" id="clearBtn">Clear all moments</button>
+        </div>
+        <div class="settings-actions"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../win-jar/privacy/">Privacy Policy</a><a href="../../win-jar/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="hint">Everything stays on this device. WinJar works offline once opened.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot"><span>WinJar by Jonidge</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></footer>
+
+  <!-- Entry editor -->
+  <dialog class="modal" id="entryDialog" aria-labelledby="entryDialogTitle">
+    <form method="dialog" id="entryForm">
+      <h2 id="entryDialogTitle">Edit moment</h2>
+      <div class="field"><span class="field-label" id="editCatLabel">Category</span><div class="cats" id="editCats" role="radiogroup" aria-labelledby="editCatLabel"></div></div>
+      <div class="field"><label for="editNote">Note</label><input type="text" id="editNote" maxlength="120" autocomplete="off"></div>
+      <div class="field"><label for="editDate">Date</label><input type="date" id="editDate" required></div>
+      <p class="form-error" id="editError" hidden role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn danger ghost" id="editDelete">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="editCancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Categories -->
+  <dialog class="modal" id="catsDialog" aria-labelledby="catsTitle">
+    <h2 id="catsTitle">Categories</h2>
+    <ul class="cat-list" id="catList"></ul>
+    <form id="catForm" class="cat-add" autocomplete="off">
+      <div class="row-between"><strong>Add your own</strong><span class="muted small-text" id="catLimitNote"></span></div>
+      <div class="cat-add-row">
+        <input type="text" id="newCatEmoji" maxlength="4" value="⭐" aria-label="Emoji" class="emoji-input">
+        <input type="text" id="newCatName" maxlength="24" placeholder="Category name" aria-label="Category name">
+        <input type="color" id="newCatColor" value="#6a4cf5" aria-label="Category color">
+        <button type="submit" class="btn primary small">Add</button>
+      </div>
+      <p class="form-error" id="catError" hidden role="alert"></p>
+    </form>
+    <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn primary" id="catsClose">Done</button></div>
+  </dialog>
+
+  <!-- Paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">WinJar Pro</h2>
+      <p>Every jar, every marble, every theme.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>All jar shapes &amp; marble styles</strong><small>Apothecary, Cylinder, Star Terrarium, Crystal Bottle, gold, neon and more.</small></div></li>
+        <li><span>✓</span><div><strong>All background themes</strong><small>Free includes three themes.</small></div></li>
+        <li><span>✓</span><div><strong>Unlimited custom categories</strong><small>Free includes up to 2 custom categories.</small></div></li>
+        <li><span>✓</span><div><strong>HD jar snapshots &amp; widget exports</strong><small>Full-resolution images of your jar.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>A clean jar with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../win-jar/privacy/">Privacy Policy</a><a href="../../win-jar/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText"></p>
+    <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

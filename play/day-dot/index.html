@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DayDot — Year Progress &amp; Countdown Widgets · Jonidge</title>
+  <meta name="description" content="See your year as a grid of dots, follow the week, day and month, track milestones and count down to what matters. Design widgets and download crisp PNG cards and wallpapers.">
+  <meta name="theme-color" content="#f7f4ef">
+  <meta name="application-name" content="DayDot">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="38" height="38" class="brand-icon">
+      <div>
+        <h1>DayDot</h1>
+        <p class="brand-sub" id="todayLabel">—</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" id="proBtn">✦ DayDot Pro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Studio -->
+    <section class="studio card" aria-labelledby="studioTitle">
+      <div class="section-head">
+        <h2 id="studioTitle">Widget studio</h2>
+        <div class="seg" role="radiogroup" aria-label="Widget size" id="sizeSeg">
+          <button type="button" role="radio" data-size="small" aria-checked="false">Small</button>
+          <button type="button" role="radio" data-size="medium" aria-checked="true">Medium</button>
+          <button type="button" role="radio" data-size="large" aria-checked="false">Large</button>
+        </div>
+      </div>
+
+      <div class="view-tabs" role="tablist" aria-label="Widget content" id="viewTabs">
+        <button type="button" role="tab" data-view="year">Year Grid</button>
+        <button type="button" role="tab" data-view="month">Month Grid</button>
+        <button type="button" role="tab" data-view="week">Week</button>
+        <button type="button" role="tab" data-view="day">Day</button>
+        <button type="button" role="tab" data-view="countdown">Countdowns</button>
+        <button type="button" role="tab" data-view="timeline">Milestones</button>
+        <button type="button" role="tab" data-view="dashboard">Dashboard</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="preview" aria-label="Widget preview" role="img"></canvas>
+        <span class="size-tag" id="sizeTag">Medium · 4×2</span>
+      </div>
+
+      <div class="field" id="eventPickerField" hidden>
+        <label for="eventPicker">Countdown shown</label>
+        <select id="eventPicker"></select>
+      </div>
+
+      <details class="panel" open>
+        <summary>Colors &amp; themes <span class="sum-val" id="themeName">Sunrise</span></summary>
+        <div class="field">
+          <span class="field-label" id="themeLabel">Curated themes</span>
+          <div class="swatches" id="themeSwatches" role="radiogroup" aria-labelledby="themeLabel"></div>
+        </div>
+        <div class="field">
+          <div class="row-between">
+            <span class="field-label">Custom colors</span>
+            <label class="mini-toggle"><input type="checkbox" id="customToggle"> Use custom colors</label>
+          </div>
+          <div class="color-grid" id="customColors">
+            <label>Background <input type="color" id="ccBg"></label>
+            <label>Background 2 <input type="color" id="ccBg2"></label>
+            <label>Past dots <input type="color" id="ccPast"></label>
+            <label>Today <input type="color" id="ccToday"></label>
+            <label>Future dots <input type="color" id="ccFuture"></label>
+            <label>Text <input type="color" id="ccFg"></label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label" id="bgLabel">Background style</span>
+          <div class="seg" role="radiogroup" aria-labelledby="bgLabel" id="bgSeg">
+            <button type="button" role="radio" data-bg="solid">Solid</button>
+            <button type="button" role="radio" data-bg="gradient">Gradient</button>
+            <button type="button" role="radio" data-bg="grid">Subtle grid</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="panel" open>
+        <summary>Dots &amp; type</summary>
+        <div class="controls-grid">
+          <div class="field">
+            <span class="field-label" id="shapeLabel">Dot shape</span>
+            <div class="seg shapes" role="radiogroup" aria-labelledby="shapeLabel" id="shapeSeg">
+              <button type="button" role="radio" data-shape="circle" aria-label="Circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+              <button type="button" role="radio" data-shape="square" aria-label="Square"><svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15"/></svg></button>
+              <button type="button" role="radio" data-shape="rounded" aria-label="Rounded square"><svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="4.5"/></svg></button>
+              <button type="button" role="radio" data-shape="diamond" aria-label="Diamond"><svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button>
+              <button type="button" role="radio" data-shape="star" aria-label="Star"><svg viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></button>
+              <button type="button" role="radio" data-shape="heart" aria-label="Heart"><svg viewBox="0 0 24 24"><path d="M12 20.5s-8-4.8-8-10.3A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 8 2.8c0 5.5-8 10.3-8 10.3z"/></svg></button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="fontSel">Font style</label>
+            <select id="fontSel">
+              <option value="rounded">Rounded</option>
+              <option value="sans">Clean sans</option>
+              <option value="serif">Classic serif</option>
+              <option value="mono">Monospace</option>
+            </select>
+          </div>
+        </div>
+        <label class="toggle-row"><span>Highlight the “today” dot</span><input type="checkbox" id="todayToggle"></label>
+        <label class="toggle-row"><span>Show emoji icons on countdowns</span><input type="checkbox" id="iconsToggle"></label>
+      </details>
+
+      <div class="export">
+        <div class="field">
+          <label for="exportFormat">Download as</label>
+          <select id="exportFormat">
+            <option value="widget">Widget card (matches preview)</option>
+            <option value="square">Square widget 1080×1080</option>
+            <option value="wide">Wide widget 1200×600</option>
+            <option value="phone">Phone wallpaper 1170×2532</option>
+            <option value="desktop">Desktop wallpaper 1920×1080</option>
+          </select>
+        </div>
+        <button type="button" class="btn primary" id="downloadBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download PNG
+        </button>
+      </div>
+      <p class="hint" id="exportHint" aria-live="polite">Save the image and set it as your wallpaper or keep it as a card.</p>
+    </section>
+
+    <!-- Side -->
+    <div class="side">
+      <section class="card stats" aria-labelledby="statsTitle">
+        <div class="section-head"><h2 id="statsTitle">Progress</h2><span class="pill" id="yearPill">2026</span></div>
+        <div class="stat-row">
+          <div class="stat"><strong id="statPct">—</strong><span>of the year</span></div>
+          <div class="stat"><strong id="statPassed">—</strong><span>days passed</span></div>
+          <div class="stat"><strong id="statLeft">—</strong><span>days left</span></div>
+        </div>
+        <div class="bar" aria-hidden="true"><span id="yearBar"></span></div>
+        <div class="stat-grid">
+          <div class="stat"><strong id="statWeek">—</strong><span>week of year</span></div>
+          <div class="stat"><strong id="statWeekPct">—</strong><span>of this week</span></div>
+          <div class="stat"><strong id="statDayPct">—</strong><span>of today</span></div>
+          <div class="stat"><strong id="statMonthPct">—</strong><span>of this month</span></div>
+          <div class="stat"><strong id="statWeekends">—</strong><span>weekends left</span></div>
+          <div class="stat"><strong id="statWorkdays">—</strong><span>workdays left</span></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="eventsTitle">
+        <div class="section-head">
+          <h2 id="eventsTitle">Countdowns</h2>
+          <button type="button" class="btn primary small" id="addEventBtn">+ Add</button>
+        </div>
+        <div class="templates" id="templates" aria-label="Countdown templates"></div>
+        <ul class="events" id="eventList"></ul>
+        <p class="empty" id="eventEmpty" hidden>No countdowns yet. Pick a template or add one.</p>
+      </section>
+
+      <section class="card" aria-labelledby="timelineTitle">
+        <div class="section-head"><h2 id="timelineTitle">Milestone timeline</h2></div>
+        <ol class="timeline" id="timelineList"></ol>
+      </section>
+
+      <section class="card settings" aria-labelledby="settingsTitle">
+        <div class="section-head"><h2 id="settingsTitle">Settings &amp; data</h2><span class="plan-status" id="planStatus">Free</span></div>
+        <label class="toggle-row"><span>Pro Preview <small style="color:var(--muted)">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <label class="toggle-row"><span>Week starts on Monday</span><input type="checkbox" id="mondayToggle"></label>
+        <div class="settings-actions">
+          <button type="button" class="btn ghost small" id="exportJsonBtn">Export backup</button>
+          <button type="button" class="btn ghost small" id="importJsonBtn">Import backup</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <button type="button" class="btn ghost small" id="resetBtn">Restore starter countdowns</button>
+        </div>
+        <div class="settings-actions"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../day-dot/privacy/">Privacy Policy</a><a href="../../day-dot/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="hint">Everything stays on this device. DayDot works offline once opened.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>DayDot by Jonidge</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
+  </footer>
+
+  <!-- Event editor -->
+  <dialog class="modal" id="eventDialog" aria-labelledby="eventDialogTitle">
+    <form method="dialog" id="eventForm">
+      <h2 id="eventDialogTitle">New countdown</h2>
+      <div class="field">
+        <label for="evTitle">Name</label>
+        <input type="text" id="evTitle" maxlength="40" placeholder="e.g. Summer trip" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="evDate">Date</label>
+        <input type="date" id="evDate" required>
+      </div>
+      <div class="field">
+        <span class="field-label" id="evIconLabel">Icon</span>
+        <div class="icon-picker" id="evIcons" role="radiogroup" aria-labelledby="evIconLabel"></div>
+      </div>
+      <div class="field">
+        <span class="field-label" id="evColorLabel">Color</span>
+        <div class="color-picker" id="evColors" role="radiogroup" aria-labelledby="evColorLabel"></div>
+        <label class="mini-toggle">Custom color <input type="color" id="evCustomColor"></label>
+      </div>
+      <label class="toggle-row"><span>Repeat every year</span><input type="checkbox" id="evRepeat"></label>
+      <label class="toggle-row"><span>Count up (milestone: days since)</span><input type="checkbox" id="evCountUp"></label>
+      <p class="form-error" id="evError" hidden role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn danger ghost" id="evDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="evCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="evSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pro paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">DayDot Pro</h2>
+      <p>Every theme, every countdown, every wallpaper.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>All 12 curated themes + custom colors</strong><small>Free includes Sunrise and Paper.</small></div></li>
+        <li><span>✓</span><div><strong>Unlimited countdowns</strong><small>Free includes up to 5 countdowns.</small></div></li>
+        <li><span>✓</span><div><strong>HD wallpaper exports</strong><small>Phone and desktop wallpapers in full resolution.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>A clean studio with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../day-dot/privacy/">Privacy Policy</a><a href="../../day-dot/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText"></p>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="confirmNo">Cancel</button>
+      <button type="button" class="btn danger" id="confirmYes">Confirm</button>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

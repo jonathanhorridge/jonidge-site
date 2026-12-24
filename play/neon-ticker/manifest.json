@@ -1,0 +1,23 @@
+{
+  "name": "NeonTicker — LED Marquee & Desk Banner Display",
+  "short_name": "NeonTicker",
+  "description": "Full-screen dot-matrix LED scrolling banner with effects, presets, playlists and mirror mode.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050506",
+  "theme_color": "#050506",
+  "categories": [
+    "utilities",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

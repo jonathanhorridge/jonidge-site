@@ -1,0 +1,19 @@
+{
+  "name": "QuickDock — Habit & Micro-Routine Widget Board",
+  "short_name": "QuickDock",
+  "description": "A tactile board of one-tap routine tiles with progress rings, streaks, focus timers and widget layout previews.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f7f6",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

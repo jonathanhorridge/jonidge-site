@@ -1,0 +1,22 @@
+{
+  "name": "SoundShed · Ambient Background & Focus Sound Mixer",
+  "short_name": "SoundShed",
+  "description": "Ambient background and focus sound mixer with procedural sounds, curated mixes and timers.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10141c",
+  "theme_color": "#10141c",
+  "categories": [
+    "music",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

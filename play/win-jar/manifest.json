@@ -1,0 +1,19 @@
+{
+  "name": "WinJar — Daily Wins & Moment Jar",
+  "short_name": "WinJar",
+  "description": "Drop a glossy marble into your jar for every daily win, highlight and fun moment. Calendar, streaks and a jar widget preview.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f3ff",
+  "theme_color": "#6a4cf5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

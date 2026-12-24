@@ -1,0 +1,23 @@
+{
+  "name": "DriftScape — Generative Ambient Screensaver & Desk Display",
+  "short_name": "DriftScape",
+  "description": "Generative animated screensaver scenes with ambient sound mixing, a desk clock overlay and an auto-off timer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05060f",
+  "theme_color": "#05060f",
+  "categories": [
+    "entertainment",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

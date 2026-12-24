@@ -819,3 +819,7 @@ video:focus-visible {
   }
 }
 .invite-stores.store-badges { align-items: center; gap: 0.25rem 0.5rem; }
+
+/* ----- /play/ hub: Games and Apps groups ----- */
+.play-list .play-group-title { margin: 1.6rem 0 0.8rem; }
+.play-list .play-grid + .play-group-title { margin-top: 2.6rem; }

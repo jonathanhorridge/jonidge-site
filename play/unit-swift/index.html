@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1424">
+<meta name="description" content="UnitSwift by Jonidge: an instant offline converter for currency, cooking, length, weight, temperature and more, with a smart discount calculator.">
+<title>UnitSwift · Instant Converter &amp; Smart Calculator</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" class="brand-icon" width="36" height="36">
+      <div>
+        <h1>UnitSwift</h1>
+        <p class="brand-sub">Instant everyday converter &amp; smart calculator</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost small-btn" id="themeBtn" type="button">Theme</button>
+      <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
+    </div>
+  </header>
+
+  <section class="pins-strip card" aria-label="Pinned quick widgets">
+    <div class="card-title-row"><h3>Quick widgets</h3><span class="muted small" id="pinsCount"></span></div>
+    <div class="pins" id="pins"><span class="muted small">Pin a conversion with ★ to keep it here.</span></div>
+  </section>
+
+  <nav class="cats" id="cats" role="tablist" aria-label="Converter category"></nav>
+
+  <main class="layout">
+    <section class="card converter" id="converter" aria-label="Converter">
+      <div class="conv-head">
+        <h2 id="catTitle">Length</h2>
+        <button class="btn small-btn pin-btn" id="pinBtn" type="button" aria-pressed="false">☆ Pin</button>
+      </div>
+
+      <div id="unitUI">
+        <div class="ingredient" id="ingredientRow" hidden>
+          <label for="ingredient">Ingredient</label>
+          <select id="ingredient"></select>
+        </div>
+
+        <div class="unit-box active" id="fromBox">
+          <select id="fromUnit" aria-label="From unit"></select>
+          <output class="unit-value" id="fromValue">1</output>
+        </div>
+        <div class="swap-row"><button class="swap" id="swapBtn" type="button" aria-label="Swap units">⇅</button></div>
+        <div class="unit-box" id="toBox">
+          <select id="toUnit" aria-label="To unit"></select>
+          <output class="unit-value result" id="toValue">–</output>
+        </div>
+        <p class="muted small formula" id="formula"></p>
+
+        <div class="fav-units" id="favUnits"></div>
+
+        <div class="keypad" id="keypad" aria-label="Keypad">
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" aria-label="Backspace">⌫</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="clear">AC</button>
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="sign" aria-label="Plus or minus">±</button>
+          <button type="button" data-k="0" class="wide">0</button><button type="button" data-k=".">.</button><button type="button" data-k="copy" aria-label="Copy result">Copy</button>
+        </div>
+      </div>
+
+      <div id="discountUI" hidden>
+        <div class="grid2">
+          <label class="stack">Original price<input id="dPrice" type="text" inputmode="decimal" placeholder="100"></label>
+          <label class="stack">Discount %<input id="dDisc" type="text" inputmode="decimal" placeholder="20"></label>
+          <label class="stack">Extra discount %<input id="dDisc2" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="stack">Tax %<input id="dTax" type="text" inputmode="decimal" placeholder="8.1"></label>
+          <label class="stack">Cost price (optional)<input id="dCost" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="stack">Quantity<input id="dQty" type="text" inputmode="numeric" placeholder="1"></label>
+        </div>
+        <div class="chips mt" id="dQuick"></div>
+      </div>
+
+      <div id="ratesUI" hidden>
+        <p class="muted small">Offline reference rates (units per 1 USD). Edit any value to match the rate you want to use.</p>
+        <div class="rates" id="ratesList"></div>
+        <button class="link-btn" id="ratesReset" type="button">Reset to built-in reference rates</button>
+      </div>
+    </section>
+
+    <section class="side">
+      <div class="card" id="compareCard">
+        <div class="card-title-row"><h3 id="compareTitle">All units</h3><span class="muted small" id="compareFrom"></span></div>
+        <ul class="compare" id="compare"></ul>
+      </div>
+      <div class="card" id="discountResult" hidden>
+        <span class="muted small">You pay</span>
+        <div class="big-amount" id="dFinal">–</div>
+        <dl class="lines">
+          <div><dt>Discount savings</dt><dd id="dSave">–</dd></div>
+          <div><dt>Price after discount</dt><dd id="dAfter">–</dd></div>
+          <div><dt>Tax amount</dt><dd id="dTaxAmt">–</dd></div>
+          <div><dt>Final price per item</dt><dd id="dUnit">–</dd></div>
+          <div class="total"><dt>Total for quantity</dt><dd id="dTotal">–</dd></div>
+          <div><dt>Margin on sale price</dt><dd id="dMargin">–</dd></div>
+          <div><dt>Markup on cost</dt><dd id="dMarkup">–</dd></div>
+        </dl>
+        <div class="actions"><button class="btn btn-primary" id="dCopy" type="button">Copy Summary</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title-row"><h3>History</h3><button class="link-btn" id="histClear" type="button">Clear</button></div>
+        <ul class="history" id="history"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>UnitSwift by Jonidge</span> · <span>Works offline · Reference rates are editable and not live</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="themeModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+    <div class="modal-head"><h3 id="themeTitle">Color theme</h3><button class="icon-btn" type="button" data-close="themeModal" aria-label="Close">✕</button></div>
+    <div class="theme-grid" id="themeGrid"></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

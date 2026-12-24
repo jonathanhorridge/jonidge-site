@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UnitSwift">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d4a8a"/><stop offset="1" stop-color="#0e1424"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="96" y="120" width="320" height="272" rx="40" fill="#f4f7ff"/>
+  <g fill="#2d4a8a">
+    <rect x="132" y="156" width="112" height="22" rx="11"/>
+    <rect x="268" y="156" width="112" height="22" rx="11"/>
+  </g>
+  <path d="M150 262h150l-22-24M362 318H212l22 24" fill="none" stroke="#ffb23f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 238l24 24-24 24M212 294l-24 24 24 24" fill="none" stroke="#ffb23f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M292 70l-54 84h40l-22 58 70-92h-42l26-50z" fill="#ffd166" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/>
+</svg>

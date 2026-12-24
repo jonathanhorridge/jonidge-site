@@ -124,8 +124,7 @@
 
   function renderGames(catalog, root) {
     var games = (catalog && catalog.games) || [];
-    root.innerHTML = games
-      .map(function (game) {
+    var card = function (game) {
         var notes = ["Prototype, may be buggy"].concat(game.notes || []);
         var href = "/play/" + encodeURIComponent(game.slug) + "/";
         var action = game.kind === "app" ? "Open" : "Play";
@@ -143,8 +142,17 @@
             "</div>" +
           "</article>"
         );
-      })
-      .join("");
+      };
+    var section = function (title, id, items) {
+      if (!items.length) return "";
+      return (
+        '<h2 class="section-kicker play-group-title" id="' + id + '">' + title + "</h2>" +
+        '<div class="play-grid" aria-labelledby="' + id + '">' + items.map(card).join("") + "</div>"
+      );
+    };
+    var onlyGames = games.filter(function (g) { return g.kind !== "app"; });
+    var onlyApps = games.filter(function (g) { return g.kind === "app"; });
+    root.innerHTML = section("Games", "play-group-games", onlyGames) + section("Apps", "play-group-apps", onlyApps);
   }
 
   function showList(catalog) {

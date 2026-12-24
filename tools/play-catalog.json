@@ -62,7 +62,7 @@
       "name": "Radar Bite",
       "slug": "radar-bite",
       "kind": "app",
-      "blurb": "A free, food-only map of restaurants, takeaways and caf\u00e9s worldwide, from OpenStreetMap.",
+      "blurb": "A free, food-only map of restaurants, takeaways and cafés worldwide, from OpenStreetMap.",
       "icon": "/play/icons/radar-bite.png",
       "notes": [
         "Map needs WebGL2"
@@ -98,6 +98,86 @@
       "kind": "game",
       "blurb": "A box of tiny offline minigames for one or two players on one phone.",
       "icon": "/play/minimuddle/assets/icon-192.png",
+      "notes": []
+    },
+    {
+      "name": "FlipGlow",
+      "slug": "flip-glow",
+      "kind": "app",
+      "blurb": "A retro split-flap flip clock and desk screensaver with world clocks, a focus timer, alarms, and ambient sounds.",
+      "icon": "/play/flip-glow/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "DriftScape",
+      "slug": "drift-scape",
+      "kind": "app",
+      "blurb": "A generative ambient screensaver and desk display with 10 living scenes, a six-track sound mixer, and an auto-off timer.",
+      "icon": "/play/drift-scape/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "NeonTicker",
+      "slug": "neon-ticker",
+      "kind": "app",
+      "blurb": "A glowing LED marquee and desk banner for custom messages, effects, presets, and playlists.",
+      "icon": "/play/neon-ticker/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "DayDot",
+      "slug": "day-dot",
+      "kind": "app",
+      "blurb": "Visual dot-matrix year progress, month grids, and custom countdown widgets with instant PNG wallpaper export.",
+      "icon": "/play/day-dot/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "WinJar",
+      "slug": "win-jar",
+      "kind": "app",
+      "blurb": "A physics-animated glass jar for dropping colorful marbles to celebrate daily wins, highlights, and fun moments.",
+      "icon": "/play/win-jar/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "QuickDock",
+      "slug": "quick-dock",
+      "kind": "app",
+      "blurb": "A tactile one-tap routine and checklist widget board with progress rings, focus timers, and streaks.",
+      "icon": "/play/quick-dock/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "TempoTap",
+      "slug": "tempo-tap",
+      "kind": "app",
+      "blurb": "A visual metronome with tap tempo, time signatures, a progressive speed trainer, and song setlists.",
+      "icon": "/play/tempo-tap/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "SplitSnap",
+      "slug": "split-snap",
+      "kind": "app",
+      "blurb": "Split bills, tips, itemized receipts, and group trip costs in seconds, fully offline.",
+      "icon": "/play/split-snap/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "SoundShed",
+      "slug": "sound-shed",
+      "kind": "app",
+      "blurb": "Mix 12 ambient background sounds for studying, working, reading, and creative focus.",
+      "icon": "/play/sound-shed/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "UnitSwift",
+      "slug": "unit-swift",
+      "kind": "app",
+      "blurb": "Convert currency, cooking ingredients, units, and discounts instantly, offline, with pinned favorites.",
+      "icon": "/play/unit-swift/icon.svg",
       "notes": []
     }
   ]

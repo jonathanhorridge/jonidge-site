@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10141c">
+<meta name="description" content="SoundShed by Jonidge: an ambient background and focus sound mixer with procedural sounds, curated mixes, a focus timer and an auto fade-out timer.">
+<title>SoundShed · Ambient Background &amp; Focus Sound Mixer</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" class="brand-icon" width="36" height="36">
+      <div>
+        <h1>SoundShed</h1>
+        <p class="brand-sub">Ambient background &amp; focus sound mixer</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost small-btn" id="themeBtn" type="button">Theme</button>
+      <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage card" aria-label="Player">
+      <div class="viz-wrap">
+        <canvas id="viz" width="800" height="300" aria-hidden="true"></canvas>
+        <div class="now" id="nowPlaying">Pick a mix or raise a layer to begin</div>
+      </div>
+      <div class="player-row">
+        <button class="btn btn-primary btn-play" id="playBtn" type="button" aria-pressed="false">▶ Play</button>
+        <div class="master">
+          <label for="masterVol">Master</label>
+          <input type="range" id="masterVol" min="0" max="100" value="80" aria-label="Master volume">
+          <output id="masterOut">80%</output>
+        </div>
+      </div>
+      <div class="timers">
+        <div class="timer" id="focusBox">
+          <div class="timer-head"><b>Focus Timer</b><span id="focusLeft" class="timer-left">25:00</span></div>
+          <div class="chips small-chips" id="focusChips"></div>
+          <div class="timer-actions">
+            <button class="btn small-btn" id="focusStart" type="button">Start focus</button>
+            <button class="btn small-btn btn-ghost" id="focusReset" type="button">Reset</button>
+          </div>
+        </div>
+        <div class="timer" id="fadeBox">
+          <div class="timer-head"><b>Auto Fade-Out Timer</b><span id="fadeLeft" class="timer-left">Off</span></div>
+          <div class="chips small-chips" id="fadeChips"></div>
+          <div class="timer-actions">
+            <button class="btn small-btn" id="fadeStart" type="button">Start fade</button>
+            <button class="btn small-btn btn-ghost" id="fadeCancel" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="side">
+      <div class="card">
+        <div class="card-title-row"><h3>Curated mixes</h3><span class="muted small" id="presetCount"></span></div>
+        <div class="mix-grid" id="presetGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row"><h3>Sound layers</h3><button class="link-btn" id="clearLayers" type="button">All off</button></div>
+        <div class="layers" id="layers"></div>
+      </div>
+
+      <div class="card">
+        <h3>Tone · 3-band EQ</h3>
+        <div class="chips" id="toneChips" role="radiogroup" aria-label="Tone preset"></div>
+        <div class="eq">
+          <label>Low <input type="range" id="eqLow" min="-12" max="12" step="1" value="0"><output id="eqLowOut">0 dB</output></label>
+          <label>Mid <input type="range" id="eqMid" min="-12" max="12" step="1" value="0"><output id="eqMidOut">0 dB</output></label>
+          <label>High <input type="range" id="eqHigh" min="-12" max="12" step="1" value="0"><output id="eqHighOut">0 dB</output></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row"><h3>My saved mixes</h3><span class="muted small" id="savedCount">0 saved</span></div>
+        <form class="save-form" id="saveForm" autocomplete="off">
+          <div class="icon-pick" id="iconPick" role="radiogroup" aria-label="Mix icon"></div>
+          <div class="save-row">
+            <input id="mixName" type="text" maxlength="32" placeholder="Name this mix" aria-label="Mix name">
+            <button class="btn btn-primary" type="submit">Save mix</button>
+          </div>
+        </form>
+        <ul class="saved" id="savedList"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>SoundShed by Jonidge</span> · <span>All sounds generated on your device · Works offline</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="themeModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+    <div class="modal-head"><h3 id="themeTitle">Color theme</h3><button class="icon-btn" type="button" data-close="themeModal" aria-label="Close">✕</button></div>
+    <div class="theme-grid" id="themeGrid"></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="customModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <div class="modal-head"><h3 id="customTitle">Custom focus length</h3><button class="icon-btn" type="button" data-close="customModal" aria-label="Close">✕</button></div>
+    <label class="stack">Minutes (1–180)<input type="number" id="customMin" min="1" max="180" value="45"></label>
+    <div class="modal-actions"><button class="btn btn-primary" id="customOk" type="button">Set</button></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

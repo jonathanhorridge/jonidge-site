@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QuickDock — Habit &amp; Micro-Routine Widget Board · Jonidge</title>
+  <meta name="description" content="Tap tiles to check off daily routines like reading, tidying and planning. Progress rings, streaks, focus timers, heatmaps and widget layout previews.">
+  <meta name="theme-color" content="#f1f7f6">
+  <meta name="application-name" content="QuickDock">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="38" height="38" class="brand-icon">
+      <div>
+        <h1>QuickDock</h1>
+        <p class="brand-sub" id="todayLabel">—</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="plan-status" id="planStatus">Free</span>
+      <button type="button" class="icon-btn" id="muteBtn" aria-label="Mute sounds" aria-pressed="false">🔔</button>
+      <button type="button" class="btn ghost" id="proBtn">✦ Pro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card board-card" aria-labelledby="boardTitle">
+      <div class="section-head">
+        <h2 id="boardTitle">Today's board</h2>
+        <div class="head-actions">
+          <button type="button" class="btn ghost small" id="undoBtn" disabled>↶ Undo</button>
+          <button type="button" class="btn ghost small" id="resetDayBtn">Reset day</button>
+          <button type="button" class="btn primary small" id="addHabitBtn">+ Habit</button>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="big-ring" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+            <circle cx="60" cy="60" r="52" class="ring-fg" id="summaryRing"></circle>
+          </svg>
+          <div class="ring-text"><strong id="summaryPct">0%</strong><span id="summaryCount">0/0</span></div>
+        </div>
+        <div class="summary-stats">
+          <div class="stat"><strong id="stCurrent">0</strong><span>current streak</span></div>
+          <div class="stat"><strong id="stBest">0</strong><span>best streak</span></div>
+          <div class="stat"><strong id="stDoneToday">0</strong><span>done today</span></div>
+          <div class="stat"><strong id="stPerfect">0</strong><span>perfect days</span></div>
+        </div>
+      </div>
+
+      <div class="group-tabs" role="tablist" aria-label="Routine group" id="groupTabs">
+        <button type="button" role="tab" data-group="all" aria-selected="true">All</button>
+        <button type="button" role="tab" data-group="morning" aria-selected="false">🌅 Morning</button>
+        <button type="button" role="tab" data-group="afternoon" aria-selected="false">☀️ Afternoon</button>
+        <button type="button" role="tab" data-group="evening" aria-selected="false">🌙 Evening</button>
+        <button type="button" role="tab" data-group="anytime" aria-selected="false">✨ Anytime</button>
+      </div>
+
+      <div class="board" id="board"></div>
+      <p class="empty" id="boardEmpty" hidden>No routines here yet. Add a habit or pick a template below.</p>
+      <p class="hint">Tap a tile to count up. Use − to undo a tap, ⏱ for a focus timer, ✎ to edit.</p>
+
+      <details class="panel">
+        <summary>Template library <span class="sum-val" id="tplCount"></span></summary>
+        <div class="tpl-cats" id="tplCats" role="tablist" aria-label="Template category"></div>
+        <div class="tpl-grid" id="tplGrid"></div>
+      </details>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-labelledby="histTitle">
+        <div class="section-head">
+          <h2 id="histTitle">Consistency</h2>
+          <div class="seg" role="tablist" aria-label="History range" id="histSeg">
+            <button type="button" role="tab" data-hist="7" aria-selected="true">7 days</button>
+            <button type="button" role="tab" data-hist="28" aria-selected="false">28 days</button>
+            <button type="button" role="tab" data-hist="month" aria-selected="false">Month</button>
+          </div>
+        </div>
+        <div id="history" class="history"></div>
+      </section>
+
+      <section class="card" aria-labelledby="badgeTitle">
+        <div class="section-head"><h2 id="badgeTitle">Achievement badges</h2><span class="pill" id="badgeCount">0/0</span></div>
+        <div class="badges" id="badges"></div>
+      </section>
+
+      <section class="card" aria-labelledby="lookTitle">
+        <div class="section-head"><h2 id="lookTitle">Look &amp; layout</h2></div>
+        <div class="field"><span class="field-label" id="themeLabel">Themes</span><div class="swatches" id="themeSwatches" role="radiogroup" aria-labelledby="themeLabel"></div></div>
+        <div class="field accent-field">
+          <label class="mini-toggle"><input type="checkbox" id="accentToggle"> Custom accent color</label>
+          <input type="color" id="accentColor" value="#0f9488" aria-label="Custom accent color">
+        </div>
+        <div class="controls-grid">
+          <div class="field"><span class="field-label" id="tileLabel">Tile size</span>
+            <div class="seg" role="radiogroup" aria-labelledby="tileLabel" id="tileSeg">
+              <button type="button" role="radio" data-tile="compact">Compact</button>
+              <button type="button" role="radio" data-tile="regular">Regular</button>
+              <button type="button" role="radio" data-tile="large">Large</button>
+            </div>
+          </div>
+          <div class="field"><span class="field-label" id="iconStyleLabel">Icon style</span>
+            <div class="seg" role="radiogroup" aria-labelledby="iconStyleLabel" id="iconSeg">
+              <button type="button" role="radio" data-icon="emoji">Emoji</button>
+              <button type="button" role="radio" data-icon="letter">Letter</button>
+              <button type="button" role="radio" data-icon="ring">Ring only</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="widgetTitle">
+        <div class="section-head">
+          <h2 id="widgetTitle">Widget layout studio</h2>
+          <div class="seg" role="radiogroup" aria-label="Widget layout" id="widgetSeg">
+            <button type="button" role="radio" data-wlayout="small" aria-checked="false">Small</button>
+            <button type="button" role="radio" data-wlayout="medium" aria-checked="true">Dock</button>
+            <button type="button" role="radio" data-wlayout="large" aria-checked="false">Board</button>
+            <button type="button" role="radio" data-wlayout="lock" aria-checked="false">Lock Row</button>
+          </div>
+        </div>
+        <div class="widget-stage"><canvas id="widgetPreview" role="img" aria-label="Widget layout preview"></canvas></div>
+        <div class="settings-actions"><button type="button" class="btn primary small" id="saveWidgetBtn">Save widget PNG</button></div>
+      </section>
+
+      <section class="card settings" aria-labelledby="settingsTitle">
+        <div class="section-head"><h2 id="settingsTitle">Settings &amp; data</h2></div>
+        <label class="toggle-row"><span>Pro Preview <small class="muted">(demo mode on web)</small></span><input type="checkbox" id="proPreviewToggle"></label>
+        <label class="toggle-row"><span>Sounds</span><input type="checkbox" id="soundToggle"></label>
+        <label class="toggle-row"><span>Week starts on Monday</span><input type="checkbox" id="mondayToggle"></label>
+        <div class="settings-actions">
+          <button type="button" class="btn ghost small" id="exportJsonBtn">Export backup</button>
+          <button type="button" class="btn ghost small" id="importJsonBtn">Import backup</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <button type="button" class="btn ghost small danger-text" id="restoreStarterBtn">Restore starter routines</button>
+        </div>
+        <div class="settings-actions"><button type="button" class="btn ghost small" id="restoreBtn">Restore Purchases</button><button type="button" class="btn small" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+        <div class="link-row"><a href="../../quick-dock/privacy/">Privacy Policy</a><a href="../../quick-dock/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+        <p class="hint">Everything stays on this device. QuickDock works offline once opened.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot"><span>QuickDock by Jonidge</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></footer>
+
+  <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+
+  <!-- Habit editor -->
+  <dialog class="modal" id="habitDialog" aria-labelledby="habitDialogTitle">
+    <form method="dialog" id="habitForm" autocomplete="off">
+      <h2 id="habitDialogTitle">New habit</h2>
+      <div class="field"><label for="hName">Name</label><input type="text" id="hName" maxlength="30" placeholder="e.g. Read 15m" required></div>
+      <div class="field"><span class="field-label" id="hEmojiLabel">Icon</span><div class="icon-picker" id="hEmojis" role="radiogroup" aria-labelledby="hEmojiLabel"></div></div>
+      <div class="two">
+        <div class="field"><label for="hTarget">Daily target</label><input type="number" id="hTarget" min="1" max="99" value="1" required></div>
+        <div class="field"><label for="hUnit">Unit label</label><input type="text" id="hUnit" maxlength="12" placeholder="e.g. pages"></div>
+      </div>
+      <div class="field"><span class="field-label" id="hColorLabel">Color</span><div class="color-picker" id="hColors" role="radiogroup" aria-labelledby="hColorLabel"></div></div>
+      <div class="two">
+        <div class="field"><label for="hGroup">Routine group</label>
+          <select id="hGroup"><option value="morning">🌅 Morning</option><option value="afternoon">☀️ Afternoon</option><option value="evening">🌙 Evening</option><option value="anytime" selected>✨ Anytime</option></select>
+        </div>
+        <div class="field"><label for="hTimer">Focus timer (minutes)</label><input type="number" id="hTimer" min="1" max="180" value="15"></div>
+      </div>
+      <div class="field"><span class="field-label" id="hFreqLabel">Frequency</span>
+        <div class="seg" role="radiogroup" aria-labelledby="hFreqLabel" id="hFreqSeg">
+          <button type="button" role="radio" data-freq="daily">Every day</button>
+          <button type="button" role="radio" data-freq="weekdays">Weekdays</button>
+          <button type="button" role="radio" data-freq="weekends">Weekends</button>
+          <button type="button" role="radio" data-freq="custom">Custom</button>
+        </div>
+        <div class="dow-picker" id="hDays" hidden></div>
+      </div>
+      <p class="form-error" id="hError" hidden role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost small" id="hUp" hidden aria-label="Move up">↑</button>
+        <button type="button" class="btn ghost small" id="hDown" hidden aria-label="Move down">↓</button>
+        <button type="button" class="btn danger ghost" id="hDelete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="hCancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Focus timer -->
+  <dialog class="modal timer" id="timerDialog" aria-labelledby="timerTitle">
+    <h2 id="timerTitle">Focus timer</h2>
+    <p class="muted" id="timerHabit">—</p>
+    <div class="timer-ring-wrap">
+      <svg viewBox="0 0 200 200" class="timer-ring" aria-hidden="true"><circle cx="100" cy="100" r="88" class="ring-bg"></circle><circle cx="100" cy="100" r="88" class="ring-fg" id="timerRing"></circle></svg>
+      <div class="timer-text" id="timerText">15:00</div>
+    </div>
+    <div class="timer-presets" id="timerPresets">
+      <button type="button" class="chip" data-min="5">5m</button>
+      <button type="button" class="chip" data-min="10">10m</button>
+      <button type="button" class="chip" data-min="15">15m</button>
+      <button type="button" class="chip" data-min="25">25m</button>
+      <button type="button" class="chip" data-min="45">45m</button>
+    </div>
+    <div class="modal-actions center-actions">
+      <button type="button" class="btn ghost" id="timerReset">Reset</button>
+      <button type="button" class="btn primary" id="timerToggle">Start</button>
+      <button type="button" class="btn ghost" id="timerClose">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">QuickDock Pro</h2>
+      <p>Unlimited routines, every theme, every layout.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Unlimited habits</strong><small>Free includes up to 8 habits.</small></div></li>
+        <li><span>✓</span><div><strong>All 12 themes + custom accent</strong><small>Free includes three themes.</small></div></li>
+        <li><span>✓</span><div><strong>Full template library</strong><small>Every routine template in all six categories.</small></div></li>
+        <li><span>✓</span><div><strong>All widget layouts</strong><small>Large board and lock-screen row layouts.</small></div></li>
+        <li><span>✓</span><div><strong>No ads</strong><small>A clean board with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../quick-dock/privacy/">Privacy Policy</a><a href="../../quick-dock/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText"></p>
+    <div class="modal-actions"><span class="spacer"></span><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./app.js"></script>
+</body>
+</html>

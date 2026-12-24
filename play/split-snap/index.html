@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1f1c">
+<meta name="description" content="SplitSnap by Jonidge: an offline calculator for bills, tips, itemized receipts and group trip expenses.">
+<title>SplitSnap · Bill, Tip &amp; Group Expense Calculator</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="" class="brand-icon" width="36" height="36">
+      <div>
+        <h1>SplitSnap</h1>
+        <p class="brand-sub">Bills, tips &amp; group expenses · offline calculator</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="cur-pick"><span class="sr">Currency</span><select id="currency" aria-label="Currency"></select></label>
+      <button class="btn btn-ghost small-btn" id="themeBtn" type="button">Theme</button>
+      <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Calculator mode">
+    <button class="tab" role="tab" data-tab="quick" aria-selected="true" type="button">Quick Bill &amp; Tip</button>
+    <button class="tab" role="tab" data-tab="items" aria-selected="false" type="button">Itemized Receipt</button>
+    <button class="tab" role="tab" data-tab="trip" aria-selected="false" type="button">Group Trip Ledger</button>
+  </nav>
+
+  <main>
+    <!-- QUICK -->
+    <section class="panel" id="panel-quick" role="tabpanel">
+      <div class="layout">
+        <div class="card">
+          <h3>Bill details</h3>
+          <label class="stack">Bill subtotal
+            <div class="money-input"><span id="qCurSym">CHF</span><input id="qSub" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+          </label>
+          <div class="grid2 mt">
+            <label class="stack">Tax %<input id="qTax" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+            <label class="stack">People<input id="qPeople" type="number" min="1" max="99" value="2"></label>
+          </div>
+          <div class="field-row mt"><span>Tip</span><output id="qTipOut">15%</output></div>
+          <div class="chips" id="qTipChips"></div>
+          <label class="stack mt">Custom tip %<input id="qTipCustom" type="text" inputmode="decimal" placeholder="e.g. 17.5" autocomplete="off"></label>
+          <div class="seg mt" id="qTipBase" role="radiogroup" aria-label="Tip calculated on">
+            <button type="button" data-v="sub" role="radio" aria-checked="true">Tip on subtotal</button>
+            <button type="button" data-v="total" role="radio" aria-checked="false">Tip on total with tax</button>
+          </div>
+          <div class="field-row mt"><span>Rounding per person</span></div>
+          <div class="chips" id="qRound"></div>
+
+          <details class="mt uneven">
+            <summary>Uneven split adjustments</summary>
+            <p class="muted small">Give each person a share weight (2 = pays double) or a fixed extra amount.</p>
+            <div id="qUneven" class="uneven-list"></div>
+          </details>
+        </div>
+
+        <div class="stack-col">
+          <div class="card result-card">
+            <span class="muted small">Each person pays</span>
+            <div class="big-amount" id="qPer">CHF 0.00</div>
+            <div class="muted small" id="qPerNote"></div>
+            <dl class="lines">
+              <div><dt>Subtotal</dt><dd id="qLSub">–</dd></div>
+              <div><dt>Tax</dt><dd id="qLTax">–</dd></div>
+              <div><dt>Tip</dt><dd id="qLTip">–</dd></div>
+              <div class="total"><dt>Total</dt><dd id="qLTotal">–</dd></div>
+            </dl>
+            <ul class="person-lines" id="qSplit"></ul>
+            <div class="actions">
+              <button class="btn btn-primary" id="qCopy" type="button">Copy Summary</button>
+              <button class="btn" id="qSave" type="button">Save bill</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ITEMIZED -->
+    <section class="panel" id="panel-items" role="tabpanel" hidden>
+      <div class="layout">
+        <div class="stack-col">
+          <div class="card">
+            <h3>Receipt name</h3>
+            <input class="text-input" id="iName" type="text" maxlength="40" placeholder="e.g. Friday dinner" autocomplete="off">
+            <h3 class="mt">People</h3>
+            <form class="inline-form" id="iPersonForm" autocomplete="off"><input id="iPersonName" type="text" maxlength="24" placeholder="Add a person"><button class="btn btn-primary" type="submit">Add</button></form>
+            <div class="people-chips" id="iPeople"></div>
+          </div>
+          <div class="card">
+            <h3>Items</h3>
+            <form class="item-form" id="iItemForm" autocomplete="off">
+              <input id="iItemName" type="text" maxlength="40" placeholder="Dish or item">
+              <input id="iItemPrice" type="text" inputmode="decimal" placeholder="Price">
+              <input id="iItemQty" type="number" min="1" max="99" value="1" aria-label="Quantity">
+              <button class="btn btn-primary" type="submit">Add item</button>
+            </form>
+            <p class="muted small">Tap names under an item to choose who shares it. Items shared by everyone (like appetizers) split evenly.</p>
+            <ul class="item-list" id="iItems"></ul>
+          </div>
+          <div class="card">
+            <h3>Tax &amp; tip</h3>
+            <div class="grid2">
+              <label class="stack">Tax %<input id="iTax" type="text" inputmode="decimal" placeholder="0"></label>
+              <label class="stack">Tip %<input id="iTip" type="text" inputmode="decimal" placeholder="0"></label>
+            </div>
+            <p class="muted small">Tax and tip are shared in proportion to what each person ordered.</p>
+          </div>
+        </div>
+        <div class="stack-col">
+          <div class="card result-card">
+            <span class="muted small">Receipt total</span>
+            <div class="big-amount" id="iTotal">–</div>
+            <dl class="lines">
+              <div><dt>Items</dt><dd id="iLSub">–</dd></div>
+              <div><dt>Tax</dt><dd id="iLTax">–</dd></div>
+              <div><dt>Tip</dt><dd id="iLTip">–</dd></div>
+            </dl>
+            <h4 class="sub-title">Each person owes</h4>
+            <ul class="person-lines" id="iSplit"></ul>
+            <div class="actions">
+              <button class="btn btn-primary" id="iCopy" type="button">Copy Summary</button>
+              <button class="btn" id="iCsv" type="button">Export CSV</button>
+              <button class="btn" id="iSave" type="button">Save receipt</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRIP -->
+    <section class="panel" id="panel-trip" role="tabpanel" hidden>
+      <div class="layout">
+        <div class="stack-col">
+          <div class="card">
+            <h3>Trip name</h3>
+            <input class="text-input" id="tName" type="text" maxlength="40" placeholder="e.g. Weekend getaway" autocomplete="off">
+            <h3 class="mt">Members</h3>
+            <form class="inline-form" id="tPersonForm" autocomplete="off"><input id="tPersonName" type="text" maxlength="24" placeholder="Add a member"><button class="btn btn-primary" type="submit">Add</button></form>
+            <div class="people-chips" id="tPeople"></div>
+          </div>
+          <div class="card">
+            <h3 id="tExpTitle">Add expense</h3>
+            <form id="tExpForm" autocomplete="off">
+              <div class="grid-exp">
+                <input id="tExpDesc" type="text" maxlength="40" placeholder="Description">
+                <input id="tExpAmount" type="text" inputmode="decimal" placeholder="Amount">
+              </div>
+              <div class="grid2 mt">
+                <label class="stack">Paid by<select id="tExpPayer"></select></label>
+                <label class="stack">Category<select id="tExpCat"></select></label>
+              </div>
+              <div class="field-row mt"><span>Shared by</span><button class="link-btn" id="tAllBtn" type="button">Select all</button></div>
+              <div class="people-chips selectable" id="tExpShares"></div>
+              <div class="actions">
+                <button class="btn btn-primary" type="submit" id="tExpSubmit">Add expense</button>
+                <button class="btn" type="button" id="tExpCancel" hidden>Cancel edit</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-title-row"><h3>Expenses</h3><span class="muted small" id="tExpCount">0</span></div>
+            <ul class="exp-list" id="tExpenses"></ul>
+          </div>
+        </div>
+        <div class="stack-col">
+          <div class="card result-card">
+            <span class="muted small">Trip total</span>
+            <div class="big-amount" id="tTotal">–</div>
+            <h4 class="sub-title">Running balances</h4>
+            <ul class="person-lines" id="tBalances"></ul>
+            <h4 class="sub-title">Who owes whom <span class="muted small">fewest transfers</span></h4>
+            <ul class="settle-list" id="tSettle"></ul>
+            <h4 class="sub-title">By category</h4>
+            <ul class="person-lines" id="tCats"></ul>
+            <div class="actions">
+              <button class="btn btn-primary" id="tCopy" type="button">Copy Summary</button>
+              <button class="btn" id="tCsv" type="button">Export CSV</button>
+              <button class="btn" id="tSave" type="button">Save trip</button>
+              <button class="btn btn-ghost" id="tNew" type="button">New trip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card history-card">
+      <div class="card-title-row"><h3>Saved history</h3><span class="muted small" id="histCount">0 saved</span></div>
+      <ul class="history" id="history"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>SplitSnap by Jonidge</span> · <span>Offline calculator · Nothing is sent anywhere</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="themeModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+    <div class="modal-head"><h3 id="themeTitle">Color theme</h3><button class="icon-btn" type="button" data-close="themeModal" aria-label="Close">✕</button></div>
+    <div class="theme-grid" id="themeGrid"></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="./app.js"></script>
+</body>
+</html>

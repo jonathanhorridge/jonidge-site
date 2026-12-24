@@ -1,0 +1,22 @@
+{
+  "name": "SplitSnap · Bill, Tip & Group Expense Calculator",
+  "short_name": "SplitSnap",
+  "description": "Offline calculator for bills, tips, itemized receipts and group trip expenses.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1f1c",
+  "theme_color": "#0d1f1c",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

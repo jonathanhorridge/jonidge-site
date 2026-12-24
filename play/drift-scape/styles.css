@@ -193,3 +193,8 @@ body.pro .pro-status { background: linear-gradient(135deg, #f7d27a, #e3a63a); co
   .brand span { display: none; }
 }
 @media (max-width: 420px) { .plan-price { font-size: 1.15rem; } .style-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* QA fix: comfortable Go Pro touch target in the ad bar */
+.ad-cta { min-height: 40px; min-width: 64px; display: inline-flex; align-items: center; justify-content: center; }
+.ad-slot .ad-label { white-space: nowrap; }
+@media (max-width: 380px) { .ad-slot .ad-label { font-size: .72rem; } .ad-slot { gap: 8px; } }

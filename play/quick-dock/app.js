@@ -376,6 +376,12 @@
   }
   function increment(h, ev) {
     const di = todayISO();
+    // A completed tile never counts past its target (no "2/1"); use − to undo a tap.
+    if (countOf(di, h.id) >= h.target) {
+      play("pop");
+      toast(h.name + " is already done · tap − to undo");
+      return;
+    }
     pushUndo();
     if (!state.log[di]) state.log[di] = {};
     const before = countOf(di, h.id);

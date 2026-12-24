@@ -527,3 +527,18 @@ body.pro .pro-status { background: linear-gradient(135deg, #f7d27a, #e3a63a); co
 /* leaves only visible while a flip is animating */
 .flip .leaf { visibility: hidden; }
 .flip.flipping .leaf { visibility: visible; }
+
+/* QA fix: mode bar fits 320 px phones */
+#modes { max-width: calc(100vw - 12px); }
+@media (max-width: 380px) {
+  #modes { gap: 2px; padding: 4px; }
+  .mode-btn { padding: 0 11px; font-size: .86rem; }
+}
+
+/* QA fix: ad text on one line + comfortable Go Pro touch target */
+.ad-slot .ad-label { white-space: nowrap; }
+.ad-cta { min-height: 40px; min-width: 64px; display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 380px) {
+  .ad-slot { gap: 8px; }
+  .ad-slot .ad-label { font-size: .72rem; }
+}

@@ -165,3 +165,35 @@ body.has-ad{padding-bottom:64px}
 .info-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
 .info-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .info-links{font-size:.84rem;margin:12px 0 4px}
+
+/* QA fix: no horizontal overflow on narrow phones (320 px) */
+.layout{grid-template-columns:minmax(0,1fr)}
+.layout > *,.stage,.side,.side > *,.side .card{min-width:0;max-width:100%}
+.stage{width:100%}
+.stage > *{max-width:100%}
+.viz-tabs{flex-wrap:wrap;justify-content:center;max-width:100%}
+.viz-tabs .chip{max-width:100%}
+.visual-wrap{max-width:min(560px,100%);min-width:0}
+.bpm-readout{max-width:100%}
+.bpm-box{min-width:0}
+#bpmInput{max-width:100%}
+.transport{flex-wrap:wrap}
+
+/* QA fix: ad bar touch target + room above the fixed ad bar */
+.ad-slot button{min-height:40px;min-width:64px;padding:6px 12px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.ad-slot > span{white-space:nowrap}
+body.has-ad{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+@media (max-width:360px){
+  .card{padding:14px}
+  .viz-tabs .chip{padding:8px 11px;font-size:.84rem}
+  .bpm-readout{gap:10px}
+  .bpm-box{min-width:0;flex:1 1 auto}
+  #bpmInput{width:100%;font-size:3rem}
+  .nudge{width:50px;height:50px;flex:none}
+  .ad-slot{gap:8px;font-size:.74rem}
+}
+@media (max-height:500px){
+  /* short / landscape screens: keep the visualizer clear of the bottom ad bar */
+  .visual-wrap{aspect-ratio:auto;height:min(300px,calc(100vh - 150px))}
+  body.has-ad .visual-wrap{height:min(300px,calc(100vh - 210px))}
+}

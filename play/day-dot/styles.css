@@ -279,3 +279,30 @@ dialog.paywall { width: min(520px, calc(100vw - 24px)); padding: 0; overflow: hi
 
 .layout > *, .side, .side > *, .card { min-width: 0; }
 .templates { max-width: 100%; }
+
+/* QA fix: no horizontal overflow at 320 px */
+.color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.color-grid label { min-width: 0; }
+.color-grid label span, .color-grid label { overflow-wrap: anywhere; }
+.row-between { min-width: 0; }
+.row-between > * { min-width: 0; max-width: 100%; }
+@media (max-width: 460px) {
+  .color-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 340px) {
+  .color-grid { grid-template-columns: minmax(0, 1fr); }
+  .top-actions .btn, #proBtn { white-space: nowrap; }
+}
+
+/* QA fix: ad bar text and Go Pro stay on one line; comfortable touch target */
+.ad-slot > span { white-space: nowrap; }
+.ad-slot button { min-height: 40px; min-width: 64px; padding: 0 10px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }
+body.has-ad { --ad-h: 70px; }
+@media (max-width: 360px) {
+  .ad-slot { gap: 6px; font-size: .76rem; padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 360px) {
+  /* drop the small "Ad" tag so the ad text and Go Pro fit on one line without clipping */
+  .ad-slot .ad-label { display: none; }
+  .ad-slot { justify-content: center; }
+}

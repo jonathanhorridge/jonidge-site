@@ -219,3 +219,9 @@ body.has-ad{padding-bottom:64px}
 .pro-list li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(127,127,127,.07);border:1px solid var(--line)}
 .pro-list li span{font-size:1.4rem}
 .pro-list small{display:block;color:var(--muted);margin-top:2px}
+
+/* QA fix: ad bar touch target + room above the fixed ad bar */
+.ad-slot button{min-height:40px;min-width:64px;padding:6px 12px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.ad-slot > span{white-space:nowrap}
+body.has-ad{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+@media (max-width:360px){.ad-slot{gap:8px;font-size:.74rem}}

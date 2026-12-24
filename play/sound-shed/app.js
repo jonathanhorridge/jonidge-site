@@ -676,7 +676,7 @@
       if (masterGain) masterGain.gain.setTargetAtTime(state.master / 100, actx.currentTime, 0.02);
       save();
     });
-    $("clearLayers").addEventListener("click", () => { LAYERS.forEach((l) => { state.mix[l.id].on = false; state.mix[l.id].mute = false; }); state.lastPreset = null; save(); renderLayers(); renderPresets(); renderPlay(); applyLayerGains(); });
+    $("clearLayers").addEventListener("click", () => { LAYERS.forEach((l) => { state.mix[l.id].on = false; state.mix[l.id].mute = false; }); if (playing) pause(); state.lastPreset = null; save(); renderLayers(); renderPresets(); renderPlay(); applyLayerGains(); });
     [["Low", 0], ["Mid", 1], ["High", 2]].forEach(([n, i]) => {
       $("eq" + n).addEventListener("input", (e) => { state.eq[i] = +e.target.value; state.tone = "custom"; save(); applyEq(); renderTone(); ensureAudio(); });
     });
@@ -749,3 +749,8 @@
   };
   window.SoundShed = { getState: () => state, isPlaying: () => playing, audio: () => ({ ctx: actx, analyser, nodes: Object.keys(nodes), fade: fadeGain ? fadeGain.gain.value : null }) };
 })();
+
+// Offline support: cache the app shell (relative paths, works under any subfolder)
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}

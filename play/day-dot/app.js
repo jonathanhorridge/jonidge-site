@@ -796,6 +796,8 @@
     const dim = daysInMonth(ys.y, today.getMonth());
     $("#statMonthPct").textContent = Math.round((today.getDate() / dim) * 100) + "%";
     $("#statWeekends").textContent = String(ys.weekendsLeft);
+    const swLabel = $("#statWeekends").nextElementSibling;
+    if (swLabel) swLabel.textContent = ys.weekendsLeft === 1 ? "weekend left" : "weekends left";
     $("#statWorkdays").textContent = String(ys.workdaysLeft);
   }
 

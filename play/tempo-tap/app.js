@@ -766,3 +766,8 @@
   };
   window.TempoTap = { getState: () => state, transport: T };
 })();
+
+// Offline support: cache the app shell (relative paths, works under any subfolder)
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}

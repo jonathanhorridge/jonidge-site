@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b1a">
+<meta name="description" content="SynthLab DAW — an offline multi-track music studio with a procedural synthesizer, drum machine, piano roll, effects rack and WAV export.">
+<title>SynthLab DAW · Jonidge</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body class="has-ad">
+<header class="topbar">
+  <div class="brand"><img src="./icon.svg" alt="" width="28" height="28"><span class="brand-name">SynthLab <b>DAW</b></span></div>
+  <input id="songName" class="song-name" maxlength="40" aria-label="Song name" value="Untitled">
+  <div class="top-actions">
+    <button class="btn" id="demoBtn" type="button" aria-haspopup="true">Demos ▾</button>
+    <button class="btn" id="fileBtn" type="button">File ▾</button>
+    <button class="btn" id="settingsBtn" type="button" aria-label="Settings and about">⚙</button>
+    <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
+  </div>
+</header>
+
+<section class="transport" aria-label="Transport">
+  <div class="t-group t-buttons">
+    <button class="btn t-btn play" id="playBtn" type="button" aria-label="Play">▶</button>
+    <button class="btn t-btn" id="stopBtn" type="button" aria-label="Stop">■</button>
+    <button class="btn t-btn" id="loopBtn" type="button" aria-pressed="true" aria-label="Loop" title="Loop">⟳</button>
+    <button class="btn t-btn" id="metroBtn" type="button" aria-pressed="false" aria-label="Metronome" title="Metronome">♩</button>
+    <button class="btn t-btn mode" id="modeBtn" type="button" title="Pattern plays the current variation, Song plays the arrangement">PAT</button>
+  </div>
+  <div class="t-group t-pos"><output id="posDisplay" class="lcd">1.1.1</output><output id="timeDisplay" class="lcd small-lcd">00:00.0</output></div>
+  <label class="t-field"><span>BPM</span><input id="bpmInput" type="number" min="40" max="240" step="1" value="120"></label>
+  <label class="t-field"><span>Swing <output id="swingOut">0%</output></span><input id="swingInput" type="range" min="0" max="60" step="1" value="0"></label>
+  <label class="t-field"><span>Meter</span><select id="sigSelect"><option value="4">4/4</option><option value="3">3/4</option></select></label>
+  <label class="t-field"><span>Loop</span><select id="loopBarsSelect"></select></label>
+  <div class="t-field"><span>Start bar</span><div class="stepper"><button class="btn" id="loopStartDec" type="button" aria-label="Loop start earlier">−</button><output id="loopStartOut">1</output><button class="btn" id="loopStartInc" type="button" aria-label="Loop start later">+</button></div></div>
+  <button class="btn btn-accent" id="exportBtn" type="button">⤓ WAV</button>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="Studio views">
+  <button class="tab" role="tab" data-view="arrange" type="button">Arrange</button>
+  <button class="tab" role="tab" data-view="roll" type="button">Piano Roll</button>
+  <button class="tab" role="tab" data-view="drums" type="button">Drums</button>
+  <button class="tab" role="tab" data-view="synth" type="button">Synth</button>
+  <button class="tab" role="tab" data-view="mixer" type="button">Mixer</button>
+  <button class="tab" role="tab" data-view="fx" type="button">FX</button>
+  <button class="tab" role="tab" data-view="keys" type="button">Keys</button>
+</nav>
+
+<main id="views">
+  <!-- ARRANGE -->
+  <section class="view" id="view-arrange" data-view="arrange">
+    <div class="panel-head">
+      <h2>Song arrangement</h2>
+      <div class="head-tools">
+        <span class="muted small" id="arrangeInfo"></span>
+        <button class="btn" id="addBarBtn" type="button">+ Bar</button>
+        <button class="btn" id="removeBarBtn" type="button">− Bar</button>
+      </div>
+    </div>
+    <p class="hint">Each cell picks which pattern variation (A–D) a track plays in that bar. Tap a cell to cycle. Tap a bar number to move the loop start.</p>
+    <div class="scroll-x" id="arrangeScroll"><div id="arrangeGrid" class="arrange-grid"></div></div>
+    <div class="panel-head sub"><h3>Tracks</h3><div class="head-tools"><button class="btn" id="addTrackBtn" type="button">+ Track</button></div></div>
+    <div id="trackList" class="track-list"></div>
+  </section>
+
+  <!-- PIANO ROLL -->
+  <section class="view" id="view-roll" data-view="roll" hidden>
+    <div class="panel-head wrap">
+      <label class="inline">Track <select id="rollTrackSelect"></select></label>
+      <div class="seg" id="rollPatternSeg" aria-label="Pattern variation"></div>
+      <div class="seg" id="rollToolSeg" aria-label="Tool">
+        <button type="button" data-tool="draw" aria-pressed="true">✎ Draw</button>
+        <button type="button" data-tool="erase" aria-pressed="false">⌫ Erase</button>
+      </div>
+      <label class="inline">Snap <select id="snapSelect"><option value="4">1/4</option><option value="2">1/8</option><option value="1" selected>1/16</option></select></label>
+      <label class="inline">Scale <select id="scaleSelect"></select></label>
+      <label class="inline">Root <select id="rootSelect"></select></label>
+      <label class="inline check"><input type="checkbox" id="scaleLock"> Scale lock <span class="pro-badge" id="scaleLockPro">PRO</span></label>
+      <div class="head-tools">
+        <button class="btn" id="rollClearBtn" type="button">Clear</button>
+        <button class="btn" id="rollCopyBtn" type="button" title="Copy this pattern to the next variation">Copy →</button>
+      </div>
+    </div>
+    <p class="hint">Tap empty grid to add a note · drag a note to move · drag its right edge to resize · tap a note in Erase mode to delete · drag the lane below to set velocity.</p>
+    <div class="roll-wrap">
+      <canvas id="keysCanvas" class="roll-keys" aria-label="Piano keys"></canvas>
+      <div class="roll-scroll" id="rollScroll"><canvas id="rollCanvas" aria-label="Piano roll"></canvas></div>
+    </div>
+  </section>
+
+  <!-- DRUMS -->
+  <section class="view" id="view-drums" data-view="drums" hidden>
+    <div class="panel-head wrap">
+      <label class="inline">Kit track <select id="drumTrackSelect"></select></label>
+      <div class="seg" id="drumPatternSeg" aria-label="Pattern variation"></div>
+      <div class="seg" id="drumLenSeg" aria-label="Steps"><button type="button" data-len="16">16</button><button type="button" data-len="32">32</button></div>
+      <div class="head-tools"><button class="btn" id="drumClearBtn" type="button">Clear</button><button class="btn" id="drumRandBtn" type="button">Random</button></div>
+    </div>
+    <p class="hint">Tap a step to toggle it, tap again for an accent. Drag across steps to paint. Tap a drum name to audition it.</p>
+    <div class="scroll-x" id="drumScroll"><div id="drumGrid" class="drum-grid"></div></div>
+    <div class="panel-head sub"><h3>Voice tuning</h3></div>
+    <div id="drumVoiceParams" class="voice-params"></div>
+  </section>
+
+  <!-- SYNTH -->
+  <section class="view" id="view-synth" data-view="synth" hidden>
+    <div class="panel-head wrap">
+      <label class="inline">Track <select id="synthTrackSelect"></select></label>
+      <label class="inline">Preset <select id="presetSelect"></select></label>
+      <div class="head-tools"><button class="btn" id="presetAuditionBtn" type="button">♪ Audition</button></div>
+    </div>
+    <div id="synthEditor" class="synth-editor"></div>
+  </section>
+
+  <!-- MIXER -->
+  <section class="view" id="view-mixer" data-view="mixer" hidden>
+    <div class="panel-head"><h2>Mixer</h2><span class="muted small">Mute · Solo · Pan · Volume · Sends</span></div>
+    <div class="scroll-x"><div id="mixerStrips" class="mixer"></div></div>
+  </section>
+
+  <!-- FX -->
+  <section class="view" id="view-fx" data-view="fx" hidden>
+    <div class="panel-head"><h2>Master effects rack</h2></div>
+    <div id="fxRack" class="fx-rack"></div>
+    <div class="panel-head sub"><h3>Live analyzer</h3><div class="seg" id="scopeModeSeg"><button type="button" data-mode="scope" aria-pressed="true">Scope</button><button type="button" data-mode="spectrum" aria-pressed="false">Spectrum</button><button type="button" data-mode="both" aria-pressed="false">Both</button></div></div>
+    <canvas id="scopeCanvas" class="scope" aria-label="Oscilloscope and spectrum analyzer"></canvas>
+  </section>
+
+  <!-- KEYS -->
+  <section class="view" id="view-keys" data-view="keys" hidden>
+    <div class="panel-head wrap">
+      <label class="inline">Play track <select id="keysTrackSelect"></select></label>
+      <div class="stepper"><span class="muted small">Octave</span><button class="btn" id="octDown" type="button" aria-label="Octave down">−</button><output id="octOut">4</output><button class="btn" id="octUp" type="button" aria-label="Octave up">+</button></div>
+      <label class="inline">Chord <select id="chordSelect"><option value="off">Off</option><option value="maj">Major</option><option value="min">Minor</option><option value="maj7">Major 7</option><option value="min7">Minor 7</option><option value="sus4">Sus4</option><option value="fifth">Power 5th</option></select></label>
+      <label class="inline check"><input type="checkbox" id="keysRecord"> ● Record to pattern</label>
+    </div>
+    <p class="hint">Play with touch or mouse, or with your computer keyboard: A W S E D F T G Y H U J K (Z / X shift octave).</p>
+    <div class="scroll-x keyboard-scroll"><div id="keyboard" class="keyboard"></div></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="menuLayer"></div>
+
+<div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
+<div class="modal-backdrop" id="settingsModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"></div></div>
+<div class="modal-backdrop" id="exportModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle"></div></div>
+<div class="modal-backdrop" id="demoModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="demoTitle"></div></div>
+<div class="modal-backdrop" id="fileModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="fileTitle"></div></div>
+
+<script src="./app.js"></script>
+</body>
+</html>

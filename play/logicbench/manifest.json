@@ -1,0 +1,23 @@
+{
+  "name": "LogicBench · Digital Logic Circuit Simulator",
+  "short_name": "LogicBench",
+  "description": "Offline digital logic circuit simulator with waveform analyzer, truth tables, custom IC chips and engineering challenges.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

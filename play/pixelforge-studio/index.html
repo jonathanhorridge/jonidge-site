@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PixelForge Studio — Pixel Art &amp; Sprite Animation · Jonidge</title>
+  <meta name="description" content="A pro-grade offline pixel art and sprite animation studio: layers, frames, onion skinning, symmetry, palettes and PNG, sprite sheet and animated GIF export.">
+  <meta name="theme-color" content="#1b1d2a">
+  <meta name="application-name" content="PixelForge Studio">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" width="30" height="30">
+        <h1>PixelForge <span>Studio</span></h1>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="tbtn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" class="tbtn" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+        <button type="button" class="tbtn" id="projectBtn" title="Projects &amp; templates">Projects</button>
+        <button type="button" class="tbtn" id="exportBtn" title="Export">Export</button>
+        <button type="button" class="tbtn" id="settingsBtn" title="Settings &amp; About" aria-label="Settings and About">⚙</button>
+        <span class="plan-status" id="planStatus">Free</span>
+        <button type="button" class="tbtn pro-btn" id="proBtn">✦ Pro</button>
+      </div>
+    </header>
+
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Drawing tools">
+      <button type="button" class="tool" data-tool="pencil" title="Pencil (B)" aria-pressed="true"><span>✎</span>Pencil</button>
+      <button type="button" class="tool" data-tool="eraser" title="Eraser (E)" aria-pressed="false"><span>◻</span>Eraser</button>
+      <button type="button" class="tool" data-tool="fill" title="Fill (G)" aria-pressed="false"><span>▰</span>Fill</button>
+      <button type="button" class="tool" data-tool="picker" title="Eyedropper (I)" aria-pressed="false"><span>💧</span>Picker</button>
+      <button type="button" class="tool" data-tool="line" title="Line (L)" aria-pressed="false"><span>╱</span>Line</button>
+      <button type="button" class="tool" data-tool="rect" title="Rectangle (R)" aria-pressed="false"><span>▭</span>Rect</button>
+      <button type="button" class="tool" data-tool="ellipse" title="Ellipse (O)" aria-pressed="false"><span>◯</span>Ellipse</button>
+      <button type="button" class="tool" data-tool="dither" title="Dither brush (D)" aria-pressed="false"><span>▦</span>Dither</button>
+      <button type="button" class="tool" data-tool="select" title="Marquee select (M)" aria-pressed="false"><span>⬚</span>Select</button>
+      <button type="button" class="tool" data-tool="pan" title="Pan (H or Space)" aria-pressed="false"><span>✋</span>Pan</button>
+    </div>
+
+    <div class="options" id="optionsBar" role="toolbar" aria-label="Tool options">
+      <label class="opt">Size <input type="range" id="brushSize" min="1" max="8" value="1"><output id="brushSizeOut">1</output></label>
+      <label class="opt" id="shapeFillOpt"><input type="checkbox" id="shapeFilled"> Filled</label>
+      <label class="opt" id="fillModeOpt">Fill
+        <select id="fillMode"><option value="contiguous">Contiguous</option><option value="global">Global replace</option></select>
+      </label>
+      <label class="opt" id="ditherOpt">Bayer
+        <select id="ditherMatrix"><option value="2">2×2</option><option value="4">4×4</option></select>
+      </label>
+      <label class="opt" id="ditherOpt2">Mix <input type="range" id="ditherMix" min="1" max="15" value="8"></label>
+      <span class="opt sel-ops" id="selOps" hidden>
+        <button type="button" class="sbtn" id="selCopy" title="Copy (Ctrl+C)">Copy</button>
+        <button type="button" class="sbtn" id="selPaste" title="Paste (Ctrl+V)">Paste</button>
+        <button type="button" class="sbtn" id="selFlipH" title="Flip horizontal">Flip H</button>
+        <button type="button" class="sbtn" id="selFlipV" title="Flip vertical">Flip V</button>
+        <button type="button" class="sbtn" id="selRot" title="Rotate 90°">Rot 90°</button>
+        <button type="button" class="sbtn" id="selDelete" title="Delete selection (Del)">Delete</button>
+      </span>
+      <span class="opt">Mirror
+        <select id="mirrorMode" aria-label="Mirror mode">
+          <option value="none">Off</option>
+          <option value="h">Horizontal</option>
+          <option value="v">Vertical</option>
+          <option value="quad">4-way</option>
+        </select>
+      </span>
+      <span class="opt zoom-ops">
+        <button type="button" class="sbtn" id="zoomOut" aria-label="Zoom out">−</button>
+        <output id="zoomOut2">8×</output>
+        <button type="button" class="sbtn" id="zoomIn" aria-label="Zoom in">+</button>
+        <button type="button" class="sbtn" id="zoomFit">Fit</button>
+      </span>
+      <label class="opt"><input type="checkbox" id="gridToggle" checked> Grid</label>
+      <label class="opt"><input type="checkbox" id="tileToggle"> Tile 3×3 <span class="pro-tag">Pro</span></label>
+      <label class="opt"><input type="checkbox" id="onionToggle"> Onion</label>
+    </div>
+
+    <main class="workspace">
+      <section class="stage" id="stage" aria-label="Canvas">
+        <canvas id="view" aria-label="Pixel canvas"></canvas>
+        <div class="stage-hud" id="stageHud">—</div>
+        <div class="preview-win" id="previewWin">
+          <div class="preview-head"><span>Preview</span>
+            <select id="previewScale" aria-label="Preview scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+          </div>
+          <canvas id="previewCanvas" width="64" height="64"></canvas>
+          <div class="preview-ctrls">
+            <button type="button" class="sbtn" id="playBtn" aria-label="Play animation">▶</button>
+            <select id="playMode" aria-label="Playback mode"><option value="loop">Loop</option><option value="pingpong">Ping-pong</option></select>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panels" id="panels">
+        <div class="panel-tabs" role="tablist" aria-label="Panels">
+          <button type="button" role="tab" data-panel="color" aria-selected="true">Color</button>
+          <button type="button" role="tab" data-panel="layers" aria-selected="false">Layers</button>
+          <button type="button" role="tab" data-panel="frames" aria-selected="false">Frames</button>
+        </div>
+
+        <section class="panel" data-panel="color" id="panelColor">
+          <div class="cur-colors">
+            <button type="button" class="swatch-big" id="primarySwatch" aria-label="Primary color"></button>
+            <button type="button" class="swatch-big small" id="secondarySwatch" aria-label="Secondary color" title="Secondary color (dither)"></button>
+            <button type="button" class="sbtn" id="swapColors" title="Swap colors (X)">⇄</button>
+            <input type="text" id="hexInput" maxlength="9" aria-label="Hex color" spellcheck="false">
+          </div>
+          <div class="picker">
+            <canvas id="svCanvas" width="200" height="120" aria-label="Saturation and value"></canvas>
+            <canvas id="hueCanvas" width="200" height="16" aria-label="Hue"></canvas>
+          </div>
+          <div class="hsv-row">
+            <label>H<input type="number" id="hsvH" min="0" max="360"></label>
+            <label>S<input type="number" id="hsvS" min="0" max="100"></label>
+            <label>V<input type="number" id="hsvV" min="0" max="100"></label>
+            <label>A<input type="number" id="hsvA" min="0" max="100"></label>
+          </div>
+          <h3>Palette <select id="paletteSelect" aria-label="Palette"></select></h3>
+          <div class="palette" id="paletteGrid"></div>
+          <div class="pal-actions">
+            <button type="button" class="sbtn" id="palAddColor">+ Color</button>
+            <button type="button" class="sbtn" id="palRemoveColor">− Color</button>
+            <button type="button" class="sbtn" id="palNew">New palette <span class="pro-tag">Pro</span></button>
+          </div>
+          <h3>Harmony</h3>
+          <div class="pal-actions">
+            <select id="harmonyType" aria-label="Harmony type">
+              <option value="complementary">Complementary</option>
+              <option value="analogous">Analogous</option>
+              <option value="triadic">Triadic</option>
+              <option value="ramp">Shading ramp</option>
+            </select>
+            <button type="button" class="sbtn" id="harmonyGen">Generate</button>
+          </div>
+          <div class="palette harmony" id="harmonyGrid"></div>
+          <h3>Recent</h3>
+          <div class="palette" id="recentGrid"></div>
+        </section>
+
+        <section class="panel" data-panel="layers" id="panelLayers" hidden>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="layerAdd">+ Layer</button>
+            <button type="button" class="sbtn" id="layerDup">Duplicate</button>
+            <button type="button" class="sbtn" id="layerMerge">Merge down</button>
+            <button type="button" class="sbtn" id="layerDel">Delete</button>
+            <button type="button" class="sbtn" id="layerUp" aria-label="Move layer up">▲</button>
+            <button type="button" class="sbtn" id="layerDown" aria-label="Move layer down">▼</button>
+          </div>
+          <ul class="layer-list" id="layerList"></ul>
+          <div class="layer-props">
+            <label>Name <input type="text" id="layerName" maxlength="40"></label>
+            <label>Opacity <input type="range" id="layerOpacity" min="0" max="100" value="100"><output id="layerOpacityOut">100%</output></label>
+            <label>Blend <select id="layerBlend"></select></label>
+          </div>
+          <p class="hint" id="layerLimitHint"></p>
+        </section>
+
+        <section class="panel" data-panel="frames" id="panelFrames" hidden>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="frameAdd">+ Frame</button>
+            <button type="button" class="sbtn" id="frameDup">Duplicate</button>
+            <button type="button" class="sbtn" id="frameDel">Delete</button>
+            <button type="button" class="sbtn" id="frameLeft" aria-label="Move frame left">◀</button>
+            <button type="button" class="sbtn" id="frameRight" aria-label="Move frame right">▶</button>
+          </div>
+          <label class="row">FPS <input type="range" id="fpsRange" min="1" max="24" value="8"><output id="fpsOut">8</output></label>
+          <label class="row"><input type="checkbox" id="onionToggle2"> Onion skinning</label>
+          <p class="hint" id="frameLimitHint"></p>
+        </section>
+      </aside>
+    </main>
+
+    <div class="timeline" id="timeline" aria-label="Frame timeline">
+      <button type="button" class="sbtn" id="tlPlay" aria-label="Play">▶</button>
+      <div class="frames" id="frameStrip"></div>
+      <button type="button" class="sbtn" id="tlAdd" aria-label="Add frame">+</button>
+    </div>
+  </div>
+
+  <!-- Projects -->
+  <dialog class="modal" id="projectDialog" aria-labelledby="projTitle">
+    <div class="modal-head"><h2 id="projTitle">Projects</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <label class="row">Project name <input type="text" id="projectName" maxlength="60"></label>
+      <h3>New canvas</h3>
+      <div class="size-presets" id="sizePresets">
+        <button type="button" class="sbtn" data-size="16">16×16</button>
+        <button type="button" class="sbtn" data-size="32">32×32</button>
+        <button type="button" class="sbtn" data-size="48">48×48 <span class="pro-tag">Pro</span></button>
+        <button type="button" class="sbtn" data-size="64">64×64 <span class="pro-tag">Pro</span></button>
+        <button type="button" class="sbtn" data-size="128">128×128 <span class="pro-tag">Pro</span></button>
+      </div>
+      <div class="row">
+        <label>W <input type="number" id="newW" min="1" max="128" value="32"></label>
+        <label>H <input type="number" id="newH" min="1" max="128" value="32"></label>
+        <button type="button" class="sbtn" id="newCustom">Create custom</button>
+      </div>
+      <h3>Resize current canvas</h3>
+      <div class="row">
+        <label>W <input type="number" id="resizeW" min="1" max="128"></label>
+        <label>H <input type="number" id="resizeH" min="1" max="128"></label>
+        <button type="button" class="sbtn" id="resizeBtn">Resize</button>
+      </div>
+      <h3>Starter templates</h3>
+      <div class="tpl-grid" id="templateGrid"></div>
+      <h3>Saved projects <small>(auto-saved on this device)</small></h3>
+      <ul class="gallery" id="gallery"></ul>
+      <h3>Project file (.pxf)</h3>
+      <div class="row">
+        <button type="button" class="sbtn" id="savePxf">Save .pxf</button>
+        <button type="button" class="sbtn" id="loadPxf">Load .pxf</button>
+        <input type="file" id="pxfInput" accept=".pxf,application/json" hidden>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Export -->
+  <dialog class="modal" id="exportDialog" aria-labelledby="expTitle">
+    <div class="modal-head"><h2 id="expTitle">Export</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <h3>PNG image</h3>
+      <div class="row">
+        <label>Scale <select id="pngScale"></select></label>
+        <label><input type="checkbox" id="pngAllFrames"> All frames</label>
+        <button type="button" class="btn primary" id="pngExport">Export PNG</button>
+      </div>
+      <h3>Sprite sheet <span class="pro-tag">Pro</span></h3>
+      <div class="row">
+        <label>Layout <select id="sheetLayout"><option value="horizontal">Horizontal</option><option value="grid">Grid</option></select></label>
+        <label>Scale <select id="sheetScale"></select></label>
+        <button type="button" class="btn primary" id="sheetExport">Export sheet + JSON</button>
+      </div>
+      <h3>Animated GIF <span class="pro-tag">Pro</span></h3>
+      <div class="row">
+        <label>Scale <select id="gifScale"></select></label>
+        <button type="button" class="btn primary" id="gifExport">Export GIF</button>
+      </div>
+      <p class="hint">PNG, sprite sheets and GIFs use crisp nearest-neighbor scaling. GIF export is a GIF89a file with transparency.</p>
+      <div class="export-preview" id="exportPreview" hidden><img id="exportPreviewImg" alt="Last export preview"></div>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog class="modal" id="settingsDialog" aria-labelledby="setTitle">
+    <div class="modal-head"><h2 id="setTitle">Settings &amp; About</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <p><strong>PixelForge Studio</strong> by Jonidge — a pixel art &amp; sprite animation studio that works offline.</p>
+      <h3>Keyboard shortcuts</h3>
+      <ul class="keys">
+        <li><kbd>B</kbd> Pencil · <kbd>E</kbd> Eraser · <kbd>G</kbd> Fill · <kbd>I</kbd> Picker</li>
+        <li><kbd>L</kbd> Line · <kbd>R</kbd> Rect · <kbd>O</kbd> Ellipse · <kbd>D</kbd> Dither</li>
+        <li><kbd>M</kbd> Select · <kbd>H</kbd> / <kbd>Space</kbd> Pan · <kbd>X</kbd> Swap colors</li>
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> Redo</li>
+        <li><kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>V</kbd> Copy/Paste · <kbd>Del</kbd> Delete selection</li>
+        <li><kbd>[</kbd> <kbd>]</kbd> Brush size · <kbd>+</kbd> <kbd>−</kbd> Zoom · Mouse wheel zooms</li>
+      </ul>
+      <div class="settings-actions"><button type="button" class="btn ghost" id="restoreBtn">Restore Purchases</button><button type="button" class="btn" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+      <div class="link-row"><a href="../../pixelforge-studio/privacy/">Privacy Policy</a><a href="../../pixelforge-studio/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+    </div>
+  </dialog>
+
+  <!-- Paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">PixelForge Studio Pro</h2>
+      <p>Bigger canvases, full animation and every export.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Unlimited layers &amp; frames</strong><small>Free includes 3 layers and 6 frames.</small></div></li>
+        <li><span>✓</span><div><strong>Canvases up to 128×128</strong><small>Free canvases go up to 32×32.</small></div></li>
+        <li><span>✓</span><div><strong>Animated GIF &amp; sprite sheet export</strong><small>Plus PNG export up to 16× and JSON frame metadata.</small></div></li>
+        <li><span>✓</span><div><strong>Tilemap 3×3 preview, custom palettes &amp; all templates</strong></div></li>
+        <li><span>✓</span><div><strong>No ads</strong></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../pixelforge-studio/privacy/">Privacy Policy</a><a href="../../pixelforge-studio/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span class="ad-text">Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./js/gif.js"></script>
+  <script src="./js/palettes.js"></script>
+  <script src="./js/templates.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

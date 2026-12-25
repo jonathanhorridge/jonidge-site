@@ -1,0 +1,19 @@
+{
+  "name": "VectorCraft — SVG Vector Illustration & Icon Design",
+  "short_name": "VectorCraft",
+  "description": "Offline vector illustration and icon design studio with pen and Bezier editing, shapes, gradients, layers and SVG/PNG export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12141c",
+  "theme_color": "#171a24",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -259,6 +259,46 @@
       "blurb": "Convert currency, cooking ingredients, units, and discounts instantly, offline, with pinned favorites.",
       "icon": "/play/unit-swift/icon.svg",
       "notes": []
+    },
+    {
+      "name": "PixelForge Studio",
+      "slug": "pixelforge-studio",
+      "kind": "app",
+      "blurb": "Craft crisp pixel art and animated sprites with layers, onion skinning and GIF export, all offline.",
+      "icon": "/play/pixelforge-studio/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "VectorCraft",
+      "slug": "vectorcraft",
+      "kind": "app",
+      "blurb": "Design sharp vector icons and illustrations with Bezier precision, gradients and clean SVG export, all offline.",
+      "icon": "/play/vectorcraft/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "SynthLab DAW",
+      "slug": "synthlab-daw",
+      "kind": "app",
+      "blurb": "A full multi-track music studio in your browser: design synth sounds, sequence drums, arrange songs and export WAV, all offline.",
+      "icon": "/play/synthlab-daw/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "LogicBench",
+      "slug": "logicbench",
+      "kind": "app",
+      "blurb": "Build, simulate and debug digital logic circuits with live waveforms, truth tables, custom chips and graded engineering challenges.",
+      "icon": "/play/logicbench/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "MindMesh",
+      "slug": "mindmesh",
+      "kind": "app",
+      "blurb": "Map ideas, flowcharts and knowledge on an infinite offline canvas.",
+      "icon": "/play/mindmesh/icon.svg",
+      "notes": []
     }
   ]
 }

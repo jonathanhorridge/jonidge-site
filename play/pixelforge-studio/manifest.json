@@ -1,0 +1,19 @@
+{
+  "name": "PixelForge Studio — Pixel Art & Sprite Animation",
+  "short_name": "PixelForge",
+  "description": "Offline pixel art and sprite animation studio with layers, frames, onion skinning, palettes and PNG, sprite sheet and GIF export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14151f",
+  "theme_color": "#1b1d2a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

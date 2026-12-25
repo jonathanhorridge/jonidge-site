@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VectorCraft — SVG Vector Illustration &amp; Icon Design · Jonidge</title>
+  <meta name="description" content="An offline vector illustration and icon design studio: pen and Bezier node editing, shapes, gradients, layers, alignment and clean SVG and PNG export.">
+  <meta name="theme-color" content="#171a24">
+  <meta name="application-name" content="VectorCraft">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" width="30" height="30">
+        <h1>Vector<span>Craft</span></h1>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="tbtn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" class="tbtn" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+        <button type="button" class="tbtn" id="projectBtn">Projects</button>
+        <button type="button" class="tbtn" id="exportBtn">Export</button>
+        <button type="button" class="tbtn" id="settingsBtn" title="Settings &amp; About" aria-label="Settings and About">⚙</button>
+        <span class="plan-status" id="planStatus">Free</span>
+        <button type="button" class="tbtn pro-btn" id="proBtn">✦ Pro</button>
+      </div>
+    </header>
+
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Tools">
+      <button type="button" class="tool" data-tool="select" title="Select (V)" aria-pressed="true"><span>➤</span>Select</button>
+      <button type="button" class="tool" data-tool="node" title="Node edit (A)" aria-pressed="false"><span>◇</span>Node <span class="pro-tag">Pro</span></button>
+      <button type="button" class="tool" data-tool="pen" title="Pen (P)" aria-pressed="false"><span>✒</span>Pen <span class="pro-tag">Pro</span></button>
+      <button type="button" class="tool" data-tool="rect" title="Rectangle (R)" aria-pressed="false"><span>▭</span>Rect</button>
+      <button type="button" class="tool" data-tool="ellipse" title="Ellipse (E)" aria-pressed="false"><span>◯</span>Ellipse</button>
+      <button type="button" class="tool" data-tool="polygon" title="Polygon" aria-pressed="false"><span>⬡</span>Polygon</button>
+      <button type="button" class="tool" data-tool="star" title="Star (S)" aria-pressed="false"><span>★</span>Star</button>
+      <button type="button" class="tool" data-tool="line" title="Line (L)" aria-pressed="false"><span>╱</span>Line</button>
+      <button type="button" class="tool" data-tool="pencil" title="Smooth pencil (N)" aria-pressed="false"><span>✎</span>Pencil</button>
+      <button type="button" class="tool" data-tool="text" title="Text (T)" aria-pressed="false"><span>T</span>Text</button>
+      <button type="button" class="tool" data-tool="pan" title="Pan (H / Space)" aria-pressed="false"><span>✋</span>Pan</button>
+    </div>
+
+    <div class="options" id="optionsBar" role="toolbar" aria-label="Tool options">
+      <label class="opt" id="polyOpt">Sides <input type="number" id="polySides" min="3" max="24" value="6"></label>
+      <label class="opt" id="starOpt">Points <input type="number" id="starPoints" min="3" max="24" value="5"></label>
+      <label class="opt" id="starOpt2">Inner % <input type="number" id="starInner" min="5" max="95" value="45"></label>
+      <label class="opt" id="rectOpt">Corner <input type="number" id="rectRadius" min="0" max="500" value="0"></label>
+      <label class="opt" id="lineOpt"><input type="checkbox" id="lineArrow"> Arrow head</label>
+      <label class="opt" id="pencilOpt">Smooth <input type="range" id="pencilSmooth" min="1" max="20" value="6"></label>
+      <span class="opt" id="nodeOpt">
+        <button type="button" class="sbtn" id="nodeSmooth">Smooth</button>
+        <button type="button" class="sbtn" id="nodeCorner">Corner</button>
+        <button type="button" class="sbtn" id="nodeDelete">Delete node</button>
+        <button type="button" class="sbtn" id="nodeAdd">Add node</button>
+      </span>
+      <span class="opt" id="penOpt"><button type="button" class="sbtn" id="penFinish">Finish path (Enter)</button></span>
+      <span class="opt zoom-ops">
+        <button type="button" class="sbtn" id="zoomOut" aria-label="Zoom out">−</button>
+        <output id="zoomLabel">100%</output>
+        <button type="button" class="sbtn" id="zoomIn" aria-label="Zoom in">+</button>
+        <button type="button" class="sbtn" id="zoomFit">Fit</button>
+      </span>
+      <label class="opt"><input type="checkbox" id="gridToggle" checked> Grid</label>
+      <label class="opt"><input type="checkbox" id="snapToggle" checked> Snap</label>
+      <label class="opt"><input type="checkbox" id="rulerToggle" checked> Rulers</label>
+      <span class="opt" id="objCount"></span>
+    </div>
+
+    <main class="workspace">
+      <section class="stage" id="stage" aria-label="Artboard">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" aria-label="Vector canvas"></svg>
+        <div class="stage-hud" id="stageHud">—</div>
+      </section>
+
+      <aside class="panels" id="panels">
+        <div class="panel-tabs" role="tablist" aria-label="Panels">
+          <button type="button" role="tab" data-panel="style" aria-selected="true">Style</button>
+          <button type="button" role="tab" data-panel="layers" aria-selected="false">Layers</button>
+          <button type="button" role="tab" data-panel="arrange" aria-selected="false">Arrange</button>
+        </div>
+
+        <section class="panel" data-panel="style" id="panelStyle">
+          <p class="hint" id="styleHint">Select an object to edit its style.</p>
+          <h3>Fill</h3>
+          <div class="row">
+            <select id="fillType" aria-label="Fill type">
+              <option value="none">None</option>
+              <option value="solid">Solid</option>
+              <option value="linear">Linear gradient (Pro)</option>
+              <option value="radial">Radial gradient (Pro)</option>
+            </select>
+            <input type="color" id="fillColor" aria-label="Fill color" value="#6c8cff">
+            <input type="text" id="fillHex" class="hex" maxlength="7" aria-label="Fill hex" spellcheck="false">
+          </div>
+          <div id="gradientEditor" hidden>
+            <div class="row"><label id="gradAngleLbl">Angle <input type="number" id="gradAngle" min="0" max="360" value="90"></label></div>
+            <div class="grad-bar" id="gradBar"></div>
+            <div id="gradStops" class="stops"></div>
+            <div class="row"><button type="button" class="sbtn" id="gradAddStop">+ Stop</button><button type="button" class="sbtn" id="gradDelStop">− Stop</button></div>
+          </div>
+          <h3>Stroke</h3>
+          <div class="row">
+            <select id="strokeType" aria-label="Stroke type">
+              <option value="none">None</option>
+              <option value="solid">Solid</option>
+              <option value="linear">Linear gradient (Pro)</option>
+              <option value="radial">Radial gradient (Pro)</option>
+            </select>
+            <input type="color" id="strokeColor" aria-label="Stroke color" value="#1b1d2a">
+            <input type="text" id="strokeHex" class="hex" maxlength="7" aria-label="Stroke hex" spellcheck="false">
+          </div>
+          <div class="row">
+            <label>Width <input type="number" id="strokeWidth" min="0" max="200" step="0.5" value="2"></label>
+            <label>Dash <input type="text" id="strokeDash" class="hex" placeholder="e.g. 8 4"></label>
+          </div>
+          <div class="row">
+            <label>Cap <select id="strokeCap"><option>butt</option><option>round</option><option>square</option></select></label>
+            <label>Join <select id="strokeJoin"><option>miter</option><option>round</option><option>bevel</option></select></label>
+          </div>
+          <h3>Appearance</h3>
+          <div class="row">
+            <label>Opacity <input type="range" id="objOpacity" min="0" max="100" value="100"><output id="objOpacityOut">100%</output></label>
+          </div>
+          <div class="row">
+            <label>Blend <select id="objBlend"></select></label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="shadowOn"> Drop shadow <span class="pro-tag">Pro</span></label>
+          </div>
+          <div class="row" id="shadowOpts">
+            <label>X <input type="number" id="shadowX" value="4"></label>
+            <label>Y <input type="number" id="shadowY" value="6"></label>
+            <label>Blur <input type="number" id="shadowBlur" min="0" value="6"></label>
+            <input type="color" id="shadowColor" value="#000000" aria-label="Shadow color">
+          </div>
+          <div id="textOpts" hidden>
+            <h3>Text</h3>
+            <div class="row"><input type="text" id="textContent" aria-label="Text content" maxlength="200"></div>
+            <div class="row">
+              <label>Font <select id="textFont"><option value="system-ui, sans-serif">System Sans</option><option value="Georgia, serif">Georgia Serif</option><option value="'Courier New', monospace">Courier Mono</option><option value="'Trebuchet MS', sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="'Times New Roman', serif">Times</option></select></label>
+            </div>
+            <div class="row">
+              <label>Weight <select id="textWeight"><option value="300">Light</option><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option><option value="900">Black</option></select></label>
+              <label>Size <input type="number" id="textSize" min="4" max="800" value="48"></label>
+            </div>
+            <div class="row">
+              <label>Spacing <input type="number" id="textSpacing" step="0.5" value="0"></label>
+              <label>Align <select id="textAlign"><option value="start">Left</option><option value="middle">Center</option><option value="end">Right</option></select></label>
+            </div>
+          </div>
+          <div id="shapeOpts" hidden>
+            <h3>Shape</h3>
+            <div class="row" id="shapeRadiusRow"><label>Corner radius <input type="number" id="shapeRadius" min="0" value="0"></label></div>
+            <div class="row" id="shapeSidesRow"><label>Sides / points <input type="number" id="shapeSides" min="3" max="24" value="6"></label></div>
+            <div class="row" id="shapeInnerRow"><label>Inner radius % <input type="number" id="shapeInner" min="5" max="95" value="45"></label></div>
+          </div>
+          <h3>Transform</h3>
+          <div class="row">
+            <label>X <input type="number" id="trX" step="1"></label>
+            <label>Y <input type="number" id="trY" step="1"></label>
+          </div>
+          <div class="row">
+            <label>W <input type="number" id="trW" step="1" min="0"></label>
+            <label>H <input type="number" id="trH" step="1" min="0"></label>
+            <label>Rot <input type="number" id="trR" step="1"></label>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="layers" id="panelLayers" hidden>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="lyUp" title="Bring forward">▲</button>
+            <button type="button" class="sbtn" id="lyDown" title="Send backward">▼</button>
+            <button type="button" class="sbtn" id="lyFront" title="Bring to front">⤒</button>
+            <button type="button" class="sbtn" id="lyBack" title="Send to back">⤓</button>
+            <button type="button" class="sbtn" id="lyDup">Duplicate</button>
+            <button type="button" class="sbtn" id="lyDel">Delete</button>
+            <button type="button" class="sbtn" id="lyGroup">Group</button>
+            <button type="button" class="sbtn" id="lyUngroup">Ungroup</button>
+          </div>
+          <ul class="layer-list" id="layerList"></ul>
+        </section>
+
+        <section class="panel" data-panel="arrange" id="panelArrange" hidden>
+          <h3>Align</h3>
+          <div class="list-actions">
+            <button type="button" class="sbtn" data-align="left" title="Align left">⇤ Left</button>
+            <button type="button" class="sbtn" data-align="hcenter" title="Align center">↔ Center</button>
+            <button type="button" class="sbtn" data-align="right" title="Align right">Right ⇥</button>
+            <button type="button" class="sbtn" data-align="top" title="Align top">⤒ Top</button>
+            <button type="button" class="sbtn" data-align="middle" title="Align middle">↕ Middle</button>
+            <button type="button" class="sbtn" data-align="bottom" title="Align bottom">Bottom ⤓</button>
+          </div>
+          <label class="row"><input type="checkbox" id="alignToArtboard"> Align to artboard (single object)</label>
+          <h3>Distribute</h3>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="distH">Horizontally</button>
+            <button type="button" class="sbtn" id="distV">Vertically</button>
+          </div>
+          <h3>Flip</h3>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="flipH">Flip H</button>
+            <button type="button" class="sbtn" id="flipV">Flip V</button>
+          </div>
+          <h3>Order</h3>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="arFront">Bring to front</button>
+            <button type="button" class="sbtn" id="arForward">Forward</button>
+            <button type="button" class="sbtn" id="arBackward">Backward</button>
+            <button type="button" class="sbtn" id="arBack">Send to back</button>
+          </div>
+          <h3>Path operations</h3>
+          <div class="list-actions">
+            <button type="button" class="sbtn" id="opToPath">Convert to path</button>
+            <button type="button" class="sbtn" id="opCompound">Compound path</button>
+            <button type="button" class="sbtn" id="opRelease">Release compound</button>
+            <button type="button" class="sbtn" id="opOutline">Outline stroke</button>
+          </div>
+          <div class="row"><label>Offset <input type="number" id="offsetAmount" value="10" step="1"></label><button type="button" class="sbtn" id="opOffset">Offset path</button></div>
+          <h3>Artboard</h3>
+          <div class="row">
+            <select id="artboardPreset" aria-label="Artboard preset">
+              <option value="512x512">Icon 512×512</option>
+              <option value="1024x1024">Square 1024×1024</option>
+              <option value="1200x630">Banner 1200×630</option>
+              <option value="800x600">Card 800×600</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="row">
+            <label>W <input type="number" id="abW" min="16" max="8192" value="512"></label>
+            <label>H <input type="number" id="abH" min="16" max="8192" value="512"></label>
+            <button type="button" class="sbtn" id="abApply">Apply</button>
+          </div>
+          <div class="row"><label>Background <input type="color" id="abBg" value="#ffffff"></label><label><input type="checkbox" id="abTransparent"> Transparent</label></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Projects -->
+  <dialog class="modal" id="projectDialog" aria-labelledby="projTitle">
+    <div class="modal-head"><h2 id="projTitle">Projects</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <label class="row">Project name <input type="text" id="projectName" maxlength="60"></label>
+      <div class="row"><button type="button" class="sbtn" id="newDocBtn">New blank icon (512×512)</button></div>
+      <h3>Starter templates</h3>
+      <div class="tpl-grid" id="templateGrid"></div>
+      <h3>Project file (.vcraft)</h3>
+      <div class="row">
+        <button type="button" class="sbtn" id="saveVc">Save .vcraft</button>
+        <button type="button" class="sbtn" id="loadVc">Load .vcraft</button>
+        <input type="file" id="vcInput" accept=".vcraft,application/json" hidden>
+      </div>
+      <p class="hint">Your work is auto-saved on this device.</p>
+    </div>
+  </dialog>
+
+  <!-- Export -->
+  <dialog class="modal" id="exportDialog" aria-labelledby="expTitle">
+    <div class="modal-head"><h2 id="expTitle">Export</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <h3>SVG</h3>
+      <div class="row">
+        <button type="button" class="btn primary" id="svgExport">Download SVG</button>
+        <button type="button" class="btn" id="svgCopy">Copy SVG markup</button>
+      </div>
+      <h3>PNG</h3>
+      <div class="row">
+        <label>Scale <select id="pngScale"><option value="1">1×</option><option value="2">2× (Pro)</option><option value="4">4× (Pro)</option></select></label>
+        <label><input type="checkbox" id="pngTransparent"> Transparent background</label>
+        <button type="button" class="btn primary" id="pngExport">Export PNG</button>
+      </div>
+      <div class="export-preview" id="exportPreview" hidden><img id="exportPreviewImg" alt="Last export preview"></div>
+      <label class="row" for="svgMarkup">SVG markup</label>
+      <textarea id="svgMarkup" rows="6" readonly spellcheck="false"></textarea>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog class="modal" id="settingsDialog" aria-labelledby="setTitle">
+    <div class="modal-head"><h2 id="setTitle">Settings &amp; About</h2><button type="button" class="icon-close" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <p><strong>VectorCraft</strong> by Jonidge — a vector illustration &amp; icon design studio that works offline.</p>
+      <h3>Keyboard shortcuts</h3>
+      <ul class="keys">
+        <li><kbd>V</kbd> Select · <kbd>A</kbd> Node · <kbd>P</kbd> Pen · <kbd>R</kbd> Rect · <kbd>E</kbd> Ellipse</li>
+        <li><kbd>S</kbd> Star · <kbd>L</kbd> Line · <kbd>N</kbd> Pencil · <kbd>T</kbd> Text · <kbd>H</kbd> / <kbd>Space</kbd> Pan</li>
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> Redo · <kbd>Ctrl</kbd>+<kbd>D</kbd> Duplicate</li>
+        <li><kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>V</kbd> Copy/Paste · <kbd>Ctrl</kbd>+<kbd>G</kbd> Group · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> Ungroup</li>
+        <li>Arrows nudge · <kbd>Del</kbd> Delete · <kbd>Enter</kbd> Finish pen path · <kbd>Esc</kbd> Cancel</li>
+      </ul>
+      <div class="settings-actions"><button type="button" class="btn ghost" id="restoreBtn">Restore Purchases</button><button type="button" class="btn" id="upgradeBtn">✦ Upgrade to Pro</button></div>
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+      <div class="link-row"><a href="../../vectorcraft/privacy/">Privacy Policy</a><a href="../../vectorcraft/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+    </div>
+  </dialog>
+
+  <!-- Paywall -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">VectorCraft Pro</h2>
+      <p>Unlimited objects, gradients, shadows and Bezier editing.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Unlimited objects</strong><small>Free includes up to 15 objects.</small></div></li>
+        <li><span>✓</span><div><strong>Linear &amp; radial gradients and drop shadows</strong><small>Free includes solid fills and strokes.</small></div></li>
+        <li><span>✓</span><div><strong>Pen tool &amp; Bezier node editing</strong></div></li>
+        <li><span>✓</span><div><strong>2× and 4× high-res PNG export</strong><small>Free includes 1× PNG and standard SVG export.</small></div></li>
+        <li><span>✓</span><div><strong>All starter templates &amp; no ads</strong><small>Free includes 2 templates.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan" id="planCards">
+        <button type="button" class="plan" role="radio" data-plan="monthly" aria-checked="false"><span class="p-name">Monthly</span><span class="p-price">$2.99</span><span class="p-per">per month</span></button>
+        <button type="button" class="plan" role="radio" data-plan="yearly" aria-checked="true"><span class="p-best">Best Value</span><span class="p-name">Yearly</span><span class="p-price">$14.99</span><span class="p-per">per year</span></button>
+        <button type="button" class="plan" role="radio" data-plan="lifetime" aria-checked="false"><span class="p-name">Lifetime</span><span class="p-price">$29.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Continue with Yearly</button>
+      <div class="pw-links"><button type="button" id="restoreBtn2">Restore Purchases</button><a href="../../vectorcraft/privacy/">Privacy Policy</a><a href="../../vectorcraft/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle2"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Prices are examples for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span class="ad-text">Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./js/geometry.js"></script>
+  <script src="./js/templates.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

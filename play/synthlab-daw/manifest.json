@@ -1,0 +1,23 @@
+{
+  "name": "SynthLab DAW · Multi-Track Music Studio",
+  "short_name": "SynthLab DAW",
+  "description": "Offline multi-track music studio with procedural synthesizers, drum machine, piano roll, effects rack and WAV export.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0b1a",
+  "theme_color": "#0d0b1a",
+  "categories": [
+    "music",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "MindMesh · Infinite Canvas Mind Map & Flowchart Studio",
+  "short_name": "MindMesh",
+  "description": "Offline infinite-canvas studio for mind maps, flowcharts and visual knowledge graphs.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1220",
+  "theme_color": "#0f1220",
+  "categories": [
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

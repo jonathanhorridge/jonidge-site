@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="LogicBench — an offline digital logic circuit simulator, waveform analyzer and engineering puzzle studio.">
+<title>LogicBench · Jonidge</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body class="has-ad">
+<header class="topbar">
+  <div class="brand"><img src="./icon.svg" alt="" width="28" height="28"><span class="brand-name">Logic<b>Bench</b></span></div>
+  <input id="circuitName" class="circuit-name" maxlength="40" aria-label="Circuit name" value="Untitled circuit">
+  <div class="top-actions">
+    <button class="btn" id="examplesBtn" type="button">Examples ▾</button>
+    <button class="btn" id="fileBtn" type="button">File ▾</button>
+    <button class="btn" id="settingsBtn" type="button" aria-label="Settings and about">⚙</button>
+    <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
+  </div>
+</header>
+
+<section class="simbar" aria-label="Simulation controls">
+  <div class="seg mode-seg" id="modeSeg" role="tablist" aria-label="Mode">
+    <button type="button" data-mode="sandbox" aria-pressed="true">Sandbox</button>
+    <button type="button" data-mode="challenge" aria-pressed="false">Challenges</button>
+  </div>
+  <button class="btn sim-btn run" id="runBtn" type="button" aria-pressed="false">▶ Run</button>
+  <button class="btn sim-btn" id="stepBtn" type="button" title="Single step (one clock tick)">⏭ Step</button>
+  <button class="btn sim-btn" id="resetBtn" type="button" title="Reset simulation">⟲ Reset</button>
+  <label class="hz"><span>Clock <output id="hzOut">2 Hz</output></span><input id="hzInput" type="range" min="0" max="100" step="1" value="34" aria-label="Clock speed"></label>
+  <output class="lcd" id="tickOut" title="Simulation ticks">T 0</output>
+  <span class="status" id="simStatus">Ready</span>
+</section>
+
+<section class="challenge-bar" id="challengeBar" hidden>
+  <div class="ch-info"><b id="chTitle">Challenge</b><span id="chStars" class="stars"></span><p id="chDesc" class="muted small"></p></div>
+  <div class="ch-actions">
+    <button class="btn btn-accent" id="chCheckBtn" type="button">✓ Check</button>
+    <button class="btn" id="chHintBtn" type="button">Hint</button>
+    <button class="btn" id="chListBtn" type="button">All challenges</button>
+    <button class="btn" id="chExitBtn" type="button">Exit</button>
+  </div>
+  <div id="chResult" class="ch-result" hidden></div>
+</section>
+
+<div class="workspace">
+  <aside class="palette" id="palette" aria-label="Component palette"></aside>
+  <div class="canvas-area">
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Editor tools">
+      <button class="tool" id="paletteBtn" type="button" aria-pressed="false">☰ Parts</button>
+      <button class="tool" id="selectTool" type="button" aria-pressed="true" title="Select / move">⬚ Select</button>
+      <button class="tool" id="wireTool" type="button" aria-pressed="false" title="Wire">╱ Wire</button>
+      <button class="tool" id="panTool" type="button" aria-pressed="false" title="Pan">✋ Pan</button>
+      <span class="tb-sep"></span>
+      <button class="tool" id="undoBtn" type="button" title="Undo" aria-label="Undo">↶</button>
+      <button class="tool" id="redoBtn" type="button" title="Redo" aria-label="Redo">↷</button>
+      <span class="tb-sep"></span>
+      <button class="tool" id="rotateBtn" type="button" title="Rotate selection">⟳ Rotate</button>
+      <button class="tool" id="labelBtn" type="button" title="Label selection">🏷 Label</button>
+      <button class="tool" id="deleteBtn" type="button" title="Delete selection">🗑 Delete</button>
+      <span class="tb-sep"></span>
+      <button class="tool" id="probeBtn" type="button" aria-pressed="false" title="Probe: tap a wire or pin to add it to the analyzer">📈 Probe</button>
+      <button class="tool" id="zoomOutBtn" type="button" aria-label="Zoom out">−</button>
+      <output class="zoom-out" id="zoomOut">100%</output>
+      <button class="tool" id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
+      <button class="tool" id="fitBtn" type="button" title="Fit circuit">Fit</button>
+      <span class="tb-sep"></span>
+      <button class="tool" id="truthBtn" type="button">Truth Table</button>
+      <button class="tool" id="icBtn" type="button">Package IC</button>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="circuitCanvas" aria-label="Schematic canvas"></canvas>
+      <div class="canvas-tip" id="canvasTip">Pick a part from <b>Parts</b>, tap the canvas to place it, then use <b>Wire</b> to connect pins.</div>
+    </div>
+  </div>
+</div>
+
+<section class="dock" id="dock">
+  <div class="dock-head">
+    <button class="dock-toggle" id="dockToggle" type="button" aria-expanded="true">▾ Logic Analyzer</button>
+    <span class="muted small" id="probeInfo">No probes — use Probe and tap a wire</span>
+    <div class="dock-actions">
+      <button class="btn mini" id="probeClearBtn" type="button">Clear probes</button>
+      <button class="btn mini" id="waveClearBtn" type="button">Clear trace</button>
+    </div>
+  </div>
+  <div class="dock-body" id="dockBody"><canvas id="waveCanvas" aria-label="Waveform analyzer"></canvas></div>
+</section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
+<div class="modal-backdrop" id="settingsModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"></div></div>
+<div class="modal-backdrop" id="fileModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="fileTitle"></div></div>
+<div class="modal-backdrop" id="examplesModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="examplesTitle"></div></div>
+<div class="modal-backdrop" id="challengeModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="challengeListTitle"></div></div>
+<div class="modal-backdrop" id="truthModal" hidden><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="truthTitle"></div></div>
+<div class="modal-backdrop" id="icModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="icTitle"></div></div>
+<div class="modal-backdrop" id="propsModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="propsTitle"></div></div>
+<div class="modal-backdrop" id="labelModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="labelTitle"></div></div>
+
+<script src="./app.js"></script>
+</body>
+</html>

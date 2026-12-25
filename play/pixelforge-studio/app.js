@@ -1001,6 +1001,26 @@
   $("#playMode").addEventListener("change", (e) => { state.playMode = e.target.value; });
   $("#previewScale").addEventListener("change", (e) => { state.previewScale = +e.target.value; renderPreview(); });
 
+  /* Preview window visibility: hidden by default on narrow screens (<= 640 px) and short landscape; user choice wins. */
+  let previewChoice = null; // null = automatic, true/false = explicit user choice
+  const previewAutoHidden = () => window.innerWidth <= 640 && window.innerHeight > window.innerWidth || (window.innerHeight <= 480 && window.innerWidth > window.innerHeight);
+  function previewVisible() { return previewChoice === null ? !previewAutoHidden() : previewChoice; }
+  function applyPreviewVisibility() {
+    const vis = previewVisible();
+    const win = $("#previewWin");
+    win.classList.toggle("pv-open", vis);
+    win.classList.toggle("pv-closed", !vis);
+    win.setAttribute("aria-hidden", String(!vis));
+    const tb = $("#previewToggle");
+    tb.setAttribute("aria-pressed", String(vis));
+    tb.classList.toggle("active", vis);
+    if (vis) renderPreview();
+  }
+  $("#previewToggle").addEventListener("click", () => { previewChoice = !previewVisible(); applyPreviewVisibility(); });
+  $("#previewClose").addEventListener("click", () => { previewChoice = false; applyPreviewVisibility(); $("#previewToggle").focus({ preventScroll: true }); });
+  window.addEventListener("resize", applyPreviewVisibility);
+  applyPreviewVisibility();
+
   /* ================= panel tabs ================= */
   $$(".panel-tabs button").forEach((b) => b.addEventListener("click", () => {
     $$(".panel-tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));

@@ -563,7 +563,53 @@
     return res;
   }
 
-  const api = { forceDirected, radial, hierarchical, gridTidy, align, distribute, spanningForest, buildQuad };
+  const api = { packComponents, forceDirected, radial, hierarchical, gridTidy, align, distribute, spanningForest, buildQuad };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
+  /* ------------------------------------------------------------------
+   * Pack disconnected components: keeps the largest connected component in place
+   * and arranges every other component (including lone nodes) in tidy rows
+   * directly below it, so the whole graph stays compact and readable.
+   * pos: { id: { x, y } } top-left positions (falls back to node x/y).
+   * Returns a new position map.
+   * ---------------------------------------------------------------- */
+  function packComponents(nodes, edges, pos, opts) {
+    opts = opts || {};
+    const gap = opts.gap || 60;
+    const out = {};
+    nodes.forEach((n) => { const p = pos && pos[n.id]; out[n.id] = { x: p ? p.x : n.x, y: p ? p.y : n.y }; });
+    if (nodes.length < 2) return out;
+    const ids = new Set(nodes.map((n) => n.id));
+    const adj = new Map(nodes.map((n) => [n.id, []]));
+    (edges || []).forEach((e) => { if (ids.has(e.from) && ids.has(e.to) && e.from !== e.to) { adj.get(e.from).push(e.to); adj.get(e.to).push(e.from); } });
+    const seen = new Set(), comps = [];
+    nodes.forEach((n) => {
+      if (seen.has(n.id)) return;
+      const comp = [], stack = [n.id];
+      seen.add(n.id);
+      while (stack.length) { const id = stack.pop(); comp.push(id); adj.get(id).forEach((m) => { if (!seen.has(m)) { seen.add(m); stack.push(m); } }); }
+      comps.push(comp);
+    });
+    if (comps.length < 2) return out;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const box = (comp) => {
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      comp.forEach((id) => { const n = byId.get(id), p = out[id]; x1 = Math.min(x1, p.x); y1 = Math.min(y1, p.y); x2 = Math.max(x2, p.x + (n.w || 100)); y2 = Math.max(y2, p.y + (n.h || 60)); });
+      return { x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 };
+    };
+    comps.sort((a, b) => b.length - a.length);
+    const main = box(comps[0]);
+    const rowWidth = Math.max(main.w, 600);
+    let cx = main.x1, cy = main.y2 + gap, rowH = 0;
+    for (let c = 1; c < comps.length; c++) {
+      const comp = comps[c], b = box(comp);
+      if (cx > main.x1 && cx + b.w > main.x1 + rowWidth) { cx = main.x1; cy += rowH + gap / 2; rowH = 0; }
+      const dx = cx - b.x1, dy = cy - b.y1;
+      comp.forEach((id) => { out[id] = { x: out[id].x + dx, y: out[id].y + dy }; });
+      cx += b.w + gap / 2;
+      rowH = Math.max(rowH, b.h);
+    }
+    return out;
+  }
+
   root.MindMeshLayouts = api;
 })(typeof window !== "undefined" ? window : globalThis);

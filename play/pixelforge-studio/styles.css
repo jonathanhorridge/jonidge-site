@@ -214,3 +214,38 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4
   .timeline { padding: 3px 8px; }
 }
 .workspace { overflow: hidden; }
+
+/* ===== QA fixes: preview toggle, touch targets, scroll hint, narrow title ===== */
+.preview-win.pv-closed { display: none !important; }
+.preview-win.pv-open { display: flex !important; }
+.preview-head { width: 100%; justify-content: space-between; }
+.preview-close { background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; min-width: 28px; min-height: 28px; padding: 0 6px; font-size: 18px; line-height: 1; color: var(--ink); }
+.preview-close:hover { border-color: var(--accent); }
+.preview-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: #3a2a2a; }
+.options label.opt:has(> input[type="checkbox"]) { min-height: 32px; padding: 2px 4px; cursor: pointer; }
+.options input[type="checkbox"] { width: 24px; height: 24px; min-width: 24px; min-height: 24px; margin: 0 2px; accent-color: var(--accent); cursor: pointer; }
+.options input[type="range"] { min-height: 28px; }
+/* horizontal scroll hint on the scrolling tool row */
+.toolbar {
+  background-image:
+    linear-gradient(to right, var(--panel) 40%, rgba(29,31,46,0)),
+    linear-gradient(to left, var(--panel) 40%, rgba(29,31,46,0)),
+    linear-gradient(to right, rgba(0,0,0,.55), rgba(0,0,0,0)),
+    linear-gradient(to left, rgba(255,122,89,.55), rgba(255,122,89,0));
+  background-position: left center, right center, left center, right center;
+  background-size: 28px 100%, 28px 100%, 12px 100%, 18px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+@media (max-width: 640px) {
+  .brand { flex: 0 0 auto; }
+  .brand h1 { overflow: visible; text-overflow: clip; font-size: 14px; }
+  .top-actions { gap: 3px; }
+  #projectBtn, #exportBtn { font-size: 0; min-width: 34px; width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #projectBtn::before { content: "\1F5C0"; font-size: 16px; }
+  #exportBtn::before { content: "\2913"; font-size: 17px; }
+}
+@media (max-width: 340px) {
+  .brand h1 { font-size: 13px; }
+  .topbar { gap: 4px; }
+}

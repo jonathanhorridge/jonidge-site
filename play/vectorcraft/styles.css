@@ -244,3 +244,21 @@ textarea { width: 100%; background: var(--panel2); color: var(--ink); border: 1p
 .toggle-row input { accent-color: var(--accent); }
 #objCount { color: var(--muted); font-size: 12px; }
 .timeline { display: none; }
+
+/* ===== QA fixes: bottom scroll padding above the ad, narrow title, boolean buttons ===== */
+.panel { scroll-padding-bottom: 24px; }
+body.has-ad .panel { padding-bottom: calc(var(--ad-h) + 28px); }
+body.has-ad .modal-body, body.has-ad .pw-body { padding-bottom: 28px; }
+.bool-ops .sbtn { min-width: 72px; }
+@media (max-width: 640px) {
+  .brand { flex: 0 0 auto; }
+  .brand h1 { overflow: visible; text-overflow: clip; font-size: 14px; }
+  .top-actions { gap: 3px; }
+  #projectBtn, #exportBtn { font-size: 0; min-width: 34px; width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #projectBtn::before { content: "\1F5C0"; font-size: 16px; }
+  #exportBtn::before { content: "\2913"; font-size: 17px; }
+}
+@media (max-width: 340px) {
+  .brand h1 { font-size: 13px; }
+  .topbar { gap: 4px; }
+}

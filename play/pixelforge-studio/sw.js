@@ -1,5 +1,5 @@
 /* PixelForge Studio offline cache (relative paths, works under any subfolder) */
-const CACHE = "pixelforge-studio-v1";
+const CACHE = "pixelforge-studio-v2";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./js/gif.js", "./js/palettes.js", "./js/templates.js", "./manifest.json", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

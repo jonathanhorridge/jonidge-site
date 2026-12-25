@@ -214,5 +214,206 @@
     return [{ closed: true, nodes: left.concat(right).map((p) => node(p.x, p.y)) }];
   }
 
-  root.VCGeom = { K, ident, mul, apply, invert, translate, rotate, scale, matStr, objMatrix, node, rectPath, ellipsePath, polygonPath, starPath, linePath, shapeToSubpaths, subpathsToD, flattenSubpath, subpathBounds, transformSubpaths, rdp, catmullRomToNodes, offsetPolygon, strokeOutline, r3 };
+
+  /* ---------- boolean path operations (union / subtract / intersect / exclude) ----------
+   * Shapes are given as lists of rings (flattened polygons, any orientation).
+   * Each shape is rasterised with the even-odd rule at high resolution, the boolean is
+   * evaluated per sample, and the boundary is extracted with marching squares, linked into
+   * closed loops, simplified (Douglas-Peucker) and returned as polygons.
+   * ------------------------------------------------------------------------------------ */
+  function ringArea(pts) { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p.x * q.y - q.x * p.y; } return a / 2; }
+
+  function cleanRing(pts) {
+    const out = [];
+    for (const p of pts) {
+      if (!isFinite(p.x) || !isFinite(p.y)) continue;
+      const l = out[out.length - 1];
+      if (l && Math.abs(l.x - p.x) < 1e-9 && Math.abs(l.y - p.y) < 1e-9) continue;
+      out.push({ x: p.x, y: p.y });
+    }
+    while (out.length > 1 && Math.abs(out[0].x - out[out.length - 1].x) < 1e-9 && Math.abs(out[0].y - out[out.length - 1].y) < 1e-9) out.pop();
+    return out;
+  }
+
+  function rasterShape(rings, ox, oy, scale, W, H) {
+    const mask = new Uint8Array(W * H);
+    const edges = [];
+    for (const ring of rings) {
+      const r = cleanRing(ring);
+      if (r.length < 3) continue;
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length];
+        const y0 = (a.y - oy) * scale, y1 = (b.y - oy) * scale;
+        if (y0 === y1) continue;
+        edges.push([(a.x - ox) * scale, y0, (b.x - ox) * scale, y1]);
+      }
+    }
+    const xs = [];
+    for (let j = 0; j < H; j++) {
+      const yc = j + 0.5;
+      xs.length = 0;
+      for (const e of edges) {
+        const y0 = e[1], y1 = e[3];
+        if ((yc >= y0 && yc < y1) || (yc >= y1 && yc < y0)) xs.push(e[0] + (yc - y0) * (e[2] - e[0]) / (y1 - y0));
+      }
+      if (xs.length < 2) continue;
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        let xa = Math.ceil(xs[k] - 0.5), xb = Math.floor(xs[k + 1] - 0.5);
+        xa = Math.max(0, xa); xb = Math.min(W - 1, xb);
+        for (let i = xa; i <= xb; i++) mask[j * W + i] = 1;
+      }
+    }
+    return mask;
+  }
+
+  function combineMasks(a, b, op) {
+    const out = new Uint8Array(a.length);
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i], y = b[i];
+      out[i] = op === "union" ? (x | y) : op === "intersect" ? (x & y) : op === "subtract" ? (x & (1 - y)) : (x ^ y);
+    }
+    return out;
+  }
+
+  // Marching squares on sample grid; returns closed loops in grid coordinates (sample centres at integers).
+  function traceContours(mask, W, H) {
+    const at = (i, j) => (i < 0 || j < 0 || i >= W || j >= H) ? 0 : mask[j * W + i];
+    const segs = []; // [x1, y1, x2, y2]
+    for (let j = -1; j < H; j++) {
+      for (let i = -1; i < W; i++) {
+        const tl = at(i, j), tr = at(i + 1, j), br = at(i + 1, j + 1), bl = at(i, j + 1);
+        const c = tl | (tr << 1) | (br << 2) | (bl << 3);
+        if (c === 0 || c === 15) continue;
+        const T = [i + 0.5, j], R = [i + 1, j + 0.5], B = [i + 0.5, j + 1], L = [i, j + 0.5];
+        const add = (p, q) => segs.push([p[0], p[1], q[0], q[1]]);
+        switch (c) {
+          case 1: add(L, T); break;
+          case 2: add(T, R); break;
+          case 3: add(L, R); break;
+          case 4: add(R, B); break;
+          case 5: add(L, T); add(R, B); break;
+          case 6: add(T, B); break;
+          case 7: add(L, B); break;
+          case 8: add(B, L); break;
+          case 9: add(B, T); break;
+          case 10: add(T, R); add(B, L); break;
+          case 11: add(B, R); break;
+          case 12: add(R, L); break;
+          case 13: add(R, T); break;
+          case 14: add(T, L); break;
+        }
+      }
+    }
+    const key = (x, y) => Math.round(x * 2) + "," + Math.round(y * 2);
+    const startMap = new Map();
+    segs.forEach((s, k) => { const kk = key(s[0], s[1]); if (!startMap.has(kk)) startMap.set(kk, []); startMap.get(kk).push(k); });
+    const used = new Uint8Array(segs.length);
+    const loops = [];
+    for (let k = 0; k < segs.length; k++) {
+      if (used[k]) continue;
+      const loop = [];
+      let cur = k;
+      let guard = 0;
+      while (cur !== -1 && !used[cur] && guard++ < segs.length + 2) {
+        used[cur] = 1;
+        const s = segs[cur];
+        loop.push({ x: s[0], y: s[1] });
+        const kk = key(s[2], s[3]);
+        const cands = (startMap.get(kk) || []).filter((n) => !used[n]);
+        if (!cands.length) {
+          // closed?
+          cur = -1;
+          break;
+        }
+        if (cands.length === 1) { cur = cands[0]; continue; }
+        // saddle: prefer the candidate that keeps the filled side consistent (turn toward the previous direction)
+        const dx = s[2] - s[0], dy = s[3] - s[1];
+        let best = cands[0], bestScore = -Infinity;
+        for (const n of cands) {
+          const t = segs[n];
+          const ex = t[2] - t[0], ey = t[3] - t[1];
+          const cross = dx * ey - dy * ex;
+          if (cross > bestScore) { bestScore = cross; best = n; }
+        }
+        cur = best;
+      }
+      if (loop.length >= 3) loops.push(loop);
+    }
+    return loops;
+  }
+
+  function removeCollinear(pts) {
+    const n = pts.length;
+    if (n < 3) return pts;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+      if (Math.abs(cross) < 1e-9 && dot > 0) continue;
+      out.push(b);
+    }
+    return out;
+  }
+
+  function rdpClosed(pts, eps) {
+    if (pts.length <= 4) return pts;
+    // split closed ring at two extreme points so RDP works on open chains
+    let i0 = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i].x < pts[i0].x || (pts[i].x === pts[i0].x && pts[i].y < pts[i0].y)) i0 = i;
+    const rot = pts.slice(i0).concat(pts.slice(0, i0));
+    let i1 = 0, far = -1;
+    for (let i = 1; i < rot.length; i++) { const d = Math.hypot(rot[i].x - rot[0].x, rot[i].y - rot[0].y); if (d > far) { far = d; i1 = i; } }
+    const a = rdp(rot.slice(0, i1 + 1), eps);
+    const b = rdp(rot.slice(i1).concat([rot[0]]), eps);
+    return a.slice(0, -1).concat(b.slice(0, -1));
+  }
+
+  /**
+   * booleanOp(shapes, op)
+   *  shapes: array of shapes; each shape is an array of rings [{x,y}...]
+   *  op: "union" | "subtract" | "intersect" | "exclude"
+   *  For subtract, shapes[0] is the target and every later shape is removed from it.
+   *  Returns an array of rings in the same coordinate space.
+   */
+  function booleanOp(shapes, op, opts) {
+    opts = opts || {};
+    const clean = shapes.map((sh) => (sh || []).map(cleanRing).filter((r) => r.length >= 3)).filter((sh) => sh.length);
+    if (!clean.length) return [];
+    if (clean.length === 1 && op !== "subtract") {
+      // nothing to combine: return the shape as is
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const sh of clean) for (const r of sh) for (const p of r) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    const span = Math.max(x1 - x0, y1 - y0, 1e-6);
+    const RES = opts.resolution || 1400;
+    const scale = RES / span;
+    const pad = 3;
+    const ox = x0 - pad / scale, oy = y0 - pad / scale;
+    const W = Math.ceil((x1 - x0) * scale) + pad * 2 + 1, H = Math.ceil((y1 - y0) * scale) + pad * 2 + 1;
+    let acc = rasterShape(clean[0], ox, oy, scale, W, H);
+    if (clean.length === 1) {
+      if (op === "intersect") acc = new Uint8Array(W * H);
+    }
+    for (let s = 1; s < clean.length; s++) acc = combineMasks(acc, rasterShape(clean[s], ox, oy, scale, W, H), op);
+    let any = false;
+    for (let i = 0; i < acc.length; i++) if (acc[i]) { any = true; break; }
+    if (!any) return [];
+    const loops = traceContours(acc, W, H);
+    const eps = opts.epsilon === undefined ? 0.6 : opts.epsilon; // in samples (~0.04% of span)
+    const out = [];
+    for (let lp of loops) {
+      lp = removeCollinear(lp);
+      lp = rdpClosed(lp, eps);
+      lp = removeCollinear(lp);
+      if (lp.length < 3) continue;
+      const world = lp.map((p) => ({ x: ox + p.x / scale, y: oy + p.y / scale }));
+      if (Math.abs(ringArea(world)) < (span * span) * 1e-7) continue;
+      out.push(world);
+    }
+    return out;
+  }
+
+  root.VCGeom = { K, ident, mul, apply, invert, translate, rotate, scale, matStr, objMatrix, node, rectPath, ellipsePath, polygonPath, starPath, linePath, shapeToSubpaths, subpathsToD, flattenSubpath, subpathBounds, transformSubpaths, rdp, catmullRomToNodes, offsetPolygon, strokeOutline, booleanOp, ringArea, r3 };
 })(window);

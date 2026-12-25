@@ -207,3 +207,19 @@ table.tt td.out{background:#0d1a2b}
   .simbar .mode-seg button{padding:6px 6px;font-size:.8rem}
   .simbar .sim-btn{font-size:.76rem;padding:6px 4px}
 }
+
+/* ===== QA fix: readable header title on narrow phones ===== */
+@media (max-width: 520px){
+  .brand .brand-name{display:inline;font-size:.9rem}
+  .brand .brand-name b{display:none}
+  .circuit-name{flex:0 1 70px;min-width:34px}
+  .top-actions{gap:4px}
+  .top-actions .btn{padding:6px 6px}
+}
+.lbl-narrow{display:none}
+@media (max-width: 520px){
+  .lbl-wide{display:none}
+  .lbl-narrow{display:inline}
+  .brand .brand-name b{display:inline}
+  .circuit-name{display:none}
+}

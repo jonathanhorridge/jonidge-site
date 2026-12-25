@@ -274,3 +274,63 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;width:100%}
   #view-roll .panel-head.wrap > *{flex:0 0 auto}
   #view-roll .roll-wrap{min-height:120px}
 }
+
+/* ===== QA fixes: undo/redo buttons, compact landscape transport, ad clearance, narrow title ===== */
+.hist-btn{min-width:38px;padding:6px 8px;font-size:1.05rem;line-height:1}
+.hist-btn:disabled{opacity:.35;cursor:default}
+main{scroll-padding-bottom:24px}
+body.has-ad main{padding-bottom:calc(var(--ad-h) + 28px)}
+@media (max-height:460px) and (orientation:landscape){
+  .topbar{padding:3px 8px}
+  .transport{flex-wrap:nowrap;align-items:center;gap:4px 8px;padding:3px 8px;overflow-x:auto;overflow-y:hidden}
+  .transport .t-group,.transport .t-field{flex:0 0 auto}
+  .transport .t-field{flex-direction:row;align-items:center;gap:4px}
+  .transport .t-field > span{font-size:.72rem;white-space:nowrap}
+  .transport .t-btn{min-height:32px;min-width:34px;padding:2px 8px}
+  .transport input[type=number],.transport select{min-height:32px;padding:2px 4px}
+  .transport input[type=range]{width:70px}
+  .transport .lcd{padding:2px 6px}
+  .transport #exportBtn{min-height:32px;padding:2px 8px}
+  .tabs{padding:2px 8px}
+  .tab{min-height:30px;padding:3px 10px}
+  main{padding-top:4px}
+  #view-arrange .panel-head{margin:0 0 4px}
+}
+@media (max-width:600px){
+  .brand .brand-name{display:inline;font-size:.9rem}
+  .brand .brand-name b{display:none}
+  .song-name{flex:1 1 40px;min-width:36px}
+  .hist-btn{min-width:34px;padding:6px 6px}
+  #view-arrange .panel-head{flex-wrap:nowrap;align-items:center}
+  #view-arrange .panel-head h2{white-space:nowrap;font-size:1rem}
+  #view-arrange .head-tools{flex-wrap:nowrap;flex:0 0 auto}
+}
+@media (max-width:380px){
+  .brand .brand-name{display:none}
+  .song-name{min-width:0}
+  .top-actions .btn{padding:6px 5px}
+  #demoBtn{padding:6px 6px}
+}
+.lbl-narrow{display:none}
+@media (max-width: 440px){
+  .lbl-wide{display:none}
+  .lbl-narrow{display:inline}
+  .brand .brand-name{display:inline;font-size:.9rem}
+  .song-name{flex:1 1 50px;min-width:44px}
+}
+@media (max-width: 380px){
+  .brand .brand-name{display:inline}
+  .song-name{display:none}
+}
+@media (max-width: 440px){
+  .song-name{display:none}
+  .top-actions{gap:3px}
+  .top-actions .btn{padding:6px 6px}
+  .hist-btn{min-width:32px;padding:6px 5px}
+}
+@media (max-width: 340px){
+  .topbar{padding-left:6px;padding-right:6px;gap:4px}
+  .brand img{width:24px;height:24px}
+  .top-actions .btn{min-width:30px;padding:6px 5px}
+  .hist-btn{min-width:30px}
+}

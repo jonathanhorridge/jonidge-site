@@ -1240,6 +1240,62 @@
       selection = [p.id];
     });
   });
+  /* ---------- boolean operations ---------- */
+  function docOrderIds() { const ids = []; walk(doc.objects, (o) => ids.push(o.id)); return ids; }
+  function removeById(id) { const list = parentListOf(id); if (list) { const i = list.findIndex((o) => o.id === id); if (i >= 0) list.splice(i, 1); } }
+  function shapeRingsWorld(o) {
+    const rings = [];
+    const collect = (obj, m) => {
+      if (obj.visible === false) return;
+      if (obj.type === "group") { for (const c of obj.children || []) collect(c, G.mul(m, G.objMatrix(c))); return; }
+      if (obj.type === "text" || obj.type === "line") return;
+      const subs = G.shapeToSubpaths(obj);
+      if (!subs) return;
+      const world = G.transformSubpaths(subs, m);
+      for (const sp of world) {
+        if (!sp.closed && sp.nodes.length < 3) continue;
+        const pts = G.flattenSubpath(Object.assign({}, sp, { closed: true }), 32);
+        if (pts.length >= 3) rings.push(pts);
+      }
+    };
+    collect(o, worldMatrix(o.id));
+    return rings;
+  }
+  const BOOL_NAMES = { union: "Union", subtract: "Subtract", intersect: "Intersect", exclude: "Exclude" };
+  function runBoolean(op) {
+    const order = docOrderIds();
+    const picked = selectedObjs().filter((o) => o.type !== "text");
+    // ignore objects whose ancestor is also selected (avoid double counting)
+    const pickedIds = new Set(picked.map((o) => o.id));
+    const objs = picked.filter((o) => { let p = parentOf(o.id); while (p) { if (pickedIds.has(p.id)) return false; p = parentOf(p.id); } return true; });
+    objs.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const shapes = objs.map((o) => ({ o, rings: shapeRingsWorld(o) })).filter((x) => x.rings.length);
+    if (shapes.length < 2) { toast("Select two or more shapes to use " + BOOL_NAMES[op]); return; }
+    const rings = G.booleanOp(shapes.map((x) => x.rings), op);
+    if (!rings.length) { toast(op === "intersect" ? "The selected shapes do not overlap" : "The result is empty"); return; }
+    const target = shapes[0].o; // bottom-most shape in stacking order lends its style
+    const subs = rings.map((r) => ({ closed: true, nodes: r.map((p) => G.node(G.r3(p.x), G.r3(p.y))) }));
+    change(() => {
+      const targetTop = topLevelId(target.id);
+      const idx = doc.objects.findIndex((o) => o.id === targetTop);
+      const p = baseObj(Object.assign({}, target, { id: uid(), type: "path", name: BOOL_NAMES[op], subpaths: subs, x: 0, y: 0, r: 0, sx: 1, sy: 1 }));
+      delete p.children;
+      for (const x of shapes) removeById(x.o.id);
+      // drop groups emptied by the operation
+      const prune = (list) => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (o.type === "group") { prune(o.children); if (!o.children.length) list.splice(i, 1); } } };
+      prune(doc.objects);
+      const at = idx >= 0 ? Math.min(idx, doc.objects.length) : doc.objects.length;
+      // if the target lived in a group that survived, keep result at top level anyway (world coordinates)
+      doc.objects.splice(at, 0, p);
+      selection = [p.id];
+    });
+    toast(BOOL_NAMES[op] + " applied");
+  }
+  $("#opUnion").addEventListener("click", () => runBoolean("union"));
+  $("#opSubtract").addEventListener("click", () => runBoolean("subtract"));
+  $("#opIntersect").addEventListener("click", () => runBoolean("intersect"));
+  $("#opExclude").addEventListener("click", () => runBoolean("exclude"));
+
   $("#opRelease").addEventListener("click", () => {
     const o = selectedObjs()[0];
     if (!o || o.type !== "path" || o.subpaths.length < 2) { toast("Select a compound path"); return; }

@@ -280,11 +280,81 @@
   function maxLoopBars() { return isPro() ? MAX_BARS : FREE_BARS; }
   function maxTracks() { return isPro() ? MAX_TRACKS : FREE_TRACKS; }
 
+  /* ---------------- undo / redo history ---------------- */
+  const undoStack = [], redoStack = [];
+  let histBase = null;          // JSON of the project as of the last recorded history point
+  let histApplying = false;
+  let histGroupBase = null;     // base snapshot of an open coalescing group (e.g. slider drag)
+  let histGroupTimer = 0;
+  const HIST_LIMIT = 100;
+  const projectJSON = () => JSON.stringify(project);
+  function updateHistoryButtons() {
+    const u = $("undoBtn"), r = $("redoBtn");
+    if (u) u.disabled = !undoStack.length && histGroupBase === null;
+    if (r) r.disabled = !redoStack.length;
+  }
+  function closeHistoryGroup() {
+    clearTimeout(histGroupTimer); histGroupTimer = 0;
+    if (histGroupBase === null) return;
+    const base = histGroupBase; histGroupBase = null;
+    updateHistoryButtons();
+  }
+  // Called after every save: records a history step whenever the project changed.
+  function recordHistory() {
+    if (histApplying || !project) return;
+    const now = projectJSON();
+    if (histBase === null) { histBase = now; return; }
+    if (now === histBase) return;
+    if (histGroupBase === null) { undoStack.push(histBase); if (undoStack.length > HIST_LIMIT) undoStack.shift(); redoStack.length = 0; }
+    histBase = now;
+    histGroupBase = histGroupBase === null ? undoStack[undoStack.length - 1] : histGroupBase;
+    // edits made within 600 ms of each other (slider drags, painting) collapse into one undo step
+    clearTimeout(histGroupTimer);
+    histGroupTimer = setTimeout(closeHistoryGroup, 600);
+    updateHistoryButtons();
+  }
+  function resetHistory() { closeHistoryGroup(); undoStack.length = 0; redoStack.length = 0; histBase = project ? projectJSON() : null; updateHistoryButtons(); }
+  function applyHistoryState(json) {
+    histApplying = true;
+    try {
+      if (Engine.playing) stop();
+      project = sanitizeProject(JSON.parse(json));
+      enforceFreeLimits();
+      ui.selectedNote = null;
+      ensureSelections();
+      syncTrackNodes();
+      if (Engine.graph) applyFxToGraph(Engine.ctx, Engine.graph, project);
+      save();
+      renderAll();
+      histBase = projectJSON();
+    } finally { histApplying = false; }
+  }
+  function undo() {
+    closeHistoryGroup();
+    if (histBase !== null && project && projectJSON() !== histBase) { recordHistory(); closeHistoryGroup(); }
+    const prev = undoStack.pop();
+    if (prev === undefined) { updateHistoryButtons(); return; }
+    redoStack.push(projectJSON());
+    applyHistoryState(prev);
+    updateHistoryButtons();
+    toast("Undo");
+  }
+  function redo() {
+    closeHistoryGroup();
+    const next = redoStack.pop();
+    if (next === undefined) { updateHistoryButtons(); return; }
+    undoStack.push(projectJSON());
+    applyHistoryState(next);
+    updateHistoryButtons();
+    toast("Redo");
+  }
+
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(project)); } catch (e) {}
+    recordHistory();
   }
   let saveTimer = 0;
-  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); recordHistory(); }
 
   function sanitizeProject(p) {
     const base = newProject();
@@ -1731,6 +1801,11 @@
     const down = {};
     window.addEventListener("keydown", (e) => {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !(/INPUT|TEXTAREA/.test(tag) && !/^(range|checkbox|radio|button)$/.test(document.activeElement.type || ""))) {
+        const k = e.key.toLowerCase();
+        if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
+        if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); return; }
+      }
       if (/INPUT|SELECT|TEXTAREA/.test(tag) || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === "Space") { e.preventDefault(); togglePlay(); return; }
       if (e.code === "KeyZ") { ui.octave = clamp(ui.octave - 1, 1, 6); if (ui.view === "keys") renderKeys(); return; }
@@ -1875,6 +1950,7 @@
     syncTrackNodes();
     if (Engine.graph) applyFxToGraph(Engine.ctx, Engine.graph, project);
     save();
+    resetHistory();
     renderAll();
   }
   function loadDemo(id) {
@@ -2167,7 +2243,13 @@
     showAdBanner: () => { if (!isPro()) { $("adSlot").hidden = false; document.body.classList.add("has-ad"); } },
     hideAdBanner: () => { $("adSlot").hidden = true; document.body.classList.remove("has-ad"); },
   };
+  $("undoBtn").addEventListener("click", undo);
+  $("redoBtn").addEventListener("click", redo);
+  resetHistory();
+
   window.SynthLab = {
+    undo, redo,
+    historyState: () => ({ undo: undoStack.length, redo: redoStack.length }),
     getProject: () => project,
     loadDemo,
     play, stop, togglePlay,

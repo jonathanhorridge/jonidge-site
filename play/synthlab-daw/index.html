@@ -35,8 +35,10 @@
   <div class="brand"><img src="./icon.svg" alt="" width="28" height="28"><span class="brand-name">SynthLab <b>DAW</b></span></div>
   <input id="songName" class="song-name" maxlength="40" aria-label="Song name" value="Untitled">
   <div class="top-actions">
-    <button class="btn" id="demoBtn" type="button" aria-haspopup="true">Demos ▾</button>
-    <button class="btn" id="fileBtn" type="button">File ▾</button>
+    <button class="btn hist-btn" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+    <button class="btn hist-btn" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+    <button class="btn" id="demoBtn" type="button" aria-haspopup="true" aria-label="Demos"><span class="lbl-wide">Demos ▾</span><span class="lbl-narrow" aria-hidden="true">♫ ▾</span></button>
+    <button class="btn" id="fileBtn" type="button" aria-label="File"><span class="lbl-wide">File ▾</span><span class="lbl-narrow" aria-hidden="true">▤</span></button>
     <button class="btn" id="settingsBtn" type="button" aria-label="Settings and about">⚙</button>
     <button class="btn btn-pro" id="proBtn" type="button">Pro</button>
   </div>

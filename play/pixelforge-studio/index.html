@@ -96,6 +96,7 @@
       <label class="opt"><input type="checkbox" id="gridToggle" checked> Grid</label>
       <label class="opt"><input type="checkbox" id="tileToggle"> Tile 3×3 <span class="pro-tag">Pro</span></label>
       <label class="opt"><input type="checkbox" id="onionToggle"> Onion</label>
+      <button type="button" class="sbtn preview-toggle" id="previewToggle" title="Show or hide the preview window" aria-pressed="true" aria-controls="previewWin">Preview</button>
     </div>
 
     <main class="workspace">
@@ -105,6 +106,7 @@
         <div class="preview-win" id="previewWin">
           <div class="preview-head"><span>Preview</span>
             <select id="previewScale" aria-label="Preview scale"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+            <button type="button" class="preview-close" id="previewClose" aria-label="Close preview" title="Close preview">×</button>
           </div>
           <canvas id="previewCanvas" width="64" height="64"></canvas>
           <div class="preview-ctrls">

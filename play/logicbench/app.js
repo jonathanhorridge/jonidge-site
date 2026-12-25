@@ -1510,9 +1510,9 @@
   const CHALLENGES = [
     { id: "not", title: "1 · Inverter", free: true, desc: "Make output Y the opposite of input A using a single NOT gate.", hint: "Place a NOT gate between A and Y.",
       inputs: ["A"], outputs: ["Y"], par: 1, tests: [0, 1].map((a) => ({ in: { A: a }, out: { Y: a ? 0 : 1 } })) },
-    { id: "and", title: "2 · AND from NANDs", free: true, desc: "Build an AND gate using only NAND gates.", hint: "NAND followed by a NAND with both inputs tied together inverts it.", only: ["nand", "not"],
+    { id: "and", title: "2 · AND from NANDs", free: true, desc: "Build an AND gate using only NAND gates.", hint: "NAND followed by a NAND with both inputs tied together inverts it.", only: ["nand"],
       inputs: ["A", "B"], outputs: ["Y"], par: 2, tests: [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => ({ in: { A: a, B: b }, out: { Y: a & b } })) },
-    { id: "or", title: "3 · OR from NORs", free: true, desc: "Build an OR gate using only NOR gates.", hint: "NOR the inputs, then invert the result with another NOR.", only: ["nor", "not"],
+    { id: "or", title: "3 · OR from NORs", free: true, desc: "Build an OR gate using only NOR gates.", hint: "NOR the inputs, then invert the result with another NOR.", only: ["nor"],
       inputs: ["A", "B"], outputs: ["Y"], par: 2, tests: [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => ({ in: { A: a, B: b }, out: { Y: a | b } })) },
     { id: "xor", title: "4 · XOR from basic gates", free: true, desc: "Build XOR using AND, OR and NOT gates only.", hint: "Y = (A OR B) AND NOT (A AND B).", only: ["and", "or", "not", "nand", "nor"],
       inputs: ["A", "B"], outputs: ["Y"], par: 4, tests: [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => ({ in: { A: a, B: b }, out: { Y: a ^ b } })) },
@@ -1526,7 +1526,7 @@
       inputs: ["D0", "D1", "D2", "D3", "S0", "S1"], outputs: ["Y"], par: 3, tests: (() => { const t = []; for (let i = 0; i < 64; i++) { const d = [i & 1, (i >> 1) & 1, (i >> 2) & 1, (i >> 3) & 1]; const s0 = (i >> 4) & 1, s1 = (i >> 5) & 1; t.push({ in: { D0: d[0], D1: d[1], D2: d[2], D3: d[3], S0: s0, S1: s1 }, out: { Y: d[s0 + 2 * s1] } }); } return t; })() },
     { id: "cmp2", title: "9 · 2-Bit Comparator", desc: "Compare A1A0 with B1B0. EQ = 1 when equal, GT = 1 when A > B.", hint: "Bits are equal when XNOR is 1.",
       inputs: ["A1", "A0", "B1", "B0"], outputs: ["EQ", "GT"], par: 8, tests: (() => { const t = []; for (let i = 0; i < 16; i++) { const a0 = i & 1, a1 = (i >> 1) & 1, b0 = (i >> 2) & 1, b1 = (i >> 3) & 1; const A = a1 * 2 + a0, B = b1 * 2 + b0; t.push({ in: { A1: a1, A0: a0, B1: b1, B0: b0 }, out: { EQ: A === B ? 1 : 0, GT: A > B ? 1 : 0 } }); } return t; })() },
-    { id: "srlatch", title: "10 · SR Latch from NOR gates", desc: "Build a NOR-based SR latch. Q should set when S = 1 and reset when R = 1, holding otherwise.", hint: "Cross-couple two NOR gates.", only: ["nor", "not", "nand"],
+    { id: "srlatch", title: "10 · SR Latch from NOR gates", desc: "Build a NOR-based SR latch. Q should set when S = 1 and reset when R = 1, holding otherwise.", hint: "Cross-couple two NOR gates.", only: ["nor"],
       inputs: ["S", "R"], outputs: ["Q"], par: 2, seq: [
         { in: { S: 0, R: 1 }, out: { Q: 0 } }, { in: { S: 0, R: 0 }, out: { Q: 0 } }, { in: { S: 1, R: 0 }, out: { Q: 1 } }, { in: { S: 0, R: 0 }, out: { Q: 1 } },
         { in: { S: 0, R: 1 }, out: { Q: 0 } }, { in: { S: 1, R: 0 }, out: { Q: 1 } }, { in: { S: 0, R: 0 }, out: { Q: 1 } }] },

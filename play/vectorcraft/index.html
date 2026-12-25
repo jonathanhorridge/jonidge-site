@@ -231,6 +231,12 @@
             <button type="button" class="sbtn" id="arBack">Send to back</button>
           </div>
           <h3>Path operations</h3>
+          <div class="list-actions bool-ops" role="group" aria-label="Boolean operations">
+            <button type="button" class="sbtn" id="opUnion" title="Union: merge selected shapes into one">Union</button>
+            <button type="button" class="sbtn" id="opSubtract" title="Subtract: cut the shapes above out of the bottom shape">Subtract</button>
+            <button type="button" class="sbtn" id="opIntersect" title="Intersect: keep only the overlapping area">Intersect</button>
+            <button type="button" class="sbtn" id="opExclude" title="Exclude: remove the overlapping area">Exclude</button>
+          </div>
           <div class="list-actions">
             <button type="button" class="sbtn" id="opToPath">Convert to path</button>
             <button type="button" class="sbtn" id="opCompound">Compound path</button>

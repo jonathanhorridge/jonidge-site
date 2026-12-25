@@ -173,7 +173,48 @@
     view.y = (r.height - bottomPad - b.h * k) / 2 + pad / 2 - b.y1 * k;
     applyView();
   }
-  function fitAll() { fitBounds(boundsOf(visibleNodes()) || boundsOf(board().nodes)); }
+  // On phones, keep the initial / default view readable: if fitting everything would shrink nodes below
+  // legibility, focus on the main connected component at a readable zoom instead.
+  const READABLE_ZOOM = 0.5;
+  function mainComponentNodes() {
+    const ns = visibleNodes().filter((n) => n.type !== "group");
+    if (ns.length < 2) return ns;
+    const ids = new Set(ns.map((n) => n.id));
+    const adj = new Map(ns.map((n) => [n.id, []]));
+    board().edges.forEach((e) => { if (ids.has(e.from) && ids.has(e.to)) { adj.get(e.from).push(e.to); adj.get(e.to).push(e.from); } });
+    const seen = new Set(); let best = [];
+    ns.forEach((n) => {
+      if (seen.has(n.id)) return;
+      const comp = [n.id]; seen.add(n.id);
+      for (let i = 0; i < comp.length; i++) adj.get(comp[i]).forEach((m) => { if (!seen.has(m)) { seen.add(m); comp.push(m); } });
+      if (comp.length > best.length) best = comp;
+    });
+    const set = new Set(best);
+    return ns.filter((n) => set.has(n.id));
+  }
+  function fitZoomFor(b) {
+    if (!b) return 1;
+    const r = stageRect();
+    return Math.min((r.width - 120) / Math.max(1, b.w), (r.height - 140) / Math.max(1, b.h));
+  }
+  function fitReadable() {
+    const all = boundsOf(visibleNodes()) || boundsOf(board().nodes);
+    if (!all) return;
+    const small = Math.min(window.innerWidth, window.innerHeight) <= 900 && window.innerWidth <= 900;
+    if (small && fitZoomFor(all) < READABLE_ZOOM) {
+      const main = boundsOf(mainComponentNodes());
+      if (main && fitZoomFor(main) > fitZoomFor(all)) {
+        fitBounds(main);
+        if (view.k < READABLE_ZOOM) { const cx = (main.x1 + main.x2) / 2, cy = (main.y1 + main.y2) / 2; const r = stageRect(); view.k = READABLE_ZOOM; view.x = r.width / 2 - cx * view.k; view.y = (r.height - 60) / 2 - cy * view.k; applyView(); }
+        return;
+      }
+      fitBounds(all);
+      if (view.k < READABLE_ZOOM) { const cx = (all.x1 + all.x2) / 2, cy = (all.y1 + all.y2) / 2; const r = stageRect(); view.k = READABLE_ZOOM; view.x = r.width / 2 - cx * view.k; view.y = (r.height - 60) / 2 - cy * view.k; applyView(); }
+      return;
+    }
+    fitBounds(all);
+  }
+  function fitAll() { fitReadable(); }
   function zoomSelection() {
     const ns = board().nodes.filter((n) => sel.has(n.id));
     if (!ns.length) { toast("Select nodes to zoom to"); return; }
@@ -555,19 +596,57 @@
     return { x: (r.width / 2 - view.x) / view.k, y: ((r.height - 60) / 2 - view.y) / view.k };
   }
   function snapVal(v) { return prefs.snap ? Math.round(v / GRID) * GRID : v; }
+  function overlapsAny(n, x, y) {
+    const pad = 12;
+    const w = n.w || 200, h = n.h || 100;
+    return board().nodes.some((o) => {
+      if (o === n || o.type === "group" || isHidden(o)) return false;
+      const s = effSize(o);
+      return x < o.x + s.w + pad && x + w + pad > o.x && y < o.y + s.h + pad && y + h + pad > o.y;
+    });
+  }
+  // Search candidate positions around the node's desired spot: rings of increasing radius, preferring right/below.
+  function findFreeSpot(n, keepExact) {
+    if (!overlapsAny(n, n.x, n.y)) return { x: n.x, y: n.y };
+    const w = n.w || 200, h = n.h || 100;
+    const stepX = w + 40, stepY = h + 40;
+    const cx = n.x, cy = n.y;
+    const dirs = [[1, 0], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1]];
+    for (let ring = 1; ring < 60; ring++) {
+      for (const [dx, dy] of dirs) {
+        const x = cx + dx * stepX * ring, y = cy + dy * stepY * ring;
+        if (!overlapsAny(n, x, y)) return { x, y };
+      }
+      // intermediate angles for dense boards
+      for (let a = 0; a < 16; a++) {
+        const ang = a * Math.PI / 8 + Math.PI / 16;
+        const x = cx + Math.cos(ang) * stepX * ring, y = cy + Math.sin(ang) * stepY * ring;
+        if (!overlapsAny(n, x, y)) return { x, y };
+      }
+    }
+    void keepExact;
+    return { x: cx + stepX, y: cy + stepY };
+  }
   function addNode(type, at, extra) {
     if (type === "group" && !requirePro("Group frames")) return null;
     if (!canAddNodes(1)) return null;
     pushHistory();
     const size = TPL.SIZES[type] || [200, 100];
-    const c = at || viewportCenterWorld();
+    let c = at || viewportCenterWorld();
+    if (!at) {
+      // Add-menu placement: start beside the selected node (or the viewport centre) and search for free space
+      const anchorNode = sel.size === 1 ? nodeById([...sel][0]) : null;
+      if (anchorNode && anchorNode.type !== "group") { const as = effSize(anchorNode); c = { x: anchorNode.x + as.w / 2, y: anchorNode.y + as.h / 2 }; }
+      else if (!anchorNode && sel.size > 1) { const b = boundsOf(board().nodes.filter((o) => sel.has(o.id))); if (b) c = { x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 }; }
+    }
     const n = TPL.makeNode(type, defaultTitle(type), snapVal(c.x - size[0] / 2), snapVal(c.y - size[1] / 2), extra || {});
     if (type === "metric") { n.progress = 25; n.status = "planned"; }
     if (type === "group") { n.w = 420; n.h = 300; n.x = snapVal(c.x - 210); n.y = snapVal(c.y - 150); n.color = "#8b7cf6"; adoptIntoGroup(n); }
     else n.groupId = groupAt(c.x, c.y, null);
-    // avoid stacking exactly on another node
-    let guard = 0;
-    while (guard++ < 20 && board().nodes.some((o) => o !== n && o.type !== "group" && Math.abs(o.x - n.x) < 8 && Math.abs(o.y - n.y) < 8)) { n.x += GRID; n.y += GRID; }
+    // never overlap an existing node: test full bounding boxes and spiral outwards through candidate spots
+    const spot = findFreeSpot(n, !!at);
+    n.x = snapVal(spot.x); n.y = snapVal(spot.y);
+    if (overlapsAny(n, n.x, n.y)) { const again = findFreeSpot(n, false); n.x = again.x; n.y = again.y; }
     board().nodes.push(n);
     sel.clear(); sel.add(n.id); selEdge = null;
     renderAll(); save();
@@ -777,10 +856,12 @@
     const ids = new Set(nodes.map((n) => n.id));
     const edges = board().edges.filter((e) => ids.has(e.from) && ids.has(e.to));
     const sim = LAY.forceDirected(nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: n.w, h: n.h })), edges);
+    const packDisconnected = (pos) => LAY.packComponents(nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: effSize(n).w, h: effSize(n).h })), edges, pos);
     if (layoutAnim) cancelAnimationFrame(layoutAnim.raf);
     const tick = () => {
       const done = sim.step(2);
-      const pos = sim.positions();
+      let pos = sim.positions();
+      if (done) pos = packDisconnected(pos);
       nodes.forEach((n) => { if (pos[n.id]) { n.x = pos[n.id].x; n.y = pos[n.id].y; const el = nodeEls.get(n.id); if (el) positionEl(el, n); } });
       renderEdges(); drawMinimap();
       if (!done) layoutAnim = { raf: requestAnimationFrame(tick) };
@@ -1999,6 +2080,10 @@
   }
 
   // ------------------------------------------------------------------ init
+  const searchEl = $("searchInput");
+  const syncSearchPlaceholder = () => { searchEl.placeholder = window.innerWidth <= 360 ? "Search..." : "Search nodes…"; };
+  syncSearchPlaceholder();
+  window.addEventListener("resize", syncSearchPlaceholder);
   loadAll();
   buildMonetizationUI();
   bind();
@@ -2006,7 +2091,7 @@
   renderAll();
   const b0 = board();
   if (b0.view && isFinite(b0.view.k)) { view.x = b0.view.x; view.y = b0.view.y; view.k = clamp(b0.view.k, MIN_ZOOM, MAX_ZOOM); applyView(); }
-  else requestAnimationFrame(fitAll);
+  else requestAnimationFrame(fitReadable);
   applyProUI();
   updateHistoryButtons();
   if (window.innerWidth >= 1100) toggleOutline(true);

@@ -116,3 +116,8 @@ textarea{width:100%;background:#070812;color:var(--text);border:1px solid var(--
   .tool{width:48px;height:48px}
   .rb{min-width:40px;height:40px;font-size:12px}
 }
+
+/* QA polish: larger single-line Go Pro tap target in the ad bar */
+.ad-slot #adUpgrade,.ad-slot button{min-height:40px;min-width:68px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;flex:none;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.ad-slot span{white-space:nowrap}
+@media (max-width:360px){.ad-slot{gap:6px;font-size:.72rem}.ad-slot span{font-size:.7rem}}

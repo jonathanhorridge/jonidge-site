@@ -209,3 +209,11 @@ body.fast *{animation-duration:.08s!important;transition-duration:.06s!important
 .card .ctext{font-size:10px}
 #playBar{pointer-events:auto} #playBar .btn{box-shadow:0 4px 12px #000a}
 .combat-bar .btn{white-space:nowrap}
+
+/* QA polish: larger single-line Go Pro tap target in the ad bar */
+.ad-slot #adUpgrade,.ad-slot button{min-height:40px;min-width:68px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;flex:none;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.ad-slot span{white-space:nowrap}
+@media (max-width:360px){.ad-slot{gap:6px;font-size:.72rem}.ad-slot span{font-size:.7rem}}
+
+/* QA polish: keep map toast away from the starting nodes at the bottom of the map */
+body:has(#mapScreen:not([hidden])) .toast{bottom:auto;top:calc(64px + env(safe-area-inset-top))}

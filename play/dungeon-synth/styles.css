@@ -113,3 +113,25 @@ body.has-ad{padding-bottom:calc(50px + env(safe-area-inset-bottom))}
 
 .hud[hidden],#touch[hidden],.screen[hidden]{display:none!important}
 body.touch .log{left:12px;bottom:auto;top:150px;max-width:70%}
+
+/* QA polish: larger single-line Go Pro tap target in the ad bar */
+.ad-slot #adUpgrade,.ad-slot button{min-height:40px;min-width:68px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;flex:none;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.ad-slot span{white-space:nowrap}
+@media (max-width:360px){.ad-slot{gap:6px;font-size:.72rem}.ad-slot span{font-size:.7rem}}
+
+@media (max-width:360px){
+  .hud{left:4px;right:4px;gap:4px}
+  .bars{min-width:0;padding:4px 6px;font-size:.68rem}
+  .hud .right{gap:3px}
+  .keys{padding:0 5px;height:36px;font-size:.8rem}
+  .hud .icon-btn{width:36px;height:36px;min-width:36px;padding:0;font-size:.9rem}
+  .dpad{left:6px;width:138px;height:138px}
+  .dpad button{width:46px;height:46px;font-size:1.1rem}
+  .dpad .up{left:46px}.dpad .down{left:46px}.dpad .tl{top:46px}.dpad .tr{top:46px}
+  .acts{right:6px;width:140px;height:150px}
+  #btnAtk{width:62px;height:62px;bottom:34px}
+  #btnSpell{width:50px;height:50px;right:78px;bottom:0}
+  #btnUse{width:50px;height:50px;right:80px;bottom:84px}
+  .strafe-row{left:6px;bottom:calc(160px + env(safe-area-inset-bottom))}
+  .strafe-row button{width:64px;height:34px;font-size:.75rem}
+}

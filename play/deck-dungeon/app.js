@@ -37,30 +37,30 @@ function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Mat
 const C = {};
 function card(id, name, hero, type, cost, rarity, art, fx, up, text) { C[id] = { id, name, hero, type, cost, rarity, art, fx, up: up || {}, text }; }
 
-// ---- Ironclad Knight (22) ----
+// ---- Bastion Knight (22) ----
 card("k_strike", "Sword Strike", "knight", "attack", 1, "basic", "🗡", { dmg: 6 }, { dmg: 9 }, "Deal {dmg} damage.");
 card("k_guard", "Guard", "knight", "skill", 1, "basic", "🛡", { block: 5 }, { block: 8 }, "Gain {block} Block.");
 card("k_bash", "Shield Bash", "knight", "attack", 2, "basic", "🛡", { dmg: 8, fragile: 2 }, { dmg: 10, fragile: 3 }, "Deal {dmg} damage. Apply {fragile} Fragile.");
 card("k_cleave", "Sweeping Arc", "knight", "attack", 1, "common", "🌀", { dmg: 8, aoe: true }, { dmg: 11 }, "Deal {dmg} damage to ALL enemies.");
 card("k_brace", "Brace", "knight", "skill", 1, "common", "🧱", { block: 8 }, { block: 11 }, "Gain {block} Block.");
 card("k_heavy", "Heavy Cleave", "knight", "attack", 2, "common", "🪓", { dmg: 14 }, { dmg: 18 }, "Deal {dmg} damage.");
-card("k_twin", "Twin Strike", "knight", "attack", 1, "common", "⚔", { dmg: 4, hits: 2 }, { dmg: 6 }, "Deal {dmg} damage twice.");
-card("k_pommel", "Pommel Strike", "knight", "attack", 1, "common", "🔨", { dmg: 9, draw: 1 }, { dmg: 10, draw: 2 }, "Deal {dmg} damage. Draw {draw} card(s).");
-card("k_ironwave", "Iron Wave", "knight", "attack", 1, "common", "🌊", { dmg: 5, block: 5 }, { dmg: 7, block: 7 }, "Gain {block} Block. Deal {dmg} damage.");
-card("k_shrug", "Shrug Off", "knight", "skill", 1, "common", "🤷", { block: 8, draw: 1 }, { block: 11 }, "Gain {block} Block. Draw {draw} card(s).");
-card("k_body", "Body Slam", "knight", "attack", 1, "common", "💥", { bodyblock: true }, { cost: 0 }, "Deal damage equal to your Block.");
+card("k_twin", "Double Slash", "knight", "attack", 1, "common", "⚔", { dmg: 4, hits: 2 }, { dmg: 6 }, "Deal {dmg} damage twice.");
+card("k_pommel", "Hilt Strike", "knight", "attack", 1, "common", "🔨", { dmg: 9, draw: 1 }, { dmg: 10, draw: 2 }, "Deal {dmg} damage. Draw {draw} card(s).");
+card("k_ironwave", "Steel Sweep", "knight", "attack", 1, "common", "🌊", { dmg: 5, block: 5 }, { dmg: 7, block: 7 }, "Gain {block} Block. Deal {dmg} damage.");
+card("k_shrug", "Guarded Breath", "knight", "skill", 1, "common", "🤷", { block: 8, draw: 1 }, { block: 11 }, "Gain {block} Block. Draw {draw} card(s).");
+card("k_body", "Shield Slam", "knight", "attack", 1, "common", "💥", { bodyblock: true }, { cost: 0 }, "Deal damage equal to your Block.");
 card("k_anger", "Rising Fury", "knight", "attack", 0, "common", "😡", { dmg: 6, addCard: ["k_anger", 1, "discard"] }, { dmg: 8 }, "Deal {dmg} damage. Add a copy of this card to your discard pile.");
-card("k_uppercut", "Uppercut", "knight", "attack", 2, "uncommon", "🥊", { dmg: 13, fragile: 1 }, { dmg: 13, fragile: 2 }, "Deal {dmg} damage. Apply {fragile} Fragile.");
+card("k_uppercut", "Rising Hook", "knight", "attack", 2, "uncommon", "🥊", { dmg: 13, fragile: 1 }, { dmg: 13, fragile: 2 }, "Deal {dmg} damage. Apply {fragile} Fragile.");
 card("k_flame", "Forge Brand", "knight", "attack", 1, "uncommon", "🔥", { dmg: 8, burn: 2 }, { dmg: 10, burn: 3 }, "Deal {dmg} damage. Apply {burn} Burn.");
-card("k_secondwind", "Second Wind", "knight", "skill", 1, "uncommon", "🍃", { exhaustNonAttack: true, blockPer: 5 }, { blockPer: 7 }, "Exhaust all non-Attack cards in hand. Gain {blockPer} Block each.");
-card("k_disarm", "Disarm", "knight", "skill", 1, "uncommon", "🫳", { exhaust: true, sunder: 2 }, { sunder: 3 }, "Enemy loses {sunder} Strength. Exhaust.", "enemy");
-card("k_bloodlet", "Battle Trance", "knight", "skill", 0, "uncommon", "🎺", { draw: 3, noDraw: true }, { draw: 4 }, "Draw {draw} cards. You cannot draw more this turn.");
-card("k_impervious", "Impervious Wall", "knight", "skill", 2, "rare", "🏰", { block: 30, exhaust: true }, { block: 40 }, "Gain {block} Block. Exhaust.");
+card("k_secondwind", "Rallying Breath", "knight", "skill", 1, "uncommon", "🍃", { exhaustNonAttack: true, blockPer: 5 }, { blockPer: 7 }, "Exhaust all non-Attack cards in hand. Gain {blockPer} Block each.");
+card("k_disarm", "Weaken Grip", "knight", "skill", 1, "uncommon", "🫳", { exhaust: true, sunder: 2 }, { sunder: 3 }, "Enemy loses {sunder} Strength. Exhaust.", "enemy");
+card("k_bloodlet", "Focused Rush", "knight", "skill", 0, "uncommon", "🎺", { draw: 3, noDraw: true }, { draw: 4 }, "Draw {draw} cards. You cannot draw more this turn.");
+card("k_impervious", "Fortress Wall", "knight", "skill", 2, "rare", "🏰", { block: 30, exhaust: true }, { block: 40 }, "Gain {block} Block. Exhaust.");
 card("k_demon", "Knight's Oath", "knight", "power", 2, "rare", "👑", { demon: 2 }, { demon: 3 }, "At the start of each turn gain {demon} Strength.");
 card("k_metallic", "Steel Skin", "knight", "power", 1, "uncommon", "⚙", { metallicize: 3 }, { metallicize: 4 }, "At the end of your turn gain {metallicize} Block.");
 card("k_reaper", "Reaper Arc", "knight", "attack", 2, "rare", "🌙", { dmg: 4, aoe: true, healDealt: true }, { dmg: 6 }, "Deal {dmg} damage to ALL enemies. Restore HP equal to unblocked damage.");
 card("k_limit", "Heroic Blow", "knight", "attack", 1, "rare", "🌟", { dblStr: true, dmg: 0, exhaust: true }, { cost: 0 }, "Double your Strength. Deal {dmg} damage. Exhaust.");
-card("k_battlecry", "Battle Cry", "knight", "skill", 0, "common", "📣", { draw: 2, exhaust: true }, { draw: 3 }, "Draw {draw} cards. Exhaust.");
+card("k_battlecry", "Rally Call", "knight", "skill", 0, "common", "📣", { draw: 2, exhaust: true }, { draw: 3 }, "Draw {draw} cards. Exhaust.");
 
 // ---- Ember Weaver (21) ----
 card("e_bolt", "Ember Bolt", "ember", "attack", 1, "basic", "🔥", { dmg: 6 }, { dmg: 9 }, "Deal {dmg} damage.");
@@ -116,7 +116,7 @@ card("n_coin", "Lucky Coin", "neutral", "skill", 0, "common", "🪙", { gold: 8,
 card("n_surge", "Surge", "neutral", "skill", 0, "rare", "💫", { energy: 2, draw: 2, exhaust: true }, { energy: 3 }, "Gain {energy} Energy. Draw {draw} cards. Exhaust.");
 
 const HEROES = {
-  knight: { id: "knight", name: "Ironclad Knight", emoji: "🛡", hp: 78, pro: false, desc: "Armor, Strength and heavy blows. Gains Block easily and punishes Fragile enemies.", starter: [["k_strike", 4], ["k_guard", 4], ["k_bash", 1], ["k_ironwave", 1]], relic: "anchor_plate" },
+  knight: { id: "knight", name: "Bastion Knight", emoji: "🛡", hp: 78, pro: false, desc: "Armor, Strength and heavy blows. Gains Block easily and punishes Fragile enemies.", starter: [["k_strike", 4], ["k_guard", 4], ["k_bash", 1], ["k_ironwave", 1]], relic: "anchor_plate" },
   ember: { id: "ember", name: "Ember Weaver", emoji: "🔥", hp: 68, pro: true, desc: "Stores Ember to fuel spells and stacks Burn that scorches enemies at the end of their turn.", starter: [["e_bolt", 4], ["e_ward", 4], ["e_kindle", 1], ["e_scorch", 1]], relic: "ember_core" },
   rogue: { id: "rogue", name: "Clockwork Rogue", emoji: "⚙", hp: 66, pro: true, desc: "Plays many cheap cards to build Combo, draws through the deck and wears foes down with Poison.", starter: [["r_cut", 4], ["r_step", 4], ["r_needle", 1], ["r_jab", 1]], relic: "pocket_watch" }
 };
@@ -803,11 +803,12 @@ function renderHand() {
   const n = combat.hand.length;
   const area = hand.clientWidth || 300;
   const cw = window.innerWidth >= 900 ? 124 : (window.innerWidth <= 420 ? 96 : 104);
-  const spread = Math.min(cw * 0.86, (area - cw) / Math.max(1, n - 1));
+  const inset = window.innerWidth <= 480 ? 34 : 6;
+  const spread = Math.min(cw * 0.86, (area - cw - inset * 2) / Math.max(1, n - 1));
   combat.hand.forEach((inst, i) => {
     const el = cardEl(inst);
     const off = (i - (n - 1) / 2);
-    const rot = off * Math.min(5, 18 / Math.max(1, n - 1) * 2);
+    const rot = off * Math.min(window.innerWidth <= 480 ? 3 : 5, 18 / Math.max(1, n - 1) * 2);
     const y = Math.abs(off) * Math.abs(off) * 2.2;
     el.style.left = "calc(50% + " + (off * spread - cw / 2) + "px)";
     el.style.transform = "translateY(" + y + "px) rotate(" + rot + "deg)";

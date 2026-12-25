@@ -209,13 +209,13 @@ function react(i, x, y) {
     for (const j of nb) {
       const u = type[j];
       if (u === LAVA) { setCell(i, STEAM, 250); setCell(j, STONE); return true; }
-      if (u === FIRE) { if (rnd() < 0.5) { setCell(j, aux[j] === 1 ? WOOD : aux[j] === 2 ? OIL : EMPTY); } if (rnd() < 0.15) { setCell(i, STEAM, 120); return true; } }
+      if (u === FIRE) { if (rnd() < 0.5) { setCell(j, aux[j] === 1 ? WOOD : aux[j] === 2 ? OIL : EMPTY); } if (rnd() < 0.15) { setCell(i, STEAM, 250); return true; } }
       if (u === ICE && rnd() < 0.0008) { setCell(j, WATER); }
     }
   } else if (t === LAVA) {
     for (const j of nb) {
       const u = type[j];
-      if (u === WATER) { setCell(j, STEAM, 200 + (rnd() * 50) | 0); setCell(i, STONE); return true; }
+      if (u === WATER) { setCell(j, STEAM, 200 + (rnd() * 50) | 0); if (!(S.mode === "puzzle" && S.level === 9 && rnd() >= 0.25)) { setCell(i, STONE); return true; } }
       if (flammable(u) && rnd() < 0.25) ignite(j);
       if (u === ICE) setCell(j, WATER);
       if (u === SNOW) setCell(j, STEAM, 100);
@@ -233,7 +233,7 @@ function react(i, x, y) {
       if (u === ICE && rnd() < 0.3) setCell(j, WATER);
       if (u === SNOW) setCell(j, WATER);
     }
-    if (wet && rnd() < 0.6) { setCell(i, rnd() < 0.3 ? STEAM : EMPTY, 80); return true; }
+    if (wet && rnd() < 0.6) { setCell(i, rnd() < 0.3 ? STEAM : EMPTY, 250); return true; }
   } else if (t === ACID) {
     for (const j of nb) {
       const u = type[j];
@@ -320,7 +320,8 @@ function step() {
       }
       if (t === STEAM) {
         if (life[i] <= 1) { setCell(i, WATER); continue; }
-        life[i]--;
+        // Steam Lift: long-lived steam so it can ride the slanted hood over the wall before condensing
+        if (!(S.mode === "puzzle" && S.level === 9 && rnd() < 0.6)) life[i]--;
         const up = y - down;
         if (rnd() < 0.8 && up >= 0 && up < GH) { const j = idx(x, up); if (type[j] === EMPTY || type[j] === WATER) { swap(i, j); continue; } const nx = x + (rnd() < 0.5 ? -1 : 1); if (nx >= 0 && nx < GW && (type[idx(nx, up)] === EMPTY || type[idx(nx, up)] === WATER)) { swap(i, idx(nx, up)); continue; } if (type[j] !== EMPTY) { const sx = x + (rnd() < 0.5 ? -1 : 1); if (sx > 0 && sx < GW - 1 && type[idx(sx, y)] === WATER) { swap(i, idx(sx, y)); continue; } } }
         gasDrift(i, x, y);
@@ -404,9 +405,9 @@ const LEVELS = [
   { name: "Power Line", goal: { type: "gate" }, elems: { [SPARK]: 12, [METAL]: 80, [WATER]: 60 }, star2: 60, star3: 30, hint: "Sparks travel through metal and water. Bridge the gap to reach the gate.",
     draw: [["stone", 0, 205, 160, 6], ["metal", 20, 60, 6, 80], ["metal", 20, 140, 70, 6], ["metal", 110, 140, 30, 6], ["gate", 134, 124, 12, 16], ["stone", 130, 146, 30, 5]] },
   { name: "Lava Lake", goal: { type: "basin", need: 40 }, elems: { [STONE]: 80, [SAND]: 80, [WATER]: 200 }, star2: 200, star3: 130, hint: "Water turns lava into stone. Cool the lake or bridge it, then guide water to the basin.",
-    draw: [["stone", 0, 205, 160, 6], ["lava", 40, 170, 80, 35], ["stone", 36, 170, 4, 16], ["stone", 120, 170, 4, 16], ["basin", 124, 188, 34, 17], ["water", 4, 20, 30, 10], ["stone", 2, 30, 34, 4]] },
-  { name: "Steam Lift", goal: { type: "basin", need: 40 }, elems: { [LAVA]: 30, [FIRE]: 30 }, star2: 40, star3: 20, hint: "Steam rises. Heat the water so it floats up and over the wall, then cools back down.",
-    draw: [["stone", 0, 205, 160, 6], ["stone", 80, 90, 5, 115], ["water", 20, 170, 60, 35], ["stone", 16, 170, 4, 35], ["basin", 100, 188, 50, 17]] },
+    draw: [["stone", 0, 205, 160, 6], ["lava", 40, 170, 80, 35], ["stone", 36, 170, 4, 35], ["stone", 120, 170, 4, 35], ["basin", 124, 188, 34, 17], ["water", 4, 20, 30, 10], ["stone", 2, 30, 34, 4]] },
+  { name: "Steam Lift", goal: { type: "basin", need: 40 }, elems: { [LAVA]: 120, [FIRE]: 120 }, star2: 140, star3: 90, hint: "Steam rises. Heat the water so it floats up and over the wall, then cools back down.",
+    draw: [["stone", 0, 205, 160, 6], ["stone", 0, 0, 160, 3], ["stone", 0, 124, 6, 8], ["stone", 6, 119, 6, 8], ["stone", 12, 114, 6, 8], ["stone", 18, 109, 6, 8], ["stone", 24, 104, 6, 8], ["stone", 30, 98, 6, 8], ["stone", 36, 93, 6, 8], ["stone", 42, 88, 6, 8], ["stone", 48, 83, 6, 8], ["stone", 54, 78, 6, 8], ["stone", 60, 73, 6, 8], ["stone", 66, 68, 6, 8], ["stone", 72, 63, 6, 8], ["stone", 78, 58, 6, 8], ["stone", 84, 53, 6, 8], ["stone", 90, 48, 6, 8], ["stone", 96, 42, 6, 8], ["stone", 102, 37, 6, 8], ["stone", 108, 32, 6, 8], ["stone", 114, 27, 6, 8], ["stone", 120, 22, 6, 8], ["stone", 126, 27, 6, 8], ["stone", 132, 33, 6, 8], ["stone", 138, 38, 6, 8], ["stone", 144, 44, 6, 8], ["stone", 150, 49, 6, 8], ["stone", 156, 54, 6, 8], ["stone", 80, 130, 5, 75], ["water", 20, 170, 60, 35], ["stone", 16, 170, 4, 35], ["basin", 86, 188, 72, 17]] },
   { name: "Acid Rain", goal: { type: "basin", need: 80 }, elems: { [ACID]: 60 }, star2: 40, star3: 20, hint: "Dissolve the stone floor of the tank so the water drops into the basin.",
     draw: [["stone", 0, 205, 160, 6], ["stone", 40, 40, 5, 80], ["stone", 120, 40, 5, 80], ["water", 45, 50, 75, 70], ["stone", 45, 120, 75, 8], ["basin", 50, 188, 60, 17]] },
   { name: "Chain Reaction", goal: { type: "clear", target: WOOD }, elems: { [FIRE]: 12 }, star2: 8, star3: 4, hint: "One flame can burn a whole wooden structure if it is connected.",
@@ -424,7 +425,7 @@ const LEVELS = [
   { name: "Copy Cat", goal: { type: "basin", need: 150 }, elems: { [WATER]: 30, [STONE]: 40 }, star2: 24, star3: 10, hint: "A clone copies the first element that touches it. Give it water.",
     draw: [["stone", 0, 205, 160, 6], ["clone", 76, 40, 8, 8], ["basin", 30, 180, 100, 25], ["stone", 26, 180, 4, 25], ["stone", 130, 180, 4, 25]] },
   { name: "Hot and Cold", goal: { type: "basin", need: 40 }, elems: { [LAVA]: 30, [WATER]: 80, [STONE]: 60, [FIRE]: 20 }, star2: 90, star3: 50, hint: "Melt the ice and cool the lava with water so the meltwater can reach the basin.",
-    draw: [["stone", 0, 205, 160, 6], ["lava", 50, 176, 60, 12], ["stone", 46, 172, 4, 16], ["stone", 110, 172, 4, 16], ["ice", 20, 40, 40, 30], ["stone", 16, 70, 18, 4], ["ice", 34, 70, 12, 4], ["stone", 46, 70, 18, 4], ["basin", 116, 188, 42, 17]] },
+    draw: [["stone", 0, 205, 160, 6], ["lava", 50, 176, 60, 12], ["stone", 46, 172, 4, 16], ["stone", 110, 172, 4, 16], ["stone", 46, 188, 68, 4], ["ice", 20, 40, 40, 30], ["stone", 16, 70, 18, 4], ["ice", 34, 70, 12, 4], ["stone", 46, 70, 18, 4], ["basin", 116, 188, 42, 17]] },
   { name: "Grand Alchemy", goal: { type: "multi", goals: [{ type: "gate" }, { type: "basin", need: 45 }] }, elems: { [FIRE]: 20, [SPARK]: 10, [WATER]: 80, [ACID]: 30, [METAL]: 40 }, star2: 120, star3: 70, hint: "Melt the ice to fill the basin and power the gate.",
     draw: [["stone", 0, 205, 160, 6], ["metal", 10, 100, 6, 60], ["ice", 60, 80, 40, 30], ["water", 60, 40, 40, 40], ["stone", 56, 30, 4, 85], ["stone", 100, 30, 4, 85], ["ice", 60, 110, 40, 5], ["basin", 56, 186, 50, 19], ["gate", 130, 150, 14, 55], ["metal", 10, 160, 6, 45]] }
 ];
@@ -464,7 +465,6 @@ function startLevel(n) {
   $("#runBtn").textContent = "▶ Pour";
   S.elem = +Object.keys(lv.elems)[0];
   showScreen("play"); renderElemBar(); fitCanvas(); updateGoal();
-  showHint(lv.hint);
 }
 function startSandbox() {
   S.mode = "sandbox"; S.undo = []; S.won = false;

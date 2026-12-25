@@ -1,5 +1,5 @@
 /* BeatBlade offline cache (relative paths, works under any subfolder) */
-const CACHE = "beat-blade-v1";
+const CACHE = "beat-blade-v2";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

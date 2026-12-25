@@ -133,3 +133,11 @@ a{color:var(--accent2)}
   .burn-pad{right:8px;bottom:8px}
   .burn{width:42px;height:38px}
 }
+
+/* QA polish: larger single-line Go Pro tap target in the ad bar */
+.ad-slot #adUpgrade,.ad-slot button{min-height:40px;min-width:68px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;flex:none;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.ad-slot span{white-space:nowrap}
+@media (max-width:360px){.ad-slot{gap:6px;font-size:.72rem}.ad-slot span{font-size:.7rem}}
+
+/* QA polish: lift the camera tools so Slow sits clear above the probe spawn */
+@media (max-width:640px) and (orientation:portrait){.tools{bottom:calc(150px + env(safe-area-inset-bottom))}}

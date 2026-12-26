@@ -173,7 +173,13 @@ const THEMES = [
   { name: "Ember Halls", stone: [120, 96, 86], brick: [150, 66, 40], rune: [255, 170, 60], floor: [76, 56, 48], ceil: [34, 20, 20], fog: [12, 5, 4] },
   { name: "Frozen Vault", stone: [120, 134, 156], brick: [90, 100, 130], rune: [180, 240, 255], floor: [86, 96, 112], ceil: [20, 26, 40], fog: [6, 8, 16] },
   { name: "Obsidian Keep", stone: [78, 72, 90], brick: [92, 60, 96], rune: [220, 120, 255], floor: [50, 44, 58], ceil: [16, 12, 22], fog: [5, 3, 8] },
-  { name: "Throne of the Depths", stone: [96, 70, 70], brick: [120, 40, 44], rune: [255, 90, 60], floor: [64, 42, 42], ceil: [24, 10, 12], fog: [10, 3, 4] }
+  { name: "Throne of the Depths", stone: [96, 70, 70], brick: [120, 40, 44], rune: [255, 90, 60], floor: [64, 42, 42], ceil: [24, 10, 12], fog: [10, 3, 4] },
+  { name: "Sunken Library", stone: [96, 104, 120], brick: [70, 84, 120], rune: [255, 220, 120], floor: [62, 66, 78], ceil: [18, 20, 32], fog: [4, 5, 12] },
+  { name: "Rootbound Caverns", stone: [104, 96, 76], brick: [86, 110, 60], rune: [170, 255, 110], floor: [66, 60, 44], ceil: [22, 24, 16], fog: [5, 7, 4] },
+  { name: "Gilded Catacombs", stone: [130, 116, 80], brick: [150, 120, 50], rune: [255, 230, 120], floor: [84, 72, 48], ceil: [30, 24, 14], fog: [10, 8, 3] },
+  { name: "Crystal Hollow", stone: [110, 120, 150], brick: [120, 90, 160], rune: [200, 160, 255], floor: [76, 80, 104], ceil: [22, 18, 36], fog: [6, 4, 14] },
+  { name: "Ashen Monastery", stone: [108, 104, 100], brick: [90, 84, 80], rune: [255, 200, 150], floor: [70, 66, 62], ceil: [26, 24, 22], fog: [8, 7, 6] },
+  { name: "Moonlit Sanctum", stone: [90, 96, 130], brick: [60, 66, 110], rune: [180, 200, 255], floor: [58, 62, 86], ceil: [14, 16, 30], fog: [3, 4, 12] }
 ];
 
 /* ---------------- sprites (procedural pixel art) ---------------- */
@@ -342,7 +348,37 @@ const ITEMS = {
   shield2: { name: "Kite Shield", icon: "shield", type: "shield", def: 4, desc: "+4 defense" },
   shield3: { name: "Tower Shield", icon: "shield", type: "shield", def: 7, desc: "+7 defense" },
   potionHp: { name: "Red Potion", icon: "potionHp", type: "use", desc: "Restores 40 health" },
-  potionMp: { name: "Blue Potion", icon: "potionMp", type: "use", desc: "Restores 30 mana" }
+  potionMp: { name: "Blue Potion", icon: "potionMp", type: "use", desc: "Restores 30 mana" },
+  sword4: { name: "Sunsteel Sword", icon: "swordGood", type: "weapon", atk: 13, desc: "+13 attack" },
+  sword5: { name: "Depth Cleaver", icon: "sword", type: "weapon", atk: 16, desc: "+16 attack" },
+  sword6: { name: "Moonfang", icon: "swordGood", type: "weapon", atk: 19, desc: "+19 attack" },
+  axe1: { name: "Hand Axe", icon: "sword", type: "weapon", atk: 4, desc: "+4 attack" },
+  axe2: { name: "Battle Axe", icon: "sword", type: "weapon", atk: 8, desc: "+8 attack" },
+  axe3: { name: "Rune Axe", icon: "swordGood", type: "weapon", atk: 12, desc: "+12 attack" },
+  spear1: { name: "Bronze Spear", icon: "sword", type: "weapon", atk: 5, desc: "+5 attack" },
+  spear2: { name: "Guard Spear", icon: "sword", type: "weapon", atk: 9, desc: "+9 attack" },
+  dagger1: { name: "Swift Dagger", icon: "sword", type: "weapon", atk: 2, desc: "+2 attack" },
+  dagger2: { name: "Shade Dagger", icon: "swordGood", type: "weapon", atk: 7, desc: "+7 attack" },
+  staff3: { name: "Ember Staff", icon: "staff", type: "weapon", atk: 4, mag: 12, desc: "+4 attack, +12 spell power" },
+  staff4: { name: "Storm Staff", icon: "staff", type: "weapon", atk: 5, mag: 15, desc: "+5 attack, +15 spell power" },
+  staff5: { name: "Oracle Staff", icon: "staff", type: "weapon", atk: 6, mag: 18, desc: "+6 attack, +18 spell power" },
+  wand1: { name: "Willow Wand", icon: "staff", type: "weapon", atk: 1, mag: 6, desc: "+1 attack, +6 spell power" },
+  wand2: { name: "Star Wand", icon: "staff", type: "weapon", atk: 2, mag: 11, desc: "+2 attack, +11 spell power" },
+  shield4: { name: "Brass Shield", icon: "shield", type: "shield", def: 9, desc: "+9 defense" },
+  shield5: { name: "Rune Shield", icon: "shield", type: "shield", def: 11, desc: "+11 defense" },
+  shield6: { name: "Aegis of the Deep", icon: "shield", type: "shield", def: 14, desc: "+14 defense" },
+  buckler1: { name: "Leather Buckler", icon: "shield", type: "shield", def: 1, desc: "+1 defense" },
+  buckler2: { name: "Iron Buckler", icon: "shield", type: "shield", def: 3, desc: "+3 defense" },
+  potionHp2: { name: "Greater Red Potion", icon: "potionHp", type: "use", hp: 80, desc: "Restores 80 health" },
+  potionMp2: { name: "Greater Blue Potion", icon: "potionMp", type: "use", mp: 60, desc: "Restores 60 mana" },
+  elixir: { name: "Golden Elixir", icon: "potionHp", type: "use", hp: 50, mp: 40, desc: "Restores 50 health and 40 mana" },
+  tonic: { name: "Clear Tonic", icon: "potionMp", type: "use", mp: 45, desc: "Restores 45 mana" },
+  salve: { name: "Herb Salve", icon: "potionHp", type: "use", hp: 25, desc: "Restores 25 health" },
+  draught: { name: "Deep Draught", icon: "potionHp", type: "use", hp: 120, desc: "Restores 120 health" },
+  vial: { name: "Mana Vial", icon: "potionMp", type: "use", mp: 20, desc: "Restores 20 mana" },
+  brew: { name: "Root Brew", icon: "potionHp", type: "use", hp: 60, mp: 15, desc: "Restores 60 health and 15 mana" },
+  philter: { name: "Star Philter", icon: "potionMp", type: "use", hp: 20, mp: 70, desc: "Restores 20 health and 70 mana" },
+  charm: { name: "Luck Charm", icon: "key", type: "use", hp: 15, mp: 15, desc: "Restores 15 health and 15 mana" }
 };
 const ENEMY = {
   slime: { hp: 14, atk: 4, spd: 1.1, xp: 6, r: 0.3, scale: 0.55, fly: 0, ranged: false, gold: 2 },
@@ -350,8 +386,28 @@ const ENEMY = {
   skel: { hp: 26, atk: 7, spd: 1.5, xp: 14, r: 0.3, scale: 0.9, fly: 0, ranged: false, gold: 5 },
   mage: { hp: 22, atk: 8, spd: 1.2, xp: 18, r: 0.3, scale: 0.9, fly: 0, ranged: true, gold: 8 },
   brute: { hp: 60, atk: 12, spd: 1.0, xp: 30, r: 0.38, scale: 1.0, fly: 0, ranged: false, gold: 12 },
-  boss: { hp: 420, atk: 16, spd: 1.25, xp: 300, r: 0.45, scale: 1.6, fly: 0, ranged: true, gold: 100 }
+  boss: { hp: 420, atk: 16, spd: 1.25, xp: 300, r: 0.45, scale: 1.6, fly: 0, ranged: true, gold: 100 },
+  moth: { hp: 7, atk: 3, spd: 2.8, xp: 6, r: 0.22, scale: 0.4, fly: 1, ranged: false, gold: 2, spr: "bat" },
+  spore: { hp: 18, atk: 5, spd: 0.9, xp: 8, r: 0.32, scale: 0.6, fly: 0, ranged: false, gold: 3, spr: "slime" },
+  crawler: { hp: 20, atk: 6, spd: 1.8, xp: 10, r: 0.3, scale: 0.6, fly: 0, ranged: false, gold: 4, spr: "slime" },
+  wisp: { hp: 12, atk: 6, spd: 2.0, xp: 12, r: 0.25, scale: 0.5, fly: 1, ranged: true, gold: 5, spr: "bat" },
+  guard: { hp: 34, atk: 8, spd: 1.3, xp: 16, r: 0.3, scale: 0.95, fly: 0, ranged: false, gold: 6, spr: "skel" },
+  archer: { hp: 24, atk: 7, spd: 1.4, xp: 17, r: 0.3, scale: 0.9, fly: 0, ranged: true, gold: 7, spr: "skel" },
+  cultist: { hp: 26, atk: 9, spd: 1.1, xp: 20, r: 0.3, scale: 0.9, fly: 0, ranged: true, gold: 9, spr: "mage" },
+  golem: { hp: 80, atk: 13, spd: 0.8, xp: 36, r: 0.4, scale: 1.05, fly: 0, ranged: false, gold: 14, spr: "brute" },
+  hound: { hp: 22, atk: 7, spd: 2.6, xp: 15, r: 0.28, scale: 0.6, fly: 0, ranged: false, gold: 5, spr: "slime" },
+  shade: { hp: 30, atk: 10, spd: 1.9, xp: 22, r: 0.3, scale: 0.9, fly: 0, ranged: false, gold: 9, spr: "mage" },
+  sentinel: { hp: 48, atk: 11, spd: 1.1, xp: 26, r: 0.34, scale: 1.0, fly: 0, ranged: true, gold: 11, spr: "brute" },
+  ogre: { hp: 95, atk: 15, spd: 0.9, xp: 42, r: 0.42, scale: 1.15, fly: 0, ranged: false, gold: 16, spr: "brute" },
+  imp: { hp: 16, atk: 6, spd: 2.2, xp: 11, r: 0.26, scale: 0.55, fly: 1, ranged: true, gold: 5, spr: "bat" },
+  bossWarden: { hp: 380, atk: 15, spd: 1.4, xp: 300, r: 0.45, scale: 1.55, fly: 0, ranged: true, gold: 100, spr: "boss", boss: true, label: "Crypt Warden" },
+  bossQueen: { hp: 460, atk: 14, spd: 1.1, xp: 320, r: 0.48, scale: 1.7, fly: 0, ranged: true, gold: 110, spr: "boss", boss: true, label: "Spore Queen" },
+  bossSmith: { hp: 520, atk: 18, spd: 1.0, xp: 340, r: 0.5, scale: 1.75, fly: 0, ranged: false, gold: 120, spr: "boss", boss: true, label: "Ashen Smith" },
+  bossOracle: { hp: 400, atk: 17, spd: 1.3, xp: 330, r: 0.45, scale: 1.6, fly: 0, ranged: true, gold: 115, spr: "boss", boss: true, label: "Hollow Oracle" },
+  bossKnight: { hp: 560, atk: 19, spd: 1.2, xp: 360, r: 0.48, scale: 1.7, fly: 0, ranged: true, gold: 130, spr: "boss", boss: true, label: "Moonlit Knight" }
 };
+const isBossKind = (k) => k === "boss" || !!(ENEMY[k] && ENEMY[k].boss);
+const BOSS_CYCLE = ["boss", "bossWarden", "bossQueen", "bossSmith", "bossOracle", "bossKnight"];
 
 /* ---------------- dungeon generation ---------------- */
 const MW = 32, MH = 32;
@@ -373,8 +429,8 @@ function genFloor(depth, seed) {
     if (!ok) continue;
     rooms.push({ x, y, w, h, cx: Math.floor(x + w / 2), cy: Math.floor(y + h / 2) });
   }
-  const themeIdx = boss ? 5 : (depth - 1) % 5;
-  const wallType = [1, 2, 1, 1, 2, 2][themeIdx];
+  const themeIdx = boss ? 5 + (Math.floor((depth - 1) / 6) % 2) * 6 : (depth - 1) % 11 === 5 ? 6 : (depth - 1) % 11;
+  const wallType = [1, 2, 1, 1, 2, 2, 1, 2, 1, 2, 1, 2][themeIdx];
   for (let i = 0; i < MW * MH; i++) map[i] = wallType;
   for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) set(x, y, 0);
   // connect rooms in sequence + extra loops
@@ -499,7 +555,7 @@ function loadFloor(depth, keepPlayerPos) {
   // exit
   if (F.boss) {
     const [bx, by] = placeIn(F.exitRoom);
-    addEnemy("boss", bx, by);
+    addEnemy(BOSS_CYCLE[Math.floor((depth - 1) / 6) % BOSS_CYCLE.length], bx, by);
   } else {
     G.sprites.push({ type: "stairs", x: F.exitRoom.cx + 0.5, y: F.exitRoom.cy + 0.5, scale: 0.9, vy: 0 });
   }
@@ -513,7 +569,7 @@ function loadFloor(depth, keepPlayerPos) {
     if (s.cells.length > 1) { const c2 = s.cells[0]; if (c2 !== c) G.sprites.push({ type: "gold", x: c2[0] + 0.5, y: c2[1] + 0.5, scale: 0.35, amount: 15 + depth * 5 }); }
   }
   // room contents
-  const pool = depth <= 1 ? ["slime", "slime", "bat"] : depth === 2 ? ["slime", "bat", "skel"] : depth === 3 ? ["slime", "bat", "skel", "mage"] : ["slime", "bat", "skel", "skel", "mage", "brute"];
+  const pool = depth <= 1 ? ["slime", "slime", "bat", "moth"] : depth === 2 ? ["slime", "bat", "skel", "spore", "moth"] : depth === 3 ? ["slime", "bat", "skel", "mage", "crawler", "spore"] : depth === 4 ? ["slime", "bat", "skel", "skel", "mage", "brute", "wisp", "guard", "hound"] : depth === 5 ? ["bat", "skel", "mage", "brute", "archer", "cultist", "hound", "guard"] : ["slime", "bat", "skel", "skel", "mage", "brute", "wisp", "archer", "cultist", "golem", "shade", "sentinel", "ogre", "crawler", "imp"];
   for (const r of F.rooms) {
     if (r === F.start) continue;
     const n = F.boss && r === F.exitRoom ? 0 : ri(1, 2 + Math.min(2, Math.floor(depth / 2)));
@@ -582,7 +638,7 @@ function damageEnemy(e, dmg, magic) {
     e.dead = true; e.fade = 0.6; G.kills++; Snd.play("kill");
     const d = ENEMY[e.kind]; gainXp(d.xp); const g = Math.round(d.gold * (0.5 + rng())); if (g > 0) { G.sprites.push({ type: "gold", x: e.x, y: e.y, scale: 0.35, amount: g }); }
     if (rng() < 0.14) G.sprites.push({ type: "item", item: rng() < 0.6 ? "potionHp" : "potionMp", x: e.x + 0.2, y: e.y, scale: 0.35 });
-    if (e.kind === "boss") { G.sprites.push({ type: "stairs", x: e.x, y: e.y + 0.8, scale: 0.9 }); victory(); }
+    if (isBossKind(e.kind)) { G.sprites.push({ type: "stairs", x: e.x, y: e.y + 0.8, scale: 0.9 }); victory(); }
   }
 }
 function gainXp(n) {
@@ -591,14 +647,34 @@ function gainXp(n) {
   if (pendingLevels > 0 && G.state === "play") showLevelUp();
 }
 let pendingLevels = 0;
+const XSPELLS = {
+  spark: { name: "Spark", icon: "S", cost: 5, dmg: 8, kind: "fire", shots: 1 },
+  ember: { name: "Ember Lance", icon: "E", cost: 12, dmg: 20, kind: "fire", shots: 1 },
+  shard: { name: "Ice Shard", icon: "I", cost: 7, dmg: 11, kind: "frost", shots: 1 },
+  nova: { name: "Frost Nova", icon: "N", cost: 16, dmg: 10, kind: "frost", shots: 5, spread: 0.22 },
+  bolt: { name: "Storm Bolt", icon: "B", cost: 11, dmg: 16, kind: "fire", shots: 1 },
+  fan: { name: "Flame Fan", icon: "F", cost: 15, dmg: 12, kind: "fire", shots: 3, spread: 0.2 },
+  lance: { name: "Crystal Lance", icon: "C", cost: 13, dmg: 22, kind: "frost", shots: 1 },
+  mend2: { name: "Greater Mend", icon: "+", cost: 20, heal: 50 },
+  ward: { name: "Ward", icon: "W", cost: 12, heal: 12, def: 2 }
+};
+const SPELL_ORDER = ["fire", "frost", "heal", "spark", "ember", "shard", "nova", "bolt", "fan", "lance", "mend2", "ward"];
+const spellLabel = (id) => id === "fire" ? "Fire" : id === "frost" ? "Frost" : id === "heal" ? "Mend" : XSPELLS[id] ? XSPELLS[id].name : id;
 function castSpell() {
   const p = G.p; if (!p || G.state !== "play") return;
-  const cost = p.spell === "fire" ? 8 : p.spell === "frost" ? 10 : 14;
+  const xs = XSPELLS[p.spell];
+  const cost = xs ? xs.cost : p.spell === "fire" ? 8 : p.spell === "frost" ? 10 : 14;
   if (p.mp < cost) { log("Not enough mana"); Snd.play("locked"); return; }
   if (p.spellT > 0) return;
   p.mp -= cost; p.spellT = 0.5;
   const power = (p.weapon && ITEMS[p.weapon].mag) || 0;
   if (p.spell === "heal") { p.hp = Math.min(p.maxhp, p.hp + 25 + power * 2); Snd.play("heal"); log("Mending light restores health"); return; }
+  if (xs) {
+    if (xs.heal) { p.hp = Math.min(p.maxhp, p.hp + xs.heal + power); if (xs.def) p.def += xs.def; Snd.play("heal"); log(xs.name + (xs.def ? " raises your defense" : " restores health")); return; }
+    Snd.play(xs.kind === "fire" ? "spell" : "frost");
+    for (let k = 0; k < xs.shots; k++) { const a = p.a + (k - (xs.shots - 1) / 2) * (xs.spread || 0); G.projectiles.push({ x: p.x + Math.cos(p.a) * 0.3, y: p.y + Math.sin(p.a) * 0.3, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, kind: xs.kind, friendly: true, dmg: xs.dmg + power + p.lvl * 2, life: 3 }); }
+    return;
+  }
   Snd.play(p.spell === "fire" ? "spell" : "frost");
   G.projectiles.push({ x: p.x + Math.cos(p.a) * 0.3, y: p.y + Math.sin(p.a) * 0.3, vx: Math.cos(p.a) * 7, vy: Math.sin(p.a) * 7, kind: p.spell, friendly: true, dmg: (p.spell === "fire" ? 14 : 9) + power + p.lvl * 2, life: 3 });
 }
@@ -711,7 +787,7 @@ function update(dt) {
     if (e.dead) { e.fade -= dt; continue; }
     e.hurt = Math.max(0, e.hurt - dt); e.cd -= dt; e.slow = Math.max(0, e.slow - dt);
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-    if (e.state === "idle" && d < (e.kind === "boss" ? 12 : 7) && los(e.x, e.y, p.x, p.y)) e.state = "chase";
+    if (e.state === "idle" && d < (isBossKind(e.kind) ? 12 : 7) && los(e.x, e.y, p.x, p.y)) e.state = "chase";
     let vx = e.kx, vy = e.ky; e.kx *= (1 - 8 * dt); e.ky *= (1 - 8 * dt);
     if (e.state === "chase") {
       const spd = e.spd * (e.slow > 0 ? 0.4 : 1);
@@ -724,12 +800,12 @@ function update(dt) {
       } else if (ENEMY[e.kind].ranged && d < 2.2) { vx -= dx / d * spd * 0.7; vy -= dy / d * spd * 0.7; }
       if (e.kind === "bat") { vx += Math.cos(e.anim * 5) * 0.8; vy += Math.sin(e.anim * 5) * 0.8; }
       // attack
-      if (d < 1.0 + e.r && e.cd <= 0 && !ENEMY[e.kind].ranged || (e.kind === "boss" && d < 1.6 && e.cd <= 0)) { hurtPlayer(e.atk, e); e.cd = e.kind === "boss" ? 1.3 : 1.0; }
+      if (d < 1.0 + e.r && e.cd <= 0 && !ENEMY[e.kind].ranged || (isBossKind(e.kind) && d < 1.6 && e.cd <= 0)) { hurtPlayer(e.atk, e); e.cd = isBossKind(e.kind) ? 1.3 : 1.0; }
       if (ENEMY[e.kind].ranged && e.cd <= 0 && d < 8 && los(e.x, e.y, p.x, p.y)) {
-        e.cd = e.kind === "boss" ? 1.6 : 2.2; Snd.play("shoot");
-        const n = e.kind === "boss" ? 3 : 1;
+        e.cd = isBossKind(e.kind) ? 1.6 : 2.2; Snd.play("shoot");
+        const n = isBossKind(e.kind) ? 3 : 1;
         for (let k = 0; k < n; k++) { const a = Math.atan2(dy, dx) + (k - (n - 1) / 2) * 0.25; G.projectiles.push({ x: e.x, y: e.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, kind: "ebolt", friendly: false, dmg: e.atk, life: 3 }); }
-        if (e.kind === "boss" && rng() < 0.35 && G.enemies.filter((q) => !q.dead).length < 7) { addEnemy(pick(["bat", "skel"]), e.x + rng() - 0.5, e.y + rng() - 0.5); log("The Depths Lord summons minions!"); }
+        if (isBossKind(e.kind) && rng() < 0.35 && G.enemies.filter((q) => !q.dead).length < 7) { addEnemy(pick(["bat", "skel"]), e.x + rng() - 0.5, e.y + rng() - 0.5); log("The Depths Lord summons minions!"); }
       }
     }
     tryMove(e, e.x + vx * dt, e.y + vy * dt, e.r);
@@ -769,7 +845,7 @@ function updateHud() {
   $("#hpBar").style.width = (p.hp / p.maxhp * 100) + "%"; $("#hpTxt").textContent = Math.ceil(p.hp) + "/" + p.maxhp;
   $("#mpBar").style.width = (p.mp / p.maxmp * 100) + "%"; $("#mpTxt").textContent = Math.floor(p.mp) + "/" + p.maxmp;
   $("#xpBar").style.width = (p.xp / xpNeed(p.lvl) * 100) + "%";
-  $("#hudLvl").textContent = "Lv " + p.lvl + " · " + p.gold + " gold · " + (p.spell === "fire" ? "✦ Fire" : p.spell === "frost" ? "❄ Frost" : "✚ Mend");
+  $("#hudLvl").textContent = "Lv " + p.lvl + " · " + p.gold + " gold · " + spellLabel(p.spell);
   $("#hudFloor").textContent = "Floor " + G.depth + (G.mode === "quest" ? "/6" : "") + " · " + THEMES[G.floor.themeIdx].name;
   $("#keyCount").textContent = "🔑 " + p.keys;
 }
@@ -889,7 +965,7 @@ function render3D() {
 function spriteImage(s) {
   const f = Math.floor(G.time * (s.kind === "bat" ? 10 : 4) + (s.anim || 0)) % 2;
   switch (s.type) {
-    case "enemy": return s.dead ? SPR[s.kind + "0"] : SPR[s.kind + f];
+    case "enemy": { const sk = (ENEMY[s.kind] && ENEMY[s.kind].spr) || s.kind; return s.dead ? SPR[sk + "0"] : SPR[sk + f]; }
     case "chest": return s.open ? SPR.chestOpen : SPR.chest;
     case "item": return SPR[ITEMS[s.item].icon];
     case "proj": return s.kind === "fire" ? SPR.fireball : s.kind === "frost" ? SPR.frost : SPR.ebolt;
@@ -1036,7 +1112,7 @@ function drawMinimap() {
   for (const s of G.sprites) {
     const xi = Math.floor(s.x), yi = Math.floor(s.y); if (!G.seen[yi * MW + xi]) continue;
     const sx = ox + size / 2 + (s.x - p.x) * cell, sy = oy + size / 2 + (s.y - p.y) * cell;
-    if (s.type === "enemy" && !s.dead) ctx.fillStyle = s.kind === "boss" ? "#ff3b3b" : "#ff6b6b";
+    if (s.type === "enemy" && !s.dead) ctx.fillStyle = isBossKind(s.kind) ? "#ff3b3b" : "#ff6b6b";
     else if (s.type === "stairs") ctx.fillStyle = "#4de0e8";
     else if (s.type === "key") ctx.fillStyle = "#ffd166";
     else if (s.type === "chest") ctx.fillStyle = "#c89050";
@@ -1067,7 +1143,7 @@ function draw() {
     if (G.state === "play") { ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w / 2 - 6, h / 2); ctx.lineTo(w / 2 + 6, h / 2); ctx.moveTo(w / 2, h / 2 - 6); ctx.lineTo(w / 2, h / 2 + 6); ctx.stroke(); }
     if (G.state !== "menu") drawMinimap();
     // boss bar
-    const boss = G.enemies.find((e) => e.kind === "boss" && !e.dead);
+    const boss = G.enemies.find((e) => isBossKind(e.kind) && !e.dead);
     if (boss && G.state === "play") { const bw = Math.min(420, w * 0.6); ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(w / 2 - bw / 2, 60, bw, 14); ctx.fillStyle = "#c1121f"; ctx.fillRect(w / 2 - bw / 2 + 2, 62, (bw - 4) * boss.hp / boss.maxhp, 10); ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText("DEPTHS LORD", w / 2, 71); }
     // interaction hint
     if (G.state === "play") {
@@ -1153,7 +1229,7 @@ function openInventory() {
 function renderInventory() {
   const p = G.p;
   $("#invGold").textContent = p.gold + " gold · 🔑 " + p.keys;
-  $("#equipSlots").innerHTML = [["Weapon", p.weapon], ["Shield", p.shield], ["Spell", null]].map(([n, id]) => '<div><small style="color:var(--muted)">' + n + '</small><br>' + (n === "Spell" ? (p.spell === "fire" ? "✦ Firebolt" : p.spell === "frost" ? "❄ Frost" : "✚ Mend") : id ? ITEMS[id].name : "—") + "</div>").join("");
+  $("#equipSlots").innerHTML = [["Weapon", p.weapon], ["Shield", p.shield], ["Spell", null]].map(([n, id]) => '<div><small style="color:var(--muted)">' + n + '</small><br>' + (n === "Spell" ? spellLabel(p.spell) : id ? ITEMS[id].name : "—") + "</div>").join("");
   const grid = $("#invGrid"); grid.innerHTML = "";
   for (let i = 0; i < 12; i++) {
     const b = document.createElement("button"); b.type = "button";
@@ -1170,13 +1246,13 @@ function renderInventory() {
 }
 $("#itemUseBtn").addEventListener("click", () => {
   const p = G.p, id = p.inv[selItem]; if (!id) return; const it = ITEMS[id];
-  if (it.type === "use") { if (id === "potionHp") p.hp = Math.min(p.maxhp, p.hp + 40); else p.mp = Math.min(p.maxmp, p.mp + 30); p.inv.splice(selItem, 1); selItem = -1; Snd.play("heal"); }
+  if (it.type === "use") { if (it.hp || it.mp) { if (it.hp) p.hp = Math.min(p.maxhp, p.hp + it.hp); if (it.mp) p.mp = Math.min(p.maxmp, p.mp + it.mp); } else if (id === "potionHp") p.hp = Math.min(p.maxhp, p.hp + 40); else p.mp = Math.min(p.maxmp, p.mp + 30); p.inv.splice(selItem, 1); selItem = -1; Snd.play("heal"); }
   else if (it.type === "weapon") { p.weapon = p.weapon === id ? null : id; Snd.play("pickup"); }
   else if (it.type === "shield") { p.shield = p.shield === id ? null : id; Snd.play("pickup"); }
   renderInventory(); updateHud();
 });
 $("#itemDropBtn").addEventListener("click", () => { const p = G.p, id = p.inv[selItem]; if (!id) return; if (p.weapon === id) p.weapon = null; if (p.shield === id) p.shield = null; p.inv.splice(selItem, 1); G.sprites.push({ type: "item", item: id, x: p.x + Math.cos(p.a) * 0.6, y: p.y + Math.sin(p.a) * 0.6, scale: 0.35 }); selItem = -1; renderInventory(); });
-function switchSpell() { const p = G.p; const order = p.lvl >= 3 ? ["fire", "frost", "heal"] : ["fire", "frost"]; p.spell = order[(order.indexOf(p.spell) + 1) % order.length]; log("Spell: " + p.spell); Snd.play("pickup"); if (G.state === "inv") renderInventory(); updateHud(); }
+function switchSpell() { const p = G.p; const order = SPELL_ORDER.filter((id, i) => i < 2 || p.lvl >= 3 + Math.max(0, i - 2)); if (!order.includes(p.spell)) order.unshift(p.spell); p.spell = order[(order.indexOf(p.spell) + 1) % order.length]; log("Spell: " + p.spell); Snd.play("pickup"); if (G.state === "inv") renderInventory(); updateHud(); }
 $("#spellSwitchBtn").addEventListener("click", switchSpell);
 
 /* level up */
@@ -1317,7 +1393,7 @@ window.JonidgeMonetization = {
   showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); resize(); } },
   hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); resize(); }
 };
-window.DungeonSynth = { G, loadFloor, startRun, genFloor, ITEMS };
+window.DungeonSynth = { G, loadFloor, startRun, genFloor, ITEMS, ENEMY, THEMES, isBossKind, SPELL_ORDER, XSPELLS };
 
 /* ---------------- loop ---------------- */
 let last = performance.now(), fpsAcc = 0, fpsN = 0;

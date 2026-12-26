@@ -46,7 +46,37 @@ const MAPS = [
   { id: "mega", name: "Mega Grid", pro: true, desc: "A dense metropolis cut by a diagonal river.", bg: "#e8e6e0", water: "#7fb4d0",
     rivers: [{ pts: [[0, 120], [300, 300], [560, 380], [760, 560], [1000, 640]], w: 70 }], lakes: [{ x: 820, y: 140, r: 70 }], bridges: 4, resName: "Tunnels" },
   { id: "islands", name: "Island Chain", pro: true, desc: "Stations sit on islands across open water.", bg: "#8fc0da", water: "#8fc0da", islands: true,
-    rivers: [], lakes: [], bridges: 6, resName: "Bridges" }
+    rivers: [], lakes: [], bridges: 6, resName: "Bridges" },
+  { id: "delta", name: "River Delta", pro: false, desc: "A river forks into two branches near the coast.", bg: "#edf0dc", water: "#84bdd8",
+    rivers: [{ pts: [[500, 0], [500, 260], [300, 460], [220, 700]], w: 56 }, { pts: [[500, 260], [720, 460], [800, 700]], w: 56 }], lakes: [], bridges: 4, resName: "Bridges" },
+  { id: "crescent", name: "Crescent Bay", pro: true, desc: "A curved bay cuts into the eastern shore.", bg: "#f0eadc", water: "#78b4d4",
+    rivers: [{ pts: [[1000, 120], [760, 200], [680, 380], [760, 560], [1000, 620]], w: 110 }], lakes: [], bridges: 3, resName: "Bridges" },
+  { id: "mirror", name: "Mirror Lakes", pro: true, desc: "Two round lakes sit side by side.", bg: "#ecefdc", water: "#8cc4de",
+    lakes: [{ x: 340, y: 340, r: 110 }, { x: 680, y: 360, r: 110 }], rivers: [], bridges: 3, resName: "Bridges" },
+  { id: "gorge", name: "Northern Gorge", pro: true, desc: "A narrow gorge runs from north to south.", bg: "#e9e6da", water: "#7fb0cc",
+    rivers: [{ pts: [[480, 0], [520, 180], [470, 360], [530, 540], [500, 700]], w: 44 }], lakes: [], bridges: 3, resName: "Bridges" },
+  { id: "canal", name: "Old Canal", pro: true, desc: "A straight canal crosses the old town.", bg: "#efe8d8", water: "#80b8d0",
+    rivers: [{ pts: [[0, 350], [1000, 350]], w: 50 }], lakes: [], bridges: 4, resName: "Bridges" },
+  { id: "marsh", name: "Willow Marsh", pro: true, desc: "Shallow pools dot a green marsh.", bg: "#e4ecd2", water: "#8abfa8",
+    lakes: [{ x: 260, y: 220, r: 70 }, { x: 700, y: 200, r: 80 }, { x: 480, y: 500, r: 90 }], rivers: [], bridges: 4, resName: "Bridges" },
+  { id: "fjord", name: "Long Fjord", pro: true, desc: "A deep fjord reaches in from the west.", bg: "#e8ece4", water: "#6fa8c8",
+    rivers: [{ pts: [[0, 300], [260, 320], [480, 300], [640, 340]], w: 120 }], lakes: [], bridges: 3, resName: "Bridges" },
+  { id: "cross", name: "Cross Canal", pro: true, desc: "Two canals cross in the city centre.", bg: "#ece8dc", water: "#82b8d2",
+    rivers: [{ pts: [[0, 340], [1000, 360]], w: 46 }, { pts: [[500, 0], [510, 700]], w: 46 }], lakes: [], bridges: 5, resName: "Tunnels" },
+  { id: "ring", name: "Ring Lake", pro: true, desc: "A broad lake leaves a ring of land around it.", bg: "#edf0e0", water: "#86c0da",
+    lakes: [{ x: 500, y: 350, r: 170 }], rivers: [], bridges: 3, resName: "Bridges" },
+  { id: "terrace", name: "Terrace Coast", pro: true, desc: "Stepped coastline with a small inland lake.", bg: "#f0ebdd", water: "#7cb6d2",
+    rivers: [{ pts: [[0, 600], [300, 560], [520, 640], [760, 560], [1000, 600]], w: 90 }], lakes: [{ x: 300, y: 180, r: 70 }], bridges: 4, resName: "Bridges" },
+  { id: "valley", name: "Split Valley", pro: true, desc: "A river and a lake divide the valley.", bg: "#eaecd8", water: "#88c0d8",
+    rivers: [{ pts: [[200, 0], [240, 240], [180, 480], [230, 700]], w: 54 }], lakes: [{ x: 720, y: 380, r: 120 }], bridges: 4, resName: "Bridges" },
+  { id: "estuary", name: "Wide Estuary", pro: true, desc: "A wide estuary opens toward the south.", bg: "#eee9db", water: "#76b2d0",
+    rivers: [{ pts: [[420, 0], [460, 240], [420, 420], [500, 700]], w: 80 }, { pts: [[420, 420], [200, 700]], w: 70 }], lakes: [], bridges: 4, resName: "Bridges" },
+  { id: "ponds", name: "Three Ponds", pro: true, desc: "Three small ponds scattered across the plain.", bg: "#edf1de", water: "#8cc6c0",
+    lakes: [{ x: 240, y: 360, r: 60 }, { x: 520, y: 200, r: 60 }, { x: 760, y: 460, r: 70 }], rivers: [], bridges: 3, resName: "Bridges" },
+  { id: "ridge", name: "Ridge Reservoir", pro: true, desc: "A reservoir behind the ridge, fed by a stream.", bg: "#e8eadc", water: "#80b6d0",
+    lakes: [{ x: 600, y: 260, r: 130 }], rivers: [{ pts: [[600, 380], [640, 540], [600, 700]], w: 36 }], bridges: 3, resName: "Tunnels" },
+  { id: "archipelago", name: "Outer Isles", pro: true, desc: "Island stations spread across open water.", bg: "#86b8d4", water: "#86b8d4", islands: true,
+    rivers: [], lakes: [], bridges: 7, resName: "Bridges" }
 ];
 const SHAPES = ["circle", "triangle", "square", "star", "diamond"];
 const LINE_COLORS = ["#e5484d", "#2f6fed", "#2fa84f", "#f2b01e", "#9b51e0", "#12a4a4", "#f06292"];
@@ -91,7 +121,7 @@ const OVER_LIMIT = 40;
 function stationCap(s) { return 7 + (s.hub ? 7 : 0) + G.hubBonus; }
 
 function newCity(map) {
-  G.map = map; rng = mulberry32((Math.random() * 1e9) | 0);
+  G.map = map; G.seed = window.__mwSeed != null ? (window.__mwSeed >>> 0) : ((Math.random() * 1e9) | 0); window.__mwSeed = null; rng = mulberry32(G.seed);
   G.stations = []; G.lines = []; G.week = 1; G.time = 0; G.weekTime = 0; G.delivered = 0; G.speed = 1; G.selLine = 0; G.removeMode = false;
   G.bridges = map.bridges + (isPro() ? 1 : 0); G.maxLines = 3; G.trainsPerLine = 1; G.capacity = 6; G.bullet = false; G.hubBonus = 0;
   G.spawnT = 0; G.stationT = 8; G.nextId = 1; G.floats = []; G.pendingUpgrade = false; G.drag = null;
@@ -280,7 +310,7 @@ function spawnPassengers(dt) {
 function deliver(p, s) { G.delivered++; G.floats.push({ x: s.x, y: s.y - 24, text: "+1", life: 0.9 }); if (G.delivered % 1 === 0 && Math.random() < 0.3) Snd.play("deliver"); }
 
 function updateTrains(dt) {
-  const speed = (G.bullet ? 130 : 85);
+  const speed = (G.bullet ? 130 : 85) * (G.express ? 1.25 : 1);
   for (const ln of G.lines) {
     if (ln.stations.length < 2) continue;
     for (const t of ln.trains) {
@@ -369,7 +399,14 @@ const UPGRADES = [
   { id: "hub", ic: "🔄", name: "Interchange Hub", desc: "Every station holds 3 more commuters; transfers get quicker.", can: () => true, apply: () => { G.hubBonus += 3; invalidateRoutes(); } },
   { id: "train", ic: "🚆", name: "Extra Train", desc: "One more train on every line.", can: () => G.trainsPerLine < 4, apply: () => { G.trainsPerLine++; G.lines.forEach(syncTrains); } },
   { id: "bridge", ic: "🌉", name: "Bridge Kit", desc: "Build one more crossing over water.", can: () => true, apply: () => { G.bridges++; } },
-  { id: "tunnel", ic: "🚇", name: "Tunnel Crew", desc: "Two more crossings under water.", can: () => true, apply: () => { G.bridges += 2; } }
+  { id: "tunnel", ic: "🚇", name: "Tunnel Crew", desc: "Two more crossings under water.", can: () => true, apply: () => { G.bridges += 2; } },
+  { id: "express", ic: "⏩", name: "Express Service", desc: "All trains run 25% faster.", can: () => !G.express, apply: () => { G.express = true; } },
+  { id: "platform", ic: "🏟", name: "Longer Platforms", desc: "Every station holds 2 more commuters.", can: () => true, apply: () => { G.hubBonus += 2; } },
+  { id: "depot", ic: "🏠", name: "Train Depot", desc: "One more train on every line.", can: () => G.trainsPerLine < 5, apply: () => { G.trainsPerLine++; G.lines.forEach(syncTrains); } },
+  { id: "double", ic: "🚋", name: "Double Carriage", desc: "+2 passenger capacity on every train.", can: () => true, apply: () => { G.capacity += 2; G.lines.forEach(syncTrains); } },
+  { id: "ferry", ic: "⛴", name: "Ferry Link", desc: "One more crossing over water.", can: () => true, apply: () => { G.bridges++; } },
+  { id: "signal", ic: "🚦", name: "Signal Upgrade", desc: "Every station holds 1 more commuter and trains gain +1 capacity.", can: () => true, apply: () => { G.hubBonus += 1; G.capacity += 1; G.lines.forEach(syncTrains); } },
+  { id: "grand", ic: "🏛", name: "Grand Station", desc: "Every station holds 4 more commuters.", can: () => true, apply: () => { G.hubBonus += 4; } }
 ];
 function weeklyUpgrade() {
   const pool = UPGRADES.filter((u) => u.can());
@@ -721,7 +758,7 @@ window.JonidgeMonetization = {
   showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); resize(); } },
   hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); resize(); }
 };
-window.MetroWeave = { G, MAPS, connect, newCity, nextHop, spawnStation, weeklyUpgrade };
+window.MetroWeave = { G, MAPS, connect, newCity, nextHop, spawnStation, weeklyUpgrade, UPGRADES, LINE_COLORS, buildMapList };
 
 /* loop */
 let last = performance.now();

@@ -22,9 +22,33 @@ const SONGS = [
   { id: "laser", name: "Laser Arcade", pro: false, bpm: 128, root: 52, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 6, 5, 6], style: "arcade", colors: ["#7dff6b", "#3df0ff"], level: 3 },
   { id: "midnight", name: "Midnight Circuit", pro: true, bpm: 122, root: 50, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 5, 2, 6], style: "synthwave", colors: ["#9b6bff", "#ff3fa4"], level: 4 },
   { id: "solar", name: "Solar Flare", pro: true, bpm: 140, root: 53, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 5, 3], style: "arcade", colors: ["#ffe14d", "#ff5a3c"], level: 5 },
-  { id: "velvet", name: "Velvet Static", pro: true, bpm: 150, root: 48, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 4], style: "drive", colors: ["#ff3f6b", "#b13dff"], level: 6 }
+  { id: "velvet", name: "Velvet Static", pro: true, bpm: 150, root: 48, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 4], style: "drive", colors: ["#ff3f6b", "#b13dff"], level: 6 },
+  { id: "glass", name: "Glass Parade", pro: false, bpm: 100, root: 59, scale: [0,2,4,5,7,9,11], prog: [0,3,4,5], style: "synthwave", colors: ["#7df9ff", "#ffb3f0"], level: 1 },
+  { id: "copper", name: "Copper Dawn", pro: false, bpm: 108, root: 53, scale: [0,2,3,5,7,8,10], prog: [0,5,3,6], style: "drive", colors: ["#ffb067", "#ffe0a3"], level: 2 },
+  { id: "tide", name: "Tide Runner", pro: false, bpm: 112, root: 57, scale: [0,2,3,5,7,9,10], prog: [0,4,5,3], style: "arcade", colors: ["#4dd2ff", "#b8ffe8"], level: 2 },
+  { id: "ember", name: "Ember Steps", pro: true, bpm: 118, root: 50, scale: [0,2,3,5,7,8,11], prog: [0,6,3,4], style: "synthwave", colors: ["#ff6b3c", "#ffd166"], level: 3 },
+  { id: "lunar", name: "Lunar Drift", pro: true, bpm: 110, root: 55, scale: [0,2,4,5,7,9,10], prog: [0,5,1,4], style: "synthwave", colors: ["#c8d4ff", "#8f7dff"], level: 3 },
+  { id: "pixel", name: "Pixel Parade", pro: true, bpm: 126, root: 52, scale: [0,2,3,5,7,8,10], prog: [0,3,6,4], style: "arcade", colors: ["#7dff6b", "#ffe14d"], level: 3 },
+  { id: "storm", name: "Storm Signal", pro: true, bpm: 132, root: 48, scale: [0,1,3,5,7,8,10], prog: [0,1,5,6], style: "drive", colors: ["#9bb7ff", "#ffffff"], level: 4 },
+  { id: "amber", name: "Amber Circuit", pro: true, bpm: 120, root: 57, scale: [0,2,4,5,7,9,11], prog: [0,4,3,5], style: "drive", colors: ["#ffcc55", "#ff7a3c"], level: 4 },
+  { id: "frost", name: "Frost Parade", pro: true, bpm: 114, root: 60, scale: [0,2,3,5,7,8,10], prog: [0,5,3,4], style: "synthwave", colors: ["#b8f4ff", "#ffffff"], level: 3 },
+  { id: "violet", name: "Violet Avenue", pro: true, bpm: 124, root: 53, scale: [0,2,3,5,7,9,10], prog: [0,3,5,4], style: "synthwave", colors: ["#c58af9", "#ff7ad9"], level: 4 },
+  { id: "cobalt", name: "Cobalt Rush", pro: true, bpm: 136, root: 50, scale: [0,2,4,5,7,9,11], prog: [0,6,5,3], style: "arcade", colors: ["#3d7bff", "#7df9ff"], level: 5 },
+  { id: "sable", name: "Sable Groove", pro: true, bpm: 106, root: 46, scale: [0,2,3,5,7,8,10], prog: [0,5,6,4], style: "drive", colors: ["#d0b090", "#ff9a6b"], level: 3 },
+  { id: "ivory", name: "Ivory Pulse", pro: true, bpm: 130, root: 62, scale: [0,2,4,5,7,9,11], prog: [0,4,5,6], style: "arcade", colors: ["#fff4d6", "#ffb3c7"], level: 4 },
+  { id: "crimson", name: "Crimson Lane", pro: true, bpm: 142, root: 48, scale: [0,1,3,5,7,8,11], prog: [0,1,4,5], style: "drive", colors: ["#ff3f6b", "#ffb347"], level: 5 },
+  { id: "meadow", name: "Meadow Lights", pro: true, bpm: 102, root: 55, scale: [0,2,4,5,7,9,11], prog: [0,3,4,0], style: "synthwave", colors: ["#9dffb0", "#ffe58a"], level: 2 },
+  { id: "orbit2", name: "Orbit Lanterns", pro: true, bpm: 134, root: 52, scale: [0,2,3,5,7,8,10], prog: [0,6,3,5], style: "arcade", colors: ["#8f7dff", "#3df0ff"], level: 5 },
+  { id: "harbor", name: "Harbor Neon", pro: true, bpm: 116, root: 57, scale: [0,2,3,5,7,9,10], prog: [0,5,2,4], style: "synthwave", colors: ["#3df0ff", "#ff9a3c"], level: 3 },
+  { id: "quartz", name: "Quartz Drive", pro: true, bpm: 146, root: 50, scale: [0,2,4,5,7,9,10], prog: [0,4,6,5], style: "drive", colors: ["#e0c8ff", "#7df9ff"], level: 6 },
+  { id: "cinder", name: "Cinder Parade", pro: true, bpm: 138, root: 53, scale: [0,1,3,5,7,8,10], prog: [0,5,1,6], style: "arcade", colors: ["#ff7a3c", "#ffe14d"], level: 5 },
+  { id: "silver", name: "Silver Comet", pro: true, bpm: 128, root: 59, scale: [0,2,3,5,7,8,11], prog: [0,3,5,6], style: "synthwave", colors: ["#e8ecff", "#9b6bff"], level: 4 },
+  { id: "tropic", name: "Tropic Circuit", pro: true, bpm: 122, root: 55, scale: [0,2,4,5,7,9,11], prog: [0,4,3,6], style: "arcade", colors: ["#7dffb0", "#ffe14d"], level: 4 },
+  { id: "onyx", name: "Onyx Tempo", pro: true, bpm: 152, root: 47, scale: [0,1,3,5,7,8,10], prog: [0,1,6,4], style: "drive", colors: ["#b13dff", "#ff3fa4"], level: 6 },
+  { id: "dawn", name: "Dawn Relay", pro: true, bpm: 98, root: 60, scale: [0,2,4,5,7,9,11], prog: [0,5,3,4], style: "synthwave", colors: ["#ffd6a5", "#ff8fab"], level: 1 },
+  { id: "nova", name: "Nova Cascade", pro: true, bpm: 154, root: 52, scale: [0,2,3,5,7,9,10], prog: [0,6,4,5], style: "arcade", colors: ["#ff5ad9", "#3df0ff"], level: 6 }
 ];
-const DIFFS = ["easy", "normal", "expert"];
+const DIFFS = ["easy", "normal", "hard", "expert"];
 
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 function degree(song, d, oct = 0) { const n = song.scale.length; const o = Math.floor(d / n); return song.root + song.scale[((d % n) + n) % n] + 12 * (o + oct); }
@@ -114,6 +138,7 @@ function buildSong(song, diff) {
     let grid; // steps where notes may appear
     if (diff === "easy") grid = sec === "intro" ? [0, 8] : [0, 4, 8, 12];
     else if (diff === "normal") grid = sec === "intro" ? [0, 8] : sec === "chorus" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 4, 6, 8, 12, 14];
+    else if (diff === "hard") grid = sec === "intro" ? [0, 4, 8, 12] : sec === "chorus" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 2, 4, 6, 8, 10, 12, 14];
     else grid = sec === "intro" ? [0, 4, 8, 12] : sec === "break" ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 2, 3, 4, 6, 8, 10, 11, 12, 14, 15];
     let lastStep = -10;
     for (const s of grid) {
@@ -621,7 +646,7 @@ window.JonidgeMonetization = {
   showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); resize(); } },
   hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); resize(); }
 };
-window.BeatBlade = { G, SONGS, buildSong, songTime, judgeTime, pressLane, finish };
+window.BeatBlade = { G, SONGS, buildSong, songTime, judgeTime, pressLane, finish, startSong };
 
 let last = performance.now();
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }

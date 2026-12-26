@@ -29,6 +29,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./expansion.css">
 </head>
 <body>
   <div id="stage">
@@ -152,5 +153,65 @@
   <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script src="./app.js"></script>
+<script src="./expansion.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:36px;padding:6px 12px;font-size:13px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+#jiEntry.ji-entry-menu{display:flex;width:100%;justify-content:center;margin-top:8px;grid-column:1/-1;flex:1 0 100%}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "metro-weave", "appName": "MetroWeave", "tagline": "Transit network builder", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    mountEntry();
+  }
+  function mountEntry() {
+    if (document.getElementById("jiEntry")) return true;
+    var host = document.getElementById("jxMenu") || document.querySelector("#scrMenu .menu-col") || document.querySelector("#menuScreen .menu-actions") || document.querySelector(".menu-actions") || document.querySelector("#menuScreen .panel");
+    if (!host) return false;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "jiEntry";
+    b.className = "ji-entry ji-entry-docked ji-entry-menu";
+    b.textContent = "\u2197 Invite a Friend";
+    b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+    host.appendChild(b);
+    return true;
+  }
+  if (!mountEntry()) {
+    var tries = 0;
+    var timer = setInterval(function () { tries++; if (mountEntry() || tries > 40) clearInterval(timer); }, 150);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

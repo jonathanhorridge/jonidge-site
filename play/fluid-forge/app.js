@@ -182,8 +182,11 @@ function spread(i, x, y, disp) {
   }
   return false;
 }
+const steamLift = () => S.mode === "puzzle" && S.level === 9;
+// Steam Lift: under the hood/ceiling, steam drifts gently to the right toward the opening above the wall
+const steamUnderHood = (x, y) => steamLift() && y < 85 && x < 105;
 function gasDrift(i, x, y) {
-  const dir = rnd() < 0.5 ? -1 : 1;
+  const dir = (type[i] === STEAM && steamUnderHood(x, y)) ? (rnd() < 0.75 ? 1 : -1) : (rnd() < 0.5 ? -1 : 1);
   for (const s of [dir, -dir]) { const nx = x + s; if (nx < 0 || nx >= GW) continue; const j = idx(nx, y); if (type[j] === EMPTY) { swap(i, j); return true; } }
   return false;
 }
@@ -208,14 +211,15 @@ function react(i, x, y) {
   if (t === WATER) {
     for (const j of nb) {
       const u = type[j];
-      if (u === LAVA) { setCell(i, STEAM, 250); setCell(j, STONE); return true; }
+      if (u === LAVA) { setCell(i, STEAM, 250); if (steamLift()) setCell(j, EMPTY); else setCell(j, STONE); return true; }
       if (u === FIRE) { if (rnd() < 0.5) { setCell(j, aux[j] === 1 ? WOOD : aux[j] === 2 ? OIL : EMPTY); } if (rnd() < 0.15) { setCell(i, STEAM, 250); return true; } }
       if (u === ICE && rnd() < 0.0008) { setCell(j, WATER); }
     }
   } else if (t === LAVA) {
     for (const j of nb) {
       const u = type[j];
-      if (u === WATER) { setCell(j, STEAM, 200 + (rnd() * 50) | 0); if (!(S.mode === "puzzle" && S.level === 9 && rnd() >= 0.25)) { setCell(i, STONE); return true; } }
+      if (u === WATER) { setCell(j, STEAM, 200 + (rnd() * 50) | 0); if (steamLift()) { setCell(i, EMPTY); return true; }
+      setCell(i, STONE); return true; }
       if (flammable(u) && rnd() < 0.25) ignite(j);
       if (u === ICE) setCell(j, WATER);
       if (u === SNOW) setCell(j, STEAM, 100);
@@ -321,9 +325,11 @@ function step() {
       if (t === STEAM) {
         if (life[i] <= 1) { setCell(i, WATER); continue; }
         // Steam Lift: long-lived steam so it can ride the slanted hood over the wall before condensing
-        if (!(S.mode === "puzzle" && S.level === 9 && rnd() < 0.6)) life[i]--;
+        if (steamLift() && x < 88) { /* left of the wall: steam keeps its life until it crosses over */ }
+        else if (steamLift() && x >= 95) { life[i] = life[i] > 6 ? life[i] - 6 : 1; } // over the right basin: condense quickly
+        else if (!(steamLift() && rnd() < 0.6)) life[i]--;
         const up = y - down;
-        if (rnd() < 0.8 && up >= 0 && up < GH) { const j = idx(x, up); if (type[j] === EMPTY || type[j] === WATER) { swap(i, j); continue; } const nx = x + (rnd() < 0.5 ? -1 : 1); if (nx >= 0 && nx < GW && (type[idx(nx, up)] === EMPTY || type[idx(nx, up)] === WATER)) { swap(i, idx(nx, up)); continue; } if (type[j] !== EMPTY) { const sx = x + (rnd() < 0.5 ? -1 : 1); if (sx > 0 && sx < GW - 1 && type[idx(sx, y)] === WATER) { swap(i, idx(sx, y)); continue; } } }
+        if (rnd() < 0.8 && up >= 0 && up < GH) { const j = idx(x, up); if (type[j] === EMPTY || type[j] === WATER) { swap(i, j); continue; } const nx = x + ((steamUnderHood(x, y) ? rnd() < 0.75 : rnd() < 0.5) ? 1 : -1); if (nx >= 0 && nx < GW && (type[idx(nx, up)] === EMPTY || type[idx(nx, up)] === WATER)) { swap(i, idx(nx, up)); continue; } if (type[j] !== EMPTY) { const sx = x + (rnd() < 0.5 ? -1 : 1); if (sx > 0 && sx < GW - 1 && type[idx(sx, y)] === WATER) { swap(i, idx(sx, y)); continue; } } }
         gasDrift(i, x, y);
         continue;
       }
@@ -406,7 +412,7 @@ const LEVELS = [
     draw: [["stone", 0, 205, 160, 6], ["metal", 20, 60, 6, 80], ["metal", 20, 140, 70, 6], ["metal", 110, 140, 30, 6], ["gate", 134, 124, 12, 16], ["stone", 130, 146, 30, 5]] },
   { name: "Lava Lake", goal: { type: "basin", need: 40 }, elems: { [STONE]: 80, [SAND]: 80, [WATER]: 200 }, star2: 200, star3: 130, hint: "Water turns lava into stone. Cool the lake or bridge it, then guide water to the basin.",
     draw: [["stone", 0, 205, 160, 6], ["lava", 40, 170, 80, 35], ["stone", 36, 170, 4, 35], ["stone", 120, 170, 4, 35], ["basin", 124, 188, 34, 17], ["water", 4, 20, 30, 10], ["stone", 2, 30, 34, 4]] },
-  { name: "Steam Lift", goal: { type: "basin", need: 40 }, elems: { [LAVA]: 120, [FIRE]: 120 }, star2: 140, star3: 90, hint: "Steam rises. Heat the water so it floats up and over the wall, then cools back down.",
+  { name: "Steam Lift", goal: { type: "basin", need: 20 }, elems: { [LAVA]: 120, [FIRE]: 120 }, star2: 140, star3: 90, hint: "Steam rises. Heat the water so it floats up and over the wall, then cools back down.",
     draw: [["stone", 0, 205, 160, 6], ["stone", 0, 0, 160, 3], ["stone", 0, 124, 6, 8], ["stone", 6, 119, 6, 8], ["stone", 12, 114, 6, 8], ["stone", 18, 109, 6, 8], ["stone", 24, 104, 6, 8], ["stone", 30, 98, 6, 8], ["stone", 36, 93, 6, 8], ["stone", 42, 88, 6, 8], ["stone", 48, 83, 6, 8], ["stone", 54, 78, 6, 8], ["stone", 60, 73, 6, 8], ["stone", 66, 68, 6, 8], ["stone", 72, 63, 6, 8], ["stone", 78, 58, 6, 8], ["stone", 84, 53, 6, 8], ["stone", 90, 48, 6, 8], ["stone", 96, 42, 6, 8], ["stone", 102, 37, 6, 8], ["stone", 108, 32, 6, 8], ["stone", 114, 27, 6, 8], ["stone", 120, 22, 6, 8], ["stone", 126, 27, 6, 8], ["stone", 132, 33, 6, 8], ["stone", 138, 38, 6, 8], ["stone", 144, 44, 6, 8], ["stone", 150, 49, 6, 8], ["stone", 156, 54, 6, 8], ["stone", 80, 130, 5, 75], ["water", 20, 170, 60, 35], ["stone", 16, 170, 4, 35], ["basin", 86, 188, 72, 17]] },
   { name: "Acid Rain", goal: { type: "basin", need: 80 }, elems: { [ACID]: 60 }, star2: 40, star3: 20, hint: "Dissolve the stone floor of the tank so the water drops into the basin.",
     draw: [["stone", 0, 205, 160, 6], ["stone", 40, 40, 5, 80], ["stone", 120, 40, 5, 80], ["water", 45, 50, 75, 70], ["stone", 45, 120, 75, 8], ["basin", 50, 188, 60, 17]] },
@@ -781,6 +787,12 @@ window.FluidForge = {
   state: () => ({ mode: S.mode, level: S.level, running: S.running, won: S.won, steps: S.simSteps, fps, budget: Object.assign({}, S.budget), screen: S.screen, gravity }),
   ids: { EMPTY, WALL, SAND, WATER, STONE, WOOD, FIRE, LAVA, STEAM, OIL, ACID, ICE, PLANT, GUNPOWDER, METAL, SPARK, CRYSTAL, CLONE, BASIN, GATE, SEED },
   levels: LEVELS.length, cell: (x, y) => { const t = type[idx(x,y)]; return t === EMPTY ? "." : (aux[idx(x,y)] === 1 ? "*" : "") + (EL[t].key[0] === "w" ? "W" : String(t)); }, energized: () => { let c = 0; for (let i = 0; i < N; i++) if (aux[i] === 1) c++; return c + " gate=" + gatePowered; }, col: (x) => { const o = []; for (let y = 0; y < GH; y++) o.push(type[idx(x, y)]); return o.join(""); }, tick: () => tick
+};
+window.__FFX = {
+  LEVELS, S, EL, PALETTE, GW, GH, N, type, life, aux, basinMask, idx, step, startLevel, startSandbox, drawLevel, snapshot, restoreSnap,
+  goalStatus, levelWon, usedCount, paint, renderLevels, renderMenu, renderElemBar, showScreen, openPaywall, isPro, toast, persist, $, $$,
+  get save() { return save; }, setSave(v) { save = v; }, countType, brushR, BRUSH,
+  ids: { EMPTY, WALL, SAND, WATER, STONE, WOOD, FIRE, LAVA, STEAM, OIL, ACID, ICE, PLANT, GUNPOWDER, METAL, SPARK, CRYSTAL, CLONE, BASIN, GATE, SEED, SNOW }
 };
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });

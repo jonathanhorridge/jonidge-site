@@ -32,7 +32,10 @@
     snap:  { t: [400, 320, 260], lower: true, unit: 'ms', raw: true },
     tint:  { t: [8, 15, 22], unit: 'found', raw: true },
     tower: { t: [10, 20, 30], unit: 'block' },
-    twin:  { t: [20, 15, 12], lower: true, unit: 'turn' }
+    twin:  { t: [20, 15, 12], lower: true, unit: 'turn' },
+    ripple: { t: [15, 28, 40], unit: 'point' },
+    vault: { t: [7, 5, 4], lower: true, unit: 'try', raw: true },
+    paddle: { t: [200, 550, 1000], unit: 'point' }
   };
   var DIFF_STARS = { easy: 1, medium: 2, hard: 3 };
   function qty(n, unit, raw) { return raw ? n + (unit === 'm' || unit === 's' || unit === 'ms' ? ' ' : ' ') + unit : n + ' ' + unit + (n === 1 ? '' : 's'); }
@@ -84,7 +87,7 @@
   function nextStickerHat(n) { for (var i = 0; i < REWARD_HATS.length; i++) { var h = REWARD_HATS[i]; if (h.stickers && n < h.stickers) return { hat: h, need: h.stickers - n }; } return null; }
 
   /* ---------- Muddle of the Day ---------- */
-  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin'];
+  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle'];
   var DAILY_BONUS = 25;
   /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
    * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
@@ -184,7 +187,11 @@
     seed: 'Tap one of your pits to sow its seeds.', slide: 'Tap a tile next to the gap to slide it.',
     snap: 'Wait for green, then tap fast. Too early loses the point!', pebbles: 'Tap a square to place a pebble. Three in a line wins.',
     tint: 'Find the one flower with a slightly different tint.', tower: 'Tap to drop the block right on top of the tower.',
-    tug: 'Tap your half as fast as you can to pull the knot.', twin: 'Tap two cards to find a matching pair.'
+    tug: 'Tap your half as fast as you can to pull the knot.', twin: 'Tap two cards to find a matching pair.',
+    ripple: 'Drag back and let go to throw. Keep it flat and fast to skip.',
+    mill: 'Place pebbles, then slide them. Three in a line makes a mill.',
+    vault: 'Fill the row with chimes, then tap Ring to test your guess.',
+    paddle: 'Drag left and right to keep the dewdrop on your leaf paddle.'
   };
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,

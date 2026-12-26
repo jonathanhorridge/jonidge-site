@@ -221,4 +221,21 @@ window.MetroWeaveExpand = {
 };
 addMenuButton(); applyTheme(); rebuildMapList(); checkAch();
 requestAnimationFrame(tick);
+/* jonidge-menu-mutators: cities started from the base menu/restart/again buttons also get the active event mutators */
+function applyMenuStartMutators() {
+  if (G.state !== "play") return; // base handler bailed out (e.g. Pro paywall)
+  restoreGuest();
+  const muts = xs.muts.slice();
+  if (muts.includes("flood") || muts.includes("few")) G.bridges = Math.max(1, G.bridges - 1);
+  if (muts.includes("few")) G.capacity = Math.max(3, G.capacity - 2);
+  if (muts.includes("calm")) G.bridges++;
+  applyTheme();
+  run = { map: G.map, mode: "normal", key: undefined, guest: false, sandbox: false, muts, ended: false, rush: muts.includes("rush"), boom: muts.includes("boom") };
+  xs.stats.cities++; xs.stats.maps[G.map.id] = 1; xpersist();
+  if (typeof updateHud === "function") updateHud();
+}
+for (const id of ["#playBtn", "#restartBtn", "#againBtn"]) {
+  const b = $(id);
+  if (b) b.addEventListener("click", applyMenuStartMutators);
+}
 })();

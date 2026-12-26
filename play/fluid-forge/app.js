@@ -683,7 +683,7 @@ function unpackGrid(s) {
 }
 
 /* win dialog */
-$("#winNext").addEventListener("click", () => { $("#winDialog").close(); const n = S.level + 1; if (n >= 10 && !isPro() && LEVELS[n]) { showScreen("levels"); renderLevels(); openPaywall("Levels 11–20 are part of FluidForge Pro."); return; } startLevel(n); });
+$("#winNext").addEventListener("click", () => { $("#winDialog").close(); const n = S.level + 1; if (n >= 10 && !isPro() && LEVELS[n]) { showScreen("levels"); renderLevels(); openPaywall("Levels 11–80 are part of FluidForge Pro."); return; } startLevel(n); });
 $("#winRetry").addEventListener("click", () => { $("#winDialog").close(); startLevel(S.level); });
 $("#winLevels").addEventListener("click", () => { $("#winDialog").close(); showScreen("levels"); renderLevels(); });
 
@@ -708,7 +708,7 @@ function renderLevels() {
     const st = save.stars[i] || 0;
     const b = document.createElement("button"); b.type = "button"; b.className = "lvl" + (locked ? " locked" : "");
     b.innerHTML = "<b>" + (locked ? "🔒" : i + 1) + "</b><small>" + lv.name + "</small><div class=\"st\">" + (st ? "★★★".slice(0, st) + "☆☆☆".slice(0, 3 - st) : "☆☆☆") + "</div>";
-    b.addEventListener("click", () => { Sound.init(); if (locked) { openPaywall("Levels 11–20 are part of FluidForge Pro."); return; } S.playerCells = new Set(); startLevel(i); });
+    b.addEventListener("click", () => { Sound.init(); if (locked) { openPaywall("Levels 11–80 are part of FluidForge Pro."); return; } S.playerCells = new Set(); startLevel(i); });
     g.appendChild(b);
   });
   $("#lvlStars").textContent = "★ " + totalStars() + "/60";

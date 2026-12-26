@@ -195,7 +195,7 @@ const ach = (id, icon, name, desc, test) => ACH.push({ id, icon, name, desc, tes
 const starsTotal = () => Object.values(X.save.stars).reduce((a, b) => a + b, 0);
 const solvedCount = () => Object.keys(X.save.stars).filter(k => +k < LEVELS.length).length;
 const threeCount = () => Object.values(X.save.stars).filter(v => v >= 3).length;
-[1, 5, 10, 20, 30, 40, 50, 60, 70, 80].forEach(n => ach("solve" + n, "🧩", "Solver " + n, "Solve " + n + " campaign levels.", () => solvedCount() >= n));
+[1, 5, 10, 20, 30, 40, 50, 60, 70, 80].forEach(n => ach("solve" + n, "🧩", "Solver " + n, "Solve " + n + " campaign level" + (n === 1 ? "" : "s") + ".", () => solvedCount() >= n));
 [10, 30, 60, 90, 120, 150, 180, 210, 240].forEach(n => ach("stars" + n, "★", n + " Stars", "Earn " + n + " stars in the campaign.", () => starsTotal() >= n));
 [5, 15, 30, 50, 80].forEach(n => ach("three" + n, "🌟", "Perfectionist " + n, "Earn 3 stars on " + n + " levels.", () => threeCount() >= n));
 WORLDS.forEach((w, wi) => ach("world" + wi, "🗺", w + " cleared", "Solve every level in " + w + ".", () => { for (let i = wi * 10; i < wi * 10 + 10; i++) if (!X.save.stars[i]) return false; return true; }));

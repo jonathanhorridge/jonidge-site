@@ -1,5 +1,5 @@
 /* PinballForge offline cache (relative paths, works under any subfolder) */
-const CACHE = "pinball-forge-v4";
+const CACHE = "pinball-forge-v5";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg", "./invite/qr.js", "./invite/invite.css", "./invite/invite.js", "./expansion.css", "./expansion.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

@@ -1,6 +1,9 @@
 (() => {
   "use strict";
   const KEY = "jonidge.tempotap.v1";
+  const FRIEND_KEY = "jonidge.tempotap.friendPack";
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) { /* ignore */ }
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -14,15 +17,34 @@
     { id: "quarter", name: "Quarter", n: 1 }, { id: "eighth", name: "Eighth", n: 2 },
     { id: "triplet", name: "Triplet", n: 3 }, { id: "sixteenth", name: "Sixteenth", n: 4 },
     { id: "swing", name: "Swing", n: 2 },
+    { id: "quint", name: "Quintuplet", n: 5 }, { id: "sext", name: "Sextuplet", n: 6 }, { id: "sept", name: "Septuplet", n: 7 },
+    { id: "n8", name: "8 per beat", n: 8 }, { id: "n9", name: "9 per beat", n: 9 }, { id: "n10", name: "10 per beat", n: 10 },
+    { id: "n11", name: "11 per beat", n: 11 }, { id: "n12", name: "12 per beat", n: 12 }, { id: "n13", name: "13 per beat", n: 13 },
+    { id: "n14", name: "14 per beat", n: 14 }, { id: "n15", name: "15 per beat", n: 15 }, { id: "n16", name: "16 per beat", n: 16 },
   ];
+  const subInfo = () => SUBS.find((x) => x.id === state.sub) || SUBS[0];
   const KITS = [
     { id: "woodblock", name: "Woodblock", pro: false }, { id: "click", name: "Classic Click", pro: false },
     { id: "beep", name: "Soft Beep", pro: false }, { id: "rimshot", name: "Rimshot", pro: true },
     { id: "hihat", name: "Hi-Hat", pro: true }, { id: "marimba", name: "Marimba", pro: true },
+    { id: "cowbell", name: "Cowbell", pro: true }, { id: "clave", name: "Clave", pro: true },
+    { id: "shaker", name: "Shaker", pro: true }, { id: "kick", name: "Kick Drum", pro: true },
+    { id: "snare", name: "Snare", pro: true }, { id: "bell", name: "Bell", pro: true },
+    { id: "blip", name: "Digital Blip", pro: true }, { id: "kalimba", name: "Kalimba", pro: true },
+    { id: "tabla", name: "Hand Drum", pro: true }, { id: "tick", name: "Clock Tick", pro: true },
   ];
+  const FRIEND_KITS = [
+    { id: "fp-glass", name: "Friend Glass", pro: false, friend: true },
+    { id: "fp-laser", name: "Friend Laser", pro: false, friend: true },
+  ];
+  KITS.push({ id: "fp-glass", name: "Friend Glass", pro: false, friend: true });
+  KITS.push({ id: "fp-laser", name: "Friend Laser", pro: false, friend: true });
   const VIZ = [
     { id: "pendulum", name: "Pendulum", pro: false }, { id: "ring", name: "Radial Ring", pro: false },
     { id: "bars", name: "Beat Bars", pro: true }, { id: "flash", name: "Flash Screen", pro: true },
+    { id: "dots", name: "Beat Dots", pro: true }, { id: "pulse", name: "Pulse Circle", pro: true },
+    { id: "wave", name: "Waveform", pro: true }, { id: "ladder", name: "Beat Ladder", pro: true },
+    { id: "orbit", name: "Orbit", pro: true }, { id: "counter", name: "Big Counter", pro: true },
   ];
   const THEMES = [
     { id: "amber", name: "Amber Stage", pro: false, c: ["#ffb765", "#ff7a59", "#14121f"] },
@@ -34,6 +56,16 @@
     { id: "mono", name: "Mono", pro: true, c: ["#f2f2f2", "#a0a0a0", "#101010"] },
     { id: "paper", name: "Paper", pro: true, c: ["#d9632b", "#b8860b", "#f4efe6"] },
     { id: "neon", name: "Neon Night", pro: true, c: ["#39ffb0", "#ff3fd1", "#09060f"] },
+    { id: "sunset", name: "Sunset", pro: true, c: ["#ff9f43", "#ee5253", "#1f1024"] },
+    { id: "mint", name: "Mint", pro: true, c: ["#55efc4", "#81ecec", "#0b1f1c"] },
+    { id: "gold", name: "Gold Room", pro: true, c: ["#f6c453", "#d99a1b", "#17130a"] },
+    { id: "slate", name: "Slate", pro: true, c: ["#94a3b8", "#64748b", "#0f172a"] },
+    { id: "cherry", name: "Cherry", pro: true, c: ["#ff6b81", "#c44569", "#1a0a10"] },
+    { id: "lagoon", name: "Lagoon", pro: true, c: ["#22d3ee", "#818cf8", "#071826"] },
+    { id: "linen", name: "Linen", pro: true, c: ["#3b6ea5", "#8a5a44", "#f3efe7"], light: true },
+    { id: "sage", name: "Sage Paper", pro: true, c: ["#4f7a5a", "#a3b18a", "#eef2e6"], light: true },
+    { id: "grape", name: "Grape", pro: true, c: ["#a78bfa", "#f472b6", "#140b24"] },
+    { id: "fp-ember", name: "Friend Ember", pro: false, friend: true, c: ["#ff7b39", "#ffd166", "#1a0d08"] },
   ];
   const FREE_SONGS = 3;
   const QUICK = [60, 72, 84, 96, 108, 120, 132, 144, 168];
@@ -42,7 +74,7 @@
     bpm: 100, sig: "4/4", sub: "quarter", kit: "woodblock", vol: 80, vib: false,
     viz: "pendulum", theme: "amber", patterns: {},
     trainer: { on: false, bars: 4, step: 2, target: 140 },
-    setlist: [], pro: false,
+    setlist: [], pro: false, subPatterns: {}, countIn: 0,
   };
   function load() {
     try {
@@ -52,6 +84,8 @@
       s.trainer = Object.assign(structuredClone(defaults.trainer), raw.trainer || {});
       if (!s.patterns || typeof s.patterns !== "object") s.patterns = {};
       if (!Array.isArray(s.setlist)) s.setlist = [];
+      if (!s.subPatterns || typeof s.subPatterns !== "object") s.subPatterns = {};
+      s.countIn = clamp(Math.round(+s.countIn || 0), 0, 4);
       s.bpm = clamp(Math.round(+s.bpm || 100), 30, 240);
       if (!SIGS.some((x) => x.id === s.sig)) s.sig = "4/4";
       if (!SUBS.some((x) => x.id === s.sub)) s.sub = "quarter";
@@ -73,6 +107,12 @@
     if (sig === "6/8" || sig === "9/8" || sig === "12/8") { for (let i = 3; i < info.beats; i += 3) p[i] = 3; p[0] = 3; }
     if (sig === "5/4") p[3] = 3;
     if (sig === "7/8") { p[2] = 3; p[4] = 3; }
+    return p;
+  }
+  function subPattern() {
+    const n = subOffsets().length;
+    let p = state.subPatterns[state.sub];
+    if (!Array.isArray(p) || p.length !== n) { p = new Array(n).fill(1); p[0] = 2; state.subPatterns[state.sub] = p; }
     return p;
   }
   function pattern() {
@@ -158,6 +198,67 @@
         osc("sine", f * 4, t, 0.18 * a, 0.08);
         break;
       }
+      case "cowbell": {
+        const f = acc ? 820 : 560;
+        osc("square", f, t, 0.22 * a, 0.18);
+        osc("square", f * 1.48, t, 0.2 * a, 0.16);
+        break;
+      }
+      case "clave": {
+        osc("sine", acc ? 2900 : 2500, t, 0.8 * a, 0.06, acc ? 2700 : 2350);
+        break;
+      }
+      case "shaker": {
+        noise(t, 0.7 * a, acc ? 0.12 : 0.07, "bandpass", acc ? 6500 : 5200, 0.8);
+        break;
+      }
+      case "kick": {
+        osc("sine", acc ? 170 : 130, t, 1.0 * a, 0.22, 45);
+        break;
+      }
+      case "snare": {
+        noise(t, 0.6 * a, 0.12, "highpass", 1800);
+        osc("triangle", acc ? 240 : 190, t, 0.5 * a, 0.08, 120);
+        break;
+      }
+      case "bell": {
+        const f = acc ? 1760 : 1318.5;
+        osc("sine", f, t, 0.5 * a, 0.6);
+        osc("sine", f * 2.76, t, 0.2 * a, 0.3);
+        osc("sine", f * 5.4, t, 0.08 * a, 0.15);
+        break;
+      }
+      case "blip": {
+        osc("square", acc ? 1800 : 1200, t, 0.25 * a, 0.05);
+        osc("square", acc ? 2700 : 1800, t + 0.03, 0.18 * a, 0.04);
+        break;
+      }
+      case "kalimba": {
+        const f = acc ? 1046.5 : 784;
+        osc("triangle", f, t, 0.6 * a, 0.4);
+        osc("sine", f * 5.9, t, 0.08 * a, 0.05);
+        break;
+      }
+      case "tabla": {
+        osc("sine", acc ? 330 : 262, t, 0.9 * a, 0.25, acc ? 300 : 240);
+        noise(t, 0.15 * a, 0.02, "bandpass", 2000, 2);
+        break;
+      }
+      case "tick": {
+        noise(t, 0.9 * a, 0.012, "highpass", acc ? 4000 : 2500);
+        osc("square", acc ? 3200 : 2200, t, 0.12 * a, 0.012);
+        break;
+      }
+      case "fp-laser": {
+        osc("sawtooth", acc ? 1800 : 1200, t, 0.22 * a, 0.14, acc ? 300 : 200);
+        break;
+      }
+      case "fp-glass": {
+        const f = acc ? 2637 : 2093;
+        osc("sine", f, t, 0.45 * a, 0.45);
+        osc("sine", f * 2.01, t, 0.12 * a, 0.2);
+        break;
+      }
       default: {
         osc("sine", acc ? 1320 : 880, t, 0.6 * a, 0.12);
       }
@@ -165,10 +266,13 @@
   }
 
   // ---------------- transport / scheduler ----------------
+  let countInLeft = 0;
   const T = { playing: false, beat: 0, nextTime: 0, events: [], timer: 0, bar: 0, beatInBar: 0, startPerf: 0, lastBeatTime: 0, trainerBars: 0 };
   const pendingVibes = [];
   function beatDur() { return 60 / state.bpm; }
   function subOffsets() {
+    const si = subInfo();
+    if (si.n > 4) return Array.from({ length: si.n }, (_, i) => i / si.n);
     switch (state.sub) {
       case "eighth": return [0, 0.5];
       case "triplet": return [0, 1 / 3, 2 / 3];
@@ -178,6 +282,21 @@
     }
   }
   function scheduleBeat(beatIndex, time) {
+    if (countInLeft > 0) {
+      const beats = pattern().length;
+      const idx = (state.countIn || 0) * beats - countInLeft;
+      click(state.kit, idx % beats === 0 ? 3 : 2, false, time);
+      T.events.push({ beat: -countInLeft, time, dur: beatDur(), bib: idx % beats, level: 2, offs: [0], countIn: true });
+      countInLeft--;
+      if (T.events.length > 64) T.events.shift();
+      return;
+    }
+    if (window.TempoTapHooks && window.TempoTapHooks.muteBeat && window.TempoTapHooks.muteBeat(beatIndex)) {
+      const beats = pattern().length;
+      T.events.push({ beat: beatIndex, time, dur: beatDur(), bib: beatIndex % beats, level: 0, offs: subOffsets(), gap: true });
+      if (T.events.length > 64) T.events.shift();
+      return;
+    }
     const pat = pattern();
     const beats = pat.length;
     const bib = beatIndex % beats;
@@ -185,7 +304,8 @@
     const offs = subOffsets();
     const dur = beatDur();
     if (level > 0) click(state.kit, level, false, time);
-    for (let i = 1; i < offs.length; i++) click(state.kit, 1, true, time + offs[i] * dur);
+    const sp = subPattern();
+    for (let i = 1; i < offs.length; i++) { const lv = sp[i] == null ? 1 : sp[i]; if (lv > 0) click(state.kit, lv === 3 ? 2 : lv, lv !== 3, time + offs[i] * dur); }
     T.events.push({ beat: beatIndex, time, dur, bib, level, offs });
     if (T.events.length > 64) T.events.shift();
     if (state.vib && level > 0 && typeof navigator.vibrate === "function") pendingVibes.push({ time, level });
@@ -210,15 +330,18 @@
   function scheduler() {
     if (!T.playing || !actx) return;
     while (T.nextTime < actx.currentTime + 0.12) {
-      trainerTick(T.beat);
+      const counting = countInLeft > 0;
+      if (!counting) trainerTick(T.beat);
       scheduleBeat(T.beat, T.nextTime);
       T.nextTime += beatDur();
-      T.beat++;
+      if (!counting) T.beat++;
     }
   }
   function start() {
     if (!ensureAudio()) { toast("Audio isn't available in this browser"); return; }
     T.playing = true; T.beat = 0; T.events = []; T.trainerBars = 0;
+    countInLeft = (state.countIn || 0) * pattern().length;
+    T.startedAt = Date.now();
     T.nextTime = actx.currentTime + 0.06;
     clearInterval(T.timer);
     T.timer = setInterval(scheduler, 25);
@@ -226,6 +349,9 @@
     renderTransport();
   }
   function stop() {
+    if (T.playing && T.startedAt && window.TempoTapHooks && window.TempoTapHooks.onStop) { try { window.TempoTapHooks.onStop(Date.now() - T.startedAt); } catch (e) {} }
+    T.startedAt = 0;
+    countInLeft = 0;
     T.playing = false;
     clearInterval(T.timer);
     T.events = [];
@@ -370,6 +496,94 @@
     ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, W - ctx.lineWidth, H - ctx.lineWidth);
   }
   let lastShownBib = -1;
+  function beatPhase(ev, now) {
+    if (!ev) return { bib: 0, prog: 0, flash: 0 };
+    const prog = clamp((now - ev.time) / ev.dur, 0, 1);
+    return { bib: ev.bib, prog, flash: Math.max(0, 1 - (now - ev.time) / 0.12), level: ev.level };
+  }
+  function drawDots(ev, now, prog, col, col2, text) {
+    const beats = pattern().length, pat = pattern();
+    const ph = beatPhase(ev, now);
+    const gap = W / (beats + 1);
+    const r = Math.min(gap * 0.32, H * 0.12);
+    for (let i = 0; i < beats; i++) {
+      const x = gap * (i + 1), y = H / 2;
+      const active = ev && i === ph.bib;
+      ctx.beginPath(); ctx.arc(x, y, active ? r * (1 + 0.25 * ph.flash) : r, 0, Math.PI * 2);
+      ctx.fillStyle = pat[i] === 0 ? "rgba(128,128,128,.18)" : active ? (pat[i] === 3 ? col2 : col) : "rgba(128,128,128,.35)";
+      ctx.fill();
+      ctx.fillStyle = text; ctx.font = "600 " + Math.round(r * 0.8) + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1), x, y);
+    }
+  }
+  function drawPulse(ev, now, prog, col, col2, text) {
+    const ph = beatPhase(ev, now);
+    const base = Math.min(W, H) * 0.22;
+    const r = base * (1 + 0.35 * ph.flash);
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = ev && ph.level === 3 ? col2 : col; ctx.globalAlpha = ev ? 0.35 + 0.65 * ph.flash : 0.35; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, base * 1.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (ev ? ph.prog : 0));
+    ctx.strokeStyle = col2; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = text; ctx.font = "800 " + Math.round(base * 0.8) + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(ev ? String(ph.bib + 1) : "•", W / 2, H / 2);
+  }
+  function drawWave(ev, now, prog, col, col2, text) {
+    const beats = pattern().length;
+    ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath();
+    const mid = H / 2, amp = H * 0.28;
+    const t0 = ev ? ev.beat : 0;
+    for (let x = 0; x <= W; x += 3) {
+      const u = x / W * beats;
+      const local = u % 1;
+      const spike = Math.exp(-local * 9) * (ev ? 1 : 0.35);
+      const y = mid - Math.sin(local * Math.PI * 2) * amp * 0.25 - spike * amp * (Math.floor(u + t0) % beats === 0 ? 1.2 : 0.8);
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    if (ev) {
+      const x = ((ev.bib + prog) / beats) * W;
+      ctx.strokeStyle = col2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, H * 0.1); ctx.lineTo(x, H * 0.9); ctx.stroke();
+    }
+  }
+  function drawLadder(ev, now, prog, col, col2, text) {
+    const beats = pattern().length, pat = pattern();
+    const h = (H * 0.84) / beats;
+    for (let i = 0; i < beats; i++) {
+      const y = H * 0.08 + i * h;
+      const active = ev && ev.bib === i;
+      ctx.fillStyle = active ? (pat[i] === 3 ? col2 : col) : "rgba(128,128,128,.22)";
+      ctx.fillRect(W * 0.12, y + 3, W * 0.76 * (active ? 0.6 + 0.4 * prog : 1), h - 6);
+      ctx.fillStyle = text; ctx.font = "700 " + Math.round(Math.min(26, h * 0.5)) + "px system-ui"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1) + (pat[i] === 3 ? " ›" : pat[i] === 0 ? " (mute)" : ""), W * 0.15, y + h / 2);
+    }
+  }
+  function drawOrbit(ev, now, prog, col, col2, text) {
+    const beats = pattern().length;
+    const R = Math.min(W, H) * 0.36;
+    ctx.strokeStyle = "rgba(128,128,128,.35)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, R, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < beats; i++) {
+      const a = -Math.PI / 2 + (i / beats) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R, 9, 0, Math.PI * 2);
+      ctx.fillStyle = ev && ev.bib === i ? col2 : "rgba(128,128,128,.6)"; ctx.fill();
+    }
+    const a = -Math.PI / 2 + (ev ? ((ev.bib + prog) / beats) * Math.PI * 2 : 0);
+    ctx.beginPath(); ctx.arc(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R, 18, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.fillStyle = text; ctx.font = "800 " + Math.round(R * 0.5) + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(state.bpm), W / 2, H / 2);
+  }
+  function drawCounter(ev, now, prog, col, col2, text) {
+    const ph = beatPhase(ev, now);
+    ctx.fillStyle = ev && ph.level === 3 ? col2 : col;
+    ctx.globalAlpha = ev ? 0.55 + 0.45 * ph.flash : 0.6;
+    ctx.font = "900 " + Math.round(H * 0.62) + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(ev ? String(ph.bib + 1) : String(state.bpm), W / 2, H / 2);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = text; ctx.font = "600 " + Math.round(H * 0.07) + "px system-ui";
+    ctx.fillText(ev ? "of " + pattern().length : "BPM", W / 2, H * 0.88);
+  }
+
   function draw() {
     resize();
     const col = cssVar("--accent") || "#ffb765", col2 = cssVar("--accent2") || "#ff7a59", text = cssVar("--text") || "#fff";
@@ -387,6 +601,12 @@
     if (state.viz === "ring") drawRing(ev, now, prog, col, col2, text);
     else if (state.viz === "bars") drawBars(ev, now, prog, col, col2, text);
     else if (state.viz === "flash") drawFlash(ev, now, prog, col, col2, text);
+    else if (state.viz === "dots") drawDots(ev, now, prog, col, col2, text);
+    else if (state.viz === "pulse") drawPulse(ev, now, prog, col, col2, text);
+    else if (state.viz === "wave") drawWave(ev, now, prog, col, col2, text);
+    else if (state.viz === "ladder") drawLadder(ev, now, prog, col, col2, text);
+    else if (state.viz === "orbit") drawOrbit(ev, now, prog, col, col2, text);
+    else if (state.viz === "counter") drawCounter(ev, now, prog, col, col2, text);
     else drawPendulum(ev, now, prog, col, col2, text);
 
     const beats = pattern().length;
@@ -422,12 +642,14 @@
     const sc = $("sigChips"); sc.innerHTML = "";
     SIGS.forEach((s) => sc.appendChild(chip(s.id, s.id === state.sig, () => { state.sig = s.id; save(); renderChips(); renderBeats(); renderSigNote(); renderWidget(); }, false)));
     const sb = $("subChips"); sb.innerHTML = "";
-    SUBS.forEach((s) => sb.appendChild(chip(s.name, s.id === state.sub, () => { state.sub = s.id; save(); renderChips(); }, false)));
+    SUBS.forEach((s) => sb.appendChild(chip(s.name, s.id === state.sub, () => { state.sub = s.id; save(); renderChips(); renderBeats(); }, false)));
     const kc = $("soundChips"); kc.innerHTML = "";
-    KITS.forEach((k) => kc.appendChild(chip(k.name, k.id === state.kit, () => {
+    KITS.forEach((k) => kc.appendChild(chip(k.name + (k.friend ? " 🎁" : ""), k.id === state.kit, () => {
+      if (k.friend && !friendPack) { toast("Friend Pack kit: share an invite or redeem a friend code to unlock."); return; }
+      if (k.friend && !friendPack) { toast("Friend Pack kit: share an invite or redeem a friend code to unlock."); return; }
       if (k.pro && !isPro()) return openPaywall(k.name + " sound kit");
       state.kit = k.id; save(); renderChips(); previewKit();
-    }, k.pro)));
+    }, k.pro || (k.friend && !friendPack))));
   }
   function previewKit() {
     if (!ensureAudio()) return;
@@ -452,6 +674,25 @@
       });
       row.appendChild(b);
     });
+    const sr = $("subBeatRow");
+    if (sr) {
+      sr.innerHTML = "";
+      const sp = subPattern();
+      $("subBeatWrap").hidden = sp.length < 2;
+      sp.forEach((lvl, i) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "beat sub-beat"; b.dataset.lvl = String(lvl);
+        b.innerHTML = "<span>" + (i === 0 ? "beat" : "+" + i) + "</span><small>" + LVL_NAME[lvl] + "</small>";
+        b.setAttribute("aria-label", "Subdivision " + (i + 1) + ": " + LVL_NAME[lvl]);
+        b.disabled = i === 0;
+        b.addEventListener("click", () => {
+          const p = subPattern();
+          p[i] = p[i] === 3 ? 2 : p[i] === 2 ? 1 : p[i] === 1 ? 0 : 3;
+          save(); renderBeats();
+        });
+        sr.appendChild(b);
+      });
+    }
   }
   function renderTransport() {
     const p = $("playBtn");
@@ -492,19 +733,39 @@
       b.appendChild(i);
       const s = document.createElement("span"); s.textContent = t.name; b.appendChild(s);
       if (t.pro && !isPro()) { const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = "PRO"; b.appendChild(p); }
+      if (t.friend) { const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = friendPack ? "FRIEND" : "🎁"; b.appendChild(p); }
       b.addEventListener("click", () => {
+        if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; }
         if (t.pro && !isPro()) return openPaywall(t.name + " theme");
         applyTheme(t.id); renderThemes();
       });
       g.appendChild(b);
     });
   }
+  const BUILTIN_THEMES = ["amber", "midnight", "violet", "forest", "ocean", "rose", "mono", "paper", "neon"];
   function applyTheme(id) {
-    const t = THEMES.find((x) => x.id === id) || THEMES[0];
-    if (t.pro && !isPro()) id = "amber";
+    let t = THEMES.find((x) => x.id === id) || THEMES[0];
+    if ((t.pro && !isPro()) || (t.friend && !friendPack)) { id = "amber"; t = THEMES[0]; }
     state.theme = id; save();
-    if (id === "amber") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", id);
+    const root = document.documentElement;
+    ["--bg", "--bg2", "--accent", "--accent2", "--on-accent", "--glow1", "--glow2", "--card", "--line", "--text", "--muted"].forEach((k) => root.style.removeProperty(k));
+    if (BUILTIN_THEMES.includes(id)) {
+      if (id === "amber") root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", id);
+    } else {
+      root.setAttribute("data-theme", id);
+      root.style.setProperty("--bg", t.c[2]);
+      root.style.setProperty("--bg2", "color-mix(in srgb, " + t.c[2] + " 88%, " + (t.light ? "#000" : "#fff") + ")");
+      root.style.setProperty("--accent", t.c[0]);
+      root.style.setProperty("--accent2", t.c[1]);
+      root.style.setProperty("--on-accent", t.light ? "#ffffff" : "#0b0b12");
+      root.style.setProperty("--glow1", "color-mix(in srgb, " + t.c[0] + " 16%, transparent)");
+      root.style.setProperty("--glow2", "color-mix(in srgb, " + t.c[1] + " 14%, transparent)");
+      if (t.light) {
+        root.style.setProperty("--card", "rgba(60,40,20,.05)"); root.style.setProperty("--line", "rgba(60,40,20,.14)");
+        root.style.setProperty("--text", "#2a2118"); root.style.setProperty("--muted", "#7a6a58");
+      }
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", (THEMES.find((x) => x.id === id) || THEMES[0]).c[2]);
   }
@@ -523,13 +784,21 @@
       li.textContent = "No songs yet. Save the current tempo, signature and sound as a song.";
       ul.appendChild(li); return;
     }
+    let lastSection = null;
     state.setlist.forEach((s, idx) => {
+      const sec = (s.section || "").trim();
+      if (sec && sec !== lastSection) {
+        const h = document.createElement("li"); h.className = "setlist-section"; h.textContent = sec;
+        ul.appendChild(h);
+      }
+      lastSection = sec;
       const li = document.createElement("li");
       const main = document.createElement("button");
       main.type = "button"; main.className = "song";
       const b = document.createElement("b"); b.textContent = s.name;
-      const sm = document.createElement("small"); sm.textContent = songSummary(s);
+      const sm = document.createElement("small"); sm.textContent = songSummary(s) + (s.countIn ? " · count-in " + s.countIn : "");
       main.append(b, sm);
+      if (s.notes) { const nt = document.createElement("small"); nt.className = "song-note"; nt.textContent = "📝 " + s.notes; main.appendChild(nt); }
       main.title = "Load this song";
       main.addEventListener("click", () => loadSong(s));
       li.appendChild(main);
@@ -552,13 +821,15 @@
     if (s.sub && SUBS.some((x) => x.id === s.sub)) state.sub = s.sub;
     if (kit && (!kit.pro || isPro())) state.kit = kit.id;
     if (s.pattern && Array.isArray(s.pattern)) state.patterns[state.sig] = s.pattern.slice(0, sigInfo().beats);
+    if (s.countIn != null) state.countIn = clamp(Math.round(+s.countIn || 0), 0, 4);
+    const ci = $("countInSel"); if (ci) ci.value = String(state.countIn || 0);
     save(); syncBpm(); renderChips(); renderBeats(); renderSigNote();
     toast("Loaded " + s.name);
   }
   function addSong(name) {
     if (!isPro() && state.setlist.length >= FREE_SONGS) { openPaywall("Unlimited setlist songs"); return; }
     name = (name || "").trim() || "Song " + (state.setlist.length + 1);
-    state.setlist.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, bpm: state.bpm, sig: state.sig, sub: state.sub, kit: state.kit, pattern: pattern().slice() });
+    state.setlist.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, bpm: state.bpm, sig: state.sig, sub: state.sub, kit: state.kit, pattern: pattern().slice(), section: "", notes: "", countIn: state.countIn || 0 });
     save(); renderSetlist(); toast("Saved “" + name + "”");
   }
   function openEdit(s) {
@@ -566,6 +837,9 @@
     $("editName").value = s.name; $("editBpm").value = s.bpm;
     const sg = $("editSig"); sg.innerHTML = ""; SIGS.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.id; sg.appendChild(o); }); sg.value = s.sig;
     const ks = $("editSound"); ks.innerHTML = ""; KITS.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name + (x.pro && !isPro() ? " (Pro)" : ""); ks.appendChild(o); }); ks.value = s.kit;
+    if ($("editSection")) $("editSection").value = s.section || "";
+    if ($("editNotes")) $("editNotes").value = s.notes || "";
+    if ($("editCountIn")) $("editCountIn").value = String(s.countIn || 0);
     openModal("editModal");
   }
 
@@ -584,8 +858,8 @@
       <div class="modal-head"><h3 id="proTitle">TempoTap Pro</h3><button class="icon-btn" type="button" data-close="proModal" aria-label="Close">✕</button></div>
       <p class="pay-lead" id="payLead">Unlock every visualizer, sound kit and theme.</p>
       <ul class="pro-list">
-        <li><span>🎨</span><div><b>All 4 visualizers &amp; 9 color themes</b><small>Beat Bars, Flash Screen and every theme</small></div></li>
-        <li><span>🥁</span><div><b>All 6 sound kits</b><small>Adds Rimshot, Hi-Hat and Marimba</small></div></li>
+        <li><span>🎨</span><div><b>All 10 visualizers &amp; 18 color themes</b><small>Beat Bars, Flash Screen and every theme</small></div></li>
+        <li><span>🥁</span><div><b>All 16 sound kits</b><small>Adds Rimshot, Hi-Hat and Marimba</small></div></li>
         <li><span>📋</span><div><b>Unlimited song setlist</b><small>Free tier saves up to ${FREE_SONGS} songs</small></div></li>
         <li><span>🚫</span><div><b>No ads</b><small>A clean, distraction-free practice screen</small></div></li>
       </ul>
@@ -715,6 +989,9 @@
       const kit = KITS.find((k) => k.id === $("editSound").value);
       if (kit && kit.pro && !isPro()) { openPaywall(kit.name + " sound kit"); return; }
       if (kit) s.kit = kit.id;
+      if ($("editSection")) s.section = $("editSection").value.trim().slice(0, 30);
+      if ($("editNotes")) s.notes = $("editNotes").value.trim().slice(0, 200);
+      if ($("editCountIn")) s.countIn = clamp(Math.round(+$("editCountIn").value || 0), 0, 4);
       save(); renderSetlist(); closeModal("editModal"); toast("Song updated");
     });
 
@@ -750,6 +1027,16 @@
   syncBpm(); renderChips(); renderBeats(); renderSigNote(); renderTransport(); renderTrainer(); applyProUI();
   resize(); requestAnimationFrame(draw);
 
+  window.TempoTap = {
+    getState: () => JSON.parse(JSON.stringify(state)),
+    counts: () => ({ kits: KITS.filter((k) => !k.friend).length, friendKits: KITS.filter((k) => k.friend).length, visualizers: VIZ.length, themes: THEMES.filter((t) => !t.friend).length, friendThemes: THEMES.filter((t) => t.friend).length, maxSubdivisions: Math.max(...SUBS.map((x) => x.n)), subdivisions: SUBS.length, signatures: SIGS.length }),
+    api: {
+      $, state: () => state, save, isPro, openPaywall, toast, setBpm, syncBpm, start, stop, toggle, renderChips, renderBeats, renderSetlist, renderWidget, renderTrainer, loadSong, addSong,
+      KITS, SIGS, SUBS, pattern, sigInfo, T, clamp, FREE_SONGS, applyTheme,
+      friendPack: () => friendPack, setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} renderChips(); renderThemes(); },
+      isPlaying: () => T.playing,
+    }
+  };
   window.JonidgeMonetization = {
     app: SLUG,
     isPro,
@@ -764,7 +1051,7 @@
     showPaywall: () => openPaywall(),
     adSlot: () => $("adSlot"),
   };
-  window.TempoTap = { getState: () => state, transport: T };
+  window.TempoTap.getState = () => state; window.TempoTap.transport = T;
 })();
 
 // Offline support: cache the app shell (relative paths, works under any subfolder)

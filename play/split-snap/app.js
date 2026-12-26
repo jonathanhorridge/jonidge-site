@@ -12,7 +12,20 @@
     { code: "DKK", name: "Danish krone", d: 2 }, { code: "PLN", name: "Polish złoty", d: 2 }, { code: "CZK", name: "Czech koruna", d: 2 },
     { code: "NZD", name: "New Zealand dollar", d: 2 }, { code: "SGD", name: "Singapore dollar", d: 2 }, { code: "INR", name: "Indian rupee", d: 2 },
     { code: "MXN", name: "Mexican peso", d: 2 },
+    { code: "CNY", name: "Chinese yuan", d: 2 }, { code: "HKD", name: "Hong Kong dollar", d: 2 }, { code: "KRW", name: "South Korean won", d: 0 },
+    { code: "THB", name: "Thai baht", d: 2 }, { code: "IDR", name: "Indonesian rupiah", d: 0 }, { code: "MYR", name: "Malaysian ringgit", d: 2 },
+    { code: "PHP", name: "Philippine peso", d: 2 }, { code: "VND", name: "Vietnamese dong", d: 0 }, { code: "TWD", name: "New Taiwan dollar", d: 2 },
+    { code: "BRL", name: "Brazilian real", d: 2 }, { code: "ARS", name: "Argentine peso", d: 2 }, { code: "CLP", name: "Chilean peso", d: 0 },
+    { code: "COP", name: "Colombian peso", d: 2 }, { code: "PEN", name: "Peruvian sol", d: 2 }, { code: "ZAR", name: "South African rand", d: 2 },
+    { code: "TRY", name: "Turkish lira", d: 2 }, { code: "AED", name: "UAE dirham", d: 2 }, { code: "SAR", name: "Saudi riyal", d: 2 },
+    { code: "ILS", name: "Israeli new shekel", d: 2 }, { code: "EGP", name: "Egyptian pound", d: 2 }, { code: "HUF", name: "Hungarian forint", d: 0 },
+    { code: "RON", name: "Romanian leu", d: 2 }, { code: "BGN", name: "Bulgarian lev", d: 2 }, { code: "ISK", name: "Icelandic króna", d: 0 },
   ];
+  // Offline reference rates: units of each currency per 1 USD. Editable, not live market rates.
+  const REF_RATES = { CHF: 0.88, EUR: 0.92, USD: 1, GBP: 0.79, CAD: 1.36, AUD: 1.52, JPY: 150, SEK: 10.5, NOK: 10.8, DKK: 6.87, PLN: 3.95, CZK: 23.2, NZD: 1.66, SGD: 1.34, INR: 83.5, MXN: 17.1, CNY: 7.2, HKD: 7.8, KRW: 1350, THB: 35.5, IDR: 15800, MYR: 4.6, PHP: 57, VND: 25000, TWD: 32, BRL: 5.0, ARS: 950, CLP: 940, COP: 4000, PEN: 3.75, ZAR: 18.5, TRY: 34, AED: 3.67, SAR: 3.75, ILS: 3.7, EGP: 49, HUF: 360, RON: 4.6, BGN: 1.8, ISK: 138 };
+  const FRIEND_KEY = "jonidge.splitsnap.friendPack";
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) {}
   const TIPS = [0, 5, 10, 12, 15, 18, 20, 25];
   const ROUNDS = [
     { id: "none", name: "No rounding" }, { id: "up1", name: "Up to whole" }, { id: "near1", name: "Nearest whole" },
@@ -32,6 +45,9 @@
     { id: "citrus", name: "Citrus", pro: true, c: ["#cbe35a", "#ffb347", "#171a0b"] },
     { id: "paper", name: "Paper", pro: true, c: ["#1f8a6a", "#e08a1e", "#f5f1e8"] },
     { id: "berry", name: "Berry", pro: true, c: ["#ff7aa8", "#ffc2d6", "#200d18"] },
+    { id: "fp-lagoon", name: "Friend Lagoon", pro: false, friend: true, c: ["#3ee0c4", "#7ab8ff", "#06202a"] },
+    { id: "fp-honey", name: "Friend Honey", pro: false, friend: true, c: ["#f0b429", "#ff8a5c", "#241806"] },
+    { id: "fp-orchid", name: "Friend Orchid", pro: false, friend: true, c: ["#e08cff", "#ffb3e6", "#1c0c28"] },
   ];
   const FREE_HISTORY = 5;
   const COLORS = ["#4fd1a5", "#ffb454", "#6aa8ff", "#ff7aa8", "#c59bff", "#cbe35a", "#ff9a62", "#4fe0d2"];
@@ -42,12 +58,13 @@
     items: { name: "", people: [], items: [], tax: "", tip: "" },
     trip: { name: "", people: [], expenses: [] },
     history: [],
+    trips: null, activeTrip: null, rates: null, recurring: [],
   });
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || "null");
       const s = defaults();
-      if (!raw || typeof raw !== "object") return s;
+      if (!raw || typeof raw !== "object") { s.trips = [Object.assign({ id: "trip-main", recurring: [] }, s.trip)]; s.activeTrip = "trip-main"; s.trip = s.trips[0]; s.rates = Object.assign({}, REF_RATES); return s; }
       Object.assign(s, raw);
       s.quick = Object.assign(defaults().quick, raw.quick || {});
       s.items = Object.assign(defaults().items, raw.items || {});
@@ -57,11 +74,27 @@
       for (const k of ["people", "expenses"]) if (!Array.isArray(s.trip[k])) s.trip[k] = [];
       if (!Array.isArray(s.quick.adjust)) s.quick.adjust = [];
       if (!CURRENCIES.some((c) => c.code === s.currency)) s.currency = "CHF";
-      if (!THEMES.some((t) => t.id === s.theme)) s.theme = "mint";
+      if (!THEMES.some((t) => t.id === s.theme) || (THEMES.find((t) => t.id === s.theme) || {}).friend && !friendPack) s.theme = "mint";
+      if (!Array.isArray(s.trips) || !s.trips.length) {
+        const t0 = Object.assign({ id: "trip-main", people: [], expenses: [], name: "" }, s.trip);
+        s.trips = [t0];
+        s.activeTrip = t0.id;
+      }
+      s.trips.forEach((t) => { if (!t.id) t.id = uid(); if (!Array.isArray(t.people)) t.people = []; if (!Array.isArray(t.expenses)) t.expenses = []; if (!Array.isArray(t.recurring)) t.recurring = []; });
+      if (!s.trips.some((t) => t.id === s.activeTrip)) s.activeTrip = s.trips[0].id;
+      s.trip = s.trips.find((t) => t.id === s.activeTrip);
+      s.rates = Object.assign({}, REF_RATES, s.rates && typeof s.rates === "object" ? s.rates : {});
       return s;
     } catch (e) { return defaults(); }
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function save() {
+    if (Array.isArray(state.trips)) {
+      const a = state.trips.find((t) => t.id === state.activeTrip);
+      if (a && state.trip !== a) { /* trip replaced by history load */ const i = state.trips.indexOf(a); state.trips[i] = Object.assign(state.trip, { id: a.id, recurring: a.recurring || [] }); state.trip = state.trips[i]; }
+      else if (a) state.trip = a;
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
   let state = load();
   const isPro = () => !!state.pro;
 
@@ -410,7 +443,7 @@
   }
   // Settlement plan: clear exact matches first, then settle the largest debts against the
   // largest credits. Produces at most n-1 transfers, and nobody passes money through.
-  function settle(balances) {
+  function settleGreedy(balances) {
     const d = balances.filter((x) => x.cents < 0).map((x) => ({ id: x.id, name: x.name, c: -x.cents }));
     const cr = balances.filter((x) => x.cents > 0).map((x) => ({ id: x.id, name: x.name, c: x.cents }));
     const out = [];
@@ -429,6 +462,54 @@
       out.push({ from: d[i], to: cr[j], amount: amt });
       d[i].c -= amt; cr[j].c -= amt;
     }
+    return out;
+  }
+  // Minimal-transfer settlement: split people into as many zero-sum groups as possible,
+  // then settle each group. Minimum transfers = people with non-zero balance − groups.
+  function settle(balances) {
+    const nz = balances.filter((b) => b.cents !== 0);
+    const n = nz.length;
+    if (n <= 1) return [];
+    if (n > 14) return settleGreedy(balances);
+    const full = (1 << n) - 1;
+    const sum = new Array(1 << n).fill(0);
+    for (let m = 1; m <= full; m++) {
+      const bit = m & -m;
+      const i = Math.log2(bit);
+      sum[m] = sum[m ^ bit] + nz[i].cents;
+    }
+    const zero = [];
+    for (let m = 1; m <= full; m++) if (sum[m] === 0) zero.push(m);
+    const memo = new Map();
+    function best(mask) {
+      if (mask === 0) return 0;
+      if (memo.has(mask)) return memo.get(mask);
+      const low = mask & -mask;
+      let b = 1;
+      for (const z of zero) {
+        if ((z & low) && (z & mask) === z) b = Math.max(b, 1 + best(mask ^ z));
+      }
+      memo.set(mask, b);
+      return b;
+    }
+    // reconstruct groups
+    const groups = [];
+    let mask = full;
+    while (mask) {
+      const low = mask & -mask;
+      let chosen = mask; // fallback whole remainder if no zero subset split found beyond greedy
+      let found = false;
+      for (const z of zero) {
+        if ((z & low) && (z & mask) === z && 1 + best(mask ^ z) === best(mask)) { chosen = z; found = true; break; }
+      }
+      if (!found) chosen = mask;
+      const g = [];
+      for (let i = 0; i < n; i++) if (chosen & (1 << i)) g.push(nz[i]);
+      groups.push(g);
+      mask ^= chosen;
+    }
+    const out = [];
+    groups.forEach((g) => settleGreedy(g).forEach((t) => out.push(t)));
     return out;
   }
   const fromCents = (c) => c / Math.pow(10, dec());
@@ -562,13 +643,14 @@
       b.appendChild(i);
       const s = document.createElement("span"); s.textContent = t.name; b.appendChild(s);
       if (t.pro && !isPro()) { const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = "PRO"; b.appendChild(p); }
-      b.addEventListener("click", () => { if (t.pro && !isPro()) return openPaywall(t.name + " theme"); applyTheme(t.id); renderThemes(); });
+      if (t.friend) { b.classList.add("friend-swatch"); const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = friendPack ? "FRIEND" : "🎁"; b.appendChild(p); }
+      b.addEventListener("click", () => { if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; } if (t.pro && !isPro()) return openPaywall(t.name + " theme"); applyTheme(t.id); renderThemes(); });
       g.appendChild(b);
     });
   }
   function applyTheme(id) {
     const t = THEMES.find((x) => x.id === id) || THEMES[0];
-    if (t.pro && !isPro()) id = "mint";
+    if ((t.pro && !isPro()) || (t.friend && !friendPack)) id = "mint";
     state.theme = id; save();
     if (id === "mint") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", id);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -732,6 +814,17 @@
   renderAll();
   applyProUI();
 
+  window.SplitSnap = {
+    counts: () => ({ currencies: CURRENCIES.length, themes: THEMES.filter((t) => !t.friend).length, friendThemes: THEMES.filter((t) => t.friend).length, trips: (state.trips || []).length }),
+    api: {
+      $, state: () => state, save, isPro, openPaywall, toast, uid, fmt, dec, num, CURRENCIES, REF_RATES, THEMES, CATS,
+      renderAll, renderTrip, tripCalc, tripSummary, tripCsv, settle, fromCents, pname, applyTheme, renderThemes,
+      TR: () => TR(),
+      switchTrip: (id) => { if (!state.trips.some((t) => t.id === id)) return; state.activeTrip = id; state.trip = state.trips.find((t) => t.id === id); save(); $("tName").value = state.trip.name || ""; renderAll(); },
+      friendPack: () => friendPack,
+      setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} renderThemes(); },
+    }
+  };
   window.JonidgeMonetization = {
     app: SLUG, isPro,
     setProPreview: (on) => setPro(!!on, "hook"),
@@ -744,7 +837,7 @@
     showPaywall: () => openPaywall(),
     adSlot: () => $("adSlot"),
   };
-  window.SplitSnap = { getState: () => state, quickCalc, itemsCalc, tripCalc, quickSummary, itemsSummary, tripSummary };
+  Object.assign(window.SplitSnap, { getState: () => state, quickCalc, itemsCalc, tripCalc, quickSummary, itemsSummary, tripSummary });
 })();
 
 // Offline support: cache the app shell (relative paths, works under any subfolder)

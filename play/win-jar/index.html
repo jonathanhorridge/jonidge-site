@@ -69,6 +69,17 @@
       </div>
       <p class="hint center">Tap any marble to read or edit that moment.</p>
 
+      <div class="jx-row" id="jarRow">
+        <label for="jarSel">Jar</label>
+        <select id="jarSel"></select>
+        <button type="button" class="btn ghost small" id="jarAddBtn">+ New jar</button>
+        <button type="button" class="btn ghost small" id="jarRenameBtn">Rename</button>
+        <button type="button" class="btn ghost small" id="jarDelBtn">Delete jar</button>
+      </div>
+      <div class="prompt-box" id="promptBox">
+        <span class="prompt-text" id="promptText">—</span>
+        <span class="jx-actions"><button type="button" class="btn ghost small" id="promptNextBtn">New prompt</button><button type="button" class="btn ghost small" id="promptUseBtn">Use it</button></span>
+      </div>
       <form class="checkin" id="checkinForm" autocomplete="off">
         <div class="row-between">
           <span class="field-label" id="catLabel">What kind of win?</span>
@@ -78,6 +89,7 @@
         <div class="note-row">
           <input type="text" id="noteInput" maxlength="120" placeholder="One line about it (optional)">
           <input type="date" id="dateInput" aria-label="Date">
+          <input type="text" id="engraveInput" maxlength="8" placeholder="Engrave (short)" aria-label="Marble engraving, up to 8 characters">
         </div>
         <button type="submit" class="btn primary big" id="dropBtn">Drop it in the jar</button>
       </form>
@@ -134,6 +146,8 @@
         <div class="field"><span class="field-label" id="marbleLabel">Marble style</span><div class="chips" id="marbleStyles" role="radiogroup" aria-labelledby="marbleLabel"></div></div>
         <div class="field"><span class="field-label" id="bgLabel">Background theme</span><div class="swatches" id="bgThemes" role="radiogroup" aria-labelledby="bgLabel"></div></div>
         <label class="toggle-row"><span>Shake the jar on tap</span><input type="checkbox" id="shakeToggle"></label>
+        <label class="toggle-row"><span>Show marble engravings</span><input type="checkbox" id="engraveToggle"></label>
+        <div class="jx-row"><span class="field-label">Seasonal jar themes</span><span class="jx-actions" id="seasonBtns"></span></div>
         <button type="button" class="btn ghost small" id="shakeBtn">Shake jar</button>
       </section>
 
@@ -151,6 +165,29 @@
           <button type="button" class="btn primary small" id="snapWidgetBtn">Save widget PNG</button>
           <button type="button" class="btn ghost small" id="snapJarBtn">Save jar snapshot</button>
         </div>
+      </section>
+
+      <section class="card" aria-labelledby="recapTitle">
+        <div class="section-head"><h2 id="recapTitle">Recaps &amp; replay</h2></div>
+        <p class="hint">Turn your gratitude and wins journal into a shareable recap card, or replay how this year's jar filled up.</p>
+        <div class="jx-row">
+          <button type="button" class="btn primary small" id="recapWeekBtn">Weekly recap PNG</button>
+          <button type="button" class="btn primary small" id="recapMonthBtn">Monthly recap PNG</button>
+          <button type="button" class="btn ghost small" id="replayBtn">▶ Yearly jar replay</button>
+        </div>
+        <p class="hint" id="replayStatus" aria-live="polite"></p>
+        <div class="jx-stats" id="milestoneBox"></div>
+      </section>
+
+      <section class="card" aria-labelledby="wjShareTitle">
+        <div class="section-head"><h2 id="wjShareTitle">Share a jar by code</h2></div>
+        <p class="hint">Share this jar's style and categories with a friend. Their copy is added as a new jar; your friend's entries are never included.</p>
+        <div class="jx-row"><button type="button" class="btn primary small" id="wjMakeBtn">Create jar code</button><button type="button" class="btn ghost small" id="wjCopyBtn">Copy code</button></div>
+        <textarea id="wjShareOut" class="jx-code" rows="2" readonly aria-label="Jar code" placeholder="Your jar code appears here"></textarea>
+        <textarea id="wjShareIn" class="jx-code" rows="2" placeholder="Paste a friend's jar code or link" aria-label="Friend's jar code"></textarea>
+        <div class="jx-row"><button type="button" class="btn ghost small" id="wjPreviewBtn">Preview code</button><button type="button" class="btn primary small" id="wjImportBtn">Add copy</button></div>
+        <p class="hint" id="wjSharePreview" aria-live="polite"></p>
+        <p class="hint" id="friendPackStatus">Friend Pack: share an invite or redeem a friend code to unlock 3 bonus jar themes.</p>
       </section>
 
       <section class="card settings" aria-labelledby="settingsTitle">
@@ -180,6 +217,8 @@
       <div class="field"><span class="field-label" id="editCatLabel">Category</span><div class="cats" id="editCats" role="radiogroup" aria-labelledby="editCatLabel"></div></div>
       <div class="field"><label for="editNote">Note</label><input type="text" id="editNote" maxlength="120" autocomplete="off"></div>
       <div class="field"><label for="editDate">Date</label><input type="date" id="editDate" required></div>
+      <div class="field"><label for="editEngrave">Marble engraving <small>(up to 8 characters)</small></label><input type="text" id="editEngrave" maxlength="8" autocomplete="off"></div>
+      <div class="field"><label for="editJar">Jar</label><select id="editJar"></select></div>
       <p class="form-error" id="editError" hidden role="alert"></p>
       <div class="modal-actions">
         <button type="button" class="btn danger ghost" id="editDelete">Delete</button>
@@ -248,5 +287,55 @@
   <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script src="./app.js"></script>
+  <script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "win-jar", "appName": "WinJar", "tagline": "Daily wins and moment jar", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    if (!document.getElementById("jiEntry")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "jiEntry";
+      b.className = "ji-entry ji-entry-float";
+      b.textContent = "\u2197 Invite a Friend";
+      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+      document.body.appendChild(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

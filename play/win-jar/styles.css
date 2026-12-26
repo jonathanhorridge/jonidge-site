@@ -236,3 +236,33 @@ body.has-ad { --ad-h: 70px; }
   .ad-slot .ad-label { display: none; }
   .ad-slot { justify-content: center; }
 }
+/* ---- expansion (AB-46) ---- */
+.jx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.jx-row > label { font-size: .86rem; color: var(--muted); font-weight: 600; }
+.jx-row select, .jx-row input[type=text] { flex: 1 1 120px; min-width: 0; max-width: 100%; }
+.jx-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.jx-code { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; resize: vertical; word-break: break-all; }
+.jx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin: 8px 0; }
+.jx-stat { background: var(--bg-2); border-radius: 12px; padding: 8px; text-align: center; min-width: 0; }
+.jx-stat strong { display: block; font-size: 1.2rem; }
+.jx-stat span { font-size: .74rem; color: var(--muted); }
+.jx-list { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.jx-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; }
+.jx-list li > span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.jx-bars { display: grid; gap: 6px; margin-top: 8px; }
+.jx-bar { display: grid; grid-template-columns: minmax(80px, 34%) 1fr 28px; align-items: center; gap: 8px; font-size: .82rem; }
+.jx-bar i { display: block; height: 8px; background: var(--bg-2); border-radius: 6px; overflow: hidden; }
+.jx-bar b { display: block; height: 100%; background: var(--accent); }
+.jx-bar em { font-style: normal; text-align: right; color: var(--muted); }
+.jx-range { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); }
+.jx-range input { flex: 1; min-width: 0; }
+.event .arch { font-size: 15px; }
+.friend-swatch { outline: 2px dashed var(--gold); outline-offset: 1px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+select, input[type=text], input[type=number], input[type=date], textarea { max-width: 100%; box-sizing: border-box; }
+.seg { flex-wrap: wrap; }
+@media (max-width: 360px) { .jx-row .btn { padding-left: 8px; padding-right: 8px; } }
+.prompt-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: var(--bg-2, #f1eefc); }
+.prompt-text { flex: 1 1 180px; min-width: 0; font-weight: 600; }
+#engraveInput { flex: 0 1 130px; min-width: 0; }
+.checkin .row, .checkin { max-width: 100%; }

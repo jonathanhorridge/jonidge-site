@@ -194,19 +194,20 @@ const ACTS = [
 let run = null;
 let combat = null;
 let uidSeq = 1;
-const hasRelic = (id) => run && run.relics.includes(id);
+const hasRelic = (id) => run && run.relics.some(r => r === id || (RELICS[r] && RELICS[r].fx === id));
 
 function saveRun() { try { if (run && !run.over) localStorage.setItem(RUN_KEY, JSON.stringify({ run, combat })); else localStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
 function loadRun() { try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || "null"); if (r && r.run) { run = r.run; combat = r.combat; uidSeq = run.uidSeq || 1000; return true; } } catch (e) { /* ignore */ } return false; }
 
 function newRun(heroId, dailyKey) {
-  const seed = dailyKey ? hashStr("deckdungeon-" + dailyKey) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  const seed = window.__ddSeed != null ? (window.__ddSeed >>> 0) : dailyKey ? hashStr("deckdungeon-" + dailyKey) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  window.__ddSeed = null;
   const h = HEROES[heroId];
   run = { hero: heroId, seed, rngState: seed | 0, daily: dailyKey || null, hp: h.hp, maxHp: h.hp, gold: 99, deck: [], relics: [h.relic], act: 0, maps: [], pos: null, floor: 0, over: false, won: false, phoenixUsed: false, potions: [], uidSeq: 1, stats: { kills: 0, cards: 0 } };
   uidSeq = 1;
   h.starter.forEach(([id, n]) => { for (let i = 0; i < n; i++) run.deck.push({ uid: uidSeq++, id, up: false }); });
   if (hasRelic("heart_locket")) { run.maxHp += 10; run.hp += 10; }
-  for (let a = 0; a < 3; a++) run.maps.push(genMap(a));
+  for (let a = 0; a < ACTS.length; a++) run.maps.push(genMap(a));
   meta.runs++; persistMeta();
   combat = null;
   showMap();
@@ -266,7 +267,7 @@ function genMap(act) {
 /* ---------------- combat engine ---------------- */
 function startCombat(enc, kind) {
   lastCombatKind = kind;
-  const scale = 1;
+  const scale = 1 + (window.__ddAsc || 0) * 0.06;
   combat = {
     kind, enc, turn: 0, energy: 3, maxEnergy: 3,
     draw: shuffle(run.deck.map(c => ({ uid: c.uid, id: c.id, up: c.up }))), hand: [], discard: [], exhaust: [],
@@ -972,7 +973,7 @@ function showCardReward(cards, srcBtn) {
 }
 
 function bossVictory() {
-  if (run.act >= 2) { endRun(true); return; }
+  if (run.act >= ACTS.length - 1) { endRun(true); return; }
   const relics = relicChoices(hasRelic("crown_shard") ? 2 : 1);
   let gold = ri(90, 110); if (hasRelic("coin_purse")) gold = Math.round(gold * 1.25);
   run.gold += gold;
@@ -1276,6 +1277,14 @@ window.DeckDungeon = {
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+
+window.__DDX = {
+  HEROES, RELICS, ENEMIES, ACTS, C, card,
+  get run() { return run; },
+  newRun, isPro, openPaywall, showHeroSelect,
+  meta: () => meta,
+  hashStr
+};
 
 /* ---------------- boot ---------------- */
 document.body.classList.toggle("fast", meta.fast);

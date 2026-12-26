@@ -47,17 +47,20 @@ SunplopStore.whenReady(function () {
   // or a cloud-save merge that brings an earlier anchor from another device (db.dailyAnchor). It is NEVER lowered from the bare clock
   // and NOT from a daily recorded while the clock was wrong. A monotonic 'last seen date' (sunplop:daily-lastseen:v1) spots a wrong clock:
   // if today is earlier than the last date seen, the clock is treated as wrong: no number is shown and nothing is changed until it catches up.
+  // P1 (GameTester 178ead0): the last-seen date only follows a PLAUSIBLE step (<= 2 days after the previous value). A bigger jump (a
+  // forward-set clock, or a player back after a long break) is parked in sunplop:daily-pending:v1 and is accepted only when the next
+  // calendar day continues from it. So one launch with a wrong forward date never hides the number once the real date is back, and a
+  // recorded daily dated in the future is ignored for clock checks.
   // A date before the anchor has no number (dailyNo returns null; the UI then shows no '#').
-  var ANCHOR_KEY = 'sunplop:daily-anchor:v1', SEEN_KEY = 'sunplop:daily-lastseen:v1', anchor = null, clockBad = false;
+  var ANCHOR_KEY = 'sunplop:daily-anchor:v1', SEEN_KEY = 'sunplop:daily-lastseen:v1', PENDING_KEY = 'sunplop:daily-pending:v1', SEEN_STEP = 2, anchor = null, clockBad = false;
   var hadSaveAtLaunch = (function () { try { return !!localStorage.getItem(STORE_KEY); } catch (e) { return false; } })();
   function validKey(k) { return typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && keyOf(parseKey(k)) === k; }
   function readDay(key) { try { var v = localStorage.getItem(key); return validKey(v) ? v : null; } catch (e) { return null; } }
   function reconcileAnchor() {
-    var t = todayKey(), stored = readDay(ANCHOR_KEY), mirror = validKey(db.dailyAnchor) ? db.dailyAnchor : null, seen = readDay(SEEN_KEY);
+    var t = todayKey(), stored = readDay(ANCHOR_KEY), mirror = validKey(db.dailyAnchor) ? db.dailyAnchor : null, seen = readDay(SEEN_KEY), pend = readDay(PENDING_KEY);
     var hist = Object.keys(db.daily || {}).filter(validKey).sort();
-    var latest = hist.length ? hist[hist.length - 1] : null;
-    // wrong clock: today is before the newest date this device has seen (or before a recorded daily)
-    clockBad = !!((seen && t < seen) || (latest && t < latest));
+    // wrong clock: today is before the newest date this device has seen on a plausible, confirmed path
+    clockBad = !!(seen && t < seen);
     var a;
     if (stored || mirror) {
       var c = []; if (stored) c.push(stored); if (mirror) c.push(mirror);
@@ -69,9 +72,13 @@ SunplopStore.whenReady(function () {
     if (stored !== a) { try { SunplopStore.write(ANCHOR_KEY, a); } catch (e) {} }
     if (db.dailyAnchor !== a) { db.dailyAnchor = a; save(); }   // mirror inside the save: cloud save keeps the earliest
     if (!clockBad) {
-      var ns = seen && seen > t ? seen : t;
-      if (latest && latest > ns) ns = latest;
+      var ns = seen, np = pend;
+      if (!seen) { ns = t; np = null; }                                      // first value on this device
+      else if (t <= addDays(seen, SEEN_STEP)) { ns = t > seen ? t : seen; np = null; }   // plausible step: follow it
+      else if (pend && pend < t && t <= addDays(pend, SEEN_STEP)) { ns = t; np = null; } // second day in a row after a big jump: accept
+      else np = t;                                                            // big jump (wrong clock or a long break): park it
       if (ns !== seen) { try { SunplopStore.write(SEEN_KEY, ns); } catch (e) {} }
+      if (np !== pend) { try { if (np) SunplopStore.write(PENDING_KEY, np); else SunplopStore.write(PENDING_KEY, ''); } catch (e) {} }
     }
     return a;
   }
@@ -241,8 +248,16 @@ SunplopStore.whenReady(function () {
     if (bump) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
     var adsOk = !db.owned.no_ads && Ads.enabled;
     $('#ad-banner').classList.toggle('hidden', !adsOk);
-    // Banner only on Today / Levels / Shop: held hidden while a puzzle is open (bottom tap area) and on the very first screen.
-    Ads.setBanner(adsOk && !G && !bannerGrace, adsOk);
+    refreshBanner(adsOk);
+  }
+  // Banner on Today / Levels / Shop and in PORTRAIT puzzles (the board is above the legend, the strip is below it, so no tap target
+  // is under the ad). Held hidden in landscape-phone puzzles and on short phones (< 700 px high): no height to spare. Also on the very first screen of the first session.
+  // The strip only takes height while an ad is actually showing (Ads._strip), so no fill = no gap.
+  function refreshBanner(adsOk) {
+    if (adsOk === undefined) adsOk = !db.owned.no_ads && Ads.enabled;
+    var landscapePuzzle = !!(G && window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 500px) and (min-width: 640px)').matches);
+    var shortPuzzle = !!(G && window.innerHeight < 700);   // small / short portrait phones: the board needs every pixel (9x9 cells stay >= 34 px), no banner in the puzzle
+    Ads.setBanner(adsOk && !landscapePuzzle && !shortPuzzle && !bannerGrace, adsOk);
   }
   function confetti() {
     var cv = $('#fx'), ctx = cv.getContext('2d'), W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
@@ -331,7 +346,7 @@ SunplopStore.whenReady(function () {
   // ---------- Levels map ----------
   function chapterBadges(ch) {
     var info = E.chapterInfo(ch), b = '<span class="pill">' + info.n + '×' + info.n + '</span>';
-    if (info.plus) b += '<span class="pill green">+</span>';
+    if (info.plus) b += '<span class="pill purple">+</span>';
     if (info.clouds && (info.clouds[0] || info.clouds[1])) b += '<span class="pill sky">☁</span>';
     if (info.intro && info.intro !== 'basics') b += '<span class="pill new">' + T('intro_new') + '</span>';
     return b;
@@ -498,7 +513,21 @@ SunplopStore.whenReady(function () {
       toast(T(db.owned.no_ads && !had ? 'restored_noads' : db.owned.no_ads ? 'restored_noads' : 'restored_none')); render(); updateChips(true);
     });
   }
+  // One tap = at most one rewarded ad. watching is true from the tap until the ad flow has fully ended (loading, showing, reward);
+  // every Watch-an-ad entry point checks adBusy() first, and the Shop button is disabled meanwhile. Ads.showRewarded has its own guard.
+  var watching = false;
+  function adBusy() { return watching || (Ads.rewardBusy && Ads.rewardBusy()); }
+  function setAdButtons(busy) {
+    var bs = document.querySelectorAll('[data-ad]');
+    for (var i = 0; i < bs.length; i++) bs[i].disabled = busy || adsLeft() <= 0;
+  }
   function watchAd(placement) {
+    if (adBusy()) return Promise.resolve(false);
+    watching = true; adShowing++; setAdButtons(true);
+    var end = function (ok) { watching = false; adShowing = Math.max(0, adShowing - 1); setAdButtons(false); return !!ok; };
+    return watchAdInner(placement).then(end, function () { return end(false); }).then(function (ok) { noteAdEnd(); return ok; });
+  }
+  function watchAdInner(placement) {
     return Ads.showRewarded(placement, Ads.native ? null : function () {
       return new Promise(function (res) {
         var n = 3;
@@ -515,6 +544,8 @@ SunplopStore.whenReady(function () {
   }
   /** Interstitial placeholder (levels only). Resolves when closed. */
   function showInterstitial() {
+    adShowing++;
+    var fin = function () { adShowing = Math.max(0, adShowing - 1); noteAdEnd(); };
     return Ads.showInterstitial('level_break', function () {
       return new Promise(function (res) {
         var n = 5;
@@ -525,7 +556,7 @@ SunplopStore.whenReady(function () {
           btn.onclick = function () { close(); res(); };
         }, { sticky: true, cls: 'interstitial' });
       });
-    });
+    }).then(function () { fin(); }, function () { fin(); });
   }
 
   // ---------- Joker ----------
@@ -647,7 +678,7 @@ SunplopStore.whenReady(function () {
   }
   function renderGame() {
     var p = G.p, n = p.n;
-    var h = '<div class="game-head"><button class="back" data-act="back" aria-label="' + T('back') + '">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div></div>';
+    var h = '<div class="game-head"><button class="back" data-act="back" aria-label="' + T('back') + '">' + ICON.back + '</button><div class="game-title">' + titleOf() + '</div><div class="timer' + (G.running || G.solved ? '' : ' paused') + '" id="timer">' + fmtTime(elapsed()) + '</div><button class="head-gear" data-act="settings" aria-label="' + T('settings') + '">' + ICON.gear + '</button></div>';
     h += '<div class="par-hint">' + (G.mode === 'level' ? T('par_hint', { t: fmtTime(starTarget(p)) }) : T('daily_target', { t: fmtTime(EC.daily.par) })) + '</div>';
     h += '<div class="board-wrap' + (n >= 8 ? ' big' : '') + '"><div class="board n' + n + '" id="board" style="grid-template-columns:repeat(' + n + ',1fr) 12px">';
     for (var r = 0; r < n; r++) {
@@ -662,7 +693,7 @@ SunplopStore.whenReady(function () {
     h += '<div class="controls' + (G.mode === 'level' ? ' four' : '') + '"><button class="ctrl" data-act="undo">' + ICON.undo + T('undo') + '</button><button class="ctrl" data-act="clear">' + ICON.clear + T('clear') +
       '</button><button class="ctrl" data-act="hint">' + ICON.bulb + T('hint') + '</button>' +
       (G.mode === 'level' ? '<button class="ctrl" data-act="skip">' + ICON.skip + T('skip') + '</button>' : '') + '</div>';
-    h += '<div class="legend" data-legend><b>' + T('legend_tap') + '</b><span>' + ICON.sun + T('legend_sun') + '</span><span><i class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#7E6E60"></i>' + T('legend_dot') + '</span><span>' + T('legend_clear') + '</span></div>';
+    h += tapModeHtml();
     $('#view').innerHTML = h;
     paintBoard();
   }
@@ -690,6 +721,34 @@ SunplopStore.whenReady(function () {
     document.querySelectorAll('.pips-r').forEach(function (el) { var c = rowS[+el.dataset.row]; el.innerHTML = pips(c); el.className = 'pips-r' + (c === k ? ' ok' : c > k ? ' over' : ''); });
     document.querySelectorAll('.pips-c').forEach(function (el) { var c = colS[+el.dataset.col]; el.innerHTML = pips(c); el.className = 'pips-c' + (c === k ? ' ok' : c > k ? ' over' : ''); });
   }
+  // ---------- tap mode (choose what a tap puts on a tile) ----------
+  // 'cycle' (default) keeps the original empty -> sun -> dot -> empty; 'sun' and 'dot' place that mark in one tap.
+  // Remembered in localStorage under sunplop:tap-mode:v1 (mirrored to native Preferences like the other keys, and
+  // removed by "Delete game data"). Not part of the cloud save.
+  var TAP_MODE_KEY = 'sunplop:tap-mode:v1', TAP_MODES = ['cycle', 'sun', 'dot'];
+  function tapMode() {
+    var m = null; try { m = localStorage.getItem(TAP_MODE_KEY); } catch (e) {}
+    return TAP_MODES.indexOf(m) >= 0 ? m : 'cycle';
+  }
+  function setTapMode(m) {
+    if (TAP_MODES.indexOf(m) < 0 || m === tapMode()) return;
+    try { SunplopStore.write(TAP_MODE_KEY, m); } catch (e) { try { localStorage.setItem(TAP_MODE_KEY, m); } catch (e2) {} }
+    var box = document.querySelector('[data-tapmode-group]'); if (!box) return;
+    box.querySelectorAll('[data-tapmode]').forEach(function (b) {
+      var on = b.dataset.tapmode === m; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.classList.toggle('on', on); b.tabIndex = on ? 0 : -1;
+    });
+    box.setAttribute('aria-label', T('tapmode_label') + ': ' + T('tapmode_' + m) + '. ' + T('tapmode_hint_' + m));
+  }
+  function tapModeHtml() {
+    var m = tapMode(), dot = '<i class="dot" aria-hidden="true"></i>';
+    var icon = { cycle: '<span class="tm-ic">' + ICON.sun + dot + '</span>', sun: '<span class="tm-ic">' + ICON.sun + '</span>', dot: '<span class="tm-ic">' + dot + '</span>' };
+    return '<div class="legend tapmode" data-legend data-tapmode-group role="radiogroup" aria-label="' + T('tapmode_label') + ': ' + T('tapmode_' + m) + '. ' + T('tapmode_hint_' + m) + '">' +
+      TAP_MODES.map(function (k) {
+        var on = k === m;
+        return '<button type="button" class="tm' + (on ? ' on' : '') + '" role="radio" data-tapmode="' + k + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" aria-label="' + T('tapmode_' + k) + ': ' + T('tapmode_hint_' + k) + '">' +
+          icon[k] + '<span class="tm-t">' + T('tapmode_' + k) + '</span></button>';
+      }).join('') + '</div>';
+  }
   function setCell(i, v, record) {
     if (record !== false) G.hist.push([i, G.board[i]]);
     G.board[i] = v; paintBoard(); persist(); checkSolved();
@@ -698,10 +757,13 @@ SunplopStore.whenReady(function () {
   function tapCell(i) {
     if (G.solved || G.p.types[i]) return;
     if (isHinted(i)) { toast(T('hint_locked')); return; }
-    var nv = (G.board[i] + 1) % 3;
+    var cur = G.board[i], m = tapMode(), nv;
+    if (m === 'sun') nv = cur === 1 ? 0 : 1;            // Sun mode: place a sun, or clear a sun
+    else if (m === 'dot') nv = cur === 2 ? 0 : 2;       // Dot mode: place a dot directly (no temporary sun), or clear a dot
+    else nv = (cur + 1) % 3;                            // Cycle (default): empty -> sun -> dot -> empty
     if (nv === 1) { snd('tap_sun'); buzz(8); } else snd('tap_dot', { vol: nv === 2 ? 1 : 0.6 });
     setCell(i, nv);
-    if (nv === 1 && G && !G.solved) placeFeedback(i);
+    if (nv === 1 && G && !G.solved) placeFeedback(i);   // the bonk only ever follows a placed sun
   }
   // after placing a sun: soft "bonk" if it breaks a row/column/clue, rising notes if it completes a row or column
   function placeFeedback(i) {
@@ -781,13 +843,14 @@ SunplopStore.whenReady(function () {
     if (RefUI) RefUI.recordPlayUnit();   // play unit: a completed or (paid) skipped level
     return { lines: lines, total: total, stars: stars, adDue: adDue };
   }
+  var SHARE_LINK = 'https://jonidge.com/sunplop/';
   function shareText() {
     var par = EC.daily.par, ratio = G.elapsed / par;
     var suns = ratio <= 0.5 ? 5 : ratio <= 1 ? 4 : ratio <= 1.5 ? 3 : ratio <= 2.5 ? 2 : 1;
     suns = Math.max(1, suns - G.hints);
     var bar = ''; for (var i = 0; i < 5; i++) bar += i < suns ? '☀️' : '🌥️';
     var lines = ['Sunplop' + (dailyNo(G.date) ? ' #' + dailyNo(G.date) : '') + ' \u00b7 ' + fmtShareDate(G.date), bar, '⏱️ ' + fmtTime(G.elapsed) + (G.hints ? '  💡' + G.hints : '') + '  🔥' + currentStreak()];
-    if (!Platform.native && /^https?:/.test(location.protocol)) lines.push(location.origin + location.pathname);
+    lines.push(SHARE_LINK);   // v1.0.4: same link in every language, native share sheet and web / clipboard fallback alike
     return lines.join('\n');
   }
   function copy(text) {
@@ -816,6 +879,7 @@ SunplopStore.whenReady(function () {
       '<button class="btn ghost block" data-home>' + T('home') + '</button></div>';
     modal(h, function (el, close) {
       countUp(el, res);
+      el.parentNode.setAttribute('data-results', 'daily'); scheduleReview({ kind: 'daily', solved: true, streak: res.streak }, el.parentNode);
       el.querySelector('[data-share]').onclick = function () { copy(shareText()); };
       el.querySelector('[data-tolevels]').onclick = function () { close(); maybeAskReminder(function () { openLevel(currentLevel()); }); };
       el.querySelector('[data-home]').onclick = function () { close(); maybeAskReminder(function () { go('today'); }); };
@@ -832,6 +896,7 @@ SunplopStore.whenReady(function () {
       '<div class="grid2"><button class="btn white" data-replay>↻ ' + T('replay') + '</button><button class="btn ghost" data-map>' + T('map') + '</button></div></div>';
     modal(h, function (el, close) {
       countUp(el, res);
+      el.parentNode.setAttribute('data-results', 'level'); scheduleReview({ kind: 'level', stars: res.stars, skipped: false }, el.parentNode);
       for (var s = 0; s < res.stars; s++) (function (s) { setTimeout(function () { snd('star', { rate: STAR_RATE[s] }); }, 150 + s * 220); })(s);
       var adGate = function (fn) { maybeAskTracking(function () { if (res.adDue) { res.adDue = false; showInterstitial().then(fn); } else fn(); }); };
       var nx = el.querySelector('[data-next]'); if (nx) nx.onclick = function () { close(); adGate(function () { openLevel(L + 1); }); };
@@ -866,10 +931,10 @@ SunplopStore.whenReady(function () {
   }
   function askHint() {
     if (G.solved) return;
-    modal('<div style="font-size:52px;text-align:center">💡</div><h2>' + T('hint_title') + '</h2><p>' + T('hint_body') + '</p><div class="actions">' +
+    modal('<div style="font-size:52px;text-align:center">💡</div><h2>' + T('hint_title') + '</h2><p>' + T('hint_body') + '</p><p class="hint-bal">' + T('hint_bal', { c: EC.costs.hint, n: db.wallet }) + '</p><div class="actions">' +
       '<button class="btn green block" data-ad>▶️ ' + T('hint_ad') + '</button><button class="btn block" data-pay>' + coinSvg(20) +
       T('hint_pay', { n: EC.costs.hint }) + approxTag(EC.costs.hint) + '</button><button class="btn ghost block" data-x>' + T('cancel') + '</button></div>', function (el, close) {
-      el.querySelector('[data-ad]').onclick = function () { close(); var g = G; if (g) { g.adHold = true; syncClock(); } watchAd('hint').then(function (ok) { if (g) { g.adHold = false; syncClock(); } if (ok && G === g) applyHint(); }); };
+      el.querySelector('[data-ad]').onclick = function () { if (adBusy()) return; close(); var g = G; if (g) { g.adHold = true; syncClock(); } watchAd('hint').then(function (ok) { if (g) { g.adHold = false; syncClock(); } if (ok && G === g) applyHint(); }); };
       el.querySelector('[data-pay]').onclick = function () { close(); if (spend(EC.costs.hint)) applyHint(); };
       el.querySelector('[data-x]').onclick = close;
     });
@@ -887,6 +952,51 @@ SunplopStore.whenReady(function () {
     });
   }
 
+
+  // ---------- in-app review (v1.0.4) ----------
+  // Rules and throttle: js/review.js. Native only; the web build never asks. State in sunplop:review:v1 (local only).
+  var RV = window.SunplopReview, reviewState = null, reviewRaw = false, lastAdEndAt = 0, adShowing = 0, reviewTimer = null;
+  function noteAdEnd() { lastAdEndAt = Date.now(); }
+  function loadReview() {
+    if (reviewState) return reviewState;
+    var raw = null; try { raw = localStorage.getItem(RV.RULES.KEY); } catch (e) {}
+    reviewRaw = !!raw; reviewState = RV.parse(raw);
+    return reviewState;
+  }
+  function saveReview() { try { SunplopStore.write(RV.RULES.KEY, JSON.stringify(reviewState)); } catch (e) {} }
+  function startReviewSession() { if (!RV) return; loadReview(); reviewState = RV.startSession(reviewState, hadSaveAtLaunch, reviewRaw); reviewRaw = true; saveReview(); }
+  /** Called when a results sheet opens. After it settles (SETTLE_MS), ask for a review only if every rule passes. */
+  function scheduleReview(ev, backdrop) {
+    if (!RV || !Platform.native || !RV.happyMoment(ev)) return;
+    clearTimeout(reviewTimer);
+    reviewTimer = setTimeout(function () { maybeReview(ev, backdrop); }, RV.RULES.SETTLE_MS);
+  }
+  function maybeReview(ev, backdrop) {
+    if (!RV || !Platform.native || !Platform.N.InAppReview) return;
+    var tops = document.querySelectorAll('#modal-root > .backdrop');
+    var onResults = !!backdrop && backdrop.parentNode != null && backdrop.hasAttribute('data-results');
+    var ctx = { native: true, now: Date.now(), version: String(SUNPLOP_CONFIG.version), event: ev,
+      inPuzzle: !!G && !G.solved, onResults: onResults, otherPopup: tops.length > 1 || (tops.length === 1 && tops[0] !== backdrop),
+      adShowing: adShowing > 0 || adBusy(), lastAdEnd: lastAdEndAt, hidden: document.hidden };
+    loadReview();
+    var d = RV.decide(reviewState, ctx);
+    if (!d.ok) return;
+    reviewState = RV.record(reviewState, ctx.now, ctx.version); saveReview();   // count the attempt before asking (the OS may silently not show it)
+    try { Platform.N.InAppReview.requestReview().catch(function () {}); } catch (e) {}
+  }
+  /** Settings -> "Rate Sunplop": opens the store page directly (never the in-app review dialog). */
+  function openStoreReview() {
+    var APPLE = 'https://apps.apple.com/app/id6837958710?action=write-review';
+    var PLAY_APP = 'market://details?id=com.sunplop.game', PLAY_WEB = 'https://play.google.com/store/apps/details?id=com.sunplop.game';
+    if (Platform.os === 'ios') return Platform.openUrl(APPLE);
+    if (Platform.os === 'android') {
+      if (Platform.N.AppLauncher) return Platform.N.AppLauncher.openUrl({ url: PLAY_APP }).then(function (r) {
+        if (!r || r.completed === false) return Platform.openUrl(PLAY_WEB);
+      }, function () { return Platform.openUrl(PLAY_WEB); });
+      return Platform.openUrl(PLAY_WEB);
+    }
+    return Platform.openUrl(new RegExp('iPhone|iPad|iPod|Macintosh').test(navigator.userAgent) ? APPLE : PLAY_WEB);
+  }
   // ---------- help / settings ----------
   function illGrid(n, cells, size) {
     size = size || 22;
@@ -923,7 +1033,8 @@ SunplopStore.whenReady(function () {
     };
     modal('<h2>' + T('settings') + '</h2><div class="set-row"><span>🌐 ' + T('language') + '</span><select id="lang">' + opts + '</select></div>' +
       row('snd', '🔊', 'sound', st.sound, st.sfxVol) + row('mus', '🎵', 'music', st.music, st.musicVol) +
-      reminderRows() + (RefUI ? RefUI.settingsRows() : '') + '<div class="set-list"><button class="set-link" data-set="stats"><span>📊 ' + T('stats') + '</span><span class="chev">›</span></button></div>' + privacyRows() + (MOCK ? '<div class="region">' + T('region', { r: COUNTRY }) + '</div>' : ''), function (el, close) {
+      reminderRows() + (RefUI ? RefUI.settingsRows() : '') + '<div class="set-list"><button class="set-link" data-set="stats"><span>📊 ' + T('stats') + '</span><span class="chev">›</span></button>' +
+      '<button class="set-link" data-set="rate"><span>⭐ ' + T('rate_sunplop') + '</span><span class="chev">›</span></button>' + '</div>' + privacyRows() + (MOCK ? '<div class="region">' + T('region', { r: COUNTRY }) + '</div>' : ''), function (el, close) {
       el.querySelectorAll('[data-set]').forEach(function (b) { b.onclick = function () { settingsAction(b.dataset.set, close); }; });
       var apply = function () { save(); Snd.configure(db.settings); };
       el.querySelector('#lang').onchange = function (e) { db.settings.lang = e.target.value; I18N.setLang(e.target.value); save(); close(); render(); syncReminders(); };
@@ -1074,6 +1185,7 @@ SunplopStore.whenReady(function () {
   function settingsAction(k, close) {
     if (RefUI && RefUI.settingsAction(k)) return;
     if (k === 'stats') return openStats();
+    if (k === 'rate') return openStoreReview();
     if (k === 'privacy' || k === 'terms' || k === 'support') return openPolicy(k);
     if (k === 'manage_privacy' || k === 'dns') { close(); return Ads.showPrivacyOptions(); }
     if (k === 'restore') return restorePurchases();
@@ -1095,11 +1207,16 @@ SunplopStore.whenReady(function () {
   }
 
   // ---------- events ----------
+  // A popup button's own handler often closes the popup, which detaches the clicked button BEFORE this document handler runs, so
+  // closest('#modal-root') no longer matches and a data-ad / data-open / ... button inside the popup was handled a second time
+  // (the hint dialog's "Watch an ad" also started the Shop's coins ad: two rewarded ads from one tap). Mark clicks that started
+  // inside a popup while the target is still attached (capture phase runs first) and ignore them here.
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#modal-root')) e._inModal = true; }, true);
   var downCell = null;   // cell under the last pointerdown: a tap that shrinks the cell (:active) and ends in the gap still counts
   document.addEventListener('click', function (e) {
     var t = e.target, pl = t.closest('[data-policy]');
     if (pl) { e.preventDefault(); return openPolicy(pl.dataset.policy); }
-    if (t.closest('#modal-root')) return;
+    if (e._inModal || t.closest('#modal-root')) return;
     var cell = t.closest('#board .cell') || (t.closest('#board') && downCell); downCell = null;
     if (cell && G) return tapCell(+cell.dataset.i);
     var el;
@@ -1109,10 +1226,12 @@ SunplopStore.whenReady(function () {
     if ((el = t.closest('[data-open]'))) return openGame(el.dataset.open);
     if ((el = t.closest('[data-buy]'))) return buy(el.dataset.buy);
     if ((el = t.closest('[data-joker-buy]'))) { if (spend(EC.costs.joker)) { db.jokers++; save(); snd('purchase'); toast('🃏 +1'); render(); } return; }
-    if ((el = t.closest('[data-ad]'))) { if (adsLeft() <= 0) return; return watchAd('coins').then(function (ok) { if (ok) { db.ads.n++; addCoins(EC.adReward); snd('coins'); toast('+' + EC.adReward + ' ' + T('currency')); render(); } }); }
+    if ((el = t.closest('[data-ad]'))) { if (adsLeft() <= 0 || adBusy()) return; return watchAd('coins').then(function (ok) { if (ok) { db.ads.n++; addCoins(EC.adReward); snd('coins'); toast('+' + EC.adReward + ' ' + T('currency')); render(); } }); }
+    if ((el = t.closest('[data-tapmode]'))) return setTapMode(el.dataset.tapmode);
     if ((el = t.closest('[data-act]'))) {
       var a = el.dataset.act;
       if (a === 'back') return leaveToMap();
+      if (a === 'settings') return openSettings();
       if (a === 'undo') return undo(); if (a === 'clear') return clearBoard(); if (a === 'hint') return askHint(); if (a === 'skip') return askSkip();
       if (a === 'joker') return openJoker();
       if (a === 'stats') return openStats();
@@ -1139,6 +1258,15 @@ SunplopStore.whenReady(function () {
   document.addEventListener('visibilitychange', function () { Snd.setHidden(document.hidden); syncClock(); if (document.hidden) { persist(); cloudPush('background'); } });
   // Escape closes the top closable popup (same rule as Back: sticky popups need their own button)
   document.addEventListener('keydown', function (e) {
+    var rb = e.target && e.target.closest && e.target.closest('[data-tapmode]');
+    if (rb && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End)$/.test(e.key)) {
+      e.preventDefault();
+      var ix = TAP_MODES.indexOf(rb.dataset.tapmode), n = TAP_MODES.length;
+      ix = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (ix + ((e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : n - 1)) % n;
+      setTapMode(TAP_MODES[ix]);
+      var nb = document.querySelector('[data-tapmode="' + TAP_MODES[ix] + '"]'); if (nb) nb.focus();
+      return;
+    }
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     var top = topModal(); if (top && !top.dataset.sticky && top._close) { e.preventDefault(); top._close(); }
   });
@@ -1203,8 +1331,9 @@ SunplopStore.whenReady(function () {
     syncDockHeight();
     fitBoard();
   }
-  window.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { layoutChrome(); Ads.layoutBanner(); });
+  Ads.onStrip = function () { fitBoard(); };   // the strip opened / closed (banner loaded or no fill): the puzzle board refits the leftover height
+  window.addEventListener('resize', function () { layoutChrome(); refreshBanner(); Ads.layoutBanner(); });   // rotation / window size: keep the native banner on the strip
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { layoutChrome(); refreshBanner(); Ads.layoutBanner(); });
   window.addEventListener('pagehide', function () { pageGone = true; syncClock(); if (!deleting) persist(); });
   window.addEventListener('pageshow', function () { pageGone = false; syncClock(); });
   window.addEventListener('blur', function () { winBlurred = true; syncClock(); });
@@ -1216,7 +1345,7 @@ SunplopStore.whenReady(function () {
 
   // test hooks (automated tests / screenshots only)
   window.__sunplop = { cloud: function () { return Cloud; }, audio: function () { return Snd.state ? Snd.state() : null; }, db: function () { return db; }, game: function () { return G; }, openGame: openGame, openLevel: openLevel, go: go, render: render, save: save,
-    solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { if (isHinted(i)) { G.board[i] = 1; continue; } G.board[i] = cnt >= left ? 1 : 0; cnt++; } else if (!isHinted(i)) G.board[i] = 2; } paintBoard(); persist(); },   // never leaves a locked hint cell as the one to tap
+    review: function () { return { state: reviewState, lastAdEnd: lastAdEndAt, adShowing: adShowing }; }, solveAllBut: function (left) { var p = G.p, cnt = 0; for (var i = 0; i < p.n * p.n; i++) { if (p.types[i]) continue; if (p.solution[i]) { if (isHinted(i)) { G.board[i] = 1; continue; } G.board[i] = cnt >= left ? 1 : 0; cnt++; } else if (!isHinted(i)) G.board[i] = 2; } paintBoard(); persist(); },   // never leaves a locked hint cell as the one to tap
     remaining: function () { var g = G; return g.p.solution.findIndex(function (v, i) { return v && g.board[i] !== 1; }); },
     setElapsed: function (s) { G.elapsed = s; G.last = performance.now(); }, clock: function () { return G && { elapsed: elapsed(), running: !!G.running }; }, missed: missedStarLines, buildId: function () { return buildId(); }, dailyNo: dailyNo, anchor: function () { return anchor; }, stats: function () { return playerStats(); }, todayKey: todayKey, checkDay: checkDay, back: handleBack, syncReminders: syncReminders };
 
@@ -1250,6 +1379,7 @@ SunplopStore.whenReady(function () {
   IAP.init(Economy.PRODUCTS).then(function () { if (tab === 'shop' && !G && !document.querySelector('#modal-root > .backdrop')) render(); });
   Ads.start().then(function () { updateChips(); });
   if (Cloud) Cloud.sync('launch');   // fresh install with cloud data: restored silently + "Progress restored" toast
+  startReviewSession();
   if (RefUI) {
     RefUI.start({ modal: modal, toast: toast, share: copy, celebrate: confetti, isChild: function () { return Platform.Age.flag === 'child'; },
       grant: function (n) { addCoins(n); snd('coins'); },

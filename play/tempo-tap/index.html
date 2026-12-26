@@ -86,6 +86,13 @@
         <div class="chips" id="subChips" role="radiogroup" aria-label="Subdivision"></div>
         <h3 class="mt">Beat pattern <span class="muted small">tap a beat: accent → normal → soft → mute</span></h3>
         <div class="beats" id="beatRow" aria-label="Beat pattern"></div>
+        <div id="subBeatWrap" hidden>
+          <h3 class="mt">Subdivision accents <span class="muted small">tap a subdivision to change its level</span></h3>
+          <div class="beats" id="subBeatRow" aria-label="Subdivision accent pattern"></div>
+        </div>
+        <div class="field-row mt"><label for="countInSel">Count-in before start</label>
+          <select id="countInSel"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="3">3 bars</option><option value="4">4 bars</option></select>
+        </div>
         <div class="row-actions">
           <button class="link-btn" id="accentReset" type="button">Reset pattern</button>
         </div>
@@ -134,6 +141,43 @@
   </footer>
 </div>
 
+      <div class="card" id="rhythmTrainerCard">
+        <div class="card-title-row"><h3>Rhythm Trainer</h3><span class="muted small" id="rtProgress">0/30 exercises</span></div>
+        <p class="muted small">30 graded exercises: subdivisions, odd meters, polyrhythms, gap-click practice and tempo ramps with targets. Tap along and see your timing.</p>
+        <div class="chips" id="rtFilters" role="radiogroup" aria-label="Exercise type"></div>
+        <div class="rt-list" id="rtList"></div>
+        <div class="rt-play" id="rtPlay" hidden>
+          <strong id="rtTitle">—</strong>
+          <p class="muted small" id="rtDesc"></p>
+          <canvas id="rtCanvas" class="rt-canvas" width="600" height="120" aria-hidden="true"></canvas>
+          <div class="rt-actions">
+            <button class="btn btn-primary" id="rtStartBtn" type="button">▶ Start exercise</button>
+            <button class="btn btn-tap" id="rtTapBtn" type="button">Tap</button>
+            <button class="btn btn-ghost" id="rtStopBtn" type="button">Stop</button>
+          </div>
+          <p class="small" id="rtResult" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="card" id="practiceLogCard">
+        <div class="card-title-row"><h3>Practice log</h3><span class="muted small" id="plToday">0 min today</span></div>
+        <p class="muted small">Minutes of metronome play are logged automatically per day. You can also add minutes manually.</p>
+        <canvas id="plCanvas" class="rt-canvas" width="600" height="140" role="img" aria-label="Practice minutes per day for the last 14 days"></canvas>
+        <div class="jx-row"><label for="plMinutes">Add minutes</label><input type="number" id="plMinutes" min="1" max="600" value="15"><button class="btn btn-ghost small-btn" id="plAddBtn" type="button">Add to today</button></div>
+        <div class="jx-stats" id="plStats"></div>
+      </div>
+
+      <div class="card" id="tempoShareCard">
+        <div class="card-title-row"><h3>Tempo share code</h3></div>
+        <p class="muted small">Share the current tempo, signature, subdivision and accent pattern, or a whole setlist. Imported songs are added as copies.</p>
+        <div class="jx-row"><button class="btn btn-primary small-btn" id="ttMakeBtn" type="button">Code for current tempo</button><button class="btn btn-ghost small-btn" id="ttMakeSetBtn" type="button">Code for setlist</button><button class="btn btn-ghost small-btn" id="ttCopyBtn" type="button">Copy code</button></div>
+        <textarea id="ttShareOut" class="jx-code" rows="2" readonly aria-label="Tempo share code" placeholder="Your share code appears here"></textarea>
+        <textarea id="ttShareIn" class="jx-code" rows="2" placeholder="Paste a friend's tempo code or link" aria-label="Friend's tempo code"></textarea>
+        <div class="jx-row"><button class="btn btn-ghost small-btn" id="ttPreviewBtn" type="button">Preview code</button><button class="btn btn-primary small-btn" id="ttImportBtn" type="button">Add copy</button></div>
+        <p class="muted small" id="ttSharePreview" aria-live="polite"></p>
+        <p class="muted small" id="friendPackStatus">Friend Pack: share an invite or redeem a friend code to unlock 2 bonus click kits and 1 bonus theme.</p>
+      </div>
+
 <div class="modal-backdrop" id="themeModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
     <div class="modal-head"><h3 id="themeTitle">Color theme</h3><button class="icon-btn" type="button" data-close="themeModal" aria-label="Close">✕</button></div>
@@ -150,6 +194,9 @@
       <label>Signature<select id="editSig"></select></label>
       <label>Sound<select id="editSound"></select></label>
     </div>
+    <label class="stack">Setlist section<input type="text" id="editSection" maxlength="30" placeholder="e.g. Warm-up, Set 1, Encore"></label>
+    <label class="stack">Notes<textarea id="editNotes" maxlength="200" rows="2" placeholder="e.g. Start soft, watch the bridge"></textarea></label>
+    <label class="stack">Count-in bars<select id="editCountIn"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="3">3 bars</option><option value="4">4 bars</option></select></label>
     <button class="link-btn mt" id="editUseCurrent" type="button">Use current metronome settings</button>
     <div class="modal-actions">
       <button class="btn btn-ghost" type="button" data-close="editModal">Cancel</button>
@@ -176,5 +223,55 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="./app.js"></script>
+<script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "tempo-tap", "appName": "TempoTap", "tagline": "Visual metronome and rhythm trainer", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    if (!document.getElementById("jiEntry")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "jiEntry";
+      b.className = "ji-entry ji-entry-float";
+      b.textContent = "\u2197 Invite a Friend";
+      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+      document.body.appendChild(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

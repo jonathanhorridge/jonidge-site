@@ -82,6 +82,11 @@
       </div>
 
       <div class="board" id="board"></div>
+      <section class="routines" id="routinesBox" aria-labelledby="routinesTitle">
+        <div class="section-head"><h3 id="routinesTitle">Routines <small class="muted">(ordered sequences)</small></h3><button type="button" class="btn ghost small" id="routineAddBtn">+ Routine</button></div>
+        <div id="routineList" class="routine-list"></div>
+        <p class="empty" id="routineEmpty">No routines yet. Group habits into an ordered sequence, like a morning routine.</p>
+      </section>
       <p class="empty" id="boardEmpty" hidden>No routines here yet. Add a habit or pick a template below.</p>
       <p class="hint">Tap a tile to count up. Use − to undo a tap, ⏱ for a focus timer, ✎ to edit.</p>
 
@@ -143,10 +148,51 @@
             <button type="button" role="radio" data-wlayout="medium" aria-checked="true">Dock</button>
             <button type="button" role="radio" data-wlayout="large" aria-checked="false">Board</button>
             <button type="button" role="radio" data-wlayout="lock" aria-checked="false">Lock Row</button>
+            <button type="button" role="radio" data-wlayout="streak" aria-checked="false">Streak</button>
+            <button type="button" role="radio" data-wlayout="heat" aria-checked="false">Heatmap</button>
+            <button type="button" role="radio" data-wlayout="week" aria-checked="false">Week Bars</button>
+            <button type="button" role="radio" data-wlayout="next" aria-checked="false">Up Next</button>
           </div>
         </div>
         <div class="widget-stage"><canvas id="widgetPreview" role="img" aria-label="Widget layout preview"></canvas></div>
         <div class="settings-actions"><button type="button" class="btn primary small" id="saveWidgetBtn">Save widget PNG</button></div>
+      </section>
+
+      <section class="card" aria-labelledby="qdStatsTitle">
+        <div class="section-head"><h2 id="qdStatsTitle">Stats &amp; trends</h2>
+          <select id="statsHabitSel" aria-label="Habit for history"></select>
+        </div>
+        <div class="jx-stats" id="qdStatBox"></div>
+        <h3 class="jx-h3">Calendar heatmap · last 16 weeks</h3>
+        <div class="qd-heat" id="qdHeat" role="img" aria-label="Calendar heatmap of completion over the last 16 weeks"></div>
+        <h3 class="jx-h3">Completion trend · last 8 weeks</h3>
+        <canvas id="qdTrend" class="qd-trend" role="img" aria-label="Weekly completion trend"></canvas>
+        <h3 class="jx-h3" id="habitHistTitle">Per-habit history</h3>
+        <div class="qd-habit-hist" id="qdHabitHist"></div>
+        <div class="settings-actions"><button type="button" class="btn primary small" id="monthReviewBtn">Monthly review PNG</button></div>
+      </section>
+
+      <section class="card" aria-labelledby="qdRemTitle">
+        <div class="section-head"><h2 id="qdRemTitle">Reminders</h2></div>
+        <p class="hint">Local reminders use your browser's notifications while QuickDock is open or installed. Nothing is sent to a server.</p>
+        <div class="jx-row">
+          <label for="remHabit">Habit</label><select id="remHabit"></select>
+          <label for="remTime">Time</label><input type="time" id="remTime" value="18:00">
+          <button type="button" class="btn ghost small" id="remAddBtn">Add reminder</button>
+        </div>
+        <ul class="jx-list" id="remList"></ul>
+        <p class="hint" id="remStatus" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="qdShareTitle">
+        <div class="section-head"><h2 id="qdShareTitle">Share a habit board by code</h2></div>
+        <p class="hint">Share your habits and routines (for example a family chore board). A friend's board is added as a copy; your own habits and history stay untouched.</p>
+        <div class="jx-row"><button type="button" class="btn primary small" id="qdMakeBtn">Create board code</button><button type="button" class="btn ghost small" id="qdCopyBtn">Copy code</button></div>
+        <textarea id="qdShareOut" class="jx-code" rows="2" readonly aria-label="Board code" placeholder="Your board code appears here"></textarea>
+        <textarea id="qdShareIn" class="jx-code" rows="2" placeholder="Paste a friend's board code or link" aria-label="Friend's board code"></textarea>
+        <div class="jx-row"><button type="button" class="btn ghost small" id="qdPreviewBtn">Preview code</button><button type="button" class="btn primary small" id="qdImportBtn">Add copy</button></div>
+        <p class="hint" id="qdSharePreview" aria-live="polite"></p>
+        <p class="hint" id="friendPackStatus">Friend Pack: share an invite or redeem a friend code to unlock 3 bonus themes.</p>
       </section>
 
       <section class="card settings" aria-labelledby="settingsTitle">
@@ -194,8 +240,14 @@
           <button type="button" role="radio" data-freq="weekdays">Weekdays</button>
           <button type="button" role="radio" data-freq="weekends">Weekends</button>
           <button type="button" role="radio" data-freq="custom">Custom</button>
+          <button type="button" role="radio" data-freq="weekly">Weekly target</button>
+          <button type="button" role="radio" data-freq="interval">Every N days</button>
         </div>
         <div class="dow-picker" id="hDays" hidden></div>
+        <div class="field" id="hWeeklyField" hidden><label for="hWeekly">Times per week (any days)</label><input type="number" id="hWeekly" min="1" max="7" value="3"></div>
+        <div class="field" id="hIntervalField" hidden><label for="hInterval">Repeat every (days)</label><input type="number" id="hInterval" min="2" max="60" value="2"></div>
+      </div>
+      <div class="field"><label for="hNote">Habit note <small>(optional)</small></label><input type="text" id="hNote" maxlength="140" placeholder="e.g. After breakfast" autocomplete="off">
       </div>
       <p class="form-error" id="hError" hidden role="alert"></p>
       <div class="modal-actions">
@@ -272,5 +324,55 @@
   <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script src="./app.js"></script>
+  <script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "quick-dock", "appName": "QuickDock", "tagline": "Routine and checklist board", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    if (!document.getElementById("jiEntry")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "jiEntry";
+      b.className = "ji-entry ji-entry-float";
+      b.textContent = "\u2197 Invite a Friend";
+      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+      document.body.appendChild(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

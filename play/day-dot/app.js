@@ -4,6 +4,8 @@
 
   const KEY = "jonidge.daydot.v1";
   const PRO_KEY = "jonidge.daydot.proPreview";
+  const FRIEND_KEY = "jonidge.daydot.friendPack";
+  const PHOTO_KEY = "jonidge.daydot.photo";
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -19,9 +21,27 @@
     { id: "lavender", name: "Lavender", pro: true, bg: "#f4f0ff", bg2: "#e3dafd", fg: "#2e2456", muted: "#7a6fa8", past: "#7b61e8", today: "#f28ab2", future: "#d9cff8", accent: "#7b61e8" },
     { id: "slate", name: "Slate", pro: true, bg: "#e9edf2", bg2: "#d3dbe5", fg: "#1d2733", muted: "#62707f", past: "#3d5a80", today: "#ee6c4d", future: "#c3cedb", accent: "#3d5a80" },
     { id: "ember", name: "Ember", pro: true, bg: "#2a1210", bg2: "#4a1f18", fg: "#fff1ea", muted: "#d39a88", past: "#ff6b3d", today: "#ffd166", future: "#5a2a22", accent: "#ff6b3d" },
-    { id: "mint", name: "Mint", pro: true, bg: "#ecfbf5", bg2: "#d2f3e6", fg: "#12382b", muted: "#5c8a78", past: "#1faa7a", today: "#12382b", future: "#bfe8d7", accent: "#1faa7a" }
+    { id: "mint", name: "Mint", pro: true, bg: "#ecfbf5", bg2: "#d2f3e6", fg: "#12382b", muted: "#5c8a78", past: "#1faa7a", today: "#12382b", future: "#bfe8d7", accent: "#1faa7a" },
+    { id: "coral", name: "Coral Reef", pro: true, bg: "#fff1ec", bg2: "#ffd8cc", fg: "#4a1d12", muted: "#a3634f", past: "#ff6f59", today: "#1f7a8c", future: "#f7c9ba", accent: "#ff6f59" },
+    { id: "glacier", name: "Glacier", pro: true, bg: "#f1f8fb", bg2: "#d8ecf5", fg: "#12303d", muted: "#5f8294", past: "#2f9cc4", today: "#12303d", future: "#c5e1ee", accent: "#2f9cc4" },
+    { id: "sand", name: "Desert Sand", pro: true, bg: "#fbf3e4", bg2: "#f0dfc0", fg: "#3f2d17", muted: "#8f7550", past: "#c98a3a", today: "#3f2d17", future: "#e6d2ad", accent: "#c98a3a" },
+    { id: "neon", name: "Neon Night", pro: true, bg: "#0a0a1a", bg2: "#1a1040", fg: "#f0f4ff", muted: "#9a92c9", past: "#ff3fd1", today: "#3fffe0", future: "#2a2258", accent: "#ff3fd1" },
+    { id: "rose", name: "Rose Gold", pro: true, bg: "#fdf1ee", bg2: "#f6dcd4", fg: "#4a2a26", muted: "#a37a72", past: "#c97b6a", today: "#4a2a26", future: "#efcfc6", accent: "#c97b6a" },
+    { id: "moss", name: "Moss", pro: true, bg: "#f3f6ea", bg2: "#e0e8cc", fg: "#26301a", muted: "#6f7d58", past: "#6b8e3a", today: "#d9822b", future: "#d3dcbd", accent: "#6b8e3a" },
+    { id: "ink", name: "Ink", pro: true, bg: "#f4f4f2", bg2: "#e2e2de", fg: "#111111", muted: "#6a6a66", past: "#111111", today: "#2f6df6", future: "#d0d0cb", accent: "#2f6df6" },
+    { id: "berry", name: "Berry", pro: true, bg: "#2a0f2e", bg2: "#4a1a4f", fg: "#fdeeff", muted: "#c79bcc", past: "#e05bd8", today: "#ffd166", future: "#55205a", accent: "#e05bd8" },
+    { id: "sky", name: "Sky", pro: true, bg: "#eaf4ff", bg2: "#cfe6ff", fg: "#102a43", muted: "#5b7a99", past: "#3a86ff", today: "#ff9f1c", future: "#bcd9f7", accent: "#3a86ff" },
+    { id: "copper", name: "Copper", pro: true, bg: "#1d1612", bg2: "#33261e", fg: "#fbeee3", muted: "#b89a86", past: "#d98a52", today: "#f5d7a1", future: "#3f2f26", accent: "#d98a52" },
+    { id: "sage", name: "Sage", pro: true, bg: "#eef3ee", bg2: "#d9e4da", fg: "#1f2e24", muted: "#667a6c", past: "#7a9e87", today: "#1f2e24", future: "#c9d8cc", accent: "#7a9e87" },
+    { id: "plum", name: "Plum", pro: true, bg: "#f7eef7", bg2: "#ead6ea", fg: "#3a1d3d", muted: "#87658a", past: "#8e4585", today: "#f2a541", future: "#dfc6df", accent: "#8e4585" },
+    { id: "fp-aurora", name: "Friend Aurora", pro: false, friend: true, bg: "#071a2b", bg2: "#123a4a", fg: "#eafff8", muted: "#8fc7bd", past: "#4ef0b0", today: "#c58bff", future: "#1b4656", accent: "#4ef0b0" },
+    { id: "fp-confetti", name: "Friend Confetti", pro: false, friend: true, bg: "#fffdf5", bg2: "#fff1d6", fg: "#2b2340", muted: "#7d7396", past: "#ff5d8f", today: "#3ec1d3", future: "#f3e3c0", accent: "#ff5d8f" },
+    { id: "fp-twilight", name: "Friend Twilight", pro: false, friend: true, bg: "#1b1440", bg2: "#3b2366", fg: "#fff4e6", muted: "#b9a6d6", past: "#ffb347", today: "#ff6f91", future: "#3a2a66", accent: "#ffb347" }
   ];
-  const ICONS = ["🎉", "🎂", "✈️", "🏖️", "🎁", "🏁", "🎓", "💍", "🎄", "🏔️", "💼", "❤️", "🏡", "🎵", "⚽", "📚", "🚀", "📝", "🎯", "🌴"];
+  const ICONS = ["🎉", "🎂", "✈️", "🏖️", "🎁", "🏁", "🎓", "💍", "🎄", "🏔️", "💼", "❤️", "🏡", "🎵", "⚽", "📚", "🚀", "📝", "🎯", "🌴",
+    "🚂", "🚗", "🚲", "⛵", "🏕️", "🗺️", "🧳", "🌋", "🏝️", "🎡", "🎢", "🎠", "🎪", "🎭", "🎬", "🎨", "🎤", "🎧", "🎸", "🎹",
+    "🥁", "🎮", "🎲", "🧩", "🏆", "🥇", "🏅", "🏀", "🏈", "⚾", "🎾", "🏐", "🏉", "🎱", "🏓", "🏸", "🥊", "🥋", "⛳", "🏹",
+    "🎣", "🤿", "🏊", "🚴", "🏃", "🧘", "🏋️", "⛷️", "🏂", "🏄", "🐶", "🐱", "🐰", "🦊", "🐻", "🐼", "🐨", "🎃", "🌷", "☀️"];
   const COLORS = ["#f0603a", "#f2a93b", "#3fb37f", "#3b8eea", "#8a6cf0", "#e7548a", "#2bb3b1", "#6b7280"];
   const TEMPLATES = [
     { id: "vacation", label: "Vacation", icon: "🏖️", color: "#3b8eea", days: 60 },
@@ -29,16 +49,63 @@
     { id: "launch", label: "Launch", icon: "🚀", color: "#8a6cf0", days: 30 },
     { id: "exam", label: "Exam", icon: "📝", color: "#f2a93b", days: 21 },
     { id: "holiday", label: "Holiday", icon: "🎄", color: "#3fb37f", days: 0, fixed: "12-25", repeat: true },
-    { id: "goal", label: "Goal", icon: "🎯", color: "#f0603a", days: 90 }
+    { id: "goal", label: "Goal", icon: "🎯", color: "#f0603a", days: 90 },
+    { id: "wedding", label: "Wedding", icon: "💍", color: "#e7548a", days: 180, cat: "celebration" },
+    { id: "graduation", label: "Graduation", icon: "🎓", color: "#8a6cf0", days: 120, cat: "study" },
+    { id: "concert", label: "Concert", icon: "🎵", color: "#8a6cf0", days: 40, cat: "fun" },
+    { id: "festival", label: "Festival", icon: "🎪", color: "#f2a93b", days: 75, cat: "fun" },
+    { id: "roadtrip", label: "Road trip", icon: "🚗", color: "#3b8eea", days: 35, cat: "travel" },
+    { id: "flight", label: "Flight", icon: "✈️", color: "#3b8eea", days: 21, cat: "travel" },
+    { id: "camping", label: "Camping", icon: "🏕️", color: "#3fb37f", days: 50, cat: "travel" },
+    { id: "cruise", label: "Cruise", icon: "⛵", color: "#2bb3b1", days: 90, cat: "travel" },
+    { id: "newjob", label: "New job", icon: "💼", color: "#6b7280", days: 14, cat: "work" },
+    { id: "deadline", label: "Project deadline", icon: "🏁", color: "#f0603a", days: 28, cat: "work" },
+    { id: "payday", label: "Payday", icon: "🎁", color: "#3fb37f", days: 0, monthly: true, cat: "work" },
+    { id: "moving", label: "Moving day", icon: "🏡", color: "#f2a93b", days: 45, cat: "home" },
+    { id: "newhome", label: "New home", icon: "🏡", color: "#3fb37f", days: 100, cat: "home" },
+    { id: "marathon", label: "Race day", icon: "🏃", color: "#f0603a", days: 84, cat: "sport" },
+    { id: "match", label: "Big match", icon: "⚽", color: "#3fb37f", days: 10, cat: "sport" },
+    { id: "anniversary", label: "Anniversary", icon: "❤️", color: "#e7548a", days: 60, repeat: true, cat: "family" },
+    { id: "reunion", label: "Family reunion", icon: "🏡", color: "#f2a93b", days: 70, cat: "family" },
+    { id: "party", label: "Party", icon: "🎉", color: "#e7548a", days: 18, cat: "celebration" },
+    { id: "newyear", label: "New Year", icon: "🎉", color: "#f2a93b", days: 0, fixed: "01-01", repeat: true, cat: "holiday" },
+    { id: "halloween", label: "Halloween", icon: "🎃", color: "#f0603a", days: 0, fixed: "10-31", repeat: true, cat: "holiday" },
+    { id: "spring", label: "Spring holiday", icon: "🌷", color: "#e7548a", days: 0, fixed: "04-05", repeat: true, cat: "holiday" },
+    { id: "summerstart", label: "Summer starts", icon: "☀️", color: "#f2a93b", days: 0, fixed: "06-21", repeat: true, cat: "holiday" },
+    { id: "courseend", label: "Course ends", icon: "📚", color: "#3b8eea", days: 56, cat: "study" },
+    { id: "sincestart", label: "Days since start", icon: "🚀", color: "#8a6cf0", days: -30, countUp: true, cat: "goal" }
   ];
+  const CATEGORIES = [
+    { id: "travel", name: "Travel", icon: "✈️" }, { id: "celebration", name: "Celebration", icon: "🎉" },
+    { id: "holiday", name: "Holiday", icon: "🎄" }, { id: "family", name: "Family & friends", icon: "🏡" },
+    { id: "work", name: "Work", icon: "💼" }, { id: "study", name: "Study", icon: "📚" },
+    { id: "sport", name: "Sport", icon: "⚽" }, { id: "home", name: "Home", icon: "🔑" },
+    { id: "fun", name: "Fun & culture", icon: "🎪" }, { id: "goal", name: "Goals", icon: "🎯" },
+    { id: "other", name: "Other", icon: "📌" }
+  ];
+  const CAT_IDS = CATEGORIES.map((c) => c.id);
+  const REPEAT_RULES = ["none", "yearly", "monthly", "weekly", "custom"];
   const SIZES = {
     small: { label: "Small · 2×2", w: 340, h: 340 },
     medium: { label: "Medium · 4×2", w: 720, h: 340 },
     large: { label: "Large · 4×4", w: 720, h: 720 }
   };
-  const VIEWS = ["year", "month", "week", "day", "countdown", "timeline", "dashboard"];
+  const VIEWS = ["year", "month", "week", "day", "countdown", "timeline", "dashboard", "ring", "bignum", "lock"];
   const SHAPES = ["circle", "square", "rounded", "diamond", "star", "heart"];
-  const BGS = ["solid", "gradient", "grid"];
+  const BGS = ["solid", "gradient", "grid", "photo"];
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) { /* ignore */ }
+  let photoURL = "";
+  try { photoURL = localStorage.getItem(PHOTO_KEY) || ""; } catch (e) { /* ignore */ }
+  let photoImg = null;
+  function loadPhoto(cb) {
+    if (!photoURL || !/^data:image\/(png|jpeg|webp);base64,/.test(photoURL)) { photoImg = null; return; }
+    const im = new Image();
+    im.onload = () => { photoImg = im; if (cb) cb(); };
+    im.onerror = () => { photoImg = null; };
+    im.src = photoURL;
+  }
+  loadPhoto(() => { try { renderPreview(); } catch (e) { /* not ready */ } });
   const FONTS = {
     rounded: 'ui-rounded, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif',
     sans: 'system-ui, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif',
@@ -79,7 +146,8 @@
   const defaults = () => ({
     v: 2, view: "year", size: "medium", theme: "sunrise", shape: "circle", bgStyle: "gradient", font: "rounded",
     monday: true, highlightToday: true, showIcons: true, selectedEvent: null, events: starters(),
-    custom: { on: false, bg: "#fff6ec", bg2: "#ffe3c7", past: "#f0603a", today: "#3a2418", future: "#f3cdb0", fg: "#3a2418" }
+    custom: { on: false, bg: "#fff6ec", bg2: "#ffe3c7", past: "#f0603a", today: "#3a2418", future: "#f3cdb0", fg: "#3a2418" },
+    profiles: [{ id: "main", name: "Me", events: [] }], activeProfile: "main", categoryFilter: "all", photoDim: 35
   });
 
   function cleanEvents(arr) {
@@ -90,8 +158,24 @@
       icon: ICONS.includes(e.icon) ? e.icon : "🎉",
       color: hex(e.color) ? e.color : COLORS[0],
       repeat: !!e.repeat,
-      countUp: !!e.countUp
+      countUp: !!e.countUp,
+      repeatRule: REPEAT_RULES.includes(e.repeatRule) ? e.repeatRule : (e.repeat ? "yearly" : "none"),
+      interval: Number.isInteger(e.interval) && e.interval >= 1 && e.interval <= 365 ? e.interval : 14,
+      category: CAT_IDS.includes(e.category) ? e.category : "other",
+      tags: Array.isArray(e.tags) ? e.tags.filter((t) => typeof t === "string").map((t) => t.trim().slice(0, 20)).filter(Boolean).slice(0, 6) : [],
+      archived: !!e.archived,
+      note: typeof e.note === "string" ? e.note.slice(0, 80) : ""
     }));
+  }
+  function ruleOf(ev) { return REPEAT_RULES.includes(ev.repeatRule) ? ev.repeatRule : (ev.repeat ? "yearly" : "none"); }
+  const RULE_LABEL = { none: "", yearly: "yearly", monthly: "monthly", weekly: "weekly", custom: "custom" };
+
+  /* profiles: the active profile's countdowns live in state.events; others are stored in state.profiles */
+  function cleanProfiles(raw, activeEvents) {
+    const list = Array.isArray(raw) ? raw.filter((p) => p && typeof p.id === "string" && typeof p.name === "string").slice(0, 8) : [];
+    const out = list.map((p) => ({ id: p.id.slice(0, 24), name: p.name.slice(0, 24) || "Profile", events: Array.isArray(p.events) ? cleanEvents(p.events) : [] }));
+    if (!out.length) out.push({ id: "main", name: "Me", events: [] });
+    return out;
   }
   function sanitize(raw) {
     const d = defaults();
@@ -112,12 +196,20 @@
       s.custom.on = !!raw.custom.on;
     }
     s.selectedEvent = typeof raw.selectedEvent === "string" ? raw.selectedEvent : null;
+    s.profiles = cleanProfiles(raw.profiles);
+    s.activeProfile = s.profiles.some((p) => p.id === raw.activeProfile) ? raw.activeProfile : s.profiles[0].id;
+    s.categoryFilter = raw.categoryFilter === "all" || CAT_IDS.includes(raw.categoryFilter) ? raw.categoryFilter : "all";
+    if (Number.isFinite(raw.photoDim)) s.photoDim = Math.max(0, Math.min(80, Math.round(raw.photoDim)));
     return s;
   }
 
   let state = defaults();
   try { const raw = localStorage.getItem(KEY); if (raw) state = sanitize(JSON.parse(raw)); } catch (e) { state = defaults(); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
+  function save() {
+    const prof = (state.profiles || []).find((p) => p.id === state.activeProfile);
+    if (prof) prof.events = state.events;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
 
   /* ---------- monetization ---------- */
   let proPreview = false;
@@ -140,34 +232,59 @@
   }
 
   function theme() {
+    const t = baseTheme();
+    if (state.bgStyle === "photo" && photoImg) return Object.assign({}, t, { fg: "#ffffff", muted: "rgba(255,255,255,.82)", future: "rgba(255,255,255,.38)" });
+    return t;
+  }
+  function baseTheme() {
     const base = THEMES.find((t) => t.id === state.theme) || THEMES[0];
     if (state.custom.on && isPro()) {
       const c = state.custom;
       return { id: "custom", name: "Custom", bg: c.bg, bg2: c.bg2, fg: c.fg, muted: c.fg, past: c.past, today: c.today, future: c.future, accent: c.past };
     }
+    if (base.friend && !friendPack) return THEMES[0];
     if (base.pro && !isPro()) return THEMES[0];
     return base;
   }
   const fontStack = () => FONTS[state.font] || FONTS.rounded;
 
   /* ---------- event math ---------- */
+  function addMonthsClamped(d, n) {
+    const y = d.getFullYear(), m = d.getMonth() + n;
+    const ty = y + Math.floor(m / 12), tm = ((m % 12) + 12) % 12;
+    return new Date(ty, tm, Math.min(d.getDate(), daysInMonth(ty, tm)));
+  }
   function nextOccurrence(ev, today) {
     const d = parseISO(ev.date);
-    if (ev.countUp || !ev.repeat) return d;
-    const mk = (yy) => (d.getMonth() === 1 && d.getDate() === 29 && !isLeap(yy)) ? new Date(yy, 1, 28) : new Date(yy, d.getMonth(), d.getDate());
-    let cand = mk(today.getFullYear());
-    if (daysBetween(today, cand) < 0) cand = mk(today.getFullYear() + 1);
-    if (daysBetween(today, d) > 0) cand = d;
-    return cand;
+    const rule = ruleOf(ev);
+    if (ev.countUp || rule === "none") return d;
+    if (daysBetween(today, d) > 0) return d;
+    if (rule === "yearly") {
+      const mk = (yy) => (d.getMonth() === 1 && d.getDate() === 29 && !isLeap(yy)) ? new Date(yy, 1, 28) : new Date(yy, d.getMonth(), d.getDate());
+      let cand = mk(today.getFullYear());
+      if (daysBetween(today, cand) < 0) cand = mk(today.getFullYear() + 1);
+      return cand;
+    }
+    if (rule === "monthly") {
+      let n = (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth());
+      let cand = addMonthsClamped(d, Math.max(0, n));
+      if (daysBetween(today, cand) < 0) cand = addMonthsClamped(d, Math.max(0, n) + 1);
+      return cand;
+    }
+    const step = rule === "weekly" ? 7 : Math.max(1, ev.interval || 14);
+    const diff = daysBetween(d, today);
+    const k = Math.ceil(diff / step);
+    return addDays(d, k * step);
   }
   function eventInfo(ev, today = startOfDay(new Date())) {
     const target = nextOccurrence(ev, today);
     const days = daysBetween(today, target);
     return { target, days, since: ev.countUp ? daysBetween(parseISO(ev.date), today) : null };
   }
+  function activeEvents() { return state.events.filter((e) => !e.archived); }
   function sortedEvents() {
     const today = startOfDay(new Date());
-    return state.events.slice().sort((a, b) => {
+    return activeEvents().slice().sort((a, b) => {
       const da = eventInfo(a, today).days, db = eventInfo(b, today).days;
       const pa = da < 0 && !a.countUp ? 1 : 0, pb = db < 0 && !b.countUp ? 1 : 0;
       return pa - pb || (pa ? db - da : da - db);
@@ -300,6 +417,15 @@
   }
 
   function paintBackground(ctx, x, y, w, h, th) {
+    if (state.bgStyle === "photo" && photoImg) {
+      const iw = photoImg.naturalWidth || photoImg.width, ih = photoImg.naturalHeight || photoImg.height;
+      const k = Math.max(w / iw, h / ih);
+      const dw = iw * k, dh = ih * k;
+      ctx.drawImage(photoImg, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      ctx.fillStyle = "rgba(0,0,0," + ((state.photoDim || 0) / 100).toFixed(2) + ")";
+      ctx.fillRect(x, y, w, h);
+      return;
+    }
     if (state.bgStyle === "solid") { ctx.fillStyle = th.bg; ctx.fill(); return; }
     const grad = ctx.createLinearGradient(x, y, x + w, y + h);
     grad.addColorStop(0, th.bg); grad.addColorStop(1, th.bg2);
@@ -544,7 +670,7 @@
 
   function timelineItems(today) {
     const items = [];
-    state.events.forEach((ev) => {
+    activeEvents().forEach((ev) => {
       const p = countdownParts(ev, today);
       items.push({ ev, date: p.target, days: ev.countUp ? -Math.max(0, p.since) : p.days, countUp: ev.countUp, p });
     });
@@ -581,6 +707,108 @@
     });
   }
 
+  function ringProgress(ctx, cx, cy, r, lw, frac, track, color) {
+    ctx.save();
+    ctx.lineWidth = lw; ctx.lineCap = "round";
+    ctx.strokeStyle = track;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, frac))); ctx.stroke();
+    ctx.restore();
+  }
+  function countdownProgress(ev, today) {
+    if (!ev) return { frac: 0, p: null };
+    const p = countdownParts(ev, today);
+    if (ev.countUp) return { frac: 1, p };
+    const start = parseISO(ev.date);
+    const rule = ruleOf(ev);
+    let span = 0;
+    if (rule !== "none" && daysBetween(start, p.target) > 0) {
+      if (rule === "yearly") span = 365; else if (rule === "monthly") span = 30; else if (rule === "weekly") span = 7; else span = ev.interval || 14;
+    } else span = Math.max(1, daysBetween(start, p.target) + Math.max(0, p.days));
+    const frac = p.days <= 0 ? 1 : 1 - Math.min(1, p.days / Math.max(span, p.days));
+    return { frac, p };
+  }
+  function drawRing(ctx, size, inner, u, th, today) {
+    const ev = currentEvent();
+    const ys = yearStats(today);
+    const { frac, p } = ev ? countdownProgress(ev, today) : { frac: ys.doy / ys.total, p: null };
+    const color = ev ? ev.color : th.past;
+    const big = p ? p.big : Math.round((ys.doy / ys.total) * 100) + "%";
+    const unit = p ? p.unit : "of the year";
+    const label = ev ? withIcon(ev) : "Year progress";
+    if (size === "medium") {
+      const r = inner.h * 0.4, cx = inner.x + r + 6 * u, cy = inner.y + inner.h / 2;
+      ringProgress(ctx, cx, cy, r, 20 * u, frac, th.future, color);
+      text(ctx, big, cx, cy + 6 * u, big === "Today" ? 40 * u : fitSize(ctx, big, r * 1.5, 64 * u, 800), th.fg, 800, "center", "middle");
+      text(ctx, unit, cx, cy + 40 * u, 15 * u, th.muted, 600, "center", "middle");
+      const tx = cx + r + 28 * u, tw = inner.x + inner.w - tx;
+      text(ctx, ellipsize(ctx, label, tw, 26 * u), tx, inner.y + inner.h * 0.32, 26 * u, th.fg, 700, "left", "middle");
+      text(ctx, Math.round(frac * 100) + "% there", tx, inner.y + inner.h * 0.52, 22 * u, color, 700, "left", "middle");
+      if (p) text(ctx, fmtDate(p.target, { day: "numeric", month: "short", year: "numeric" }), tx, inner.y + inner.h * 0.7, 18 * u, th.muted, 600, "left", "middle");
+      return;
+    }
+    const top = size === "large" ? 40 * u : 26 * u;
+    text(ctx, ellipsize(ctx, label, inner.w, (size === "large" ? 30 : 20) * u), inner.x + inner.w / 2, inner.y + top * 0.6, (size === "large" ? 30 : 20) * u, th.muted, 700, "center", "middle");
+    const r = Math.min(inner.w, inner.h - top) * 0.42, cx = inner.x + inner.w / 2, cy = inner.y + top + (inner.h - top) / 2;
+    ringProgress(ctx, cx, cy, r, r * 0.16, frac, th.future, color);
+    text(ctx, big, cx, cy - r * 0.05, big === "Today" ? r * 0.5 : fitSize(ctx, big, r * 1.4, r * 0.8, 800), th.fg, 800, "center", "middle");
+    text(ctx, unit, cx, cy + r * 0.42, r * 0.2, th.muted, 600, "center", "middle");
+  }
+  function drawBigNum(ctx, size, inner, u, th, today) {
+    const ev = currentEvent();
+    const ys = yearStats(today);
+    const p = ev ? countdownParts(ev, today) : null;
+    const big = p ? p.big : String(ys.total - ys.doy);
+    const unit = p ? p.unit : "days left in " + ys.y;
+    const label = ev ? withIcon(ev) : "This year";
+    const cx = inner.x + inner.w / 2;
+    const lab = (size === "large" ? 32 : 22) * u;
+    text(ctx, ellipsize(ctx, label, inner.w, lab), cx, inner.y + lab, lab, th.muted, 700, "center", "middle");
+    const maxH = inner.h * (size === "small" ? 0.62 : 0.66);
+    const fs = Math.min(maxH, fitSize(ctx, big, inner.w * 0.96, maxH, 800));
+    text(ctx, big, cx, inner.y + inner.h * 0.55, fs, th.fg, 800, "center", "middle");
+    text(ctx, unit, cx, inner.y + inner.h - (size === "large" ? 50 : 30) * u, (size === "large" ? 30 : 20) * u, ev ? ev.color : th.past, 700, "center", "middle");
+    if (size !== "small" && p) text(ctx, fmtDate(p.target, { weekday: "short", day: "numeric", month: "short", year: "numeric" }), cx, inner.y + inner.h - 4 * u, (size === "large" ? 22 : 16) * u, th.muted, 600, "center", "middle");
+  }
+  function drawLock(ctx, size, inner, u, th, now) {
+    const today = startOfDay(now);
+    const cx = inner.x + inner.w / 2;
+    const dateStr = fmtDate(now, { weekday: "long", day: "numeric", month: "long" });
+    const clock = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    const ev = currentEvent();
+    const p = ev ? countdownParts(ev, today) : null;
+    const line = ev ? withIcon(ev) + " · " + (ev.countUp ? p.big + " " + p.unit : p.days === 0 ? "today!" : p.big + " " + p.unit) : "No countdown yet";
+    const ys = yearStats(today);
+    const pill = (pcx, py, maxW, fs, ph) => {
+      ctx.font = "700 " + fs + "px " + fontStack();
+      let lt = ellipsize(ctx, line, maxW - ph * 0.8, fs, 700);
+      if (lt !== line && ev) {
+        const shortLine = (state.showIcons ? ev.icon + " " : "") + (ev.countUp ? p.big + " " + p.unit : p.days === 0 ? "today!" : p.big + " " + p.unit);
+        lt = ellipsize(ctx, shortLine, maxW - ph * 0.8, fs, 700);
+      }
+      const pw = Math.min(maxW, ctx.measureText(lt).width + ph * 0.8);
+      roundRect(ctx, pcx - pw / 2, py - ph / 2, pw, ph, ph / 2);
+      ctx.fillStyle = th.fg; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
+      text(ctx, lt, pcx, py, fs, th.fg, 700, "center", "middle");
+    };
+    if (size === "medium") {
+      text(ctx, dateStr, inner.x, inner.y + 22 * u, 22 * u, th.muted, 600);
+      text(ctx, Math.round((ys.doy / ys.total) * 100) + "% of " + ys.y, inner.x + inner.w, inner.y + 22 * u, 20 * u, th.muted, 600, "right");
+      text(ctx, clock, inner.x, inner.y + inner.h * 0.56, fitSize(ctx, clock, inner.w * 0.7, 120 * u, 700), th.fg, 700, "left", "middle");
+      ctx.font = "700 " + 22 * u + "px " + fontStack();
+      const lt = ellipsize(ctx, line, inner.w, 22 * u, 700);
+      text(ctx, lt, inner.x, inner.y + inner.h - 8 * u, 22 * u, ev ? ev.color : th.muted, 700);
+      return;
+    }
+    const k = size === "large" ? 1.5 : 1;
+    text(ctx, dateStr, cx, inner.y + 22 * u * k, fitSize(ctx, dateStr, inner.w, 24 * u * k, 600), th.muted, 600, "center", "middle");
+    const clockSize = Math.min(fitSize(ctx, clock, inner.w * 0.92, 150 * u * k, 700), inner.h * 0.42);
+    text(ctx, clock, cx, inner.y + inner.h * 0.42, clockSize, th.fg, 700, "center", "middle");
+    pill(cx, inner.y + inner.h * 0.74, inner.w, 20 * u * k, 44 * u * k);
+    if (size === "large") text(ctx, (ys.doy - 1) + " days into " + ys.y + " · " + (ys.total - ys.doy) + " to go", cx, inner.y + inner.h - 8 * u, 22 * u, th.muted, 600, "center", "middle");
+  }
+
   /* Draw one widget of a given size into ctx at (x, y). */
   function drawWidget(ctx, x, y, w, h, size, view = state.view, now = new Date()) {
     const th = theme();
@@ -599,6 +827,9 @@
     else if (view === "week") drawWeek(ctx, size, inner, u, th, now);
     else if (view === "month") drawMonth(ctx, size, inner, u, th, today);
     else if (view === "timeline") drawTimeline(ctx, size, inner, u, th, today);
+    else if (view === "ring") drawRing(ctx, size, inner, u, th, today);
+    else if (view === "bignum") drawBigNum(ctx, size, inner, u, th, today);
+    else if (view === "lock") drawLock(ctx, size, inner, u, th, now);
     else drawCountdown(ctx, size, inner, u, th, today);
     ctx.restore();
   }
@@ -673,6 +904,13 @@
 
   /* ---------- exports ---------- */
   function wallpaperBackground(ctx, W, H, th) {
+    if (state.bgStyle === "photo" && photoImg) {
+      const iw = photoImg.naturalWidth || photoImg.width, ih = photoImg.naturalHeight || photoImg.height;
+      const k = Math.max(W / iw, H / ih);
+      ctx.drawImage(photoImg, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+      ctx.fillStyle = "rgba(0,0,0," + ((state.photoDim || 0) / 100).toFixed(2) + ")"; ctx.fillRect(0, 0, W, H);
+      return;
+    }
     if (state.bgStyle === "solid") { ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H); }
     else {
       const bg = ctx.createLinearGradient(0, 0, W * 0.6, H);
@@ -815,18 +1053,20 @@
       b.type = "button"; b.className = "swatch"; b.dataset.theme = t.id;
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", String(!customOn && t.id === state.theme && !(t.pro && !isPro())));
-      const locked = t.pro && !isPro();
-      b.setAttribute("aria-label", t.name + (locked ? " (Pro)" : ""));
-      b.title = t.name + (locked ? " · Pro" : "");
+      const locked = (t.pro && !isPro()) || (t.friend && !friendPack);
+      b.setAttribute("aria-label", t.name + (t.friend && !friendPack ? " (Friend Pack)" : locked ? " (Pro)" : ""));
+      b.title = t.name + (t.friend && !friendPack ? " · Friend Pack" : locked ? " · Pro" : "");
+      if (t.friend) b.classList.add("friend-swatch");
       b.style.background = "linear-gradient(135deg," + t.bg + "," + t.bg2 + ")";
-      b.innerHTML = '<span class="dots"><i style="background:' + t.past + '"></i><i style="background:' + t.today + '"></i><i style="background:' + t.past + '"></i><i style="background:' + t.future + '"></i></span>' + (locked ? '<span class="pro-tag" aria-hidden="true">✦</span>' : "");
+      b.innerHTML = '<span class="dots"><i style="background:' + t.past + '"></i><i style="background:' + t.today + '"></i><i style="background:' + t.past + '"></i><i style="background:' + t.future + '"></i></span>' + (locked ? '<span class="pro-tag" aria-hidden="true">' + (t.friend ? "🎁" : "✦") + '</span>' : "");
       b.addEventListener("click", () => {
+        if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; }
         if (locked) { openPaywall(t.name + " is a Pro theme."); return; }
         state.theme = t.id; state.custom.on = false; save(); renderAll();
       });
       sw.appendChild(b);
     });
-    const th = THEMES.find((t) => t.id === state.theme) || THEMES[0];
+    const th = baseTheme();
     $("#themeName").textContent = customOn ? "Custom" : theme().name;
     $("#customToggle").checked = customOn;
     $("#customColors").classList.toggle("disabled", !customOn);
@@ -837,7 +1077,8 @@
     $("#mondayToggle").checked = state.monday;
     $("#todayToggle").checked = state.highlightToday;
     $("#iconsToggle").checked = state.showIcons;
-    $("#eventPickerField").hidden = !(state.view === "countdown");
+    $("#eventPickerField").hidden = !["countdown", "ring", "bignum", "lock"].includes(state.view);
+    $$("#bgSeg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.bg === state.bgStyle)));
     // mark pro exports in the select
     $$("#exportFormat option").forEach((o) => {
       const base = o.dataset.base || (o.dataset.base = o.textContent);
@@ -860,7 +1101,7 @@
           date = new Date(today.getFullYear(), m - 1, d);
           if (daysBetween(today, date) < 0) date = new Date(today.getFullYear() + 1, m - 1, d);
         } else date = addDays(today, t.days);
-        openEventDialog(null, { title: t.label === "Goal" ? "My goal" : t.label, date: iso(date), icon: t.icon, color: t.color, repeat: !!t.repeat });
+        openEventDialog(null, { title: t.label === "Goal" ? "My goal" : t.label, date: iso(date), icon: t.icon, color: t.color, repeat: !!t.repeat, repeatRule: t.monthly ? "monthly" : t.repeat ? "yearly" : "none", countUp: !!t.countUp, category: t.cat || "other" });
       });
       box.appendChild(b);
     });
@@ -872,8 +1113,11 @@
     const today = startOfDay(new Date());
     const cur = currentEvent();
     list.innerHTML = "";
-    const sorted = sortedEvents();
+    const sortedAll = sortedEvents();
+    const sorted = state.categoryFilter === "all" ? sortedAll : sortedAll.filter((ev) => ev.category === state.categoryFilter);
     $("#eventEmpty").hidden = sorted.length > 0;
+    if (!sorted.length && sortedAll.length) $("#eventEmpty").textContent = "No countdowns in this category.";
+    else $("#eventEmpty").textContent = "No countdowns yet. Pick a template or add one.";
     sorted.forEach((ev) => {
       const p = countdownParts(ev, today);
       const li = document.createElement("li");
@@ -884,7 +1128,9 @@
       meta.setAttribute("aria-label", "Show " + ev.title + " in the widget");
       const strong = document.createElement("strong"); strong.textContent = ev.title;
       const small = document.createElement("small");
-      small.textContent = fmtDate(p.target, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + (ev.repeat && !ev.countUp ? " · yearly" : "") + (ev.countUp ? " · count up" : "");
+      const rl = ruleOf(ev);
+      const cat = CATEGORIES.find((c) => c.id === ev.category);
+      small.textContent = fmtDate(p.target, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + (rl !== "none" && !ev.countUp ? " · " + (rl === "custom" ? "every " + ev.interval + " days" : RULE_LABEL[rl]) : "") + (ev.countUp ? " · count up" : "") + (cat && ev.category !== "other" ? " · " + cat.icon + " " + cat.name : "") + (ev.tags && ev.tags.length ? " · #" + ev.tags.join(" #") : "");
       meta.append(strong, small);
       meta.addEventListener("click", () => { state.selectedEvent = ev.id; state.view = "countdown"; save(); renderAll(); });
       const ico = document.createElement("span"); ico.className = "ico"; ico.textContent = ev.icon;
@@ -899,18 +1145,23 @@
       edit.type = "button"; edit.className = "edit"; edit.innerHTML = pencil;
       edit.setAttribute("aria-label", "Edit " + ev.title);
       edit.addEventListener("click", () => openEventDialog(ev));
-      li.append(ico, meta, d, edit);
+      const arch = document.createElement("button");
+      arch.type = "button"; arch.className = "edit arch"; arch.textContent = "🗄";
+      arch.setAttribute("aria-label", "Archive " + ev.title);
+      arch.title = "Archive";
+      arch.addEventListener("click", () => { ev.archived = true; if (state.selectedEvent === ev.id) state.selectedEvent = null; save(); renderAll(); toast("“" + ev.title + "” moved to the archive"); });
+      li.append(ico, meta, d, arch, edit);
       list.appendChild(li);
     });
     const picker = $("#eventPicker");
     picker.innerHTML = "";
-    sorted.forEach((ev) => {
+    sortedAll.forEach((ev) => {
       const o = document.createElement("option");
       o.value = ev.id; o.textContent = ev.icon + " " + ev.title;
       picker.appendChild(o);
     });
     if (cur) picker.value = cur.id;
-    picker.disabled = sorted.length === 0;
+    picker.disabled = sortedAll.length === 0;
   }
 
   function renderTimeline() {
@@ -986,6 +1237,13 @@
     $("#evTitle").value = src ? src.title : "";
     $("#evDate").value = src ? src.date : iso(addDays(new Date(), 30));
     $("#evRepeat").checked = src ? !!src.repeat : false;
+    if ($("#evRule")) {
+      $("#evRule").value = src ? ruleOf(src) : "none";
+      $("#evInterval").value = src && src.interval ? src.interval : 14;
+      $("#evIntervalField").hidden = $("#evRule").value !== "custom";
+      $("#evCategory").value = src && CAT_IDS.includes(src.category) ? src.category : "other";
+      $("#evTags").value = src && Array.isArray(src.tags) ? src.tags.join(", ") : "";
+    }
     $("#evCountUp").checked = src ? !!src.countUp : false;
     evIcon = src ? src.icon : ICONS[0];
     evColor = src ? src.color : COLORS[0];
@@ -1003,7 +1261,12 @@
     const err = $("#evError");
     if (!title) { err.textContent = "Please give your countdown a name."; err.hidden = false; return; }
     if (!validISO(date)) { err.textContent = "Please pick a date."; err.hidden = false; return; }
-    const data = { title: title.slice(0, 40), date, icon: evIcon, color: evColor, repeat: $("#evRepeat").checked, countUp: $("#evCountUp").checked };
+    const rule = $("#evRule") ? $("#evRule").value : ($("#evRepeat").checked ? "yearly" : "none");
+    const iv = Math.round(Number($("#evInterval") ? $("#evInterval").value : 14));
+    const data = { title: title.slice(0, 40), date, icon: evIcon, color: evColor, repeat: rule === "yearly", repeatRule: REPEAT_RULES.includes(rule) ? rule : "none",
+      interval: Number.isFinite(iv) ? Math.max(1, Math.min(365, iv)) : 14, countUp: $("#evCountUp").checked,
+      category: $("#evCategory") && CAT_IDS.includes($("#evCategory").value) ? $("#evCategory").value : "other",
+      tags: $("#evTags") ? $("#evTags").value.split(",").map((t) => t.trim().replace(/^#/, "").slice(0, 20)).filter(Boolean).slice(0, 6) : [] };
     if (editingId) {
       const ev = state.events.find((x) => x.id === editingId);
       if (ev) Object.assign(ev, data);
@@ -1167,5 +1430,16 @@
     showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); } },
     hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); }
   };
-  window.DayDot = { exportCanvas, getState: () => JSON.parse(JSON.stringify(state)) };
+  window.DayDot = {
+    exportCanvas, getState: () => JSON.parse(JSON.stringify(state)),
+    counts: () => ({ templates: TEMPLATES.length, icons: ICONS.length, themes: THEMES.filter((t) => !t.friend).length, friendThemes: THEMES.filter((t) => t.friend).length, categories: CATEGORIES.length, views: VIEWS.length, backgrounds: BGS.length }),
+    api: {
+      $, $$, state: () => state, setState: (s2) => { state = s2; }, save, renderAll, renderPreview, isPro, openPaywall, toast, uid, iso, parseISO, addDays, daysBetween, startOfDay, validISO,
+      cleanEvents, sanitize, defaults, CATEGORIES, CAT_IDS, TEMPLATES, THEMES, ICONS, eventInfo, countdownParts, sortedEvents, activeEvents, ruleOf, fmtDate, theme, baseTheme, yearStats,
+      drawWidget, wallpaperBackground, placeWidget, text, roundRect, fontStack, SIZES, openDialog, closeDialog, confirmAction,
+      friendPack: () => friendPack, setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} },
+      photo: () => photoURL, setPhoto: (url) => { photoURL = url || ""; try { if (photoURL) localStorage.setItem(PHOTO_KEY, photoURL); else localStorage.removeItem(PHOTO_KEY); } catch (e) { toast("Photo is too large to store."); } loadPhoto(() => renderPreview()); },
+      FREE_EVENTS
+    }
+  };
 })();

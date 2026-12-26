@@ -1,6 +1,6 @@
 /* DriftScape offline cache — Jonidge */
-const CACHE = 'driftscape-v1';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icon.svg'];
+const CACHE = 'driftscape-v3';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.json', './expand.js', './expand.css', './icon.svg', './invite/invite.js', './invite/invite.css', './invite/qr.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

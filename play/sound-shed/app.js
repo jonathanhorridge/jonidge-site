@@ -748,6 +748,7 @@
     adSlot: () => $("adSlot"),
   };
   window.SoundShed = { getState: () => state, isPlaying: () => playing, audio: () => ({ ctx: actx, analyser, nodes: Object.keys(nodes), fade: fadeGain ? fadeGain.gain.value : null }) };
+  window.__SS = { LAYERS, PRESETS, builders, nodes, state: () => state, isPro, save, play, pause, renderLayers, renderPresets, renderPlay, applyLayerGains, applyMix, openPaywall, toast, audio: () => ({ actx, masterGain, noiseWhite, noisePink, noiseBrown }), isPlaying: () => playing, loopSrc, filt, lfo, burst, ensureAudio };
 })();
 
 // Offline support: cache the app shell (relative paths, works under any subfolder)

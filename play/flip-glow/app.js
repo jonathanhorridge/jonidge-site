@@ -1211,4 +1211,5 @@
   document.addEventListener('keydown', resumeAudio, { once: true });
 
   init();
+  window.__FG = { S, THEMES, FACES, FREE_FACES, FACE_IDS, save, isPro, applyAppearance, currentDisplay, toast, Audio, setMode: (m) => setMode(m) };
 })();

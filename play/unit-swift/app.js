@@ -11,6 +11,11 @@
     ["SEK", "Swedish krona", 10.5], ["NOK", "Norwegian krone", 10.8], ["DKK", "Danish krone", 6.87], ["PLN", "Polish złoty", 3.95],
     ["CZK", "Czech koruna", 23.2], ["CNY", "Chinese yuan", 7.2], ["INR", "Indian rupee", 83.5], ["SGD", "Singapore dollar", 1.34],
     ["HKD", "Hong Kong dollar", 7.8], ["MXN", "Mexican peso", 17.1], ["BRL", "Brazilian real", 5.0], ["ZAR", "South African rand", 18.5],
+    ["KRW", "South Korean won", 1350], ["THB", "Thai baht", 35.5], ["IDR", "Indonesian rupiah", 15800], ["MYR", "Malaysian ringgit", 4.6],
+    ["PHP", "Philippine peso", 57], ["VND", "Vietnamese dong", 25000], ["TWD", "New Taiwan dollar", 32], ["ARS", "Argentine peso", 950],
+    ["CLP", "Chilean peso", 940], ["COP", "Colombian peso", 4000], ["PEN", "Peruvian sol", 3.75], ["TRY", "Turkish lira", 34],
+    ["AED", "UAE dirham", 3.67], ["SAR", "Saudi riyal", 3.75], ["ILS", "Israeli new shekel", 3.7], ["EGP", "Egyptian pound", 49],
+    ["HUF", "Hungarian forint", 360], ["RON", "Romanian leu", 4.6], ["BGN", "Bulgarian lev", 1.8], ["ISK", "Icelandic króna", 138],
   ];
   // grams per millilitre
   const INGREDIENTS = [
@@ -18,6 +23,13 @@
     ["brown", "Brown sugar (packed)", 0.93], ["butter", "Butter", 0.9594], ["milk", "Milk", 1.03], ["rice", "Rice (uncooked)", 0.782],
     ["oil", "Vegetable oil", 0.92], ["honey", "Honey", 1.42], ["salt", "Salt (table)", 1.217], ["cocoa", "Cocoa powder", 0.43],
     ["oats", "Oats (rolled)", 0.38], ["cream", "Heavy cream", 0.994],
+    ["breadflour", "Bread flour", 0.53], ["cake", "Cake flour", 0.48], ["cornstarch", "Cornstarch", 0.54], ["yeast", "Yeast (dry)", 0.62],
+    ["bakingpowder", "Baking powder", 0.9], ["bakingsoda", "Baking soda", 0.96], ["cornsyrup", "Corn syrup", 1.38], ["maple", "Maple syrup", 1.32],
+    ["molasses", "Molasses", 1.4], ["olive", "Olive oil", 0.91], ["coconut", "Coconut oil", 0.92], ["yogurt", "Yogurt", 1.03],
+    ["sourcream", "Sour cream", 0.98], ["buttermilk", "Buttermilk", 1.03], ["condmilk", "Condensed milk", 1.28], ["peanut", "Peanut butter", 1.09],
+    ["jam", "Jam", 1.33], ["riceCK", "Rice (cooked)", 0.75], ["pasta", "Pasta (dry)", 0.42], ["quinoa", "Quinoa", 0.72],
+    ["almond", "Almonds (whole)", 0.6], ["walnut", "Walnuts (chopped)", 0.5], ["choc", "Chocolate chips", 0.72], ["raisin", "Raisins", 0.62],
+    ["cornmeal", "Cornmeal", 0.66], ["breadcrumb", "Breadcrumbs", 0.45],
   ];
   const CUP = 236.5882365;
   const VOL = { ml: 1, l: 1000, tsp: 4.92892159375, tbsp: 14.78676478125, cup: CUP, floz: 29.5735295625, pint: 473.176473, quart: 946.352946, gal: 3785.411784 };
@@ -50,7 +62,43 @@
       ["ms", "Millisecond", 0.001], ["s", "Second", 1], ["min", "Minute", 60], ["h", "Hour", 3600], ["d", "Day", 86400], ["wk", "Week", 604800], ["mo", "Month (avg)", 2629746], ["yr", "Year (avg)", 31556952] ] },
     { id: "sizes", name: "Clothing & Shoes", icon: "👟", pro: true, from: "shoe:us", to: "shoe:eu" },
     { id: "discount", name: "Discount & Tax", icon: "🏷️", pro: false },
+    { id: "energy", name: "Energy", icon: "⚡", pro: true, from: "kwh", to: "kcal", base: "J", units: [
+      ["J", "Joule", 1], ["kJ", "Kilojoule", 1000], ["cal", "Calorie", 4.184], ["kcal", "Kilocalorie", 4184],
+      ["Wh", "Watt-hour", 3600], ["kwh", "Kilowatt-hour", 3.6e6], ["btu", "BTU", 1055.05585262], ["ftlb", "Foot-pound", 1.3558179483] ] },
+    { id: "power", name: "Power", icon: "🔌", pro: true, from: "kw", to: "hp", base: "W", units: [
+      ["W", "Watt", 1], ["kw", "Kilowatt", 1000], ["MW", "Megawatt", 1e6], ["hp", "Horsepower (metric)", 735.49875],
+      ["hpi", "Horsepower (mechanical)", 745.699871582], ["btuh", "BTU/hour", 0.29307107] ] },
+    { id: "pressure", name: "Pressure", icon: "🎈", pro: true, from: "bar", to: "psi", base: "Pa", units: [
+      ["Pa", "Pascal", 1], ["kPa", "Kilopascal", 1000], ["bar", "Bar", 1e5], ["mbar", "Millibar", 100],
+      ["psi", "Pound/square inch", 6894.757293168], ["atm", "Atmosphere", 101325], ["mmhg", "Millimetre of mercury", 133.322387415], ["inhg", "Inch of mercury", 3386.389] ] },
+    { id: "torque", name: "Torque", icon: "🔧", pro: true, from: "nm", to: "lbft", base: "Nm", units: [
+      ["Nm", "Newton-metre", 1], ["nm", "Newton-metre", 1], ["ncm", "Newton-centimetre", 0.01], ["kgfm", "Kilogram-force metre", 9.80665],
+      ["lbft", "Pound-foot", 1.3558179483], ["lbin", "Pound-inch", 0.1129848290], ["ozin", "Ounce-inch", 0.0070615518] ] },
+    { id: "fuel", name: "Fuel Economy", icon: "⛽", pro: true, from: "l100", to: "mpgus", base: "l100", units: [
+      ["l100", "Litres/100 km", 1], ["kml", "Kilometres/litre", 1], ["mpgus", "Miles/gallon (US)", 1], ["mpguk", "Miles/gallon (UK)", 1] ] },
+    { id: "angle", name: "Angle", icon: "📐", pro: true, from: "deg", to: "rad", base: "deg", units: [
+      ["deg", "Degree", 1], ["rad", "Radian", 57.2957795131], ["grad", "Gradian", 0.9], ["turn", "Turn", 360], ["arcmin", "Arcminute", 1 / 60], ["arcsec", "Arcsecond", 1 / 3600] ] },
+    { id: "frequency", name: "Frequency", icon: "〰️", pro: true, from: "hz", to: "rpm", base: "Hz", units: [
+      ["Hz", "Hertz", 1], ["hz", "Hertz", 1], ["kHz", "Kilohertz", 1000], ["MHz", "Megahertz", 1e6], ["GHz", "Gigahertz", 1e9], ["rpm", "Revolutions/minute", 1 / 60] ] },
+    { id: "density", name: "Cooking Density", icon: "🫙", pro: true, from: "cup", to: "g" },
+    { id: "type", name: "Typography", icon: "🔤", pro: true, from: "px", to: "pt", base: "px", units: [
+      ["px", "Pixel (CSS)", 1], ["pt", "Point", 96 / 72], ["pc", "Pica", 16], ["in", "Inch", 96], ["cm", "Centimetre", 96 / 2.54], ["mm", "Millimetre", 96 / 25.4], ["em", "Em (16 px)", 16] ] },
+    { id: "pace", name: "Pace", icon: "🏃", pro: true, from: "minkm", to: "minmi", base: "minkm", units: [
+      ["minkm", "Minutes/km", 1], ["minmi", "Minutes/mile", 1], ["kmh", "Kilometres/hour", 1], ["mph", "Miles/hour", 1] ] },
+    { id: "datarate", name: "Data Rate", icon: "📶", pro: true, from: "mbps", to: "MBs", base: "bps", units: [
+      ["bps", "Bit/second", 1], ["kbps", "Kilobit/second", 1e3], ["mbps", "Megabit/second", 1e6], ["gbps", "Gigabit/second", 1e9],
+      ["KBs", "Kilobyte/second", 8e3], ["MBs", "Megabyte/second", 8e6], ["GBs", "Gigabyte/second", 8e9] ] },
+    { id: "kidshoe", name: "Kids Shoe Sizes", icon: "🧒", pro: true, from: "kid:eu", to: "kid:us" },
+    { id: "custom", name: "Custom Units", icon: "🧩", pro: true, from: "base", to: "base" },
   ];
+  const KID_SHOE = [
+    [1, 0.5, 16, 8.3], [2, 1.5, 17, 9], [3, 2.5, 18, 9.7], [4, 3.5, 19, 10.4], [5, 4.5, 20, 11.1], [6, 5.5, 22, 12.4],
+    [7, 6.5, 23, 13.1], [8, 7.5, 24, 13.8], [9, 8.5, 25, 14.5], [10, 9.5, 27, 15.8], [11, 10.5, 28, 16.5], [12, 11.5, 30, 17.8], [13, 12.5, 31, 18.5],
+  ];
+  const KID_UNITS = [["kid:us", "Kids US"], ["kid:uk", "Kids UK"], ["kid:eu", "Kids EU"], ["kid:cm", "Foot cm"]];
+  const FRIEND_KEY = "jonidge.unitswift.friendPack";
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) {}
   const COOK_UNITS = [["tsp", "Teaspoon"], ["tbsp", "Tablespoon"], ["cup", "Cup (US)"], ["floz", "Fluid ounce"], ["ml", "Millilitre"], ["l", "Litre"], ["g", "Gram"], ["kg", "Kilogram"], ["oz", "Ounce (weight)"], ["lb", "Pound"]];
   // Shoe size tables (approximate, unisex adult). Each row: US, UK, EU, cm
   const SHOE = [
@@ -77,6 +125,9 @@
     { id: "paper", name: "Paper", pro: true, c: ["#e07b1a", "#2f6fd6", "#f4f1ea"] },
     { id: "ocean", name: "Ocean", pro: true, c: ["#3fd0e0", "#4f8cff", "#051826"] },
     { id: "rose", name: "Rose", pro: true, c: ["#ff9cc0", "#c9a0ff", "#1f0f18"] },
+    { id: "fp-lagoon", name: "Friend Lagoon", pro: false, friend: true, c: ["#3ee0c4", "#7ab8ff", "#06202a"] },
+    { id: "fp-honey", name: "Friend Honey", pro: false, friend: true, c: ["#f0b429", "#ff8a5c", "#241806"] },
+    { id: "fp-orchid", name: "Friend Orchid", pro: false, friend: true, c: ["#e08cff", "#ffb3e6", "#1c0c28"] },
   ];
   const FREE_PINS = 4;
   const FREE_HISTORY = 15;
@@ -98,7 +149,8 @@
       s.discount = Object.assign(defaults().discount, s.discount);
       for (const k of ["pins", "history"]) if (!Array.isArray(s[k])) s[k] = [];
       if (!CATS.some((c) => c.id === s.cat)) s.cat = "length";
-      if (!THEMES.some((t) => t.id === s.theme)) s.theme = "amber";
+      if (!Array.isArray(s.customUnits)) s.customUnits = [];
+      if (!THEMES.some((t) => t.id === s.theme) || ((THEMES.find((t) => t.id === s.theme) || {}).friend && !friendPack)) s.theme = "amber";
       return s;
     } catch (e) { return defaults(); }
   }
@@ -112,6 +164,12 @@
     if (catId === "currency") return CURRENCIES.map(([c, n]) => [c, c + " · " + n]);
     if (catId === "cooking") return COOK_UNITS;
     if (catId === "sizes") return SIZE_UNITS;
+    if (catId === "density") return COOK_UNITS;
+    if (catId === "kidshoe") return KID_UNITS;
+    if (catId === "custom") {
+      const cu = Array.isArray(state.customUnits) ? state.customUnits : [];
+      return [["base", "Base unit"]].concat(cu.map((u) => [u.id, u.name]));
+    }
     return catById(catId).units.map((u) => [u[0], u[1]]);
   }
   function unitName(catId, u) { const f = unitsFor(catId).find((x) => x[0] === u); return f ? f[1] : u; }
@@ -172,7 +230,11 @@
   }
   function convert(catId, from, to, v) {
     if (catId === "currency") return (v / state.rates[from]) * state.rates[to];
-    if (catId === "cooking") return cookFromMl(to, cookToMl(from, v));
+    if (catId === "cooking" || catId === "density") return cookFromMl(to, cookToMl(from, v));
+    if (catId === "fuel") return fuelConvert(from, to, v);
+    if (catId === "pace") return paceConvert(from, to, v);
+    if (catId === "kidshoe") return kidConvert(from, to, v);
+    if (catId === "custom") return customConvert(from, to, v);
     if (catId === "temperature") return fromC(to, toC(from, v));
     if (catId === "sizes") {
       const fk = from.split(":")[0], tk = to.split(":")[0];
@@ -184,6 +246,49 @@
     const fu = c.units.find((u) => u[0] === from), tu = c.units.find((u) => u[0] === to);
     return (v * fu[2]) / tu[2];
   }
+  function fuelToL100(u, v) {
+    if (u === "l100") return v;
+    if (u === "kml") return v ? 100 / v : NaN;
+    if (u === "mpgus") return v ? 235.214583 / v : NaN;
+    if (u === "mpguk") return v ? 282.480936 / v : NaN;
+    return v;
+  }
+  function fuelFromL100(u, l) {
+    if (u === "l100") return l;
+    if (!l) return NaN;
+    if (u === "kml") return 100 / l;
+    if (u === "mpgus") return 235.214583 / l;
+    if (u === "mpguk") return 282.480936 / l;
+    return l;
+  }
+  function fuelConvert(from, to, v) { return fuelFromL100(to, fuelToL100(from, v)); }
+  function paceToMinkm(u, v) {
+    if (u === "minkm") return v;
+    if (u === "minmi") return v / 1.609344;
+    if (u === "kmh") return v ? 60 / v : NaN;
+    if (u === "mph") return v ? 60 / (v * 1.609344) : NaN;
+    return v;
+  }
+  function paceFromMinkm(u, m) {
+    if (u === "minkm") return m;
+    if (u === "minmi") return m * 1.609344;
+    if (!m) return NaN;
+    if (u === "kmh") return 60 / m;
+    if (u === "mph") return 60 / (m * 1.609344);
+    return m;
+  }
+  function paceConvert(from, to, v) { return paceFromMinkm(to, paceToMinkm(from, v)); }
+  function kidConvert(from, to, v) {
+    const idx = { "kid:us": 0, "kid:uk": 1, "kid:eu": 2, "kid:cm": 3 };
+    const fi = idx[from], ti = idx[to];
+    return interp(v, KID_SHOE.map((r) => r[fi]), KID_SHOE.map((r) => r[ti]));
+  }
+  function customFactor(id) {
+    if (id === "base") return 1;
+    const u = (state.customUnits || []).find((x) => x.id === id);
+    return u ? u.factor : NaN;
+  }
+  function customConvert(from, to, v) { return (v * customFactor(from)) / customFactor(to); }
   function fmtNum(n, catId) {
     if (typeof n === "string") return n;
     if (!isFinite(n)) return "–";
@@ -242,8 +347,8 @@
     $("pinBtn").hidden = isDisc;
     if (isDisc) { renderDiscount(); return; }
     const s = sel(c.id);
-    $("ingredientRow").hidden = c.id !== "cooking";
-    if (c.id === "cooking") {
+    $("ingredientRow").hidden = c.id !== "cooking" && c.id !== "density";
+    if (c.id === "cooking" || c.id === "density") {
       const ig = $("ingredient"); ig.innerHTML = "";
       INGREDIENTS.forEach(([id, n, dd]) => { const o = document.createElement("option"); o.value = id; o.textContent = n + " · " + dd.toFixed(2) + " g/ml"; ig.appendChild(o); });
       ig.value = state.ingredient;
@@ -296,7 +401,7 @@
         const one = convert(c.id, s.from, s.to, 1);
         f = "1 " + shortUnit(c.id, s.from) + " = " + (typeof one === "string" ? one : fmtNum(one, c.id)) + " " + shortUnit(c.id, s.to);
       }
-      if (c.id === "cooking") f += " · " + (INGREDIENTS.find((i) => i[0] === state.ingredient) || INGREDIENTS[0])[1];
+      if (c.id === "cooking" || c.id === "density") f += " · " + (INGREDIENTS.find((i) => i[0] === state.ingredient) || INGREDIENTS[0])[1];
       if (c.id === "currency") f += " · offline reference rate";
     }
     $("formula").textContent = f;
@@ -514,13 +619,14 @@
       b.appendChild(i);
       const s = document.createElement("span"); s.textContent = t.name; b.appendChild(s);
       if (t.pro && !isPro()) { const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = "PRO"; b.appendChild(p); }
-      b.addEventListener("click", () => { if (t.pro && !isPro()) return openPaywall(t.name + " theme"); applyTheme(t.id); renderThemes(); });
+      if (t.friend) { b.classList.add("friend-swatch"); const p = document.createElement("span"); p.className = "pro-badge"; p.textContent = friendPack ? "FRIEND" : "🎁"; b.appendChild(p); }
+      b.addEventListener("click", () => { if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; } if (t.pro && !isPro()) return openPaywall(t.name + " theme"); applyTheme(t.id); renderThemes(); });
       g.appendChild(b);
     });
   }
   function applyTheme(id) {
     const t = THEMES.find((x) => x.id === id) || THEMES[0];
-    if (t.pro && !isPro()) id = "amber";
+    if ((t.pro && !isPro()) || (t.friend && !friendPack)) id = "amber";
     state.theme = id; save();
     if (id === "amber") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", id);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -692,7 +798,11 @@
     showPaywall: () => openPaywall(),
     adSlot: () => $("adSlot"),
   };
-  window.UnitSwift = { getState: () => state, convert, discountCalc };
+  window.UnitSwift = { getState: () => state, convert, discountCalc,
+    counts: () => ({ categories: CATS.length, currencies: CURRENCIES.length, ingredients: INGREDIENTS.length, themes: THEMES.filter((t) => !t.friend).length, friendThemes: THEMES.filter((t) => t.friend).length }),
+    api: { $, state: () => state, save, isPro, openPaywall, toast, CATS, CURRENCIES, INGREDIENTS, THEMES, convert, fmtNum, unitsFor, sel, renderAll, applyTheme, num,
+      friendPack: () => friendPack, setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} renderThemes(); } }
+  };
 })();
 
 // Offline support: cache the app shell (relative paths, works under any subfolder)

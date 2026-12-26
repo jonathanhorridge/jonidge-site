@@ -197,3 +197,27 @@ body.has-ad{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .visual-wrap{aspect-ratio:auto;height:min(300px,calc(100vh - 150px))}
   body.has-ad .visual-wrap{height:min(300px,calc(100vh - 210px))}
 }
+
+/* ---- expansion (AB-46) ---- */
+.jx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.jx-row > label { font-size: .86rem; color: var(--muted); font-weight: 600; }
+.jx-row select, .jx-row input[type=text], .jx-row input[type=number] { flex: 1 1 80px; min-width: 0; max-width: 100%; }
+.jx-code { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; resize: vertical; word-break: break-all; }
+.jx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin: 8px 0; }
+.jx-stat { background: var(--bg-2, rgba(128,128,128,.12)); border-radius: 12px; padding: 8px; text-align: center; min-width: 0; }
+.jx-stat strong { display: block; font-size: 1.05rem; overflow-wrap: anywhere; }
+.jx-stat span { font-size: .74rem; color: var(--muted); }
+.friend-swatch { outline: 2px dashed var(--gold, #ffd166); outline-offset: 1px; }
+.field-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field-row select { min-width: 0; max-width: 100%; }
+.rt-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; max-height: 220px; overflow: auto; }
+.rt-item { border: 1px solid var(--line, rgba(128,128,128,.35)); background: var(--card, transparent); color: inherit; border-radius: 999px; padding: 6px 10px; font: inherit; font-size: .82rem; cursor: pointer; min-height: 36px; }
+.rt-item.active { outline: 2px solid var(--accent, #ffb347); }
+.rt-canvas { display: block; width: 100%; height: 120px; margin: 8px 0; border-radius: 12px; background: rgba(128,128,128,.08); }
+.rt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rt-actions .btn { flex: 1 1 110px; min-width: 0; }
+.setlist-section { list-style: none; font-weight: 700; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 4px 2px; }
+.song-note { display: block; opacity: .85; }
+.sub-beat { min-width: 44px; }
+@media (max-width: 360px) { .jx-row .btn { padding-left: 8px; padding-right: 8px; } }
+

@@ -295,3 +295,16 @@ body.has-ad{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 @media (max-width:360px){.ad-slot{gap:8px;font-size:.74rem}}
 /* QA fix: favourite stars are comfortable touch targets */
 .compare li button{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;border-radius:10px}
+[data-theme="fp-lagoon"]{--bg:#06202a;--bg2:#0c3340;--accent:#3ee0c4;--accent2:#7ab8ff;--on-accent:#032018}
+[data-theme="fp-honey"]{--bg:#241806;--bg2:#3a2810;--accent:#f0b429;--accent2:#ff8a5c;--on-accent:#241603}
+[data-theme="fp-orchid"]{--bg:#1c0c28;--bg2:#2c1440;--accent:#e08cff;--accent2:#ffb3e6;--on-accent:#220b33}
+.jx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.jx-row input{flex:1 1 120px;min-width:0;max-width:100%}
+.jx-code{display:block;width:100%;box-sizing:border-box;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all}
+.jx-list{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+.jx-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:12px}
+.jx-list li>span{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.widget-preview{margin-top:8px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--bg2);min-height:64px}
+.wp-big .wp-line{font-size:1.8rem;font-weight:800}
+.friend-swatch{outline:2px dashed #ffd166;outline-offset:1px}
+#customCard,#presetCard,#widgetCard,#usShareCard{margin:12px 0}

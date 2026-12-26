@@ -3,6 +3,9 @@
   "use strict";
   const KEY = "jonidge.winjar.v1";
   const PRO_KEY = "jonidge.winjar.proPreview";
+  const FRIEND_KEY = "jonidge.winjar.friendPack";
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) { /* ignore */ }
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const FONT = 'ui-rounded, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif';
@@ -17,14 +20,39 @@
     { id: "progress", name: "Project Progress", emoji: "📈", color: "#4f6df5" },
     { id: "tidy", name: "Tidy Space", emoji: "🧹", color: "#8bc34a" },
     { id: "kind", name: "Kind Gesture", emoji: "🤝", color: "#f06292" },
-    { id: "nature", name: "Nature Moment", emoji: "🌿", color: "#26a69a" }
+    { id: "nature", name: "Nature Moment", emoji: "🌿", color: "#26a69a" },
+    { id: "family", name: "Family Time", emoji: "🏡", color: "#ff9f43" },
+    { id: "friends", name: "Friends", emoji: "🧑‍🤝‍🧑", color: "#00b8d9" },
+    { id: "music", name: "Music Moment", emoji: "🎵", color: "#a55eea" },
+    { id: "reading", name: "Good Read", emoji: "📚", color: "#5f6caf" },
+    { id: "travel", name: "Travel Day", emoji: "✈️", color: "#1e90ff" },
+    { id: "hobby", name: "Hobby Time", emoji: "🎨", color: "#ff6b81" },
+    { id: "goal", name: "Goal Reached", emoji: "🎯", color: "#e84393" },
+    { id: "grateful", name: "Grateful For", emoji: "🙏", color: "#f7b731" },
+    { id: "pet", name: "Pet Joy", emoji: "🐾", color: "#b08463" },
+    { id: "garden", name: "Garden Day", emoji: "🌻", color: "#7cb342" },
+    { id: "game", name: "Game Night", emoji: "🎲", color: "#6c5ce7" },
+    { id: "celebration", name: "Celebration", emoji: "🎉", color: "#fd79a8" },
+    { id: "sunrise", name: "Early Start", emoji: "🌅", color: "#ff9f1c" },
+    { id: "gift", name: "Surprise Gift", emoji: "🎁", color: "#e17055" }
   ];
+  const DEFAULT_CAT_IDS = DEFAULT_CATS.map((c) => c.id);
   const JARS = [
     { id: "mason", name: "Classic Mason", pro: false },
     { id: "apothecary", name: "Round Apothecary", pro: false },
     { id: "cylinder", name: "Minimal Cylinder", pro: true },
     { id: "terrarium", name: "Star Terrarium", pro: true },
-    { id: "bottle", name: "Crystal Bottle", pro: true }
+    { id: "bottle", name: "Crystal Bottle", pro: true },
+    { id: "honey", name: "Honey Pot", pro: true, base: "apothecary", hw: 0.44, nh: 0.30, nb: 0.26, round: 0.34 },
+    { id: "vase", name: "Slim Vase", pro: true, base: "bottle", hw: 0.27, nh: 0.12, nb: 0.26, round: 0.10 },
+    { id: "cookie", name: "Cookie Jar", pro: true, base: "mason", hw: 0.40, nh: 0.32, nb: 0.20, round: 0.12 },
+    { id: "lantern", name: "Lantern Jar", pro: true, base: "cylinder", hw: 0.30, nh: 0.30, nb: 0.12, round: 0.03 },
+    { id: "gumball", name: "Gumball Globe", pro: true, base: "apothecary", hw: 0.42, nh: 0.18, nb: 0.22, round: 0.40 },
+    { id: "milk", name: "Milk Bottle", pro: true, base: "bottle", hw: 0.32, nh: 0.11, nb: 0.36, round: 0.06 },
+    { id: "cloche", name: "Glass Cloche", pro: true, base: "terrarium", hw: 0.38, nh: 0.10, nb: 0.22, round: 0.06, taper: 0.7 },
+    { id: "tin", name: "Tea Tin", pro: true, base: "cylinder", hw: 0.38, nh: 0.38, nb: 0.12, round: 0.04 },
+    { id: "urn", name: "Garden Urn", pro: true, base: "terrarium", hw: 0.36, nh: 0.22, nb: 0.24, round: 0.22, taper: 0.6 },
+    { id: "flask", name: "Pocket Flask", pro: true, base: "bottle", hw: 0.34, nh: 0.09, nb: 0.28, round: 0.14 }
   ];
   const MARBLES = [
     { id: "glossy", name: "Glossy glass", pro: false },
@@ -34,7 +62,23 @@
     { id: "neon", name: "Neon glow", pro: true },
     { id: "pearl", name: "Pearl", pro: true },
     { id: "crystal", name: "Crystal", pro: true },
-    { id: "striped", name: "Striped candy", pro: true }
+    { id: "striped", name: "Striped candy", pro: true },
+    { id: "polka", name: "Polka dots", pro: true },
+    { id: "swirl", name: "Swirl", pro: true },
+    { id: "star", name: "Star core", pro: true },
+    { id: "heart", name: "Heart core", pro: true },
+    { id: "galaxy", name: "Galaxy", pro: true },
+    { id: "frosted", name: "Frosted glass", pro: true },
+    { id: "checker", name: "Checker", pro: true },
+    { id: "rings", name: "Concentric rings", pro: true },
+    { id: "confetti", name: "Confetti", pro: true },
+    { id: "sunset", name: "Sunset fade", pro: true },
+    { id: "duotone", name: "Duotone", pro: true },
+    { id: "gem", name: "Gem facets", pro: true },
+    { id: "bubble", name: "Bubble", pro: true },
+    { id: "wood", name: "Wooden bead", pro: true },
+    { id: "moon", name: "Moonstone", pro: true },
+    { id: "opal", name: "Opal shimmer", pro: true }
   ];
   const BGS = [
     { id: "lilac", name: "Lilac", pro: false, a: "#efeaff", b: "#fdf1f8", tint: "rgba(150,130,230,.10)" },
@@ -45,7 +89,21 @@
     { id: "night", name: "Night", pro: true, a: "#1a1730", b: "#2a2247", tint: "rgba(180,170,255,.10)", dark: true },
     { id: "rose", name: "Rose", pro: true, a: "#ffe6ef", b: "#fff4f8", tint: "rgba(230,90,140,.10)" },
     { id: "slate", name: "Slate", pro: true, a: "#e6eaf0", b: "#f4f6f9", tint: "rgba(80,100,130,.10)" },
-    { id: "aurora", name: "Aurora", pro: true, a: "#dff7f2", b: "#ece4ff", tint: "rgba(90,200,190,.10)" }
+    { id: "aurora", name: "Aurora", pro: true, a: "#dff7f2", b: "#ece4ff", tint: "rgba(90,200,190,.10)" },
+    { id: "spring", name: "Spring Blossom", pro: true, season: "spring", a: "#fdeef4", b: "#eafbe7", tint: "rgba(230,140,180,.10)" },
+    { id: "summer", name: "Summer Sun", pro: true, season: "summer", a: "#fff6d6", b: "#dff4ff", tint: "rgba(250,190,60,.12)" },
+    { id: "autumn", name: "Autumn Leaves", pro: true, season: "autumn", a: "#fbe6cf", b: "#f6d3b8", tint: "rgba(200,110,50,.12)" },
+    { id: "winter", name: "Winter Frost", pro: true, season: "winter", a: "#e8f1fb", b: "#f7fbff", tint: "rgba(120,160,220,.12)" },
+    { id: "meadow", name: "Meadow", pro: true, a: "#eef7dc", b: "#fbfdf0", tint: "rgba(130,180,70,.10)" },
+    { id: "ocean", name: "Ocean", pro: true, a: "#d9f1f7", b: "#eef9fc", tint: "rgba(40,150,190,.10)" },
+    { id: "cocoa", name: "Cocoa", pro: true, a: "#efe3da", b: "#faf4ef", tint: "rgba(120,80,60,.10)" },
+    { id: "berry", name: "Berry Night", pro: true, a: "#2a1230", b: "#431c45", tint: "rgba(240,150,230,.10)", dark: true },
+    { id: "midnight", name: "Midnight", pro: true, a: "#0f1220", b: "#1b2036", tint: "rgba(160,180,255,.10)", dark: true },
+    { id: "lemon", name: "Lemon", pro: true, a: "#fffbd9", b: "#fffef0", tint: "rgba(220,200,40,.10)" },
+    { id: "coral", name: "Coral", pro: true, a: "#ffe3dc", b: "#fff3ef", tint: "rgba(240,110,90,.10)" },
+    { id: "fp-firefly", name: "Friend Firefly", pro: false, friend: true, a: "#14261c", b: "#233d2a", tint: "rgba(220,255,140,.12)", dark: true },
+    { id: "fp-paper", name: "Friend Paper Lantern", pro: false, friend: true, a: "#fff1e0", b: "#ffe0cc", tint: "rgba(250,140,80,.12)" },
+    { id: "fp-stardust", name: "Friend Stardust", pro: false, friend: true, a: "#1a1440", b: "#2d2166", tint: "rgba(200,170,255,.12)", dark: true }
   ];
   const FREE_CUSTOM_CATS = 2;
 
@@ -65,7 +123,8 @@
   const defaults = () => ({
     v: 1, entries: [], categories: DEFAULT_CATS.map((c) => Object.assign({ custom: false }, c)),
     jar: "mason", marble: "glossy", bg: "lilac", scope: "month", widgetSize: "medium", calView: "month",
-    monday: true, shakeOnTap: true, welcomed: false
+    monday: true, shakeOnTap: true, welcomed: false,
+    jars: [{ id: "main", name: "My wins", emoji: "🫙" }], activeJar: "main", engraveOn: true, catSeed: 1
   });
   function sanitize(raw) {
     const d = defaults();
@@ -78,6 +137,12 @@
       }));
       if (cats.length) s.categories = cats;
     }
+    // one-time upgrade: add the new default gratitude/wins categories that are missing
+    if (raw.catSeed !== 2) {
+      const have = new Set(s.categories.map((c) => c.id));
+      DEFAULT_CATS.forEach((c) => { if (!have.has(c.id)) s.categories.push(Object.assign({ custom: false }, c)); });
+    }
+    s.catSeed = 2;
     const catIds = new Set(s.categories.map((c) => c.id));
     if (Array.isArray(raw.entries)) {
       s.entries = raw.entries.filter((e) => e && validISO(e.date)).map((e) => ({
@@ -85,7 +150,9 @@
         date: e.date,
         cat: catIds.has(e.cat) ? e.cat : s.categories[0].id,
         note: typeof e.note === "string" ? e.note.slice(0, 120) : "",
-        created: typeof e.created === "number" ? e.created : Date.now()
+        created: typeof e.created === "number" ? e.created : Date.now(),
+        engrave: typeof e.engrave === "string" ? e.engrave.slice(0, 8) : "",
+        jar: typeof e.jar === "string" ? e.jar.slice(0, 24) : "main"
       }));
     }
     if (JARS.some((j) => j.id === raw.jar)) s.jar = raw.jar;
@@ -97,6 +164,15 @@
     if (typeof raw.monday === "boolean") s.monday = raw.monday;
     if (typeof raw.shakeOnTap === "boolean") s.shakeOnTap = raw.shakeOnTap;
     s.welcomed = !!raw.welcomed || s.entries.length > 0;
+    if (Array.isArray(raw.jars)) {
+      const js = raw.jars.filter((j) => j && typeof j.id === "string" && typeof j.name === "string").slice(0, 12).map((j) => ({ id: j.id.slice(0, 24), name: j.name.slice(0, 24) || "Jar", emoji: typeof j.emoji === "string" && j.emoji ? j.emoji.slice(0, 4) : "🫙" }));
+      if (js.length) s.jars = js;
+    }
+    if (!s.jars.some((j) => j.id === "main")) s.jars.unshift({ id: "main", name: "My wins", emoji: "🫙" });
+    s.activeJar = typeof raw.activeJar === "string" && (raw.activeJar === "all" || s.jars.some((j) => j.id === raw.activeJar)) ? raw.activeJar : "main";
+    const jarIds = new Set(s.jars.map((j) => j.id));
+    s.entries.forEach((e) => { if (!jarIds.has(e.jar)) e.jar = "main"; });
+    if (typeof raw.engraveOn === "boolean") s.engraveOn = raw.engraveOn;
     return s;
   }
   let state = defaults();
@@ -122,7 +198,10 @@
   }
   const effJar = () => { const j = JARS.find((x) => x.id === state.jar) || JARS[0]; return j.pro && !isPro() ? "mason" : j.id; };
   const effMarble = () => { const m = MARBLES.find((x) => x.id === state.marble) || MARBLES[0]; return m.pro && !isPro() ? "glossy" : m.id; };
-  const effBg = () => { const b = BGS.find((x) => x.id === state.bg) || BGS[0]; return b.pro && !isPro() ? BGS[0] : b; };
+  const effBg = () => { const b = BGS.find((x) => x.id === state.bg) || BGS[0]; if (b.friend) return friendPack ? b : BGS[0]; return b.pro && !isPro() ? BGS[0] : b; };
+  const jarOf = (e) => e.jar || "main";
+  const inActiveJar = (e) => state.activeJar === "all" || jarOf(e) === state.activeJar;
+  const activeJarName = () => state.activeJar === "all" ? "All jars" : ((state.jars.find((j) => j.id === state.activeJar) || {}).name || "My wins");
 
   const catById = (id) => state.categories.find((c) => c.id === id) || state.categories[0];
 
@@ -132,11 +211,17 @@
     const cx = W / 2;
     const top = H * 0.12, bottom = H * 0.95;
     let halfW, neckHalf, neckBottom, round = 0, taperTop = 1;
+    const def = JARS.find((j) => j.id === kind);
+    if (def && def.base) kind = def.base;
     if (kind === "apothecary") { halfW = W * 0.40; neckHalf = W * 0.20; neckBottom = H * 0.24; round = W * 0.30; }
     else if (kind === "cylinder") { halfW = W * 0.33; neckHalf = W * 0.33; neckBottom = top; round = W * 0.05; }
     else if (kind === "terrarium") { halfW = W * 0.42; neckHalf = W * 0.16; neckBottom = H * 0.30; round = W * 0.12; taperTop = 0.55; }
     else if (kind === "bottle") { halfW = W * 0.30; neckHalf = W * 0.10; neckBottom = H * 0.32; round = W * 0.08; }
     else { halfW = W * 0.36; neckHalf = W * 0.27; neckBottom = H * 0.22; round = W * 0.08; }
+    if (def && def.base) {
+      halfW = W * def.hw; neckHalf = W * def.nh; neckBottom = def.base === "cylinder" ? top : H * def.nb; round = W * def.round;
+      if (def.taper) taperTop = def.taper;
+    }
     const left = cx - halfW, right = cx + halfW;
     // interior bounds at height y for a marble of radius r
     function bounds(y, r) {
@@ -331,7 +416,9 @@
       ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = r * .12;
       ctx.beginPath(); ctx.arc(x, y, r * .72, Math.PI * 0.9, Math.PI * 1.35); ctx.stroke();
     }
+    drawMarblePattern(ctx, b, style, color);
     ctx.restore();
+    drawEngraving(ctx, b);
     // highlight
     if (style !== "matte") {
       ctx.fillStyle = "rgba(255,255,255," + (style === "neon" ? .9 : .75) + ")";
@@ -343,6 +430,84 @@
     // rim
     ctx.strokeStyle = "rgba(0,0,0,.10)"; ctx.lineWidth = Math.max(1, r * .05);
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMarblePattern(ctx, b, style, color) {
+    const { x, y, r } = b;
+    let h = hashStr(b.id || "x");
+    const rnd = () => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return (h % 10000) / 10000; };
+    if (style === "polka") {
+      ctx.fillStyle = "rgba(255,255,255,.6)";
+      for (let i = 0; i < 7; i++) { const a = rnd() * Math.PI * 2, d = rnd() * r * .75; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * .13, 0, Math.PI * 2); ctx.fill(); }
+    } else if (style === "swirl") {
+      ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = r * .12; ctx.beginPath();
+      for (let t = 0; t < 14; t += 0.25) { const rr = r * t / 14, a = t + (b.rot || 0); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+    } else if (style === "star") {
+      ctx.save(); ctx.translate(x, y + r * .08); ctx.rotate(b.rot || 0); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .2 : r * .46; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (style === "heart") {
+      ctx.save(); ctx.translate(x, y + r * .1); ctx.scale(r / 20, r / 20); ctx.fillStyle = "rgba(255,255,255,.7)";
+      ctx.beginPath(); ctx.moveTo(0, 7); ctx.bezierCurveTo(-10, -1, -6, -9, 0, -4); ctx.bezierCurveTo(6, -9, 10, -1, 0, 7); ctx.fill(); ctx.restore();
+    } else if (style === "galaxy") {
+      ctx.fillStyle = "rgba(20,10,50,.35)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 14; i++) { const a = rnd() * Math.PI * 2, d = rnd() * r * .9; ctx.fillStyle = i % 3 ? "rgba(255,255,255,.85)" : "rgba(255,220,255,.8)"; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.03 + rnd() * 0.05), 0, Math.PI * 2); ctx.fill(); }
+    } else if (style === "frosted") {
+      ctx.fillStyle = "rgba(255,255,255,.38)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    } else if (style === "checker") {
+      const c = r * .38;
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { if ((i + j) % 2 === 0) continue; ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.fillRect(x + i * c, y + j * c, c, c); }
+    } else if (style === "rings") {
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = r * .08;
+      [0.35, 0.65, 0.9].forEach((k) => { ctx.beginPath(); ctx.arc(x, y, r * k, 0, Math.PI * 2); ctx.stroke(); });
+    } else if (style === "confetti") {
+      for (let i = 0; i < 10; i++) { const a = rnd() * Math.PI * 2, d = rnd() * r * .8; ctx.save(); ctx.translate(x + Math.cos(a) * d, y + Math.sin(a) * d); ctx.rotate(rnd() * 3); ctx.fillStyle = ["rgba(255,255,255,.75)", "rgba(255,230,120,.8)", "rgba(120,220,255,.75)"][i % 3]; ctx.fillRect(-r * .12, -r * .05, r * .24, r * .1); ctx.restore(); }
+    } else if (style === "sunset") {
+      const g = ctx.createLinearGradient(x, y - r, x, y + r);
+      g.addColorStop(0, "rgba(255,220,120,.55)"); g.addColorStop(.5, "rgba(255,120,120,.25)"); g.addColorStop(1, "rgba(90,40,140,.45)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    } else if (style === "duotone") {
+      ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.moveTo(x - r, y + r); ctx.lineTo(x + r, y - r); ctx.lineTo(x + r, y + r); ctx.closePath(); ctx.fill();
+    } else if (style === "gem") {
+      ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = Math.max(1, r * .05);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + (b.rot || 0); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b.rot || 0) * r, y + Math.sin(b.rot || 0) * r); ctx.lineTo(x + Math.cos((b.rot || 0) + Math.PI / 3) * r, y + Math.sin((b.rot || 0) + Math.PI / 3) * r); ctx.closePath(); ctx.fill();
+    } else if (style === "bubble") {
+      ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = Math.max(1, r * .07);
+      ctx.beginPath(); ctx.arc(x, y, r * .86, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(x + r * .3, y + r * .3, r * .12, 0, Math.PI * 2); ctx.fill();
+    } else if (style === "wood") {
+      ctx.fillStyle = "rgba(120,75,35,.35)"; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.strokeStyle = "rgba(80,45,15,.35)"; ctx.lineWidth = Math.max(1, r * .05);
+      for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.ellipse(x, y + k * r * .3, r * 1.1, r * .18, 0, 0, Math.PI * 2); ctx.stroke(); }
+    } else if (style === "opal") {
+      const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+      g.addColorStop(0, "rgba(255,160,220,.45)"); g.addColorStop(.35, "rgba(140,255,220,.4)"); g.addColorStop(.7, "rgba(150,190,255,.45)"); g.addColorStop(1, "rgba(255,240,170,.45)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    } else if (style === "moon") {
+      ctx.fillStyle = "rgba(230,235,255,.35)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.5)";
+      [[-.3, .2, .18], [.25, -.1, .12], [.1, .4, .09]].forEach(([dx, dy, rr]) => { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, rr * r, 0, Math.PI * 2); ctx.fill(); });
+    }
+  }
+  function drawEngraving(ctx, b) {
+    if (!state.engraveOn) return;
+    const txt = b.entry && typeof b.entry.engrave === "string" ? b.entry.engrave.trim() : "";
+    if (!txt || b.r < 9) return;
+    const { x, y, r } = b;
+    ctx.save();
+    let fs = r * 0.62;
+    ctx.font = "800 " + fs + "px " + FONT;
+    while (ctx.measureText(txt).width > r * 1.6 && fs > 5) { fs -= 0.5; ctx.font = "800 " + fs + "px " + FONT; }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = Math.max(1.5, fs * .22); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineJoin = "round";
+    ctx.strokeText(txt, x, y + r * .08);
+    ctx.fillStyle = "rgba(30,20,50,.85)";
+    ctx.fillText(txt, x, y + r * .08);
     ctx.restore();
   }
 
@@ -419,7 +584,7 @@
   function scopeEntries() {
     const t = new Date();
     const y = t.getFullYear(), m = t.getMonth();
-    let list = state.entries.slice();
+    let list = state.entries.filter(inActiveJar);
     if (state.scope === "month") list = list.filter((e) => { const d = parseISO(e.date); return d.getFullYear() === y && d.getMonth() === m; });
     else if (state.scope === "year") list = list.filter((e) => parseISO(e.date).getFullYear() === y);
     list.sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
@@ -510,8 +675,9 @@
     const list = scopeEntries();
     $("#jarCount").textContent = list.length + (list.length === 1 ? " win" : " wins");
     const t = new Date();
-    $("#jarScopeLabel").textContent = state.scope === "month" ? t.toLocaleDateString(undefined, { month: "long" }) + "'s jar" : state.scope === "year" ? t.getFullYear() + " jar" : "All-time jar";
-    const showEmpty = state.entries.length === 0 && !state.welcomed;
+    const base = state.scope === "month" ? t.toLocaleDateString(undefined, { month: "long" }) + "'s jar" : state.scope === "year" ? t.getFullYear() + " jar" : "All-time jar";
+    $("#jarScopeLabel").textContent = state.jars.length > 1 || state.activeJar !== "main" ? activeJarName() + " · " + base : base;
+    const showEmpty = state.entries.filter(inActiveJar).length === 0 && !state.welcomed;
     $("#jarEmpty").hidden = !showEmpty;
   }
 
@@ -541,7 +707,7 @@
     return out;
   }
   function loadDemo() {
-    state.entries = state.entries.concat(demoEntries());
+    state.entries = state.entries.concat(demoEntries().map((e) => Object.assign(e, { jar: state.activeJar === "all" ? "main" : state.activeJar })));
     state.welcomed = true;
     save(); renderAll(); rebuildJar(false);
     toast("7-day demo loaded");
@@ -570,7 +736,8 @@
     e.preventDefault();
     const date = $("#dateInput").value || todayISO();
     if (!validISO(date)) { toast("Please pick a valid date."); return; }
-    const entry = { id: uid(), date, cat: selectedCat, note: $("#noteInput").value.trim().slice(0, 120), created: Date.now() };
+    const entry = { id: uid(), date, cat: selectedCat, note: $("#noteInput").value.trim().slice(0, 120), created: Date.now(), jar: state.activeJar === "all" ? "main" : state.activeJar, engrave: $("#engraveInput") ? $("#engraveInput").value.trim().slice(0, 8) : "" };
+    if ($("#engraveInput")) $("#engraveInput").value = "";
     state.entries.push(entry);
     state.welcomed = true;
     save();
@@ -584,7 +751,7 @@
   /* ---------- calendar ---------- */
   let calCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let selectedDay = null;
-  function entriesOn(dayIso) { return state.entries.filter((e) => e.date === dayIso).sort((a, b) => a.created - b.created); }
+  function entriesOn(dayIso) { return state.entries.filter((e) => e.date === dayIso && inActiveJar(e)).sort((a, b) => a.created - b.created); }
   function dayColor(list) {
     if (!list.length) return null;
     const counts = {};
@@ -677,7 +844,7 @@
 
   /* ---------- stats ---------- */
   function streaks() {
-    const days = Array.from(new Set(state.entries.map((e) => e.date))).sort();
+    const days = Array.from(new Set(state.entries.filter(inActiveJar).map((e) => e.date))).sort();
     let longest = 0, run = 0, prev = null;
     days.forEach((d) => {
       if (prev && daysBetween(parseISO(prev), parseISO(d)) === 1) run++; else run = 1;
@@ -691,12 +858,12 @@
     return { current: cur, longest };
   }
   function renderStats() {
-    $("#stTotal").textContent = String(state.entries.length);
+    $("#stTotal").textContent = String(state.entries.filter(inActiveJar).length);
     const s = streaks();
     $("#stCurrent").textContent = String(s.current);
     $("#stLongest").textContent = String(s.longest);
     const counts = {};
-    state.entries.forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
+    state.entries.filter(inActiveJar).forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
     const topId = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
     $("#stTop").textContent = topId ? catById(topId).emoji + " " + catById(topId).name : "—";
     // weekly chart: last 8 weeks
@@ -708,7 +875,7 @@
     const vals = [];
     for (let w = 7; w >= 0; w--) {
       const start = addDays(thisWeekStart, -7 * w), end = addDays(start, 6);
-      const n = state.entries.filter((e) => e.date >= iso(start) && e.date <= iso(end)).length;
+      const n = state.entries.filter((e) => inActiveJar(e) && e.date >= iso(start) && e.date <= iso(end)).length;
       vals.push({ n, start });
     }
     const max = Math.max(1, ...vals.map((v) => v.n));
@@ -761,7 +928,7 @@
     const all = document.createElement("option"); all.value = ""; all.textContent = "All categories"; sel.appendChild(all);
     state.categories.forEach((c) => { const o = document.createElement("option"); o.value = c.id; o.textContent = c.emoji + " " + c.name; sel.appendChild(o); });
     sel.value = state.categories.some((c) => c.id === prev) ? prev : "";
-    const list = state.entries.filter((e) => (!sel.value || e.cat === sel.value) && (!q || (e.note + " " + catById(e.cat).name).toLowerCase().includes(q)))
+    const list = state.entries.filter((e) => inActiveJar(e) && (!sel.value || e.cat === sel.value) && (!q || (e.note + " " + catById(e.cat).name).toLowerCase().includes(q)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
     const ul = $("#journal"); ul.innerHTML = "";
     $("#journalCount").textContent = String(list.length);
@@ -794,6 +961,8 @@
     if (!e) return;
     editingId = id; editCat = e.cat;
     $("#editNote").value = e.note; $("#editDate").value = e.date; $("#editError").hidden = true;
+    if ($("#editEngrave")) $("#editEngrave").value = e.engrave || "";
+    if ($("#editJar")) { const sel = $("#editJar"); sel.innerHTML = ""; state.jars.forEach((j) => { const o = document.createElement("option"); o.value = j.id; o.textContent = j.emoji + " " + j.name; sel.appendChild(o); }); sel.value = jarOf(e); }
     const refreshEditCats = () => renderCatPicker($("#editCats"), editCat, (cid) => { editCat = cid; refreshEditCats(); });
     refreshEditCats();
     openDialog($("#entryDialog"));
@@ -805,6 +974,8 @@
     const date = $("#editDate").value;
     if (!validISO(date)) { $("#editError").textContent = "Please pick a date."; $("#editError").hidden = false; return; }
     e.note = $("#editNote").value.trim().slice(0, 120); e.date = date; e.cat = editCat;
+    if ($("#editEngrave")) e.engrave = $("#editEngrave").value.trim().slice(0, 8);
+    if ($("#editJar") && state.jars.some((j) => j.id === $("#editJar").value)) e.jar = $("#editJar").value;
     save(); closeDialog($("#entryDialog")); renderAll(); rebuildJar(false); toast("Moment updated");
   });
   $("#editCancel").addEventListener("click", () => closeDialog($("#entryDialog")));
@@ -879,13 +1050,13 @@
     });
     const bg = $("#bgThemes"); bg.innerHTML = "";
     BGS.forEach((t) => {
-      const locked = t.pro && !isPro();
-      const b = document.createElement("button"); b.type = "button"; b.className = "swatch"; b.dataset.bg = t.id;
+      const locked = (t.pro && !isPro()) || (t.friend && !friendPack);
+      const b = document.createElement("button"); b.type = "button"; b.className = "swatch" + (t.friend ? " friend-swatch" : ""); b.dataset.bg = t.id;
       b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(effBg().id === t.id));
-      b.setAttribute("aria-label", t.name + (locked ? " (Pro)" : "")); b.title = t.name;
+      b.setAttribute("aria-label", t.name + (t.friend && !friendPack ? " (Friend Pack)" : locked ? " (Pro)" : "")); b.title = t.name + (t.season ? " · seasonal" : "");
       b.style.background = "linear-gradient(135deg," + t.a + "," + t.b + ")";
-      if (locked) b.insertAdjacentHTML("beforeend", '<span class="pro-tag" aria-hidden="true">✦</span>');
-      b.addEventListener("click", () => { if (locked) { openPaywall(t.name + " is a Pro theme."); return; } state.bg = t.id; save(); renderStudio(); applyBg(); drawJar(); renderWidget(); });
+      if (locked) b.insertAdjacentHTML("beforeend", '<span class="pro-tag" aria-hidden="true">' + (t.friend ? "🎁" : "✦") + '</span>');
+      b.addEventListener("click", () => { if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; } if (locked) { openPaywall(t.name + " is a Pro theme."); return; } state.bg = t.id; save(); renderStudio(); applyBg(); drawJar(); renderWidget(); });
       bg.appendChild(b);
     });
     $("#shakeToggle").checked = state.shakeOnTap;
@@ -1080,5 +1251,14 @@
     showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); } },
     hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); }
   };
-  window.WinJar = { getState: () => JSON.parse(JSON.stringify(state)), balls: () => sim ? sim.balls.map((b) => ({ x: b.x, y: b.y, r: b.r, id: b.id })) : [] };
+  window.WinJar = {
+    getState: () => JSON.parse(JSON.stringify(state)), balls: () => sim ? sim.balls.map((b) => ({ x: b.x, y: b.y, r: b.r, id: b.id })) : [],
+    counts: () => ({ categories: DEFAULT_CATS.length, jars: JARS.length, marbles: MARBLES.length, backgrounds: BGS.filter((b) => !b.friend).length, friendThemes: BGS.filter((b) => b.friend).length, seasonal: BGS.filter((b) => b.season).length }),
+    api: {
+      $, $$, state: () => state, save, renderAll, rebuildJar, isPro, openPaywall, toast, uid, iso, parseISO, addDays, daysBetween, validISO, fmtDate, catById, streaks,
+      effBg, effJar, effMarble, renderSim, createSim, radiusFor, addBall, settleSim, jarCssSize, scopeEntries, inActiveJar, jarOf, activeJarName, roundRect, openDialog, closeDialog, confirmAction,
+      friendPack: () => friendPack, setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} },
+      BGS
+    }
+  };
 })();

@@ -110,7 +110,7 @@ function nearest(pts, x, y, hint) {
   return { i: best, d: Math.sqrt(bd) };
 }
 const trackCache = {};
-function getTrack(id) { if (!trackCache[id]) trackCache[id] = buildTrack(TRACKS.find(t => t.id === id)); return trackCache[id]; }
+function getTrack(id) { if (!trackCache[id]) { const d = TRACKS.find(t => t.id === id) || TRACKS[0]; trackCache[id] = buildTrack(d); } return trackCache[id]; }
 
 /* ---------------- audio ---------------- */
 const Audio = (() => {
@@ -324,6 +324,7 @@ function onLap(car) {
     if (save.settings.ghost && save.ghosts[bestKey]) G.ghostData = save.ghosts[bestKey];
     G.ghostStart = G.time;
   }
+  if (window.__vdLap) { try { window.__vdLap(car); } catch (e) { console.error(e); } }
   if (car.lap >= G.laps) {
     car.finished = true; car.finishTime = G.time; G.finishedOrder.push(car);
     if (car.isPlayer) finishRace();
@@ -372,6 +373,7 @@ function stepCar(car, dt, ctl) {
   let grip = st.grip;
   if (ctl.drift) grip *= 0.28;
   if (car.offroad) grip *= 0.7;
+  if (G.gripMul) grip *= G.gripMul;
   // initiate drift: handbrake kicks lateral velocity
   if (ctl.drift && Math.abs(steer) > 0.05 && speed > 110 && !car.drifting) lat += -steer * 40;
   lat *= Math.exp(-grip * dt);
@@ -778,6 +780,7 @@ function render(time) {
   drawDeco(vt);
   ctx.restore();
   drawMinimap();
+  if (window.__vdDraw) { try { window.__vdDraw(ctx, W, H); } catch (e) { console.error(e); } }
   // drift indicator
   const pl = G.player;
   if (pl.drifting && !pl.finished) {
@@ -823,7 +826,7 @@ function finishRace() {
     let coins = 0;
     if (G.timeTrial) coins = 60 + Math.floor(pl.driftScore / 10);
     else coins = [0, 220, 140, 90, 50][pos] + Math.floor(pl.driftScore / 8);
-    const tdef = TRACKS.find(t => t.id === G.trackId);
+    const tdef = TRACKS.find(t => t.id === G.trackId) || G.track.def;
     if (tdef.pro) coins = Math.round(coins * 1.25);
     if (isPro()) coins *= 2;
     save.coins += coins; save.races++; persist();
@@ -841,6 +844,7 @@ function finishRace() {
     $("#hud").hidden = true;
     showScreen("results");
     G.mode = "results";
+    if (window.__vdFinish) { try { window.__vdFinish({ pos, bestLap, coins, timeTrial: G.timeTrial }); } catch (e) { console.error(e); } }
   }, 1200);
 }
 
@@ -1057,6 +1061,11 @@ window.VoxelDrift = {
   aim: () => { const pl = G.player; const t = G.track; const look = 8 + Math.floor(pl.speed / 25); const tp = t.pts[(pl.idx + look) % t.N]; return { err: angDiff(Math.atan2(tp.y - pl.y, tp.x - pl.x), pl.a), curv: tp.curv }; },
   dbg: () => ({ pl: Object.assign({}, G.player), ai: G.cars.filter(c=>c.ai).map(c => ({x:c.x,y:c.y,a:c.a,idx:c.idx,lat:c.lateral,sp:c.speed})) }), finishNow: () => { if (G.player) { G.player.lapTimes.push(30); G.player.finishTime = G.time; G.player.finished = true; finishRace(); } },
   save: () => save
+};
+
+window.__VDX = {
+  TRACKS, CARS, G, UP_COST, get save() { return save; }, set save(v) { save = v; }, defaults, persist, isPro, openPaywall, toast,
+  startRace, getTrack, buildTrack, showScreen, renderTracks, renderAll, renderGarage, mulberry, fmtTime, $, $$, carColor, finishRace, Audio, KEY
 };
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

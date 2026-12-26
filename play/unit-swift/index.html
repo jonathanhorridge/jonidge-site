@@ -131,6 +131,37 @@
     </section>
   </main>
 
+
+  <section class="card" id="customCard">
+    <div class="card-title-row"><h3>Custom unit formulas</h3><span class="muted small" id="customCount">0 units</span></div>
+    <p class="muted small">Define a unit as a multiple of your base unit. Example: 1 box = 12 base units. Only numbers and × are stored; formulas are never executed as code.</p>
+    <div class="jx-row"><input id="cuName" type="text" maxlength="24" placeholder="Unit name, e.g. box" aria-label="Custom unit name"><input id="cuFactor" type="text" inputmode="decimal" placeholder="Base units per 1" aria-label="Base units per custom unit"><button class="btn btn-primary small-btn" id="cuAdd" type="button">Add unit</button></div>
+    <ul class="jx-list" id="cuList"></ul>
+  </section>
+
+  <section class="card" id="presetCard">
+    <div class="card-title-row"><h3>Quick-convert presets</h3><span class="muted small" id="presetCount"></span></div>
+    <div class="chips" id="presetChips"></div>
+  </section>
+
+  <section class="card" id="widgetCard">
+    <div class="card-title-row"><h3>Widget layouts</h3></div>
+    <p class="muted small">Preview how a pinned conversion can look. Layouts are previews on this device.</p>
+    <div class="chips" id="widgetChips"></div>
+    <div class="widget-preview" id="widgetPreview" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="usShareCard">
+    <div class="card-title-row"><h3>Share presets</h3></div>
+    <div class="jx-row"><button class="btn btn-primary small-btn" id="usTextBtn" type="button">Share as text</button><button class="btn btn-ghost small-btn" id="usMakeBtn" type="button">Create preset code</button><button class="btn btn-ghost small-btn" id="usCopyBtn" type="button">Copy code</button></div>
+    <textarea id="usShareOut" class="jx-code" rows="2" readonly aria-label="Preset share code" placeholder="Your share code appears here"></textarea>
+    <textarea id="usShareIn" class="jx-code" rows="2" placeholder="Paste a friend's preset code or link" aria-label="Friend's preset code"></textarea>
+    <div class="jx-row"><button class="btn btn-ghost small-btn" id="usPreviewBtn" type="button">Preview code</button><button class="btn btn-primary small-btn" id="usImportBtn" type="button">Add copy</button></div>
+    <p class="muted small" id="usSharePreview" aria-live="polite"></p>
+    <p class="muted small" id="friendPackStatus">Friend Pack: share an invite or redeem a friend code to unlock 3 bonus themes.</p>
+    <p class="muted small">Currency figures use offline reference rates that you can edit. They are not live market rates.</p>
+  </section>
+
   <footer class="foot">
     <span>UnitSwift by Jonidge</span> · <span>Works offline · Reference rates are editable and not live</span> · <a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a>
   </footer>
@@ -145,5 +176,55 @@
 <div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="./app.js"></script>
+<script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "unit-swift", "appName": "UnitSwift", "tagline": "Instant converter", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    if (!document.getElementById("jiEntry")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "jiEntry";
+      b.className = "ji-entry ji-entry-float";
+      b.textContent = "\u2197 Invite a Friend";
+      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+      document.body.appendChild(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

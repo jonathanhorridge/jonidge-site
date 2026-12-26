@@ -211,6 +211,46 @@
       </div>
     </section>
 
+    <p class="svc-note" id="svcNote">Not a payment or banking service. SplitSnap only calculates shared costs on this device.</p>
+
+    <section class="card" id="tripsCard">
+      <div class="card-title-row"><h3>Your trips</h3><span class="muted small" id="tripCount">1 trip</span></div>
+      <div class="jx-row"><label for="tripSel">Open trip</label><select id="tripSel"></select></div>
+      <div class="jx-row"><button class="btn btn-primary small-btn" id="tripAddBtn" type="button">New trip</button><button class="btn btn-ghost small-btn" id="tripDupBtn" type="button">Duplicate</button><button class="btn btn-ghost small-btn" id="tripDelBtn" type="button">Delete trip</button></div>
+      <p class="muted small">Keep separate trips, each with its own members, expenses and settlement.</p>
+    </section>
+
+    <section class="card" id="recurringCard">
+      <div class="card-title-row"><h3>Recurring shared expenses</h3><span class="muted small" id="recCount">0</span></div>
+      <p class="muted small">Save a repeating cost for the open trip, then add this period’s copy when it comes around.</p>
+      <div class="jx-row"><input id="recDesc" type="text" maxlength="40" placeholder="e.g. Cabin rental" aria-label="Recurring description"><input id="recAmount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Recurring amount"></div>
+      <div class="jx-row"><label for="recEvery">Repeats</label><select id="recEvery"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select><button class="btn btn-primary small-btn" id="recAddBtn" type="button">Save recurring</button></div>
+      <ul class="jx-list" id="recList"></ul>
+    </section>
+
+    <section class="card" id="notesCard">
+      <div class="card-title-row"><h3>Payment notes</h3></div>
+      <p class="muted small">A short note per person, such as how they prefer to settle up. Notes stay on this device.</p>
+      <ul class="jx-list" id="noteList"></ul>
+    </section>
+
+    <section class="card" id="ratesCard">
+      <div class="card-title-row"><h3>Reference rates</h3></div>
+      <p class="muted small">Offline reference rates (units per 1 USD). Edit any value to match the rate you want to use. These are not live market rates and are not used to move money.</p>
+      <div class="jx-row"><label for="rateFrom">Show trip total in</label><select id="rateFrom"></select><span id="rateOut" class="small"></span></div>
+      <details><summary>Edit reference rates</summary><div class="rate-grid" id="rateGrid"></div><button class="link-btn" id="ratesReset" type="button">Reset to built-in reference rates</button></details>
+    </section>
+
+    <section class="card" id="shareCard">
+      <div class="card-title-row"><h3>Share this trip</h3></div>
+      <div class="jx-row"><button class="btn btn-primary small-btn" id="ssPngBtn" type="button">Summary image</button><button class="btn btn-ghost small-btn" id="ssPrintBtn" type="button">Printable summary</button><button class="btn btn-ghost small-btn" id="ssMakeBtn" type="button">Create share code</button><button class="btn btn-ghost small-btn" id="ssCopyBtn" type="button">Copy code</button></div>
+      <textarea id="ssShareOut" class="jx-code" rows="2" readonly aria-label="Trip share code" placeholder="Your share code appears here"></textarea>
+      <textarea id="ssShareIn" class="jx-code" rows="2" placeholder="Paste a friend's trip code or link" aria-label="Friend's trip code"></textarea>
+      <div class="jx-row"><button class="btn btn-ghost small-btn" id="ssPreviewBtn" type="button">Preview code</button><button class="btn btn-primary small-btn" id="ssImportBtn" type="button">Add copy</button></div>
+      <p class="muted small" id="ssSharePreview" aria-live="polite"></p>
+      <p class="muted small" id="friendPackStatus">Friend Pack: share an invite or redeem a friend code to unlock 3 bonus themes.</p>
+    </section>
+
     <section class="card history-card">
       <div class="card-title-row"><h3>Saved history</h3><span class="muted small" id="histCount">0 saved</span></div>
       <ul class="history" id="history"></ul>
@@ -231,5 +271,55 @@
 <div class="modal-backdrop" id="proModal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="proTitle"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="./app.js"></script>
+<script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "split-snap", "appName": "SplitSnap", "tagline": "Bill, tip and group expense calculator", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    if (!document.getElementById("jiEntry")) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.id = "jiEntry";
+      b.className = "ji-entry ji-entry-float";
+      b.textContent = "\u2197 Invite a Friend";
+      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+      document.body.appendChild(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

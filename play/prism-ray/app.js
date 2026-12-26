@@ -79,10 +79,12 @@ function distPtSeg(px, py, ax, ay, bx, by) {
 
 /* ---------------- tracer ---------------- */
 const BOUND = { w: 100, h: 150 };
+let opticsTime = 0;
+function moverAngle(o) { return o.a + (o.amp == null ? 22 : o.amp) * Math.sin(opticsTime * (o.spd || 0.7) + (o.ph || 0)); }
 function buildPrims(objs) {
   const prims = [];
   objs.forEach((o, i) => {
-    if (o.t === "mirror" || o.t === "wall" || o.t === "filter" || o.t === "portal") { const s = segEnds(o); prims.push({ kind: o.t, o, i, s }); }
+    if (o.t === "mirror" || o.t === "wall" || o.t === "filter" || o.t === "portal" || o.t === "splitter" || o.t === "polarizer" || o.t === "fibre" || o.t === "mover") { const s = o.t === "mover" ? segEnds(Object.assign({}, o, { a: moverAngle(o) })) : segEnds(o); prims.push({ kind: o.t, o, i, s }); }
     else if (o.t === "prism" || o.t === "lens") { const v = o.t === "prism" ? prismVerts(o) : lensVerts(o); prims.push({ kind: "glass", o, i, v, disp: o.t === "prism" }); }
     else if (o.t === "target") prims.push({ kind: "target", o, i });
   });
@@ -139,6 +141,34 @@ function trace(objs) {
     if (hitKind === "filter") {
       const nc = r.c & hitP.o.c;
       if (nc) queue.push({ x: nx0 + r.dx * 1e-4, y: ny0 + r.dy * 1e-4, dx: r.dx, dy: r.dy, c: nc, glass: r.glass, depth: r.depth + 1 });
+      continue;
+    }
+    if (hitKind === "mover") {
+      const s = hitP.s; let nx = -(s[3] - s[1]), ny = s[2] - s[0]; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      const d = r.dx * nx + r.dy * ny;
+      queue.push({ x: nx0, y: ny0, dx: r.dx - 2 * d * nx, dy: r.dy - 2 * d * ny, c: r.c, glass: r.glass, depth: r.depth + 1, ignore: hitP });
+      continue;
+    }
+    if (hitKind === "splitter") {
+      const s = hitP.s; let nx = -(s[3] - s[1]), ny = s[2] - s[0]; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      const d = r.dx * nx + r.dy * ny;
+      queue.push({ x: nx0, y: ny0, dx: r.dx - 2 * d * nx, dy: r.dy - 2 * d * ny, c: r.c, glass: r.glass, depth: r.depth + 1, ignore: hitP });
+      queue.push({ x: nx0 + r.dx * 1e-4, y: ny0 + r.dy * 1e-4, dx: r.dx, dy: r.dy, c: r.c, glass: r.glass, depth: r.depth + 1, ignore: hitP });
+      continue;
+    }
+    if (hitKind === "polarizer") {
+      const ax = hitP.o.a * D2R;
+      const diff = Math.atan2(r.dy, r.dx) - ax;
+      const c = Math.abs(Math.cos(diff));
+      if (c >= Math.cos(38 * D2R)) queue.push({ x: nx0 + r.dx * 1e-4, y: ny0 + r.dy * 1e-4, dx: r.dx, dy: r.dy, c: r.c, glass: r.glass, depth: r.depth + 1, ignore: hitP });
+      continue;
+    }
+    if (hitKind === "fibre") {
+      const p1 = hitP.o, p2 = objs[p1.link];
+      if (!p2) continue;
+      const outA = p2.a * D2R;
+      const odx = Math.cos(outA), ody = Math.sin(outA);
+      queue.push({ x: p2.x + odx * (p2.len / 2 + 0.1), y: p2.y + ody * (p2.len / 2 + 0.1), dx: odx, dy: ody, c: r.c, glass: null, depth: r.depth + 1, ignore: null });
       continue;
     }
     if (hitKind === "mirror") {
@@ -228,9 +258,14 @@ const CHAPTERS = [
   { name: "Chapter I · First Light", sub: "Mirrors and angles" },
   { name: "Chapter II · Spectrum", sub: "Prisms split white light" },
   { name: "Chapter III · Filters & Mix", sub: "Filters and color mixing" },
-  { name: "Chapter IV · Lenses & Portals", sub: "Bend and teleport beams" }
+  { name: "Chapter IV · Lenses & Portals", sub: "Bend and teleport beams" },
+  { name: "Chapter V · Split Beams", sub: "Splitters send light two ways" },
+  { name: "Chapter VI · Polarised Paths", sub: "Align polarisers with the beam" },
+  { name: "Chapter VII · Fibre Guides", sub: "Guide light through fibre pairs" },
+  { name: "Chapter VIII · Moving Mirrors", sub: "Time your beam with moving mirrors" }
 ];
-const FREE_LEVELS = 16;
+const chapterOf = (i) => i < 32 ? Math.floor(i / 8) : 4 + Math.min(3, Math.floor((i - 32) / 17));
+const FREE_LEVELS = 40;
 const M = (x, y, a, extra = {}) => Object.assign({ t: "mirror", x, y, a, len: 18, m: true, rot: true }, extra);
 const SRC = (x, y, a, c = WHITE) => ({ t: "source", x, y, a, c });
 const T = (x, y, c, r = 4) => ({ t: "target", x, y, c, r });
@@ -378,7 +413,7 @@ function updateHud() {
   } else if (level) {
     $("#lvlName").textContent = (levelIdx + 1) + ". " + level.name;
     const best = save.stars[levelIdx] || 0;
-    $("#lvlSub").textContent = CHAPTERS[Math.min(3, Math.floor(levelIdx / 8))].name + " · Par " + level.par + (best ? " · Best " + "★".repeat(best) : "");
+    $("#lvlSub").textContent = CHAPTERS[chapterOf(levelIdx)].name + " · Par " + level.par + (best ? " · Best " + "★".repeat(best) : "");
   }
   $("#moveVal").textContent = moves;
   $("#undoBtn").disabled = !undoStack.length;
@@ -445,6 +480,16 @@ function draw(now) {
       const nx = -Math.sin(o.a * D2R), ny = Math.cos(o.a * D2R);
       cx.strokeStyle = "#7c86c0"; cx.lineWidth = 1;
       for (let k = -3; k <= 3; k++) { const px = x + Math.cos(o.a * D2R) * k * S * 2, py = y + Math.sin(o.a * D2R) * k * S * 2; cx.beginPath(); cx.moveTo(px, py); cx.lineTo(px + (nx - Math.cos(o.a * D2R)) * S * 1.2, py + (ny - Math.sin(o.a * D2R)) * S * 1.2); cx.stroke(); }
+    } else if (o.t === "splitter" || o.t === "mover" || o.t === "polarizer" || o.t === "fibre") {
+      const s = o.t === "mover" ? segEnds(Object.assign({}, o, { a: moverAngle(o) })) : segEnds(o);
+      const col = o.t === "splitter" ? "#9ff3ff" : o.t === "mover" ? "#ffd86b" : o.t === "polarizer" ? "#c8ff9f" : "#ff9ad5";
+      cx.strokeStyle = col; cx.lineWidth = Math.max(3, S * 1.0); cx.lineCap = "round";
+      if (o.t === "splitter" || o.t === "fibre") cx.setLineDash([S * 1.4, S * 0.9]);
+      cx.shadowColor = col; cx.shadowBlur = 8;
+      cx.beginPath(); cx.moveTo(sx(s[0]), sy(s[1])); cx.lineTo(sx(s[2]), sy(s[3])); cx.stroke();
+      cx.shadowBlur = 0; cx.setLineDash([]);
+      if (o.t === "polarizer") { cx.strokeStyle = col; cx.lineWidth = 1; const aa = o.a * D2R; cx.beginPath(); cx.moveTo(x - Math.cos(aa) * S * 3, y - Math.sin(aa) * S * 3); cx.lineTo(x + Math.cos(aa) * S * 3, y + Math.sin(aa) * S * 3); cx.stroke(); }
+      if (o.t === "fibre") { cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, Math.max(3, S * 1.1), 0, TAU); cx.fill(); }
     } else if (o.t === "wall") {
       const s = segEnds(o);
       cx.strokeStyle = "#5a5f80"; cx.lineWidth = Math.max(5, S * 1.8); cx.lineCap = "butt";
@@ -512,7 +557,7 @@ function draw(now) {
   requestAnimationFrame(draw);
 }
 function objRadius(o) {
-  if (o.t === "mirror" || o.t === "wall" || o.t === "filter" || o.t === "portal") return o.len / 2;
+  if (o.t === "mirror" || o.t === "wall" || o.t === "filter" || o.t === "portal" || o.t === "splitter" || o.t === "polarizer" || o.t === "fibre" || o.t === "mover") return o.len / 2;
   if (o.t === "prism") return o.s / Math.sqrt(3);
   if (o.t === "lens") return o.h / 2;
   if (o.t === "target") return o.r;
@@ -528,7 +573,7 @@ function pickObj(x, y) {
   objs.forEach((o, i) => {
     if (!(o.m || o.rot || mode === "editor")) return;
     let d = Math.hypot(o.x - x, o.y - y);
-    if (o.t === "mirror" || o.t === "filter" || o.t === "wall" || o.t === "portal") { const s = segEnds(o); d = distPtSeg(x, y, s[0], s[1], s[2], s[3]); }
+    if (o.t === "mirror" || o.t === "filter" || o.t === "wall" || o.t === "portal" || o.t === "splitter" || o.t === "polarizer" || o.t === "fibre" || o.t === "mover") { const s = segEnds(o); d = distPtSeg(x, y, s[0], s[1], s[2], s[3]); }
     const tol = Math.max(4, 16 / view.s);
     if (d < tol + (o.t === "lens" || o.t === "prism" ? objRadius(o) * 0.6 : 1) && d < bd) { bd = d; best = i; }
   });
@@ -643,6 +688,12 @@ function openEditor() {
 function saveEditor() { try { localStorage.setItem(ED_KEY, JSON.stringify(editorObjs)); } catch (e) { /* ignore */ } }
 let edDrag = null;
 function editorDown(x, y) {
+  if (window.__prTool && mode === "editor") {
+    const Xc = clamp(x, 3, 97), Yc = clamp(y, 3, 147);
+    const o = window.__prEditorPlace && window.__prEditorPlace(window.__prTool, Xc, Yc);
+    if (o) { objs.push(o); edSel = objs.length - 1; if (o.t === "fibre") { const fs = objs.map((q, i) => q.t === "fibre" ? i : -1).filter(i => i >= 0); fs.forEach(i => { objs[i].link = undefined; }); for (let k = 0; k + 1 < fs.length; k += 2) { objs[fs[k]].link = fs[k + 1]; objs[fs[k + 1]].link = fs[k]; } } saveEditor(); retrace(); }
+    return;
+  }
   if (edTool === "select") {
     const i = pickObj(x, y);
     edSel = i;
@@ -661,6 +712,7 @@ function editorDown(x, y) {
   else if (edTool === "portal") o = PO(X, Y, 90);
   else if (edTool === "wall") o = Object.assign(WALL(X, Y, 0, 20), { rot: true, m: true });
   else if (edTool === "target") o = T(X, Y, WHITE);
+  else if (window.__prEditorPlace) o = window.__prEditorPlace(edTool, X, Y);
   if (o) { objs.push(o); edSel = objs.length - 1; relinkPortals(objs); SFX.grab(); saveEditor(); retrace(); }
 }
 function deleteObj(i) { objs.splice(i, 1); edSel = -1; relinkPortals(objs); saveEditor(); retrace(); }
@@ -749,7 +801,7 @@ function renderLevels() {
   const list = $("#chapterList"); list.innerHTML = "";
   CHAPTERS.forEach((c, ci) => {
     const sec = document.createElement("div"); sec.className = "sector";
-    const ids = LEVELS.map((_, i) => i).filter(i => Math.min(3, Math.floor(i / 8)) === ci);
+    const ids = LEVELS.map((_, i) => i).filter(i => chapterOf(i) === ci);
     const st = ids.reduce((a, i) => a + (save.stars[i] || 0), 0);
     sec.innerHTML = "<h3><span>" + c.name + "</span><span>★ " + st + "/" + ids.length * 3 + "</span></h3>";
     const grid = document.createElement("div"); grid.className = "lvl-grid";
@@ -873,6 +925,12 @@ window.PrismRay = {
   levelData: (i) => clone(LEVELS[i].objs),
   openEditor, encodeLevel, decodeLevel,
   mode: () => mode
+};
+
+window.__PRX = {
+  LEVELS, CHAPTERS, get objs() { return objs; }, get mode() { return mode; }, get levelIdx() { return levelIdx; }, get solved() { return solved; },
+  trace, checkWin, loadLevel, clone, isPro, openPaywall, toast, $, $$, save: () => save, persist, showMenu, renderLevels,
+  setOpticsTime: (t) => { opticsTime = t; }, getOpticsTime: () => opticsTime, retrace, encodeLevel, decodeLevel, openEditor
 };
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

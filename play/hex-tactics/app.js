@@ -158,6 +158,7 @@ const META = [
   { id: "undo", name: "Tactician's Notes", desc: "+2 undos per battle", max: 2, cost: [25, 50] }
 ];
 const metaLvl = (id) => save.meta[id] || 0;
+function hasRelicFx(fx) { if (!run) return false; return run.relics.some(id => { if (id === fx) return true; const r = RELICS.find(q => q.id === id); return !!(r && r.fx === fx); }); }
 
 /* ---------------- run & map ---------------- */
 let run = null;
@@ -190,7 +191,8 @@ function generateMap() {
   return { nodes, rows };
 }
 function newRun(daily) {
-  const seedStr = daily ? "daily-" + todayStr() : "run-" + Date.now() + "-" + Math.floor(Math.random() * 1e9);
+  const seedStr = window.__hxSeed ? String(window.__hxSeed) : daily ? "daily-" + todayStr() : "run-" + Date.now() + "-" + Math.floor(Math.random() * 1e9);
+  window.__hxSeed = null;
   rng = mulberry(hashStr(seedStr));
   const squad = save.squad.filter(id => HEROES[id] && (!HEROES[id].pro || isPro()));
   while (squad.length < 3) squad.push(["vanguard", "arcanist", "ranger"].find(x => !squad.includes(x)) || "vanguard");
@@ -280,13 +282,14 @@ function startBattle(node) {
     const d = HEROES[h.cls];
     let spot = heroSpots[picks[i]];
     if (!passable(spot.q, spot.r)) spot = heroSpots.find(s => passable(s.q, s.r)) || spot;
-    const u = makeUnit({ team: "hero", cls: h.cls, name: d.name, icon: d.icon, color: d.color, q: spot.q, r: spot.r, hp: h.hp, maxHp: h.maxHp, move: d.move + (run.relics.includes("boots") ? 1 : 0), heroIdx: i, facing: 2 });
-    if (run.relics.includes("shield")) u.shield = 2;
+    const u = makeUnit({ team: "hero", cls: h.cls, name: d.name, icon: d.icon, color: d.color, q: spot.q, r: spot.r, hp: h.hp, maxHp: h.maxHp, move: d.move + (hasRelicFx("boots") ? 1 : 0), heroIdx: i, facing: 2 });
+    if (hasRelicFx("shield")) u.shield = 2;
     if (h.hp <= 0) { u.hp = 0; }
     B.units.push(u);
   });
   // enemies
   const pool = ["grunt", "grunt", "archer"];
+  if (window.__hxPool) { try { window.__hxPool(pool, run, kind); } catch (e) { console.error(e); } }
   if (run.depth >= 1) pool.push("brute", "assassin");
   if (run.depth >= 2) pool.push("shaman", "bomber");
   if (run.depth >= 3) pool.push("sentinel", "summoner");
@@ -294,19 +297,19 @@ function startBattle(node) {
   let count = 3 + Math.min(3, Math.floor(run.depth / 2));
   if (kind === "elite") count += 1;
   const list = [];
-  if (kind === "boss") { list.push("boss"); count = 3 + Math.min(2, Math.floor(run.depth / 3)); }
+  if (kind === "boss") { list.push(window.__hxBoss ? window.__hxBoss(run) : "boss"); count = 3 + Math.min(2, Math.floor(run.depth / 3)); }
   if (kind === "elite") list.push(pick(["brute", "sentinel", "summoner"]));
   while (list.length < count) list.push(pick(pool));
   const spots = [];
   for (let row = 0; row <= 2; row++) for (let col = 0; col < MW; col++) { const q = col - ((row - (row & 1)) >> 1); if (passable(q, row)) spots.push({ q, r: row }); }
   for (let i = spots.length - 1; i > 0; i--) { const j = ri(i + 1); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-  const scale = 1 + run.depth * 0.08 + (run.hard ? 0.25 : 0);
+  const scale = 1 + run.depth * 0.08 + (run.hard ? 0.25 : 0) + (run.asc || 0) * 0.12 + (run.mutScale || 0);
   list.forEach((type, i) => {
     const d = ENEMIES[type]; const s = spots[i]; if (!s) return;
     const hp = Math.round(d.hp * scale * (kind === "elite" && i === 0 ? 1.3 : 1));
     B.units.push(makeUnit({ team: "enemy", cls: type, name: d.name, icon: d.icon, color: d.color, q: s.q, r: s.r, hp, maxHp: hp, move: d.move, facing: 5, elite: kind === "elite" && i === 0 }));
   });
-  B.units.filter(u => u.team === "hero" && u.hp > 0).forEach(u => { u.ap = 2 + (run.relics.includes("ap") ? 1 : 0); });
+  B.units.filter(u => u.team === "hero" && u.hp > 0).forEach(u => { u.ap = 2 + (hasRelicFx("ap") ? 1 : 0); });
   const first = B.units.find(u => u.team === "hero" && u.hp > 0);
   B.sel = first ? first.id : null;
   showScreen("battle");
@@ -332,7 +335,7 @@ const selUnit = () => B.units.find(u => u.id === B.sel);
 function heroes() { return B.units.filter(u => u.team === "hero" && u.hp > 0); }
 function enemies() { return B.units.filter(u => u.team === "enemy" && u.hp > 0); }
 
-function dmgBonus(u) { let b = 0; if (u.team === "hero") { b += metaLvl("dmg"); if (run.relics.includes("blade")) b += 1; b += run.heroes[u.heroIdx] ? run.heroes[u.heroIdx].bonusDmg : 0; } if (u.elite) b += 1; return b + (u.buff || 0); }
+function dmgBonus(u) { let b = 0; if (u.team === "hero") { b += metaLvl("dmg"); if (hasRelicFx("blade")) b += 1; b += run.heroes[u.heroIdx] ? run.heroes[u.heroIdx].bonusDmg : 0; } if (u.elite) b += 1; return b + (u.buff || 0); }
 function isFlanking(att, def) { // attacker is on the side/back relative to defender facing
   const d = dirIndex(def, att); const diff = Math.abs(d - (def.facing || 0)); const m = Math.min(diff, 6 - diff);
   return m >= 2;
@@ -378,7 +381,7 @@ function attack(att, def, base, opts = {}) {
   if (ranged) Sound.arrow(); else Sound.hit();
   addFx({ kind: ranged ? "shot" : "slash", from: { q: att.q, r: att.r }, q: def.q, r: def.r });
   damage(def, dmg, att, { crit });
-  if (!ranged && def.hp > 0 && run.relics.includes("thorns") && def.team === "hero" && att.team === "enemy") damage(att, 1, def);
+  if (!ranged && def.hp > 0 && hasRelicFx("thorns") && def.team === "hero" && att.team === "enemy") damage(att, 1, def);
   if (opts.push && def.hp > 0) pushUnit(att, def, opts.push);
   if (opts.slow) def.slowed = 1;
   return true;
@@ -413,7 +416,7 @@ function moveUnit(u, path) {
 /* ability targeting */
 function abilityTargets(u, ab) {
   const res = [];
-  const range = ab.range + (run.relics.includes("scope") && ab.range >= 3 ? 1 : 0);
+  const range = ab.range + (hasRelicFx("scope") && ab.range >= 3 ? 1 : 0);
   const all = Object.values(B.tiles);
   if (ab.kind === "self" || ab.kind === "nova") { res.push({ q: u.q, r: u.r }); return res; }
   for (const t of all) {
@@ -429,7 +432,7 @@ function abilityTargets(u, ab) {
 function useAbility(u, ab, target) {
   u.ap -= ab.ap;
   switch (ab.kind) {
-    case "attack": { const def = unitAt(target.q, target.r); if (def) attack(u, def, ab.dmg, { ranged: ab.range > 1, push: ab.push, slow: ab.slow, backstab: ab.backstab, sure: ab.range > 1 && ab.name === "Arc Bolt" }); break; }
+    case "attack": { const def = unitAt(target.q, target.r); if (def) attack(u, def, ab.dmg, { ranged: ab.range > 1, push: ab.push, slow: ab.slow, backstab: ab.backstab, sure: ab.range > 1 && (ab.name === "Arc Bolt" || ab.sure) }); break; }
     case "line": {
       Sound.arrow();
       const dir = dirIndex(u, target); const d = DIRS[dir]; let q = u.q, r = u.r;
@@ -448,7 +451,7 @@ function useAbility(u, ab, target) {
       Sound.magic(); addFx({ kind: "boom", q: u.q, r: u.r, color: ab.name === "Frost Nova" ? "#9fe3ff" : "#d4a373" });
       for (const o of B.units.slice()) {
         if (o.hp <= 0 || o.team === u.team) continue; const d = hexDist(o, u);
-        if (d <= ab.radius) { damage(o, ab.dmg + dmgBonus(u), u); if (ab.name === "Frost Nova") o.slowed = 1; if (ab.push && o.hp > 0) pushUnit(u, o, ab.push); }
+        if (d <= ab.radius) { damage(o, ab.dmg + dmgBonus(u), u); if (ab.name === "Frost Nova" || ab.slow) o.slowed = 1; if (ab.push && o.hp > 0) pushUnit(u, o, ab.push); }
       }
       break;
     }
@@ -459,7 +462,7 @@ function useAbility(u, ab, target) {
       break;
     }
     case "ally": { const o = unitAt(target.q, target.r); if (o) { Sound.heal(); o.ap += 1; o.hp = Math.min(o.maxHp, o.hp + 2); addFx({ kind: "text", q: o.q, r: o.r, text: "+1 AP", color: "#ffd166" }); } break; }
-    case "teleport": { Sound.magic(); addFx({ kind: "poof", q: u.q, r: u.r }); u.q = target.q; u.r = target.r; if (ab.name === "Shadow Step") u.buff = 2; const t = tileAt(u.q, u.r); if (t.terrain === "lava") damage(u, 2, null); break; }
+    case "teleport": { Sound.magic(); addFx({ kind: "poof", q: u.q, r: u.r }); u.q = target.q; u.r = target.r; if (ab.name === "Shadow Step" || ab.stepBuff) u.buff = 2; const t = tileAt(u.q, u.r); if (t.terrain === "lava") damage(u, 2, null); break; }
     case "trap": { B.traps.push({ q: target.q, r: target.r }); Sound.click(); break; }
     case "wall": { const t = tileAt(target.q, target.r); t.wall = true; Sound.push(); break; }
   }
@@ -574,7 +577,7 @@ function aiAct(e) {
   }
 }
 function bossAct(e) {
-  const d = ENEMIES.boss; const hs = heroes();
+  const d = ENEMIES[e.cls] || ENEMIES.boss; const hs = heroes();
   // cleave all adjacent heroes
   const adj = hs.filter(h => hexDist(h, e) <= 1);
   if (adj.length) { for (const h of adj) attack(e, h, d.dmg, { push: 1 }); }
@@ -806,7 +809,7 @@ function endBattle(won) {
   if (won) {
     Sound.win();
     let gold = 15 + run.depth * 3 + (B.kind === "elite" ? 15 : 0) + (B.kind === "boss" ? 50 : 0);
-    if (run.relics.includes("coin")) gold = Math.round(gold * 1.5);
+    if (hasRelicFx("coin")) gold = Math.round(gold * 1.5);
     run.gold += gold; run.battlesWon++;
     run.heroes.forEach(h => { if (h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + 2); });
     if (B.kind === "boss") { run.pos = B.node.id; saveRun(); setTimeout(() => victory(), 800); return; }
@@ -1002,6 +1005,11 @@ window.HexTactics = {
   killAll: () => { enemies().forEach(e => e.hp = 0); checkBattleEnd(); },
   heroesAt: () => heroes()
 };
+window.__HTX = {
+  HEROES, ABIL, ENEMIES, RELICS, META, get run() { return run; }, set run(v) { run = v; }, get B() { return B; },
+  newRun, startBattle, saveRun, isPro, openPaywall, toast, $, $$, save: () => save, persist, showScreen, todayStr, hashStr, mulberry
+};
+
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
 }

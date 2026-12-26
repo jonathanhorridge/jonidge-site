@@ -737,4 +737,5 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   }
   init();
+  window.__NT = { S, THEMES, EFFECTS, PRESETS, isPro, save, toast, setText, activeSign, applyUI, get mask() { return mask; }, get maskW() { return maskW; }, get rows() { return rows; } };
 })();

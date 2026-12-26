@@ -207,7 +207,7 @@
     intro_new: 'New!', intro_ok: 'Got it',
     intro_size_title: 'Bigger grid: {n}×{n}', intro_size_body: 'Same rule: still exactly 2 suns in every row and every column.',
     intro_cloud_title: 'Clouds', intro_cloud_body: 'A cloud is never a sun and counts nothing. It just takes up space.',
-    intro_plus_title: 'Green numbers', intro_plus_body: 'A green number counts only the 4 tiles directly beside it. Diagonals don’t count.',
+    intro_plus_title: 'Purple numbers', intro_plus_body: 'A purple number counts only the 4 tiles directly beside it. Diagonals don’t count.',
     ad_interstitial: 'Ad break', ad_close_in: 'Close in {n}s', ad_close: 'Close ✕', main_sub: 'Today’s puzzle is the same for everyone. Your number counts your days.'
   });
   Object.assign(S.de, {
@@ -219,7 +219,7 @@
     intro_new: 'Neu!', intro_ok: 'Verstanden',
     intro_size_title: 'Größeres Feld: {n}×{n}', intro_size_body: 'Gleiche Regel: genau 2 Sonnen in jeder Zeile und Spalte.',
     intro_cloud_title: 'Wolken', intro_cloud_body: 'Eine Wolke ist nie eine Sonne und zählt nichts. Sie belegt nur Platz.',
-    intro_plus_title: 'Grüne Zahlen', intro_plus_body: 'Eine grüne Zahl zählt nur die 4 direkt angrenzenden Felder. Diagonalen zählen nicht.',
+    intro_plus_title: 'Lila Zahlen', intro_plus_body: 'Eine lila Zahl zählt nur die 4 direkt angrenzenden Felder. Diagonalen zählen nicht.',
     ad_interstitial: 'Werbepause', ad_close_in: 'Schließen in {n}s', ad_close: 'Schließen ✕', main_sub: 'Das heutige Rätsel ist für alle gleich. Deine Nummer zählt deine Tage.'
   });
   Object.assign(S.fr, {
@@ -231,7 +231,7 @@
     intro_new: 'Nouveau !', intro_ok: 'Compris',
     intro_size_title: 'Grille plus grande : {n}×{n}', intro_size_body: 'Même règle : exactement 2 soleils par ligne et par colonne.',
     intro_cloud_title: 'Nuages', intro_cloud_body: 'Un nuage n’est jamais un soleil et ne compte rien. Il prend juste de la place.',
-    intro_plus_title: 'Chiffres verts', intro_plus_body: 'Un chiffre vert ne compte que les 4 cases juste à côté. Les diagonales ne comptent pas.',
+    intro_plus_title: 'Chiffres violets', intro_plus_body: 'Un chiffre violet ne compte que les 4 cases juste à côté. Les diagonales ne comptent pas.',
     ad_interstitial: 'Pause pub', ad_close_in: 'Fermer dans {n}s', ad_close: 'Fermer ✕', main_sub: 'Le puzzle du jour est le même pour tous. Ton numéro compte tes jours.'
   });
   Object.assign(S.es, {
@@ -243,7 +243,7 @@
     intro_new: '¡Nuevo!', intro_ok: 'Entendido',
     intro_size_title: 'Cuadrícula más grande: {n}×{n}', intro_size_body: 'Misma regla: exactamente 2 soles en cada fila y columna.',
     intro_cloud_title: 'Nubes', intro_cloud_body: 'Una nube nunca es un sol y no cuenta nada. Solo ocupa espacio.',
-    intro_plus_title: 'Números verdes', intro_plus_body: 'Un número verde solo cuenta las 4 casillas de al lado. Las diagonales no cuentan.',
+    intro_plus_title: 'Números morados', intro_plus_body: 'Un número morado solo cuenta las 4 casillas de al lado. Las diagonales no cuentan.',
     ad_interstitial: 'Pausa publicitaria', ad_close_in: 'Cerrar en {n}s', ad_close: 'Cerrar ✕', main_sub: 'El puzzle de hoy es el mismo para todos. Tu número cuenta tus días.'
   });
   Object.assign(S.pt, {
@@ -255,7 +255,7 @@
     intro_new: 'Novo!', intro_ok: 'Entendi',
     intro_size_title: 'Grade maior: {n}×{n}', intro_size_body: 'Mesma regra: exatamente 2 sóis em cada linha e coluna.',
     intro_cloud_title: 'Nuvens', intro_cloud_body: 'Uma nuvem nunca é um sol e não conta nada. Só ocupa espaço.',
-    intro_plus_title: 'Números verdes', intro_plus_body: 'Um número verde conta só as 4 casas logo ao lado. Diagonais não contam.',
+    intro_plus_title: 'Números roxos', intro_plus_body: 'Um número roxo conta só as 4 casas logo ao lado. Diagonais não contam.',
     ad_interstitial: 'Intervalo', ad_close_in: 'Fechar em {n}s', ad_close: 'Fechar ✕', main_sub: 'O puzzle de hoje é o mesmo para todos. Seu número conta seus dias.'
   });
   // ---- v4: store build (legal/guides/build-requirements.md B1-B9) ----
@@ -425,6 +425,12 @@
    'practice_new', 'reward_archive', 'diff_easy', 'diff_medium', 'diff_hard'].forEach(function (k) { Object.keys(S).forEach(function (l) { delete S[l][k]; }); });
 
   var current = 'en';
+  // ---- tap mode buttons under the puzzle controls (replace the static tap legend) ----
+  Object.assign(S.en, { tapmode_label: 'Tap mode', tapmode_cycle: 'Cycle', tapmode_sun: 'Sun', tapmode_dot: 'Dot', tapmode_hint_cycle: 'tap: sun, dot, clear', tapmode_hint_sun: 'tap: sun or clear', tapmode_hint_dot: 'tap: dot or clear' });
+  Object.assign(S.de, { tapmode_label: 'Tipp-Modus', tapmode_cycle: 'Wechsel', tapmode_sun: 'Sonne', tapmode_dot: 'Punkt', tapmode_hint_cycle: 'Tippen: Sonne, Punkt, leeren', tapmode_hint_sun: 'Tippen: Sonne oder leeren', tapmode_hint_dot: 'Tippen: Punkt oder leeren' });
+  Object.assign(S.fr, { tapmode_label: 'Mode de toucher', tapmode_cycle: 'Cycle', tapmode_sun: 'Soleil', tapmode_dot: 'Point', tapmode_hint_cycle: 'toucher : soleil, point, effacer', tapmode_hint_sun: 'toucher : soleil ou effacer', tapmode_hint_dot: 'toucher : point ou effacer' });
+  Object.assign(S.es, { tapmode_label: 'Modo de toque', tapmode_cycle: 'Ciclo', tapmode_sun: 'Sol', tapmode_dot: 'Punto', tapmode_hint_cycle: 'tocar: sol, punto, borrar', tapmode_hint_sun: 'tocar: sol o borrar', tapmode_hint_dot: 'tocar: punto o borrar' });
+  Object.assign(S.pt, { tapmode_label: 'Modo de toque', tapmode_cycle: 'Ciclo', tapmode_sun: 'Sol', tapmode_dot: 'Ponto', tapmode_hint_cycle: 'tocar: sol, ponto, limpar', tapmode_hint_sun: 'tocar: sol ou limpar', tapmode_hint_dot: 'tocar: ponto ou limpar' });
   // ---- v1.0.x QA round 2: tap legend, why a star was missed ----
   Object.assign(S.en, { legend_tap: 'Tap a cell:', legend_sun: '1× sun', legend_dot: '2× dot', legend_clear: '3× clear', miss_star: '{s} missed: {r}', miss_hint: 'Hint used', miss_hints: 'More than {n} hint', miss_time: 'Over {t}' });
   Object.assign(S.de, { legend_tap: 'Feld tippen:', legend_sun: '1× Sonne', legend_dot: '2× Punkt', legend_clear: '3× leeren', miss_star: '{s} verpasst: {r}', miss_hint: 'Tipp benutzt', miss_hints: 'Mehr als {n} Tipp', miss_time: 'Über {t}' });
@@ -458,11 +464,16 @@
     stats_three_star: 'Níveis com 3 estrelas', stats_daily: 'Sóis do dia resolvidos'
   });
 
-  Object.assign(S.en, { daily_number_note: 'Daily Sun numbers are now personal: #1 is your first day.' });
-  Object.assign(S.de, { daily_number_note: 'Daily-Sun-Nummern sind jetzt persönlich: #1 ist dein erster Tag.' });
-  Object.assign(S.fr, { daily_number_note: 'Les numéros du Soleil du jour sont maintenant personnels : le n° 1 est ton premier jour.' });
-  Object.assign(S.es, { daily_number_note: 'Los números del Sol del día ahora son personales: el n.º 1 es tu primer día.' });
-  Object.assign(S.pt, { daily_number_note: 'Os números do Sol do dia agora são pessoais: o n.º 1 é o seu primeiro dia.' });
+  Object.assign(S.en, { daily_number_note: 'Daily Sun numbers are now personal: #1 is your first day, so yours may have changed.' });
+  Object.assign(S.de, { daily_number_note: 'Daily-Sun-Nummern sind jetzt persönlich: #1 ist dein erster Tag, deine Nummer kann sich also geändert haben.' });
+  Object.assign(S.fr, { daily_number_note: 'Les numéros du Soleil du jour sont maintenant personnels : le n° 1 est ton premier jour, donc le tien a peut-être changé.' });
+  Object.assign(S.es, { daily_number_note: 'Los números del Sol del día ahora son personales: el n.º 1 es tu primer día, así que el tuyo puede haber cambiado.' });
+  Object.assign(S.pt, { daily_number_note: 'Os números do Sol do dia agora são pessoais: o n.º 1 é o seu primeiro dia, então o seu pode ter mudado.' });
+  Object.assign(S.en, { hint_bal: 'Hint · {c} ☀ (you have {n})', ad_busy: 'An ad is already playing.' });
+  Object.assign(S.de, { hint_bal: 'Tipp · {c} ☀ (du hast {n})', ad_busy: 'Eine Werbung läuft bereits.' });
+  Object.assign(S.fr, { hint_bal: 'Indice · {c} ☀ (tu as {n})', ad_busy: 'Une pub est déjà en cours.' });
+  Object.assign(S.es, { hint_bal: 'Pista · {c} ☀ (tienes {n})', ad_busy: 'Ya se está reproduciendo un anuncio.' });
+  Object.assign(S.pt, { hint_bal: 'Dica · {c} ☀ (você tem {n})', ad_busy: 'Um anúncio já está em exibição.' });
   function detect() {
     var langs = (typeof navigator !== 'undefined' && (navigator.languages || [navigator.language])) || ['en'];
     for (var i = 0; i < langs.length; i++) {
@@ -477,5 +488,8 @@
     return s;
   }
   function setLang(code) { current = S[code] ? code : 'en'; if (typeof document !== 'undefined') document.documentElement.lang = current; }
+  // ---- v1.0.4: "Rate Sunplop" row in Settings (opens the store page) ----
+  S.en.rate_sunplop = 'Rate Sunplop'; S.de.rate_sunplop = 'Sunplop bewerten'; S.fr.rate_sunplop = 'Noter Sunplop';
+  S.es.rate_sunplop = 'Valorar Sunplop'; S.pt.rate_sunplop = 'Avaliar o Sunplop';
   root.I18N = { t: t, setLang: setLang, detect: detect, LANGS: LANGS, STRINGS: S, get lang() { return current; } };
 })(typeof self !== 'undefined' ? self : this);

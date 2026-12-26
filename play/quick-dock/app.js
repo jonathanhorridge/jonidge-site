@@ -3,6 +3,9 @@
   "use strict";
   const KEY = "jonidge.quickdock.v1";
   const PRO_KEY = "jonidge.quickdock.proPreview";
+  const FRIEND_KEY = "jonidge.quickdock.friendPack";
+  let friendPack = false;
+  try { friendPack = localStorage.getItem(FRIEND_KEY) === "1"; } catch (e) { /* ignore */ }
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const FONT = 'ui-rounded, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif';
@@ -19,9 +22,28 @@
     { id: "lavender", name: "Lavender", pro: true, accent: "#8a63e0", bg: "#f6f2fd", card: "#ffffff", ink: "#261a40", dark: false },
     { id: "midnight", name: "Midnight", pro: true, accent: "#5eead4", bg: "#0b1220", card: "#131c2e", ink: "#e6edf7", dark: true },
     { id: "graphite", name: "Graphite", pro: true, accent: "#f5b942", bg: "#161616", card: "#222222", ink: "#f1f1f1", dark: true },
-    { id: "cocoa", name: "Cocoa", pro: true, accent: "#c98a5b", bg: "#f8f1ea", card: "#ffffff", ink: "#33231a", dark: false }
+    { id: "cocoa", name: "Cocoa", pro: true, accent: "#c98a5b", bg: "#f8f1ea", card: "#ffffff", ink: "#33231a", dark: false },
+    { id: "mint", name: "Mint", pro: true, accent: "#10b981", bg: "#ecfdf5", card: "#ffffff", ink: "#0b2e22", dark: false },
+    { id: "peach", name: "Peach", pro: true, accent: "#fb7185", bg: "#fff1f2", card: "#ffffff", ink: "#3b1219", dark: false },
+    { id: "ocean", name: "Ocean", pro: true, accent: "#0ea5e9", bg: "#0c1a2b", card: "#12263d", ink: "#e0f2fe", dark: true },
+    { id: "plum", name: "Plum", pro: true, accent: "#d946ef", bg: "#fdf4ff", card: "#ffffff", ink: "#3b0a45", dark: false },
+    { id: "sand", name: "Sand", pro: true, accent: "#b08968", bg: "#faf6f0", card: "#ffffff", ink: "#3a2e22", dark: false },
+    { id: "lime", name: "Lime", pro: true, accent: "#65a30d", bg: "#f7fee7", card: "#ffffff", ink: "#1a2e05", dark: false },
+    { id: "slate", name: "Slate", pro: true, accent: "#475569", bg: "#f1f5f9", card: "#ffffff", ink: "#0f172a", dark: false },
+    { id: "sunset", name: "Sunset", pro: true, accent: "#f97316", bg: "#2a1530", card: "#3a1f42", ink: "#fff1e6", dark: true },
+    { id: "rose", name: "Rose", pro: true, accent: "#e11d48", bg: "#fff1f3", card: "#ffffff", ink: "#3f0d1a", dark: false },
+    { id: "nordic", name: "Nordic", pro: true, accent: "#5e81ac", bg: "#eceff4", card: "#ffffff", ink: "#2e3440", dark: false },
+    { id: "neon", name: "Neon", pro: true, accent: "#a3e635", bg: "#0a0a0a", card: "#171717", ink: "#f5f5f5", dark: true },
+    { id: "honey", name: "Honey", pro: true, accent: "#ca8a04", bg: "#fefce8", card: "#ffffff", ink: "#3b2f05", dark: false },
+    { id: "fp-lagoon", name: "Friend Lagoon", pro: false, friend: true, accent: "#06b6d4", bg: "#ecfeff", card: "#ffffff", ink: "#083344", dark: false },
+    { id: "fp-orchard", name: "Friend Orchard", pro: false, friend: true, accent: "#dc2626", bg: "#fef2f2", card: "#ffffff", ink: "#3b0a0a", dark: false },
+    { id: "fp-cosmos", name: "Friend Cosmos", pro: false, friend: true, accent: "#c4b5fd", bg: "#1e1b4b", card: "#2a2666", ink: "#ede9fe", dark: true }
   ];
-  const EMOJIS = ["📖", "🗂️", "📥", "🗓️", "✅", "🪴", "🧹", "🛏️", "🍽️", "🧺", "✏️", "🎯", "🧠", "💡", "🎨", "🎸", "📝", "📚", "💻", "🧾", "🗃️", "📦", "🛒", "✉️", "🔤", "🧩", "🎧", "📷", "✂️", "🌱", "⭐", "🚀"];
+  const EMOJIS = ["📖", "🗂️", "📥", "🗓️", "✅", "🪴", "🧹", "🛏️", "🍽️", "🧺", "✏️", "🎯", "🧠", "💡", "🎨", "🎸", "📝", "📚", "💻", "🧾", "🗃️", "📦", "🛒", "✉️", "🔤", "🧩", "🎧", "📷", "✂️", "🌱", "⭐", "🚀",
+    "🔔", "🧭", "🃏", "🎓", "❓", "🖊️", "📰", "💬", "📆", "💾", "🏃", "🚴", "🏊", "🧘", "⚽", "🏀", "🎾", "🥾", "🧗", "🍎",
+    "🥗", "🥤", "🍵", "🍳", "🥕", "🦷", "🚿", "🧴", "🪥", "🐶", "🐱", "🌻", "🌳", "🌍", "♻️", "🔋", "💰", "📊", "📞", "🧑‍💻",
+    "🎹", "🎤", "🎬", "🧶", "🧵", "🪡", "🥄", "🧑‍🍳", "🚗", "🚌", "✈️", "🗺️", "🧳", "🎁", "🎉", "❤️", "🙏", "👨‍👩‍👧", "🤝", "📅",
+    "⏰", "⌛", "🔑", "🔒", "📌", "📎"];
   const COLORS = ["#0f9488", "#4f5fe0", "#f0603a", "#d9900f", "#2f8f4e", "#c2357a", "#1f86d6", "#8a63e0", "#c98a5b", "#64748b"];
   const GROUPS = ["morning", "afternoon", "evening", "anytime"];
   const GROUP_LABEL = { morning: "🌅 Morning", afternoon: "☀️ Afternoon", evening: "🌙 Evening", anytime: "✨ Anytime" };
@@ -72,13 +94,102 @@
       { name: "Reply to Messages", emoji: "✉️", target: 1, group: "afternoon", timer: 10 }
     ]
   };
+  Object.assign(TEMPLATES, {
+    Morning: [
+      { name: "Wake On Time", emoji: "⏰", target: 1, group: "morning", timer: 5 },
+      { name: "Stretch 5m", emoji: "🧘", target: 1, group: "morning", timer: 5 },
+      { name: "Breakfast", emoji: "🍳", target: 1, group: "morning", timer: 15 },
+      { name: "Morning Pages", emoji: "🖊️", target: 1, group: "morning", timer: 15 },
+      { name: "Check Weather", emoji: "🌤️", target: 1, group: "morning", timer: 2 }
+    ],
+    Evening: [
+      { name: "Prep Tomorrow", emoji: "📆", target: 1, group: "evening", timer: 10 },
+      { name: "Evening Walk", emoji: "🥾", target: 1, group: "evening", timer: 20 },
+      { name: "Journal", emoji: "📝", target: 1, group: "evening", timer: 10 },
+      { name: "Screens Off Early", emoji: "🌙", target: 1, group: "evening", timer: 5 },
+      { name: "Lay Out Clothes", emoji: "👕", target: 1, group: "evening", timer: 5 }
+    ],
+    Fitness: [
+      { name: "Walk 20m", emoji: "🏃", target: 1, group: "afternoon", timer: 20 },
+      { name: "Bike Ride", emoji: "🚴", target: 1, group: "anytime", timer: 30 },
+      { name: "Swim Laps", emoji: "🏊", target: 10, unit: "laps", group: "anytime", timer: 30 },
+      { name: "Stretch Break", emoji: "🧘", target: 3, unit: "breaks", group: "anytime", timer: 5 },
+      { name: "Steps Goal", emoji: "👟", target: 1, group: "evening", timer: 5 }
+    ],
+    Cooking: [
+      { name: "Cook at Home", emoji: "🧑‍🍳", target: 1, group: "evening", timer: 40 },
+      { name: "Meal Prep", emoji: "🥗", target: 1, group: "anytime", timer: 45, freq: "weekends" },
+      { name: "Try a New Recipe", emoji: "🥕", target: 1, group: "anytime", timer: 40 },
+      { name: "Pack Lunch", emoji: "🥪", target: 1, group: "morning", timer: 10 }
+    ],
+    Finance: [
+      { name: "Log Spending", emoji: "🧾", target: 1, group: "evening", timer: 5 },
+      { name: "Review Budget", emoji: "📊", target: 1, group: "anytime", timer: 20, freq: "weekends" },
+      { name: "Sort Receipts", emoji: "🗃️", target: 1, group: "anytime", timer: 10 }
+    ],
+    Social: [
+      { name: "Call Family", emoji: "📞", target: 1, group: "evening", timer: 15 },
+      { name: "Message a Friend", emoji: "✉️", target: 1, group: "anytime", timer: 5 },
+      { name: "Plan a Meetup", emoji: "🤝", target: 1, group: "anytime", timer: 10 },
+      { name: "Thank Someone", emoji: "🙏", target: 1, group: "anytime", timer: 3 }
+    ],
+    Music: [
+      { name: "Scales Practice", emoji: "🎹", target: 1, group: "afternoon", timer: 10 },
+      { name: "Learn a Song", emoji: "🎸", target: 1, group: "evening", timer: 25 },
+      { name: "Ear Training", emoji: "🎧", target: 1, group: "anytime", timer: 10 },
+      { name: "Sing Practice", emoji: "🎤", target: 1, group: "anytime", timer: 15 }
+    ],
+    Language: [
+      { name: "Vocabulary 10", emoji: "🔤", target: 10, unit: "words", group: "anytime", timer: 10 },
+      { name: "Listen to Podcast", emoji: "🎧", target: 1, group: "anytime", timer: 15 },
+      { name: "Speak Out Loud", emoji: "🗣️", target: 1, group: "evening", timer: 10 },
+      { name: "Write 5 Sentences", emoji: "🖊️", target: 5, unit: "lines", group: "anytime", timer: 10 }
+    ],
+    Garden: [
+      { name: "Water Garden", emoji: "🌻", target: 1, group: "morning", timer: 10 },
+      { name: "Weed a Bed", emoji: "🌱", target: 1, group: "afternoon", timer: 20 },
+      { name: "Check Seedlings", emoji: "🪴", target: 1, group: "morning", timer: 5 }
+    ],
+    Pets: [
+      { name: "Walk the Dog", emoji: "🐶", target: 2, unit: "walks", group: "anytime", timer: 25 },
+      { name: "Feed Pets", emoji: "🐱", target: 2, unit: "meals", group: "anytime", timer: 5 },
+      { name: "Brush Pet", emoji: "🐾", target: 1, group: "evening", timer: 10 }
+    ],
+    Travel: [
+      { name: "Pack Bag", emoji: "🧳", target: 1, group: "evening", timer: 20 },
+      { name: "Plan Route", emoji: "🗺️", target: 1, group: "anytime", timer: 15 },
+      { name: "Check Tickets", emoji: "✈️", target: 1, group: "anytime", timer: 5 }
+    ],
+    Weekend: [
+      { name: "Big Clean", emoji: "🧹", target: 1, group: "morning", timer: 60, freq: "weekends" },
+      { name: "Grocery Run", emoji: "🛒", target: 1, group: "afternoon", timer: 40, freq: "weekends" },
+      { name: "Hobby Project", emoji: "🧶", target: 1, group: "afternoon", timer: 45, freq: "weekends" },
+      { name: "Outdoor Trip", emoji: "🌳", target: 1, group: "anytime", timer: 90, freq: "weekends" }
+    ],
+    "Family chores": [
+      { name: "Take Out Bins", emoji: "♻️", target: 1, group: "evening", timer: 5 },
+      { name: "Set the Table", emoji: "🍽️", target: 1, group: "evening", timer: 5 },
+      { name: "Load Dishwasher", emoji: "🍽️", target: 1, group: "evening", timer: 5 },
+      { name: "Fold Laundry", emoji: "🧺", target: 1, group: "afternoon", timer: 15 },
+      { name: "Vacuum", emoji: "🧹", target: 1, group: "anytime", timer: 20 }
+    ],
+    Focus: [
+      { name: "Pomodoro ×4", emoji: "⌛", target: 4, unit: "rounds", group: "morning", timer: 25 },
+      { name: "Phone in Drawer", emoji: "🔒", target: 1, group: "morning", timer: 5 },
+      { name: "Single-Task Block", emoji: "🎯", target: 2, unit: "blocks", group: "afternoon", timer: 50 }
+    ]
+  });
   const FREE_TEMPLATES_PER_CAT = 3;
   const FREE_HABITS = 8;
   const WLAYOUTS = {
     small: { w: 340, h: 340, label: "Small · 2×2", pro: false },
     medium: { w: 720, h: 340, label: "Dock · 4×2", pro: false },
     large: { w: 720, h: 720, label: "Board · 4×4", pro: true },
-    lock: { w: 720, h: 180, label: "Lock-Screen Row", pro: true }
+    lock: { w: 720, h: 180, label: "Lock-Screen Row", pro: true },
+    streak: { w: 340, h: 340, label: "Streak · 2×2", pro: true },
+    heat: { w: 720, h: 340, label: "Heatmap · 4×2", pro: true },
+    week: { w: 720, h: 340, label: "Week Bars · 4×2", pro: true },
+    next: { w: 340, h: 340, label: "Up Next · 2×2", pro: true }
   };
 
   /* ---------- dates ---------- */
@@ -108,8 +219,10 @@
   }
   const defaults = () => ({
     v: 1, habits: starters(), log: {}, theme: "teal", accentOn: false, accent: "#0f9488",
-    tile: "regular", iconStyle: "emoji", group: "all", hist: "7", wlayout: "medium", sound: true, monday: true
+    tile: "regular", iconStyle: "emoji", group: "all", hist: "7", wlayout: "medium", sound: true, monday: true,
+    skips: {}, notes: {}, routines: []
   });
+  const FREQS = ["daily", "weekdays", "weekends", "custom", "weekly", "interval"];
   function sanitize(raw) {
     const d = defaults();
     if (!raw || typeof raw !== "object") return d;
@@ -124,8 +237,12 @@
         color: hex(h.color) ? h.color : COLORS[0],
         group: GROUPS.includes(h.group) ? h.group : "anytime",
         timer: Math.max(1, Math.min(180, parseInt(h.timer, 10) || 15)),
-        freq: ["daily", "weekdays", "weekends", "custom"].includes(h.freq) ? h.freq : "daily",
-        days: Array.isArray(h.days) ? h.days.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) : [1, 2, 3, 4, 5]
+        freq: FREQS.includes(h.freq) ? h.freq : "daily",
+        days: Array.isArray(h.days) ? h.days.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) : [1, 2, 3, 4, 5],
+        weekly: Math.max(1, Math.min(7, parseInt(h.weekly, 10) || 3)),
+        interval: Math.max(2, Math.min(60, parseInt(h.interval, 10) || 2)),
+        start: validISO(h.start) ? h.start : "",
+        note: typeof h.note === "string" ? h.note.slice(0, 140) : ""
       }));
     }
     s.log = {};
@@ -147,6 +264,28 @@
     if (WLAYOUTS[raw.wlayout]) s.wlayout = raw.wlayout;
     if (typeof raw.sound === "boolean") s.sound = raw.sound;
     if (typeof raw.monday === "boolean") s.monday = raw.monday;
+    const ids = new Set(s.habits.map((h) => h.id));
+    if (raw.skips && typeof raw.skips === "object") {
+      Object.keys(raw.skips).forEach((day) => {
+        if (!validISO(day) || !Array.isArray(raw.skips[day])) return;
+        const arr = raw.skips[day].filter((x) => typeof x === "string" && ids.has(x));
+        if (arr.length) s.skips[day] = Array.from(new Set(arr));
+      });
+    }
+    if (raw.notes && typeof raw.notes === "object") {
+      Object.keys(raw.notes).forEach((day) => {
+        if (!validISO(day) || !raw.notes[day] || typeof raw.notes[day] !== "object") return;
+        const row = {};
+        Object.keys(raw.notes[day]).forEach((hid) => { if (ids.has(hid) && typeof raw.notes[day][hid] === "string" && raw.notes[day][hid].trim()) row[hid] = raw.notes[day][hid].slice(0, 140); });
+        if (Object.keys(row).length) s.notes[day] = row;
+      });
+    }
+    if (Array.isArray(raw.routines)) {
+      s.routines = raw.routines.filter((r) => r && typeof r.name === "string").slice(0, 30).map((r) => ({
+        id: typeof r.id === "string" ? r.id : uid(), name: r.name.slice(0, 30), emoji: typeof r.emoji === "string" && r.emoji ? r.emoji.slice(0, 4) : "🔁",
+        steps: Array.isArray(r.steps) ? r.steps.filter((x) => typeof x === "string" && ids.has(x)).slice(0, 20) : []
+      }));
+    }
     return s;
   }
   let state = defaults();
@@ -171,6 +310,7 @@
   }
   function theme() {
     let t = THEMES.find((x) => x.id === state.theme) || THEMES[0];
+    if (t.friend && !friendPack) t = THEMES[0];
     if (t.pro && !isPro()) t = THEMES[0];
     if (state.accentOn && isPro()) t = Object.assign({}, t, { accent: state.accent });
     return t;
@@ -196,8 +336,27 @@
   const effLayout = () => (WLAYOUTS[state.wlayout].pro && !isPro() ? "medium" : state.wlayout);
 
   /* ---------- habit logic ---------- */
+  const daysBetween = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  const isSkipped = (h, di) => !!(state.skips && state.skips[di] && state.skips[di].includes(h.id));
+  function weekStartOf(d) { const i = state.monday ? (d.getDay() + 6) % 7 : d.getDay(); return addDays(d, -i); }
+  function weekDoneDays(h, d) {
+    const ws = weekStartOf(d); let n = 0;
+    for (let i = 0; i < 7; i++) { const x = addDays(ws, i); if (iso(x) !== iso(d) && countOf(iso(x), h.id) >= h.target) n++; }
+    return n;
+  }
   function scheduled(h, d) {
+    if (isSkipped(h, iso(d))) return false;
     const dow = d.getDay();
+    if (h.freq === "weekly") {
+      // flexible weekly target: due until the week's target is reached (always shown on the day it was completed)
+      return weekDoneDays(h, d) < (h.weekly || 3) || countOf(iso(d), h.id) > 0;
+    }
+    if (h.freq === "interval") {
+      const start = h.start && validISO(h.start) ? parseISO(h.start) : null;
+      if (!start) return true;
+      const diff = daysBetween(start, d);
+      return diff >= 0 && diff % (h.interval || 2) === 0;
+    }
     if (h.freq === "weekdays") return dow >= 1 && dow <= 5;
     if (h.freq === "weekends") return dow === 0 || dow === 6;
     if (h.freq === "custom") return h.days.includes(dow);
@@ -368,8 +527,18 @@
       timer.addEventListener("click", () => openTimer(h));
       const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "✎"; edit.setAttribute("aria-label", "Edit " + h.name);
       edit.addEventListener("click", () => openHabit(h));
+      const skip = document.createElement("button"); skip.type = "button"; skip.className = "skip-btn"; skip.textContent = off && isSkipped(h, di) ? "↩" : "⤼";
+      skip.setAttribute("aria-label", (isSkipped(h, di) ? "Unskip " : "Skip today: ") + h.name);
+      skip.title = isSkipped(h, di) ? "Unskip today" : "Skip today";
+      skip.addEventListener("click", () => toggleSkip(h));
+      const noteB = document.createElement("button"); noteB.type = "button"; noteB.className = "note-btn"; noteB.textContent = (state.notes[di] && state.notes[di][h.id]) ? "🗒️" : "🗒";
+      noteB.setAttribute("aria-label", "Note for " + h.name + " today");
+      noteB.addEventListener("click", () => editDayNote(h));
       const sp = document.createElement("span"); sp.className = "sp";
-      tools.append(minus, sp, timer, edit);
+      tools.append(minus, sp, noteB, skip, timer, edit);
+      if (isSkipped(h, di)) { tile.classList.add("skipped"); ct.textContent = "Skipped today"; }
+      else if (h.freq === "weekly") ct.textContent += " · " + (weekDoneDays(h, today) + (done ? 1 : 0)) + "/" + (h.weekly || 3) + " this week";
+      if (h.note) tile.title = h.note;
       tile.append(main, tools);
       board.appendChild(tile);
     });
@@ -401,6 +570,24 @@
       if (p.perfect && !dayWasPerfect) { burst(x, y, true); play("all"); toast("🎉 All done for today!"); }
       else { burst(x, y, false); play("done"); }
     } else play("pop");
+  }
+  function toggleSkip(h) {
+    const di = todayISO();
+    if (!state.skips) state.skips = {};
+    const arr = state.skips[di] || [];
+    if (arr.includes(h.id)) { state.skips[di] = arr.filter((x) => x !== h.id); toast(h.name + " is back on for today"); }
+    else { state.skips[di] = arr.concat([h.id]); toast(h.name + " skipped today · streaks are not broken"); }
+    if (state.skips[di] && !state.skips[di].length) delete state.skips[di];
+    save(); renderAll();
+  }
+  function editDayNote(h) {
+    const di = todayISO();
+    const cur = (state.notes[di] && state.notes[di][h.id]) || "";
+    const v = prompt("Note for “" + h.name + "” today", cur);
+    if (v === null) return;
+    if (!state.notes[di]) state.notes[di] = {};
+    if (v.trim()) state.notes[di][h.id] = v.trim().slice(0, 140); else delete state.notes[di][h.id];
+    save(); renderAll();
   }
   function decrement(h) {
     const di = todayISO();
@@ -579,18 +766,24 @@
 
   /* ---------- look ---------- */
   function renderLook() {
+    setTimeout(() => {
+      $$("#themeSwatches .swatch, #themeSwatches button").forEach((b) => {
+        const t = THEMES.find((x) => x.id === b.dataset.theme);
+        if (t && t.friend) { b.classList.add("friend-swatch"); if (!friendPack) b.dataset.friendLocked = "1"; else delete b.dataset.friendLocked; }
+      });
+    }, 0);
     const sw = $("#themeSwatches"); sw.innerHTML = "";
     const cur = theme();
     THEMES.forEach((t) => {
-      const locked = t.pro && !isPro();
-      const b = document.createElement("button"); b.type = "button"; b.className = "swatch"; b.dataset.theme = t.id;
+      const locked = (t.pro && !isPro()) || (t.friend && !friendPack);
+      const b = document.createElement("button"); b.type = "button"; b.className = "swatch" + (t.friend ? " friend-swatch" : ""); b.dataset.theme = t.id;
       b.style.background = t.bg;
       b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(cur.id === t.id || (theme().id === t.id)));
       b.setAttribute("aria-checked", String(t.id === (THEMES.find((x) => x.id === state.theme) && !(THEMES.find((x) => x.id === state.theme).pro && !isPro()) ? state.theme : "teal")));
-      b.setAttribute("aria-label", t.name + (locked ? " (Pro)" : "")); b.title = t.name;
+      b.setAttribute("aria-label", t.name + (t.friend && !friendPack ? " (Friend Pack)" : locked ? " (Pro)" : "")); b.title = t.name;
       const i = document.createElement("i"); i.style.background = t.card; i.style.borderColor = t.accent; b.appendChild(i);
-      if (locked) b.insertAdjacentHTML("beforeend", '<span class="pro-tag" aria-hidden="true">✦</span>');
-      b.addEventListener("click", () => { if (locked) { openPaywall(t.name + " is a Pro theme."); return; } state.theme = t.id; save(); renderAll(); });
+      if (locked) b.insertAdjacentHTML("beforeend", '<span class="pro-tag" aria-hidden="true">' + (t.friend ? "🎁" : "✦") + '</span>');
+      b.addEventListener("click", () => { if (t.friend && !friendPack) { toast("Friend Pack theme: share an invite or redeem a friend code to unlock."); return; } if (locked) { openPaywall(t.name + " is a Pro theme."); return; } state.theme = t.id; save(); renderAll(); });
       sw.appendChild(b);
     });
     $("#accentToggle").checked = state.accentOn && isPro();
@@ -633,6 +826,7 @@
     ctx.strokeStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     if (frac > 0) { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, frac)); ctx.stroke(); }
   }
+  function hexRgb(hx) { const n = parseInt(hx.slice(1), 16); return ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255); }
   function drawWidget(ctx, layout) {
     const t = theme();
     const { w, h } = WLAYOUTS[layout];
@@ -686,6 +880,57 @@
         txt(ctx, countOf(di, hb.id) + "/" + hb.target + (hb.unit ? " " + hb.unit : ""), x + 116, y + ch / 2 + 18, 19, muted, 600, "left", "middle");
       });
       if (habits.length > 6) txt(ctx, "+" + (habits.length - 6) + " more", w - 40, h - 22, 18, muted, 600, "right");
+    } else if (layout === "streak") {
+      txt(ctx, "🔥", w / 2, h * 0.30, 70, ink, 700, "center", "middle");
+      txt(ctx, String(s.current), w / 2, h * 0.56, 96, t.accent, 800, "center", "middle");
+      txt(ctx, s.current === 1 ? "day streak" : "day streak", w / 2, h * 0.74, 26, ink, 700, "center", "middle");
+      txt(ctx, "best " + s.best + " · " + s.perfect + " perfect days", w / 2, h * 0.86, 20, muted, 600, "center", "middle");
+    } else if (layout === "heat") {
+      txt(ctx, "Last 12 weeks", 36, 52, 28, ink, 800);
+      txt(ctx, Math.round(p.frac * 100) + "% today", w - 36, 52, 22, t.accent, 700, "right");
+      const cols = 12, rows = 7;
+      const cw = (w - 72) / cols, ch = (h - 110) / rows;
+      const cell = Math.min(cw, ch) - 6;
+      const end = weekStartOf(today);
+      for (let c = 0; c < cols; c++) {
+        const ws = addDays(end, -(cols - 1 - c) * 7);
+        for (let r = 0; r < rows; r++) {
+          const d = addDays(ws, r);
+          const x = 36 + c * cw, y = 80 + r * ch;
+          let col = soft;
+          if (iso(d) <= todayISO()) { const pr = dayProgress(d); col = pr.due ? "rgba(" + hexRgb(t.accent) + "," + (0.15 + 0.85 * pr.frac).toFixed(2) + ")" : soft; }
+          roundRect(ctx, x, y, cell, cell, 6); ctx.fillStyle = col; ctx.fill();
+          if (iso(d) === todayISO()) { ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.stroke(); }
+        }
+      }
+    } else if (layout === "week") {
+      txt(ctx, "This week", 36, 52, 28, ink, 800);
+      txt(ctx, "🔥 " + s.current + " day streak", w - 36, 52, 22, t.accent, 700, "right");
+      const ws = weekStartOf(today);
+      const bw = (w - 72) / 7;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(ws, i);
+        const pr = dayProgress(d);
+        const bh = (h - 150) * (iso(d) <= todayISO() ? pr.frac : 0);
+        const x = 36 + i * bw;
+        roundRect(ctx, x + 10, 80, bw - 20, h - 150, 12); ctx.fillStyle = soft; ctx.fill();
+        if (bh > 2) { roundRect(ctx, x + 10, 80 + (h - 150) - bh, bw - 20, bh, 12); ctx.fillStyle = iso(d) === todayISO() ? t.accent : "rgba(" + hexRgb(t.accent) + ",.6)"; ctx.fill(); }
+        txt(ctx, fmtDate(d, { weekday: "short" }), x + bw / 2, h - 36, 18, iso(d) === todayISO() ? ink : muted, 700, "center");
+      }
+    } else if (layout === "next") {
+      const todo = habits.filter((hb) => countOf(di, hb.id) < hb.target);
+      txt(ctx, "Up next", 30, 50, 26, ink, 800);
+      if (!todo.length) {
+        txt(ctx, habits.length ? "🎉" : "➕", w / 2, h * 0.48, 70, ink, 700, "center", "middle");
+        txt(ctx, habits.length ? "All done today!" : "No routines today", w / 2, h * 0.74, 24, t.accent, 700, "center", "middle");
+      } else {
+        const hb = todo[0];
+        const f = Math.min(1, countOf(di, hb.id) / hb.target);
+        ring(ctx, w / 2, h * 0.46, 78, 16, f, hb.color, soft);
+        txt(ctx, hb.emoji, w / 2, h * 0.46 + 2, 60, ink, 700, "center", "middle");
+        txt(ctx, ellipsize(ctx, hb.name, w - 50, 26), w / 2, h * 0.80, 26, ink, 700, "center", "middle");
+        txt(ctx, todo.length - 1 > 0 ? "+" + (todo.length - 1) + " more to do" : countOf(di, hb.id) + "/" + hb.target, w / 2, h * 0.91, 19, muted, 600, "center", "middle");
+      }
     } else {
       // lock-screen row
       const n = Math.min(5, habits.length);
@@ -751,6 +996,8 @@
     $$("#hColors .color-opt").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.color === hColor)));
     $$("#hFreqSeg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.freq === hFreq)));
     $("#hDays").hidden = hFreq !== "custom";
+    if ($("#hWeeklyField")) $("#hWeeklyField").hidden = hFreq !== "weekly";
+    if ($("#hIntervalField")) $("#hIntervalField").hidden = hFreq !== "interval";
     $$("#hDays button").forEach((b) => b.setAttribute("aria-pressed", String(hDays.includes(Number(b.dataset.day)))));
   }
   $("#hFreqSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; hFreq = b.dataset.freq; syncEditor(); });
@@ -768,6 +1015,9 @@
     hColor = src ? src.color : COLORS[state.habits.length % COLORS.length];
     hFreq = src ? src.freq : "daily";
     hDays = src && src.days ? src.days.slice() : [1, 2, 3, 4, 5];
+    if ($("#hWeekly")) $("#hWeekly").value = src && src.weekly ? src.weekly : 3;
+    if ($("#hInterval")) $("#hInterval").value = src && src.interval ? src.interval : 2;
+    if ($("#hNote")) $("#hNote").value = src && src.note ? src.note : "";
     ["#hDelete", "#hUp", "#hDown"].forEach((s) => { $(s).hidden = !h; });
     $("#hError").hidden = true;
     syncEditor();
@@ -784,10 +1034,15 @@
     const data = {
       name: name.slice(0, 30), emoji: hEmoji, color: hColor, target: Math.max(1, Math.min(99, parseInt($("#hTarget").value, 10) || 1)),
       unit: $("#hUnit").value.trim().slice(0, 12), group: GROUPS.includes($("#hGroup").value) ? $("#hGroup").value : "anytime",
-      timer: Math.max(1, Math.min(180, parseInt($("#hTimer").value, 10) || 15)), freq: hFreq, days: hDays.slice()
+      timer: Math.max(1, Math.min(180, parseInt($("#hTimer").value, 10) || 15)), freq: hFreq, days: hDays.slice(),
+      weekly: Math.max(1, Math.min(7, parseInt($("#hWeekly") ? $("#hWeekly").value : 3, 10) || 3)),
+      interval: Math.max(2, Math.min(60, parseInt($("#hInterval") ? $("#hInterval").value : 2, 10) || 2))
     };
+    if ($("#hNote")) data.note = $("#hNote").value.trim().slice(0, 140);
+    if (editingId && !data.start) { const prev = state.habits.find((x) => x.id === editingId); if (prev && prev.start) data.start = prev.start; }
+    if (hFreq === "interval" && !data.start) data.start = todayISO();
     if (editingId) { const h = state.habits.find((x) => x.id === editingId); if (h) Object.assign(h, data); toast("Habit updated"); }
-    else { if (!canAddHabit()) { closeDialog($("#habitDialog")); return; } state.habits.push(Object.assign({ id: uid() }, data)); toast("Habit added"); }
+    else { if (!canAddHabit()) { closeDialog($("#habitDialog")); return; } state.habits.push(Object.assign({ id: uid(), start: todayISO() }, data)); toast("Habit added"); }
     save(); closeDialog($("#habitDialog")); renderAll();
   });
   $("#hCancel").addEventListener("click", () => closeDialog($("#habitDialog")));
@@ -925,5 +1180,14 @@
     showAdBanner() { if (!isPro()) { $("#adSlot").hidden = false; document.body.classList.add("has-ad"); } },
     hideAdBanner() { $("#adSlot").hidden = true; document.body.classList.remove("has-ad"); }
   };
-  window.QuickDock = { getState: () => JSON.parse(JSON.stringify(state)), drawWidget };
+  window.QuickDock = {
+    getState: () => JSON.parse(JSON.stringify(state)), drawWidget,
+    counts: () => ({ templatePacks: Object.keys(TEMPLATES).length, themes: THEMES.filter((t) => !t.friend).length, friendThemes: THEMES.filter((t) => t.friend).length, emojis: EMOJIS.length, widgetLayouts: Object.keys(WLAYOUTS).length, templates: Object.values(TEMPLATES).reduce((a, b) => a + b.length, 0) }),
+    api: {
+      $, $$, state: () => state, save, renderAll, isPro, openPaywall, toast, uid, iso, parseISO, addDays, validISO, fmtDate, todayISO,
+      scheduled, dayProgress, countOf, isDone, streaks, isSkipped, weekStartOf, canAddHabit, theme, confirmAction, mkHabit, EMOJIS, COLORS, TEMPLATES, THEMES, openHabit,
+      friendPack: () => friendPack, setFriendPack: (on) => { friendPack = !!on; try { localStorage.setItem(FRIEND_KEY, friendPack ? "1" : "0"); } catch (e) {} },
+      FREE_HABITS
+    }
+  };
 })();

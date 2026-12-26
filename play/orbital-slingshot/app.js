@@ -89,7 +89,7 @@ function stepProbe(lv, p, h) {
   if (p.cool > 0) p.cool -= h;
   // rings
   for (const r of lv.rings) {
-    if (!r.got && segDist2(r.x, r.y, ox, oy, p.x, p.y) < (r.r + PHYS.PR) * (r.r + PHYS.PR) * 0.8) { r.got = true; p.rings++; p.events.push({ type: "ring", x: r.x, y: r.y }); }
+    if (!r.got && segDist2(r.x, r.y, ox, oy, p.x, p.y) < (r.r + PHYS.PR) * (r.r + PHYS.PR) * 0.8) { r.got = true; p.rings++; if (r.boost) { p.vx *= 1.28; p.vy *= 1.28; } p.events.push({ type: "ring", x: r.x, y: r.y }); }
   }
   // wormholes
   if (p.cool <= 0) {
@@ -143,7 +143,7 @@ const SECTORS = [
   { name: "Sector IV · Rifts & Horizons", sub: "Wormholes and black holes" },
   { name: "Sector V · Deep Field", sub: "Everything at once" }
 ];
-const FREE_LEVELS = 12;
+const FREE_LEVELS = 30;
 const PALETTES = [
   ["#7cf0ff", "#2f7bff", "#142a80"], ["#ffb27a", "#e0593a", "#5a1a1a"], ["#c6ff9a", "#3fb56b", "#12401f"],
   ["#e0b3ff", "#8a4fe0", "#2d1460"], ["#ffe29a", "#e0a03a", "#5a3a10"], ["#ff9ad5", "#d03a8a", "#4a1030"]
@@ -335,9 +335,9 @@ function loadLevel(i, daily = null) {
 }
 function serializeLevel(L) {
   return { name: L.name, start: L.start, goal: L.goal, fuel: L.fuel, par: L.par, hint: L.hint,
-    rings: L.rings.map(r => ({ x: r.x, y: r.y, r: r.r })),
+    rings: L.rings.map(r => ({ x: r.x, y: r.y, r: r.r, boost: !!r.boost })),
     wormholes: L.wormholes.map(w => ({ x: w.x, y: w.y, r: w.r, to: w.to })),
-    bodies: L.bodies.map(b => { const o = { type: b.type, x: b.x, y: b.y, r: b.r, mass: b.mass, pal: b.pal }; if (b.orbit) o.orbit = b.orbit; if (b.vel) o.vel = b.vel; if (b.parentIdx != null) o.parentIdx = b.parentIdx; return o; }) };
+    bodies: L.bodies.map(b => { const o = { type: b.type, x: b.x, y: b.y, r: b.r, mass: b.mass, pal: b.pal }; if (b.binary) o.binary = true; if (b.orbit) o.orbit = b.orbit; if (b.vel) o.vel = b.vel; if (b.parentIdx != null) o.parentIdx = b.parentIdx; return o; }) };
 }
 function resetFlight() {
   probe = { x: lv.start.x, y: lv.start.y, vx: 0, vy: 0, t: 0, t0: 0, cool: 0, rings: 0, events: [] };
@@ -352,7 +352,7 @@ function updateHud() {
   if (!lv) return;
   $("#lvlName").textContent = isDaily ? lv.name : (levelIdx + 1) + ". " + lv.name;
   const best = isDaily ? (save.daily[lv.daily] || 0) : (save.stars[levelIdx] || 0);
-  $("#lvlSub").textContent = (isDaily ? "Daily System" : SECTORS[Math.floor(levelIdx / 6)].name.split(" · ")[0]) + " · Par fuel " + lv.par + (best ? " · Best " + "★".repeat(best) : "");
+  $("#lvlSub").textContent = (isDaily ? "Daily System" : SECTORS[Math.min(SECTORS.length - 1, Math.floor(levelIdx / 10))].name.split(" · ")[0]) + " · Par fuel " + lv.par + (best ? " · Best " + "★".repeat(best) : "");
   $("#fuelVal").textContent = Math.max(0, lv.fuel - burnsUsed);
   $("#ringVal").textContent = probe.rings + "/" + lv.rings.length;
   $("#burnLeft").textContent = Math.max(0, lv.fuel - burnsUsed);
@@ -518,7 +518,8 @@ function draw(t, real) {
     cx.beginPath(); cx.ellipse(0, 0, r.r * cam.z, r.r * cam.z * (0.55 + 0.35 * Math.abs(Math.sin(real * 1.3 + r.x))), real * 0.4, 0, TAU); cx.stroke();
     cx.shadowBlur = 0;
     cx.fillStyle = "#fff6cf"; cx.font = Math.max(10, 22 * cam.z) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
-    cx.fillText("✦", 0, 0);
+    cx.fillText(r.boost ? "»" : "✦", 0, 0);
+    if (r.boost) { cx.strokeStyle = "#7dffc4"; cx.lineWidth = Math.max(1.5, 3 * cam.z); cx.beginPath(); cx.arc(0, 0, r.r * cam.z * 1.25, 0, TAU); cx.stroke(); }
     cx.restore();
   }
   cx.globalAlpha = 1;
@@ -535,7 +536,9 @@ function draw(t, real) {
       cx.beginPath(); cx.ellipse(0, 0, r * 2.1, r * 0.7, 0, 0, TAU); cx.stroke(); cx.restore();
       cx.fillStyle = "#000"; cx.beginPath(); cx.arc(x, y, r * 0.8, 0, TAU); cx.fill();
       cx.strokeStyle = "#f2e6ff"; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(x, y, r * 0.8, 0, TAU); cx.stroke();
-    } else if (b.type === "well") {
+    }
+    if (b.binary && b.type !== "well") { cx.save(); cx.strokeStyle = "#ffd86b"; cx.globalAlpha = 0.85; cx.lineWidth = Math.max(1.5, 2.2 * cam.z); cx.beginPath(); cx.arc(x + r * 1.15, y - r * 0.85, Math.max(3, r * 0.38), 0, TAU); cx.stroke(); cx.restore(); }
+    if (b.type === "well") {
       cx.save(); cx.translate(x, y);
       for (let k = 0; k < 3; k++) {
         cx.strokeStyle = "#6fd3ff"; cx.globalAlpha = 0.35 - k * 0.08; cx.lineWidth = 2;
@@ -621,10 +624,10 @@ function draw(t, real) {
     const s = Math.max(0.75, cam.z * 1.6);
     cx.save(); cx.translate(x, y); cx.rotate(ang); cx.scale(s, s);
     cx.shadowColor = "#8fd8ff"; cx.shadowBlur = 12;
-    cx.fillStyle = "#f4f8ff"; cx.beginPath(); cx.moveTo(13, 0); cx.lineTo(-8, 8); cx.lineTo(-4, 0); cx.lineTo(-8, -8); cx.closePath(); cx.fill();
+    cx.fillStyle = (window.__osSkin && window.__osSkin.body) || "#f4f8ff"; cx.beginPath(); cx.moveTo(13, 0); cx.lineTo(-8, 8); cx.lineTo(-4, 0); cx.lineTo(-8, -8); cx.closePath(); cx.fill();
     cx.shadowBlur = 0;
-    cx.fillStyle = "#ff9f43"; cx.beginPath(); cx.moveTo(-5, 4); cx.lineTo(-5, -4); cx.lineTo(-11, 0); cx.closePath(); cx.fill();
-    cx.fillStyle = "#2f7bff"; cx.beginPath(); cx.arc(2, 0, 2.6, 0, TAU); cx.fill();
+    cx.fillStyle = (window.__osSkin && window.__osSkin.flame) || "#ff9f43"; cx.beginPath(); cx.moveTo(-5, 4); cx.lineTo(-5, -4); cx.lineTo(-11, 0); cx.closePath(); cx.fill();
+    cx.fillStyle = (window.__osSkin && window.__osSkin.eye) || "#2f7bff"; cx.beginPath(); cx.arc(2, 0, 2.6, 0, TAU); cx.fill();
     cx.restore();
   }
   if (slow && mode === "fly") { cx.fillStyle = "#6fd3ff"; cx.font = "bold 13px system-ui"; cx.textAlign = "right"; cx.fillText("SLOW-MO", W - 12, 24); }
@@ -722,9 +725,9 @@ function renderLevels() {
   list.innerHTML = "";
   SECTORS.forEach((s, si) => {
     const sec = document.createElement("div"); sec.className = "sector";
-    const ids = [0, 1, 2, 3, 4, 5].map(k => si * 6 + k);
+    const ids = Array.from({ length: 10 }, (_, k) => si * 10 + k).filter(i => i < LEVELS.length);
     const st = ids.reduce((a, i) => a + (save.stars[i] || 0), 0);
-    sec.innerHTML = "<h3><span>" + s.name + "</span><span>★ " + st + "/18</span></h3>";
+    sec.innerHTML = "<h3><span>" + s.name + "</span><span>★ " + st + "/" + (ids.length * 3) + "</span></h3>";
     const grid = document.createElement("div"); grid.className = "lvl-grid";
     ids.forEach(i => {
       const L = LEVELS[i];
@@ -872,6 +875,17 @@ window.OrbitalSlingshot = {
     return sols;
   },
   levels: LEVELS.length
+};
+
+window.__osPlayDef = function (def) {
+  isDaily = false; levelIdx = -1;
+  lv = mkLevel(JSON.parse(JSON.stringify(def)));
+  lv.name = def.name || "Custom System"; lv.hint = def.hint;
+  resetFlight(); fitCamera(); mode = "aim"; hideScreens(); updateHud();
+};
+window.__OSX = {
+  LEVELS, SECTORS, mkLevel, serializeLevel, loadLevel, isPro, openPaywall, toast, $, $$, save: () => save, persist,
+  findSolution: (i) => window.OrbitalSlingshot.findSolution(i)
 };
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

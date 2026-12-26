@@ -26,13 +26,14 @@
     started: false, sdkReady: false, canRequest: false, consentStatus: 'UNKNOWN', privacyRequired: false,
     child: false, minor: false, att: 'unknown', lastDialogAt: 0,
     interstitialLoaded: false, rewardedLoaded: false, bannerShown: false, bannerWanted: false, bannerPaused: 0,
+    bannerFails: 0, _bannerTimer: null, onStrip: null,   // consecutive banner load failures (backoff) / pending retry timer / hook: the strip height changed
     bannerH: 0, bannerMarginUsed: null,   // reserved strip height and the margin the native banner was placed with (CSS px = dp = pt)
     log: [],
     _logErr: function (where, e) {
       var code = e && (e.code != null ? e.code : (e.data && e.data.code));
       var msg = (e && e.message) || (e ? String(e) : 'unknown');
       var line = where + (code != null && code !== '' ? ' code ' + code : '') + ' ' + msg;
-      Ads.log.push(line);
+      Ads.log.push(line); if (Ads.log.length > 60) Ads.log.shift();
       if (root.console && console.warn) console.warn('[Sunplop ads] ' + line);
     },
 
@@ -62,6 +63,7 @@
     },
     _initSdk: function () {
       if (!Ads.canRequest || Ads.sdkReady || Ads._initing) return Promise.resolve();
+      Ads._initing = true;   // set synchronously: two callers in the same tick must not both initialise and register the listeners twice
       // iOS: no ad SDK start (and so no ad request) while the ATT question is still open for a user we will ask.
       // The ATT explainer comes after the first completed level; requestTracking() starts the SDK afterwards.
       var gate = (OS === 'ios' && !Ads.child && !Ads.minor)
@@ -69,8 +71,7 @@
         : Promise.resolve(true);
       return gate.then(function (go) {
         Ads.attPending = !go;
-        if (!go) return;
-        Ads._initing = true;
+        if (!go) { Ads._initing = false; return; }
         return Ads._initNow();
       });
     },
@@ -81,10 +82,14 @@
         maxAdContentRating: CFG.maxAdContentRating || 'General'
       }).then(function () {
         Ads.sdkReady = true;
+        if (Ads._listening) { Ads._loadInterstitial(); Ads._loadRewarded(); if (Ads.bannerWanted) Ads._showBanner(); return; }   // listeners are registered exactly once per app run
+        Ads._listening = true;
         on('interstitialAdDismissed', function () { Ads.interstitialLoaded = false; Ads._fire('interstitialDone'); Ads._loadInterstitial(); });
         on('interstitialAdFailedToShow', function (err) { Ads.interstitialLoaded = false; Ads._logErr('interstitial FailedToShow', err); Ads._fire('interstitialDone'); });
         on('interstitialAdFailedToLoad', function (err) { Ads.interstitialLoaded = false; Ads._logErr('interstitial FailedToLoad', err); });
-        on('onRewardedVideoAdReward', function () { Ads._rewardEarned = true; });
+        // Reward: counted once per show session (a stray or repeated event cannot grant twice, and an event with no session is ignored).
+        on('onRewardedVideoAdReward', function () { var r = Ads._rewardRun; if (r && r.shown && !r.earned) r.earned = true; else Ads._logErr('rewarded Reward', { code: 'ignored', message: r ? 'duplicate reward event' : 'reward event without a running request' }); });
+        // Dismissed / failed to show end the session and PRELOAD the next ad. They never show anything.
         on('onRewardedVideoAdDismissed', function () { Ads.rewardedLoaded = false; Ads._fire('rewardedDone'); Ads._loadRewarded(); });
         on('onRewardedVideoAdFailedToShow', function (err) { Ads.rewardedLoaded = false; Ads._logErr('rewarded FailedToShow', err); Ads._fire('rewardedDone'); });
         on('onRewardedVideoAdFailedToLoad', function (err) { Ads.rewardedLoaded = false; Ads._logErr('rewarded FailedToLoad', err); });
@@ -92,8 +97,13 @@
         // Reserved strip = the banner's real (adaptive) height once it has an ad; 0 on no fill. hideBanner() also reports
         // 0 x 0: ignore that while a popup has it paused, so the page does not jump under the popup.
         on('bannerAdSizeChanged', function (sz) { if (Ads.bannerShown && Ads.bannerPaused === 0 && !Ads._hidden) Ads._strip(sz && sz.height > 0 ? sz.height : 0); });
-        on('bannerAdLoaded', function () { if (Ads.bannerShown && !Ads._hidden && !Ads.bannerH && Ads._lastSize) Ads._strip(Ads._lastSize); });
-        on('bannerAdFailedToLoad', function (err) { Ads._logErr('banner FailedToLoad', err); Ads._strip(0); Ads._lastSize = 0; });
+        on('bannerAdLoaded', function () {
+          Ads.bannerFails = 0; clearTimeout(Ads._bannerTimer); Ads._bannerTimer = null; Ads.log.push('banner loaded'); if (Ads.log.length > 60) Ads.log.shift();
+          if (Ads.bannerShown && !Ads._hidden && !Ads.bannerH && Ads._lastSize) Ads._strip(Ads._lastSize);
+        });
+        // No fill / load error: the plugin has already destroyed the native view, so forget it (bannerShown = false), give the strip
+        // back (0 px, no gap) and try again later with backoff. A later screen change or popup close also asks again.
+        on('bannerAdFailedToLoad', function (err) { Ads._logErr('banner FailedToLoad', err); Ads._bannerGone(); Ads._bannerRetry(); });
         if (Ads.bannerWanted) Ads._showBanner();
       }).catch(function (e) { Ads._logErr('init', e); })
         .then(function () { Ads._initing = false; });
@@ -148,30 +158,46 @@
       if (Ads.sdkReady) return Promise.resolve().then(run);
       return Ads._initSdk().then(run);
     },
-    _presentRewarded: function () {
-      Ads._rewardEarned = false; Ads.bannerPause(true);
+    /** Show the loaded rewarded ad for the running request (run). Called at most once per request: run.shown. */
+    _presentRewarded: function (run) {
+      if (run.shown) { Ads._logErr('showRewardVideoAd', { code: 'duplicate', message: 'second show for the same request blocked' }); return Promise.resolve(false); }
+      run.shown = true; Ads.bannerPause(true);
       return new Promise(function (res) {
-        Ads._waiters.rewardedDone = function () { Ads.bannerPause(false); res(!!Ads._rewardEarned); };
-        AdMob.showRewardVideoAd().catch(function (e) { Ads._logErr('showRewardVideoAd', e); Ads._fire('rewardedDone'); });
+        var wd = setTimeout(function () { Ads._logErr('rewarded', { code: 'watchdog', message: 'no dismiss event after ' + Ads.showTimeoutMs + ' ms' }); Ads._fire('rewardedDone'); }, Ads.showTimeoutMs);
+        Ads._waiters.rewardedDone = function () { clearTimeout(wd); Ads.bannerPause(false); res(!!run.earned); };
+        AdMob.showRewardVideoAd().catch(function (e) {
+          Ads._logErr('showRewardVideoAd', e);
+          // "already showing" means another ad owns the screen: leave it alone (its own events end the request)
+          if (e && (e.code === 'REWARDED_AD_ALREADY_SHOWING')) return;
+          Ads._fire('rewardedDone');
+        });
       });
     },
+    showTimeoutMs: 180000,
+    /** True while a rewarded request (loading or showing) is running. */
+    rewardBusy: function () { return !!Ads._rewardRun; },
 
     /** Rewarded video (always user-initiated, reward stated before). Resolves true only if the reward was earned.
      *  ui(placement) = placeholder used in the browser build. unavailable(reason) is called if no ad can be shown
      *  ('att' on iOS before the tracking prompt, otherwise 'unavailable'). loading() is called when a load/retry starts. */
     showRewarded: function (placement, ui, unavailable, loading) {
       if (!AdMob) return ui ? ui(placement) : Promise.resolve(true);
+      // In-flight guard: one request at a time. A second tap while one is loading or showing does nothing (no second load chain,
+      // no second show), so a single request can never turn into several ads.
+      if (Ads._rewardRun) { Ads._logErr('showRewarded', { code: 'busy', message: 'ignored: a rewarded request is already running (' + placement + ')' }); return Promise.resolve(false); }
+      var run = Ads._rewardRun = { placement: placement, shown: false, earned: false };
       var begin = function () {
         if (OS === 'ios' && Ads.attPending) { if (unavailable) unavailable('att'); return false; }
-        if (Ads.sdkReady && Ads.rewardedLoaded) return Ads._presentRewarded();
+        if (Ads.sdkReady && Ads.rewardedLoaded) return Ads._presentRewarded(run);
         if (loading) loading();
         return Ads._ensureRewarded(2).then(function (ok) {
           if (OS === 'ios' && Ads.attPending) { if (unavailable) unavailable('att'); return false; }
           if (!ok || !Ads.rewardedLoaded) { if (unavailable) unavailable('unavailable'); return false; }
-          return Ads._presentRewarded();
+          return Ads._presentRewarded(run);
         });
       };
-      return (Ads._start || Ads.start()).then(begin);
+      var end = function (ok) { if (Ads._rewardRun === run) Ads._rewardRun = null; return !!ok; };
+      return (Ads._start || Ads.start()).then(begin).then(end, function (e) { Ads._logErr('showRewarded', e); return end(false); });
     },
     /** Interstitial between levels only (never in the daily, never on launch / mid-puzzle / right after a purchase or a
      *  consent or tracking dialog). Resolves when dismissed or immediately when nothing is shown. */
@@ -205,6 +231,22 @@
       var s = root.document && document.getElementById('ad-banner');
       if (s) { s.style.height = h + 'px'; s.classList.toggle('filled', h > 0); }
       Ads._syncDock();
+      if (Ads.onStrip) { try { Ads.onStrip(h); } catch (e) {} }
+    },
+    /** The native banner view is gone (load failed, plugin destroyed it): forget it and give the reserved strip back. */
+    _bannerGone: function () {
+      Ads.bannerShown = false; Ads._hidden = false; Ads.bannerMarginUsed = null; Ads._lastSize = 0; Ads.bannerFails++;
+      Ads._strip(0);
+    },
+    /** Ask for a new banner later: 30 s, 60 s, 2 min, then every 5 min (CFG.bannerRetryMs overrides). Only while a banner is wanted. */
+    _bannerRetry: function () {
+      if (Ads._bannerTimer || !Ads.bannerWanted || Ads.bannerShown) return;
+      var steps = CFG.bannerRetryMs || [30000, 60000, 120000, 300000];
+      var delay = steps[Math.min(Math.max(Ads.bannerFails, 1) - 1, steps.length - 1)];
+      Ads._bannerTimer = setTimeout(function () {
+        Ads._bannerTimer = null;
+        if (Ads.bannerWanted && !Ads.bannerShown) Ads._showBanner();
+      }, delay);
     },
     _safeBottom: function () {
       var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;padding-bottom:var(--safe-b);visibility:hidden;pointer-events:none';
@@ -220,6 +262,7 @@
      *  first screen of the very first session). Neither: remove it ("No ads", ads disabled). */
     setBanner: function (want, hold) {
       Ads.bannerWanted = !!want;
+      if (!want && Ads._bannerTimer) { clearTimeout(Ads._bannerTimer); Ads._bannerTimer = null; }
       var slot = root.document && document.getElementById('ad-banner');
       if (!AdMob) { Ads._strip(want && slot && !slot.classList.contains('hidden') ? 50 : 0); return; }   // browser: 320x50 placeholder
       if (want) {
@@ -235,11 +278,11 @@
       }
     },
     _showBanner: function () {
-      if (!Ads.sdkReady || !units().banner || Ads.bannerShown || Ads.bannerPaused > 0) return;
+      if (!Ads.sdkReady || !units().banner || Ads.bannerShown || Ads.bannerPaused > 0 || Ads._bannerTimer) return;   // _bannerTimer: waiting out the retry backoff
       var slot = document.getElementById('ad-banner'); if (!slot || slot.classList.contains('hidden')) return;
       Ads.bannerShown = true; Ads.bannerMarginUsed = Ads.bannerMargin();
       var o = Ads._opts(units().banner); o.adSize = 'ADAPTIVE_BANNER'; o.position = 'BOTTOM_CENTER'; o.margin = Ads.bannerMarginUsed;
-      AdMob.showBanner(o).catch(function (e) { Ads.bannerShown = false; Ads.bannerMarginUsed = null; Ads._strip(0); Ads._logErr('showBanner', e); });
+      AdMob.showBanner(o).catch(function (e) { Ads._logErr('showBanner', e); Ads._bannerGone(); Ads._bannerRetry(); });
     },
     /** Screen change (tab bar shown/hidden): move the native banner so it stays right on top of the strip. */
     layoutBanner: function () {

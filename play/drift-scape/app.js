@@ -110,7 +110,7 @@
 
   /* ---------------- canvas & engine ---------------- */
   const canvas = $('#scene');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext("2d");
   let W = 0, H = 0, DPR = 1;
   const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, down: false, active: false };
   const ripples = [];
@@ -1457,4 +1457,5 @@
   document.addEventListener('pointerdown', resume, { once: true });
   document.addEventListener('keydown', resume, { once: true });
   init();
+  window.__DS = { S, SCENES, impl, PRESETS, SOUND_LAYERS, isPro, save, setScene, chooseScene, toast, Mix, pointer, ripples, sceneById, buildSceneUI, renderSceneUI, applyAll, get current() { return current; }, get currentId() { return currentId; }, dims: () => ({ W, H, DPR, canvas, ctx }), useCtx: (c, w, h) => { ctx = c || canvas.getContext('2d'); if (w) { W = w; H = h; } else { W = innerWidth; H = innerHeight; } } };
 })();

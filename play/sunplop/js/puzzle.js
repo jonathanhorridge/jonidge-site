@@ -6,7 +6,7 @@
  *   - Place exactly K suns in every row and every column (K = 2).
  *   - A numbered tile is never a sun; its number = suns touching it (8 neighbours, diagonals count).
  *   - Mechanic "cloud": a cloud tile is never a sun and gives no number.
- *   - Mechanic "plus clue" (green): counts only the 4 side neighbours (no diagonals).
+ *   - Mechanic "plus clue" (purple): counts only the 4 side neighbours (no diagonals).
  *
  * Cell types: 0 free, 1 clue (8-neighbour), 2 plus clue (4-neighbour), 3 cloud.
  */

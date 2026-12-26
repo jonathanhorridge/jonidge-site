@@ -1326,4 +1326,19 @@
     setPrimary: (hex) => { state.activeSlot = "primary"; setActiveColor(hexToRgba(hex)); },
     ellipsePoints
   };
+  /* Expansion bridge (used by expand.js) */
+  window.PixelForge.api = {
+    $, $$, clamp, uid, state, FREE, BLENDS,
+    doc: () => doc, setDocRef: null,
+    cur: () => ({ frame: curFrame, layer: curLayer }),
+    setCur: (f, l) => { if (f != null) curFrame = clamp(f, 0, doc.frames.length - 1); if (l != null) curLayer = clamp(l, 0, doc.frames[curFrame].layers.length - 1); },
+    layer: () => layer(), frame: () => frame(),
+    isPro, requirePro, toast, newLayer, cloneFrame,
+    beginStroke, endStroke, commitDocChange, snapshotDoc, afterDocChange, commitFloating,
+    render, renderPreview, renderLayers, renderFrames, renderPalettes, renderTemplates,
+    serialize, deserialize, loadDoc, saveNow, scheduleSave, compositeFrame, framePixels, download,
+    hexToRgba, rgbaToHex, b64encode, b64decode, activeColor, setActiveColor, addRecent,
+    undo, redo, safeName, openDialog, closeDialog, allPalettes, currentPalette, setPlaying,
+    view: () => view, screenToPixel
+  };
 })();

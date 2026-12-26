@@ -2128,4 +2128,11 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
+  /* Expansion bridge (used by expand.js) */
+  window.MindMesh.api = {
+    $, clamp, uid, clone, TPL, LAY, MD, TYPE_NAMES,
+    ws: () => ws, board, nodeById, isPro, requirePro, toast, save, saveNow, pushHistory, renderAll, renderNodes, renderEdges,
+    applyPositions, layoutNodes, fitAll, centerOn, newBoard, switchBoard, importJSONText, openModal, closeModal, openPaywall,
+    download, exportSVGString, safeName, sel, view, canAddNodes, addNode, prefs: () => prefs
+  };
 })();

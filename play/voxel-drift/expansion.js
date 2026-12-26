@@ -169,6 +169,11 @@ const LIVERIES = [
   { name: "Friend Wave", pattern: "wave", color: "#3ff0ff", friend: true },
   { name: "Friend Star", pattern: "star", color: "#ffe45c", friend: true }
 ];
+function refreshFriendStatus() {
+  const p = $("#jxFriendStatus");
+  if (p) p.textContent = friendPackOn() ? "🎁 Friend Pack unlocked: 3 bonus liveries." : "🎁 Friend Pack: share an invite or redeem a friend code to unlock 3 bonus liveries.";
+}
+window.addEventListener("jonidge:friendpack", () => refreshFriendStatus());
 function friendPackOn() { try { return localStorage.getItem("jonidge.invite.friendPack." + slug) === "1"; } catch (e) { return false; } }
 function liveryUnlocked(i) {
   const L = LIVERIES[i]; if (!L) return false;
@@ -857,7 +862,7 @@ window.JonidgeAppShare = {
   getSharePayload: () => sharePayload(),
   applyChallenge: (payload) => applyChallenge(payload),
   friendPackItems: ["Friend Flame livery", "Friend Wave livery", "Friend Star livery"],
-  onFriendPackUnlocked: () => { xs.friend = true; xpersist(); X.toast("🎁 Friend Pack unlocked: 3 bonus liveries"); }
+  onFriendPackUnlocked: () => { xs.friend = true; xpersist(); refreshFriendStatus(); X.toast("🎁 Friend Pack unlocked: 3 bonus liveries"); }
 };
 function readIncoming() {
   try {

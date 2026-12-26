@@ -2265,6 +2265,14 @@
     audio: () => ({ ctx: Engine.ctx, graph: Engine.graph }),
     position: () => { const c = currentDisplay(); return c ? c.pos : null; },
   };
+  /* Expansion bridge (used by expand.js) */
+  window.SynthLab.api = {
+    $, clamp, uid, clone, PATS, DRUMS, PRESETS, SCALES, DEMOS, FX_DEFS, MAX_BARS, FREE_BARS, MAX_TRACKS,
+    project: () => project, ui, isPro, toast, save, saveSoon, renderAll, renderView, setProject, sanitizeProject,
+    buildDemo, newProject, makeTrack, emptyPattern, presetById, patch, notes, drumSteps, chord, parsePitch, noteName,
+    openModal, closeModal, openPaywall, el, download, renderWav, Engine, trackById, rollTrack, undo, redo,
+    drawRoll, renderDrums, renderSynth, applyFx, ensureAudio
+  };
 })();
 
 // Offline support: cache the app shell (relative paths, works under any subfolder)

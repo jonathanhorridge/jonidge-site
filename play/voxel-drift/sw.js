@@ -1,5 +1,5 @@
 /* voxeldrift offline cache (relative paths, works under any subfolder) */
-const CACHE = "voxeldrift-v4";
+const CACHE = "voxeldrift-v5";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg", "./expansion.js", "./expansion.css", './invite/invite.js', './invite/invite.css', './invite/qr.js'];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("voxeldrift-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

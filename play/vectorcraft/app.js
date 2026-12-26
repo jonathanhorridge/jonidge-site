@@ -1543,4 +1543,14 @@
     select: (ids) => { selection = ids.slice(); renderAll(); },
     handles: () => handlePositions()
   };
+  /* Expansion bridge (used by expand.js) */
+  window.VectorCraft.api = {
+    $, $$, clamp, uid, clone, G, FREE, BLENDS, solid,
+    doc: () => doc, selection: () => selection, setSelection: (ids) => { selection = ids.slice(); },
+    selectedObjs: () => selectedObjs(),
+    baseObj, change, beginChange, commitChange, undo, redo, renderAll, render, toast,
+    isPro, requirePro, canAdd, loadDoc, serialize, deserialize, saveNow, download, buildSVG,
+    bakeToPath, shapeRingsWorld, worldAABB, worldMatrix, findObj, parentListOf, removeById, topLevelId, docOrderIds, reid,
+    fitView, svg: () => svg, view, countObjects, safeName
+  };
 })();

@@ -1,0 +1,41 @@
+/* PixelForge Studio expansion styles (Studio tools panel, share, lessons). Jonidge. */
+.jx-fab { position: fixed; z-index: 40; right: 8px; bottom: calc(var(--ad-h, 0px) + 8px); border: 1px solid var(--accent, #7c6cff); background: var(--panel, #1b1d2a); color: var(--ink, var(--text, #fff)); border-radius: 999px; padding: 7px 12px; font: 600 12px/1 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; min-height: 34px; }
+.jx-fab:focus-visible { outline: 2px solid var(--accent2, #ffd166); outline-offset: 2px; }
+.jx-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(4,6,14,.62); display: flex; align-items: center; justify-content: center; padding: 8px; }
+.jx-overlay[hidden] { display: none; }
+.jx-panel { width: min(720px, 100%); max-height: calc(100dvh - 16px); display: flex; flex-direction: column; background: var(--panel, #1b1d2a); color: var(--ink, var(--text, #eef)); border: 1px solid var(--line, #333); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.5); overflow: hidden; font-family: system-ui, sans-serif; }
+.jx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line, #333); }
+.jx-head h2 { margin: 0; font-size: 16px; }
+.jx-close { border: 0; background: transparent; color: inherit; font-size: 18px; min-width: 36px; min-height: 36px; cursor: pointer; border-radius: 8px; }
+.jx-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: thin; }
+.jx-tabs button { flex: 0 0 auto; border: 1px solid var(--line, #333); background: var(--panel2, #23263a); color: inherit; border-radius: 999px; padding: 6px 11px; font-size: 12px; cursor: pointer; min-height: 32px; }
+.jx-tabs button[aria-selected="true"] { background: var(--accent, #7c6cff); color: #fff; border-color: transparent; }
+.jx-body { overflow: auto; padding: 10px 12px 14px; -webkit-overflow-scrolling: touch; }
+.jx-sec { border: 1px solid var(--line, #333); border-radius: 10px; padding: 10px; margin: 0 0 10px; background: var(--panel2, rgba(255,255,255,.03)); }
+.jx-sec h3 { margin: 0 0 6px; font-size: 14px; }
+.jx-sec p { margin: 4px 0; font-size: 12.5px; line-height: 1.4; }
+.jx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.jx-row label { font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+.jx-row select, .jx-row input[type=number], .jx-row input[type=text] { max-width: 100%; min-width: 0; min-height: 32px; border-radius: 8px; border: 1px solid var(--line, #444); background: var(--bg, #111); color: inherit; padding: 4px 6px; }
+.jx-btn { border: 1px solid var(--line, #444); background: var(--panel, #1b1d2a); color: inherit; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; min-height: 34px; }
+.jx-btn.primary { background: var(--accent, #7c6cff); border-color: transparent; color: #fff; }
+.jx-btn:disabled { opacity: .5; cursor: default; }
+.jx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.jx-grid button { border: 1px solid var(--line, #444); background: var(--bg, #111); color: inherit; border-radius: 8px; padding: 4px; cursor: pointer; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.jx-grid canvas, .jx-grid svg { width: 100%; height: auto; image-rendering: pixelated; max-height: 64px; object-fit: contain; }
+.jx-grid button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jx-code { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; resize: vertical; word-break: break-all; border-radius: 8px; border: 1px solid var(--line, #444); background: var(--bg, #111); color: inherit; padding: 6px; }
+.jx-muted { color: var(--muted, #99a); font-size: 12px; }
+.jx-list { margin: 4px 0; padding-left: 18px; font-size: 12.5px; }
+.jx-list li { margin: 3px 0; }
+.jx-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.jx-swatches i { width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); display: inline-block; }
+.jx-ref { position: absolute; pointer-events: none; image-rendering: pixelated; z-index: 3; }
+.jx-timeline { display: flex; gap: 4px; overflow-x: auto; padding: 4px 0; }
+.jx-timeline button { flex: 0 0 auto; min-width: 44px; border: 1px solid var(--line, #444); background: var(--bg, #111); color: inherit; border-radius: 6px; font-size: 11px; padding: 3px; cursor: pointer; }
+.jx-timeline button.active { border-color: var(--accent, #7c6cff); box-shadow: 0 0 0 1px var(--accent, #7c6cff) inset; }
+.jx-lesson-step { font-size: 13px; line-height: 1.45; }
+@media (max-width: 420px) { .jx-fab { padding: 6px 9px; font-size: 11px; right: 6px; } .jx-panel { border-radius: 10px; } }
+
+.jx-tabs { flex: none; }
+.jx-head { flex: none; }

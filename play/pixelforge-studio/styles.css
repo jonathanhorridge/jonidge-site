@@ -249,3 +249,14 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4
   .brand h1 { font-size: 13px; }
   .topbar { gap: 4px; }
 }
+
+/* AB-44 polish: keep the whole header (incl. Pro) inside 320 px */
+@media (max-width: 340px) {
+  .topbar { padding: 5px 3px; gap: 2px; }
+  .brand { gap: 4px; }
+  .brand img { width: 22px; height: 22px; }
+  .top-actions { gap: 2px; }
+  .top-actions .tbtn { min-width: 32px; padding: 0 4px; }
+  #projectBtn, #exportBtn { min-width: 32px; width: 32px; }
+  .pro-btn { padding: 0 5px; }
+}

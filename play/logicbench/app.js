@@ -43,6 +43,12 @@
     seg7:     { name: "7-Segment Display", cat: "Outputs", w: 4, h: 6, free: false, inputs: [{ n: "D", side: "l", i: 3, w: 4 }], outputs: [] },
     bin4:     { name: "4-bit Readout", cat: "Outputs", w: 5, h: 2, free: false, inputs: [{ n: "D", side: "l", i: 1, w: 4 }], outputs: [] },
     buzzer:   { name: "Buzzer", cat: "Outputs", w: 3, h: 2, free: false, inputs: [{ n: "A", side: "l", i: 1 }], outputs: [] },
+    ram:      { name: "RAM 4×4", cat: "Sequential & MSI", w: 5, h: 6, free: false, inputs: [{ n: "D", side: "l", i: 1, w: 4 }, { n: "A", side: "l", i: 3, w: 2 }, { n: "WE", side: "l", i: 5 }, { n: "CLK", side: "b", i: 2, clk: true }], outputs: [{ n: "Q", side: "r", i: 3, w: 4 }] },
+    rom:      { name: "ROM 4×4", cat: "Sequential & MSI", w: 5, h: 4, free: false, inputs: [{ n: "A", side: "l", i: 2, w: 2 }], outputs: [{ n: "Q", side: "r", i: 2, w: 4 }] },
+    alu:      { name: "4-bit ALU", cat: "Sequential & MSI", w: 5, h: 7, free: false, inputs: [{ n: "A", side: "l", i: 1, w: 4 }, { n: "B", side: "l", i: 3, w: 4 }, { n: "OP", side: "l", i: 5, w: 2 }], outputs: [{ n: "Y", side: "r", i: 2, w: 4 }, { n: "Z", side: "r", i: 4 }, { n: "C", side: "r", i: 6 }] },
+    busbuf:   { name: "4-bit Bus Buffer", cat: "Sequential & MSI", w: 4, h: 4, free: true, inputs: [{ n: "D", side: "l", i: 1, w: 4 }, { n: "EN", side: "b", i: 2 }], outputs: [{ n: "Q", side: "r", i: 2, w: 4 }] },
+    seg7x2:   { name: "2-Digit 7-Segment", cat: "Outputs", w: 7, h: 6, free: false, inputs: [{ n: "LO", side: "l", i: 2, w: 4 }, { n: "HI", side: "l", i: 4, w: 4 }], outputs: [] },
+    tribuf:   { name: "Tri-state Buffer", cat: "Gates", w: 4, h: 3, free: true, inputs: [{ n: "A", side: "l", i: 1 }, { n: "EN", side: "b", i: 2 }], outputs: [{ n: "Y", side: "r", i: 1 }] },
     probe:    { name: "Probe Pin", cat: "Outputs", w: 2, h: 2, free: true, inputs: [{ n: "A", side: "l", i: 1, w: 0 }], outputs: [] },
   };
   Object.keys(LIB).forEach((k) => {
@@ -57,7 +63,7 @@
   const CATS = ["Inputs", "Gates", "Sequential & MSI", "Outputs", "Custom ICs"];
   const FREE_SANDBOX_LIMIT = 20;
   const isInputType = (t) => ["switch", "button", "clock", "hex"].includes(t);
-  const isOutputType = (t) => ["led", "seg7", "bin4", "buzzer", "probe"].includes(t);
+  const isOutputType = (t) => ["led", "seg7", "bin4", "buzzer", "probe", "seg7x2"].includes(t);
 
   // project state
   let project = null; // { name, circuit, library: [custom defs], mode, challenge }
@@ -290,6 +296,7 @@
       case "jkff": c.state.q = 0; c.state.clk = 0; break;
       case "counter": c.state.q = 0; c.state.clk = 0; break;
       case "register": c.state.q = [0, 0, 0, 0]; c.state.clk = 0; break;
+      case "ram": c.state.mem = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]; c.state.clk = 0; break;
       default: c.state = c.state || {};
     }
   }
@@ -340,8 +347,8 @@
   function powerOnResolve() {
     const unknownDriven = () => Sim.nets.some((n, i) => n.drivers.length && Sim.netVal[i].some((b) => b === X));
     if (!unknownDriven() && !Sim.oscillating) return;
-    const snap = () => ({ outs: new Map([...Sim.outVals].map(([k, v]) => [k, v.slice()])), nets: Sim.netVal.map((v) => v.slice()), states: Sim.flat.comps.map((c) => clone(c.state)) });
-    const restore = (s) => { Sim.outVals = new Map([...s.outs].map(([k, v]) => [k, v.slice()])); Sim.netVal = s.nets.map((v) => v.slice()); Sim.flat.comps.forEach((c, i) => { c.state = clone(s.states[i]); }); };
+    const snap = () => ({ outs: new Map([...Sim.outVals].map(([k, v]) => [k, v ? v.slice() : v])), nets: Sim.netVal.map((v) => v.slice()), states: Sim.flat.comps.map((c) => clone(c.state)) });
+    const restore = (s) => { Sim.outVals = new Map([...s.outs].map(([k, v]) => [k, v ? v.slice() : v])); Sim.netVal = s.nets.map((v) => v.slice()); Sim.flat.comps.forEach((c, i) => { c.state = clone(s.states[i]); }); };
     const before = snap();
     for (const bias of [0, 1, 2, 3]) {
       restore(before);
@@ -355,7 +362,8 @@
           const k = pk(d.c, d.key);
           const v = Sim.outVals.get(k);
           const w = d.w > 0 ? d.w : n.width;
-          if (!v) Sim.outVals.set(k, new Array(w).fill(bv));
+          if (v === null) { /* high impedance: leave released */ }
+          else if (!v) Sim.outVals.set(k, new Array(w).fill(bv));
           else Sim.outVals.set(k, v.map((b) => (b === X ? bv : b)));
         });
         Sim.netVal[i] = Sim.netVal[i].map((b) => (b === X ? bv : b));
@@ -562,6 +570,47 @@
     if (type === "merger") {
       const v = [0, 1, 2, 3].map((i) => (pinFloating(cid, "in" + i) ? 0 : readBit(cid, "in" + i)));
       drive(c, "out0", v, t, 0); return;
+    }
+    if (type === "ram") {
+      if (!c.state.mem) c.state.mem = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+      const clk = readBit(cid, "in3"); const prev = c.state.clk; c.state.clk = clk;
+      const a = readPin(cid, "in1");
+      const addr = a.length >= 2 && a[0] !== X && a[1] !== X ? a[0] + 2 * a[1] : null;
+      if (prev === 0 && clk === 1 && readBit(cid, "in2") === 1 && addr != null) { const v = readPin(cid, "in0"); c.state.mem[addr] = [0, 1, 2, 3].map((i) => (v.length === 4 ? v[i] : v[0])); }
+      drive(c, "out0", addr == null ? [X, X, X, X] : c.state.mem[addr].slice(), t, 1);
+      return;
+    }
+    if (type === "rom") {
+      const a = readPin(cid, "in0");
+      const addr = a.length >= 2 && a[0] !== X && a[1] !== X ? a[0] + 2 * a[1] : null;
+      const data = (c.orig && c.orig.props && c.orig.props.data) || c.props.data || [1, 2, 4, 8];
+      drive(c, "out0", addr == null ? [X, X, X, X] : bitsOf((data[addr] || 0) & 15, 4), t, 1);
+      return;
+    }
+    if (type === "alu") {
+      const num = (v) => { if (!v || v.length < 4 || v.some((b) => b === X)) return null; return v.reduce((acc, b, i) => acc + (b << i), 0); };
+      const a = num(readPin(cid, "in0")), b = num(readPin(cid, "in1")), op = readPin(cid, "in2");
+      const o = op && op.length >= 2 && op[0] !== X && op[1] !== X ? op[0] + 2 * op[1] : null;
+      if (a == null || b == null || o == null) { drive(c, "out0", [X, X, X, X], t, 2); drive(c, "out1", [X], t, 2); drive(c, "out2", [X], t, 2); return; }
+      let y = 0, carry = 0;
+      if (o === 0) { y = a + b; carry = y > 15 ? 1 : 0; }
+      else if (o === 1) { y = (a - b) & 31; carry = a >= b ? 1 : 0; }
+      else if (o === 2) y = a & b;
+      else y = a | b;
+      y &= 15;
+      drive(c, "out0", bitsOf(y, 4), t, 2); drive(c, "out1", [y === 0 ? 1 : 0], t, 2); drive(c, "out2", [carry], t, 2);
+      return;
+    }
+    if (type === "busbuf") {
+      const en = readBit(cid, "in1");
+      const v = readPin(cid, "in0");
+      drive(c, "out0", en === 1 ? (v.length === 4 ? v.slice() : [v[0], v[0], v[0], v[0]]) : null, t, 1);
+      return;
+    }
+    if (type === "tribuf") {
+      const en = readBit(cid, "in1");
+      drive(c, "out0", en === 1 ? [readBit(cid, "in0")] : en === 0 ? null : [X], t, 1);
+      return;
     }
     // outputs: nothing to drive
   }
@@ -981,6 +1030,15 @@
       let num = null;
       if (v && v.length >= 4 && !v.some((b) => b === X)) num = v.reduce((a, b, i) => a + (b << i), 0);
       draw7seg(r.x + 10, r.y + 8, r.w - 20, r.h - 16, num);
+    } else if (t === "seg7x2") {
+      const lo = netOfPin(c.id, "in0"), hi = netOfPin(c.id, "in1");
+      const num = (v) => (v && v.length >= 4 && !v.some((b) => b === X)) ? v.reduce((a, b, i) => a + (b << i), 0) : null;
+      const w2 = (r.w - 26) / 2;
+      draw7seg(r.x + 8, r.y + 8, w2, r.h - 16, num(hi));
+      draw7seg(r.x + 18 + w2, r.y + 8, w2, r.h - 16, num(lo));
+    } else if (t === "ram" || t === "rom" || t === "alu" || t === "busbuf") {
+      ctx2d.fillStyle = "#c9dcf5"; ctx2d.font = "bold 12px system-ui";
+      ctx2d.fillText(t === "busbuf" ? "BUS" : t.toUpperCase(), cx, cy);
     } else if (t === "bin4") {
       const v = netOfPin(c.id, "in0");
       ctx2d.font = "bold 13px ui-monospace, monospace";
@@ -2445,6 +2503,14 @@
     encodeCode,
     challenges: CHALLENGES,
     rebuild: () => rebuildSim(true),
+  };
+  /* Expansion bridge (used by expand.js) */
+  window.LogicBench.api = {
+    $, clamp, uid, clone, LIB, CATS, CHALLENGES, EXAMPLES, GRID,
+    project: () => project, ed, Sim, isPro, toast, saveSoon, pushUndo, rebuildSim, draw, fitView,
+    builder, makeComponent, placeComponent, libDef, pinsOf, renderPalette, loadProjectData, sanitizeCircuit,
+    encodeCode, decodeCode, download, exportSVG, openModal, closeModal, openPaywall, el, startChallenge,
+    progress: () => progress, drawWave, setMode, pauseRun
   };
 })();
 

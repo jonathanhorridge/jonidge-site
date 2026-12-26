@@ -29,6 +29,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./expand.css">
 </head>
 <body>
   <div class="app">
@@ -359,6 +360,73 @@
 
   <script src="./js/geometry.js"></script>
   <script src="./js/templates.js"></script>
+  <script src="./js/expand-content.js"></script>
   <script src="./app.js"></script>
+  <script src="./expand.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-studio{margin-left:auto;margin-right:8px;min-height:36px;padding:5px 10px;font-size:13px;white-space:nowrap;flex:0 0 auto}
+#jxOverlay .jx-head{display:flex;align-items:center;gap:8px}
+#jxOverlay .jx-head h2{margin-right:0}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "vectorcraft", "appName": "VectorCraft", "tagline": "Vector icon and illustration design", "kind": "app"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    mountEntry();
+  }
+  function mountEntry() {
+    if (document.getElementById("jiEntry")) return true;
+    var head = document.querySelector("#jxOverlay .jx-head");
+    if (!head) return false;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "jiEntry";
+    b.className = "ji-entry ji-entry-studio";
+    b.textContent = "\u2197 Invite a Friend";
+    b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+    var close = head.querySelector(".jx-close");
+    if (close) head.insertBefore(b, close); else head.appendChild(b);
+    return true;
+  }
+  if (!mountEntry()) {
+    var tries = 0;
+    var timer = setInterval(function () { tries++; if (mountEntry() || tries > 40) clearInterval(timer); }, 150);
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { if (mountEntry()) mo.disconnect(); });
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>

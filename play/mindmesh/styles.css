@@ -304,3 +304,10 @@ body:not(.has-ad) .toast{bottom:90px}
   .board-btn::before{content:"▣";font-size:.95rem}
   .top-actions .icon-btn{width:32px}
 }
+
+/* AB-44 polish: bottom toolbar incl. Snap fully inside 320 px */
+@media (max-width: 340px) {
+  .toolbar { left: 4px; right: 4px; transform: none; max-width: none; justify-content: space-between; padding: 3px 2px; gap: 0; overflow: hidden; }
+  .toolbar .tool { min-width: 0; flex: 1 1 0; padding: 2px 0; }
+  .toolbar .tool-sep { margin: 0; }
+}

@@ -129,7 +129,12 @@
     create: function (api) {
       var W = api.W, H = api.H, duo = api.duo, rnd = api.rng, D = api.diff || 'medium';
       var S = L.start(), sel = -1, over = false, pending = null, think = 0, cpuPlan = null, anim = null, sink = [], msg = '', msgT = 0, millsMade = [0, 0];
-      var R = Math.min(W * .44, (H - api.safeTop - api.safeBottom - 270) / 2), cx = W / 2, cy = api.safeTop + 184 + R;
+      // GT Batch 5 M1: short landscape puts the score cards and turn text in a left column, and the board takes the full height.
+      // P3: portrait keeps room under the board for the first-play hint (three lines in German).
+      var land = H < 520 && W > H * 1.3, side = land ? Math.min(250, W * .3) : 0;
+      var R = land ? Math.min((H - api.safeTop - api.safeBottom - 24 - 50) / 2 - 26, (W - side - 30) / 2 - 26)
+        : Math.min(W * .44, (H - api.safeTop - api.safeBottom - 258) / 2 - 26 + 14, (H - api.safeTop - api.safeBottom - 150 - 96) / 2 - 26);
+      var cx = land ? side + (W - side) / 2 : W / 2, cy = land ? api.safeTop + (H - api.safeTop - api.safeBottom - 50) / 2 + 4 : api.safeTop + 150 + R + 26;
       var SR = Math.max(13, R * .105);
       function P(i) { return spotXY(i, cx, cy, R); }
       function cpuTurn() { return !duo && S.turn === 2 && !over; }
@@ -190,15 +195,19 @@
         },
         draw: function (g) {
           var t = api.theme, p = S.turn, pc = p === 1 ? U.P1 : U.P2;
-          [1, 2].forEach(function (q) { var x = q === 1 ? W * .25 : W * .75, c = q === 1 ? U.P1 : U.P2, on = p === q && !over;
-            g.fillStyle = on ? c : 'rgba(0,0,0,.2)'; U.rr(g, x - 78, api.safeTop + 26, 156, 62, 20); g.fill();
-            U.text(g, duo ? 'Player ' + q : q === 1 ? 'You' : 'Computer', x, api.safeTop + 44, 14, on ? '#fff' : t.soft, 'center', 800);
+          // P2: the score row starts right of the pause button (left 12, 42 wide)
+          var rowL = Math.max(62, W * .25 - 78), rowR = Math.min(W - 8, W * .75 + 78), cw = Math.min(156, (rowR - rowL - 10) / 2);
+          [1, 2].forEach(function (q) { var x = land ? side / 2 + 8 : q === 1 ? rowL + cw / 2 : rowR - cw / 2, c = q === 1 ? U.P1 : U.P2, on = p === q && !over;
+            var y0 = land ? api.safeTop + 64 + (q - 1) * 76 : api.safeTop + 26, hw = land ? Math.min(78, side / 2 - 12) : cw / 2;
+            g.fillStyle = on ? c : 'rgba(0,0,0,.2)'; U.rr(g, x - hw, y0, hw * 2, 62, 20); g.fill();
+            U.text(g, duo ? 'Player ' + q : q === 1 ? 'You' : 'Computer', x, y0 + 18, 14, on ? '#fff' : t.soft, 'center', 800);
             var lab = S.hand[q - 1] > 0 ? '{0} to place'.replace('{0}', S.hand[q - 1]) : U.pl(L.count(S.b, q), 'pebble');
-            U.text(g, lab, x, api.safeTop + 68, 17, on ? '#fff' : c, 'center', 900); });
+            U.text(g, lab, x, y0 + 42, 17, on ? '#fff' : c, 'center', 900); });
           var who = over ? '' : pending ? msg : cpuTurn() ? '' : duo ? 'Player ' + p + "'s turn" : 'Your turn';
           var hint = pending ? '' : S.hand[p - 1] > 0 ? 'Place a pebble on an empty spot' : L.count(S.b, p) === 3 ? 'Three pebbles: hop to any empty spot' : sel >= 0 ? 'Tap a glowing spot to move there' : 'Tap one of your pebbles';
-          U.text(g, who, W / 2, api.safeTop + 112, 21, pending ? t.gold : pc, 'center', 900);
-          U.text(g, over ? '' : hint, W / 2, api.safeTop + 136, 14, t.soft, 'center', 700);
+          var tx = land ? side / 2 + 8 : W / 2, tw = land ? side - 16 : W - 20;
+          U.text(g, who, tx, land ? api.safeTop + 240 : api.safeTop + 108, 21, pending ? t.gold : pc, 'center', 900);
+          U.text(g, over ? '' : hint, tx, land ? api.safeTop + 270 : api.safeTop + 132, 14, t.soft, 'center', 700);
           // board: wooden disc with three rings and four bridges
           g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, cx + 3, cy + 8, R + 26); g.fill();
           var bg = g.createRadialGradient(cx - R * .3, cy - R * .3, R * .2, cx, cy, R + 26); bg.addColorStop(0, '#A9774A'); bg.addColorStop(1, '#7A5230');
@@ -222,7 +231,7 @@
             if (L.inMill(S.b, i)) { g.strokeStyle = 'rgba(255,227,154,.7)'; g.lineWidth = 2; U.circle(g, q2.x, q2.y, SR + 2); g.stroke(); } }
           if (anim) { var k2 = U.easeOut(Math.min(1, anim.t)), fx = anim.from ? anim.from.x : anim.to.x, fy = anim.from ? anim.from.y : anim.to.y - 60; pebble(g, U.lerp(fx, anim.to.x, k2), U.lerp(fy, anim.to.y, k2), SR, anim.p, api, Math.sin(k2 * Math.PI) * 10); }
           sink.forEach(function (q) { g.save(); g.globalAlpha = Math.max(0, 1 - q.t / .8); pebble(g, q.x, q.y + q.t * 40, SR * (1 - q.t * .6), q.p, api, 0); g.restore(); });
-          if (cpuTurn() && !over) U.thinking(g, W / 2, cy + R + 58, U.P2);
+          if (cpuTurn() && !over) U.thinking(g, land ? side / 2 + 8 : W / 2, land ? api.safeTop + 320 : Math.min(cy + R + 58, H - api.safeBottom - 30), U.P2);
         }
       };
     }

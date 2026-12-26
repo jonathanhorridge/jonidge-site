@@ -35,7 +35,10 @@
     twin:  { t: [20, 15, 12], lower: true, unit: 'turn' },
     ripple: { t: [15, 28, 40], unit: 'point' },
     vault: { t: [7, 5, 4], lower: true, unit: 'try', raw: true },
-    paddle: { t: [200, 550, 1000], unit: 'point' }
+    paddle: { t: [200, 550, 1000], unit: 'point' },
+    spout: { t: [330, 250, 195], lower: true, unit: 'turn' },
+    quilt: { t: [8, 20, 36], unit: 'patch' },
+    dew: { t: [15, 32, 50], unit: 'point' }
   };
   var DIFF_STARS = { easy: 1, medium: 2, hard: 3 };
   function qty(n, unit, raw) { return raw ? n + (unit === 'm' || unit === 's' || unit === 'ms' ? ' ' : ' ') + unit : n + ' ' + unit + (n === 1 ? '' : 's'); }
@@ -87,7 +90,7 @@
   function nextStickerHat(n) { for (var i = 0; i < REWARD_HATS.length; i++) { var h = REWARD_HATS[i]; if (h.stickers && n < h.stickers) return { hat: h, need: h.stickers - n }; } return null; }
 
   /* ---------- Muddle of the Day ---------- */
-  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle'];
+  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew'];
   var DAILY_BONUS = 25;
   /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
    * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
@@ -191,7 +194,11 @@
     ripple: 'Drag back and let go to throw. Keep it flat and fast to skip.',
     mill: 'Place pebbles, then slide them. Three in a line makes a mill.',
     vault: 'Fill the row with chimes, then tap Ring to test your guess.',
-    paddle: 'Drag left and right to keep the dewdrop on your leaf paddle.'
+    paddle: 'Drag left and right to keep the dewdrop on your leaf paddle.',
+    crown: 'Tap a pebble, then a glowing square. A jump must be taken when one is there.',
+    spout: 'Tap pipe pieces to turn them until water reaches every flower.',
+    quilt: 'Watch which patches glow, then tap them back.',
+    dew: 'Slide the cup to catch dewdrops and dodge the burrs.'
   };
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,

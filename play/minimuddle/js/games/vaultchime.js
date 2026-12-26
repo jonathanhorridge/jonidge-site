@@ -42,7 +42,7 @@
     g.restore();
   }
   MG.register({
-    id: 'vault', name: 'Vaultchime', color: '#AA55FF', duo: 'pass', duoNote: 'Pass the phone: each player tries to crack the same hidden code.', solo: 'score', soloNote: 'fewest tries', countdown: false, lowerIsBetter: true, batch: 5,
+    id: 'vault', hintY: .42, name: 'Vaultchime', color: '#AA55FF', duo: 'pass', duoNote: 'Pass the phone: each player tries to crack the same hidden code.', solo: 'score', soloNote: 'fewest tries', countdown: false, lowerIsBetter: true, batch: 5,
     tagline: 'Crack the vault with clever guesses.',
     rules: ['The vault hides four chimes, each one of six colours. Colours may repeat.', 'Tap chimes on the shelf to fill the row, then tap Ring.', 'Gold peg: right colour, right spot. Pale peg: right colour, wrong spot.', 'Crack the code within 8 tries. 2 players: same code, separate vaults. Fewest tries wins.'],
     bestFmt: function (v) { return v > TRIES ? 'not cracked' : v === 1 ? '1 try' : '{0} tries'.replace('{0}', v); },

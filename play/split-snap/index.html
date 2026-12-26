@@ -275,7 +275,12 @@
 <!-- jonidge-invite -->
 <link rel="stylesheet" href="./invite/invite.css">
 <style id="jonidge-invite-entry-css">
-#jiEntry.ji-entry-float{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;min-height:40px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.28);opacity:.94}
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:36px;padding:6px 12px;font-size:13px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+#jiEntry.ji-entry-panel{margin-left:auto;margin-right:8px;min-height:34px;padding:4px 10px;font-size:12px}
+#panel .panel-head,#panel>header{display:flex;align-items:center}
+#jiEntry.ji-entry-header{min-height:36px;padding:6px 10px;font-size:13px}
+#jiEntry.ji-entry-inline{display:inline-flex;margin:6px 0}
+#jiEntry.ji-entry-menu{display:block;width:100%;justify-content:center;margin-top:8px}
 </style>
 <script src="./invite/qr.js"></script>
 <script src="./invite/invite.js"></script>
@@ -307,15 +312,52 @@
         }
       });
     } catch (e) { console.error(e); return; }
-    if (!document.getElementById("jiEntry")) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.id = "jiEntry";
-      b.className = "ji-entry ji-entry-float";
-      b.textContent = "\u2197 Invite a Friend";
-      b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
-      document.body.appendChild(b);
+
+    mountEntry();
+  }
+  function makeBtn(extra) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "jiEntry";
+    b.className = "ji-entry ji-entry-docked " + extra;
+    b.textContent = "\u2197 Invite a Friend";
+    b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+    return b;
+  }
+  function mountEntry() {
+    if (document.getElementById("jiEntry")) return true;
+    var mode = "friend";
+    if (mode === "panel") {
+      var head = document.querySelector("#panel .panel-head");
+      if (!head) return false;
+      var b = makeBtn("ji-entry-panel");
+      var close = head.querySelector("#btnClosePanel, button:last-of-type");
+      if (close) head.insertBefore(b, close); else head.appendChild(b);
+      return true;
     }
+    if (mode === "header") {
+      var actions = document.querySelector("header.topbar .top-actions, header .top-actions");
+      if (!actions) return false;
+      actions.insertBefore(makeBtn("ji-entry-header"), actions.firstChild);
+      return true;
+    }
+    if (mode === "friend") {
+      var st = document.getElementById("friendPackStatus");
+      if (!st || !st.parentNode) return false;
+      st.parentNode.insertBefore(makeBtn("ji-entry-inline"), st);
+      return true;
+    }
+    if (mode === "menu") {
+      var host = document.getElementById("jxMenu") || document.querySelector(".menu-col") || document.querySelector(".menu-grid") || document.querySelector(".menu-card");
+      if (!host) return false;
+      host.appendChild(makeBtn("ji-entry-menu"));
+      return true;
+    }
+    return false;
+  }
+  if (!mountEntry()) {
+    var tries = 0;
+    var timer = setInterval(function () { tries++; if (mountEntry() || tries > 40) clearInterval(timer); }, 150);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

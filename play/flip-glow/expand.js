@@ -1058,7 +1058,7 @@
         let p = payload;
         if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { const L = decodeLook(p); return L ? importLookCopy(L, 'Friend look') : false; } }
         if (!p || typeof p !== 'object') return false;
-        const d = p.d && typeof p.d === 'object' ? p.d : p;
+        const d = p.data && typeof p.data === 'object' ? p.data : (p.d && typeof p.d === 'object' ? p.d : p);
         const code = d.code || p.code;
         const L = code ? decodeLook(code) : decodeLook(JSON.stringify(d));
         if (!L) return false;

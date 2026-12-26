@@ -448,7 +448,7 @@
         let p = payload;
         if (typeof p === 'string') { const o = decode(p); if (o) return importCopy(o); try { p = JSON.parse(p); } catch (e) { return false; } }
         if (!p || typeof p !== 'object') return false;
-        const d = p.d && typeof p.d === 'object' ? p.d : p;
+        const d = p.data && typeof p.data === 'object' ? p.data : (p.d && typeof p.d === 'object' ? p.d : p);
         const o = decode(d.code || p.code || JSON.stringify(d));
         return o ? importCopy(o) : false;
       } catch (e) { return false; }

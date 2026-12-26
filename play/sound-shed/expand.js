@@ -238,7 +238,7 @@
     if (!entries) return null;
     const mix = {};
     entries.forEach((e) => { if (A.LAYERS.some((l) => l.id === e.id) && isFinite(e.v)) mix[e.id] = { v: clamp(e.v, 0, 100), p: clamp(e.p, -100, 100) }; });
-    return Object.keys(mix).length ? mix : null;
+    return Object.keys(mix).length || code === 'SS1.' ? mix : null;
   }
   function importCopy(mix) {
     A.LAYERS.forEach((l) => { const m = mix[l.id]; state.mix[l.id] = m ? { v: m.v, on: m.v > 0, mute: false } : { v: 50, on: false, mute: false }; if (m) X.pan[l.id] = m.p; });
@@ -334,7 +334,7 @@
         let p = payload;
         if (typeof p === 'string') { const m = decodeMix(p); return m ? importCopy(m) : false; }
         if (!p || typeof p !== 'object') return false;
-        const d = p.d && typeof p.d === 'object' ? p.d : p;
+        const d = p.data && typeof p.data === 'object' ? p.data : (p.d && typeof p.d === 'object' ? p.d : p);
         const m = decodeMix(d.code || p.code || JSON.stringify(d));
         return m ? importCopy(m) : false;
       } catch (e) { return false; }

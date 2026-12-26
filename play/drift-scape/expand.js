@@ -721,7 +721,7 @@
         let p = payload;
         if (typeof p === 'string') { const s = decodeSetup(p); if (s) return importCopy(s); try { p = JSON.parse(p); } catch (e) { return false; } }
         if (!p || typeof p !== 'object') return false;
-        const d = p.d && typeof p.d === 'object' ? p.d : p;
+        const d = p.data && typeof p.data === 'object' ? p.data : (p.d && typeof p.d === 'object' ? p.d : p);
         const s = decodeSetup(d.code || p.code || JSON.stringify(d.scene ? d : { s: d.s }));
         return s ? importCopy(s) : false;
       } catch (e) { return false; }

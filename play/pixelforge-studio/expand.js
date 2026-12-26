@@ -349,7 +349,13 @@
   overlay.innerHTML = '<div class="jx-panel" role="dialog" aria-modal="true" aria-labelledby="jxTitle"><div class="jx-head"><h2 id="jxTitle">Studio tools</h2><button type="button" class="jx-close" aria-label="Close studio tools">✕</button></div><div class="jx-tabs" role="tablist"></div><div class="jx-body" id="jxBody"></div></div>';
   document.body.appendChild(overlay);
   const fab = el("button", "jx-fab", "✦ Studio"); fab.type = "button"; fab.id = "jxFab"; fab.title = "Studio tools: brushes, animation, tilemap, share, lessons";
-  document.body.appendChild(fab);
+  // Dock ✦ Studio in the top toolbar (before Settings) instead of a floating bottom-right pill.
+  fab.classList.add("jx-fab-docked");
+  fab.setAttribute("aria-label", "Studio tools");
+  fab.innerHTML = '<span class="jx-fab-ico" aria-hidden="true">✦</span><span class="jx-fab-txt" aria-hidden="true"> Studio</span>';
+  const fabHost = document.querySelector("header .top-actions");
+  const fabBefore = document.getElementById("settingsBtn");
+  if (fabHost) fabHost.insertBefore(fab, fabBefore && fabBefore.parentNode === fabHost ? fabBefore : null); else document.body.appendChild(fab);
   const TABS = [["brushes", "Brushes"], ["color", "Colour"], ["anim", "Animation"], ["tiles", "Tilemap"], ["library", "Library"], ["share", "Share"], ["lessons", "Lessons"]];
   let tab = "brushes";
   const tabsEl = overlay.querySelector(".jx-tabs");

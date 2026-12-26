@@ -10,7 +10,7 @@
 
   var BASE = "https://jonidge.com/play/";
   var CODE_RE = /^[A-Z0-9]{8}$/;
-  var MAX_CHALLENGE = 1500;
+  var MAX_CHALLENGE = 8000; // Copy Link / Share may carry a shared project; the QR code falls back to the plain invite link when it cannot fit (QR stays within version 10).
   var ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I to keep codes easy to type
   var scriptSrc = (document.currentScript && document.currentScript.src) || "";
 
@@ -95,6 +95,15 @@
   function encodeChallenge(payload) {
     try { var s = b64urlEncode(JSON.stringify(payload)); return s.length <= MAX_CHALLENGE ? s : null; } catch (e) { return null; }
   }
+  /** True when the app offers a share payload that cannot be encoded within MAX_CHALLENGE. */
+  function shareTooLarge() {
+    var raw = null;
+    try { if (A && typeof A.getSharePayload === "function") raw = A.getSharePayload(); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== "object") return false;
+    var p = currentShare();
+    if (!p) return true;
+    return !encodeChallenge(p);
+  }
   function buildLink(withChallenge) {
     var url = BASE + encodeURIComponent(slug()) + "/?invite=" + myCode();
     if (withChallenge) {
@@ -173,7 +182,8 @@
     var code = el("div", "ji-code"); code.id = "jiMyCode";
     var link = el("input", "ji-link"); link.id = "jiLink"; link.readOnly = true; link.setAttribute("aria-label", "Your invite link");
     var note = el("p", "ji-note"); note.id = "jiQrNote";
-    card.appendChild(qr); card.appendChild(code); card.appendChild(link); card.appendChild(note);
+    var bigNote = el("p", "ji-note ji-big-note"); bigNote.id = "jiBigNote"; bigNote.hidden = true;
+    card.appendChild(qr); card.appendChild(code); card.appendChild(link); card.appendChild(note); card.appendChild(bigNote);
 
     var actions = el("div", "ji-actions");
     var share = el("button", "ji-btn ji-btn-primary", "Share"); share.type = "button"; share.id = "jiShare";
@@ -199,7 +209,7 @@
 
     dlg.appendChild(head); dlg.appendChild(sub); dlg.appendChild(card); dlg.appendChild(actions); dlg.appendChild(rs); dlg.appendChild(ps);
     ov.appendChild(dlg); document.body.appendChild(ov);
-    ui.overlay = ov; ui.dialog = dlg; ui.sub = sub; ui.qr = qr; ui.code = code; ui.link = link; ui.note = note; ui.redeemInput = inp; ui.redeemMsg = msg;
+    ui.overlay = ov; ui.dialog = dlg; ui.sub = sub; ui.qr = qr; ui.code = code; ui.link = link; ui.note = note; ui.bigNote = bigNote; ui.redeemInput = inp; ui.redeemMsg = msg;
 
     x.addEventListener("click", closeModal);
     ov.addEventListener("click", function (e) { if (e.target === ov) closeModal(); });
@@ -245,6 +255,11 @@
     ui.sub.textContent = p && p.label ? "Share your challenge: " + p.label : ((A && A.tagline) ? A.tagline : "Send a friend a link to " + name + " by Jonidge.");
     ui.qr.textContent = "";
     ui.note.textContent = "";
+    if (ui.bigNote) {
+      var tooBig = shareTooLarge();
+      ui.bigNote.hidden = !tooBig;
+      ui.bigNote.textContent = tooBig ? "This project is too large to fit in an invite link, so the link only carries your invite. To share the project itself, open ✦ Studio → Share and use “Copy share code”." : "";
+    }
     ensureQR(function (ok) {
       if (!ok) { ui.note.textContent = "QR code unavailable. Use the link instead."; return; }
       var qrText = link, fellBack = false;

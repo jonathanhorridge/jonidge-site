@@ -1,5 +1,5 @@
 /* VectorCraft offline cache (relative paths, works under any subfolder) */
-const CACHE = "vectorcraft-v4";
+const CACHE = "vectorcraft-v5";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./js/geometry.js", "./js/templates.js", "./manifest.json", "./icon.svg", "./js/expand-content.js", "./expand.js", "./expand.css", './invite/invite.js', './invite/invite.css', './invite/qr.js'];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

@@ -41,3 +41,10 @@
 
 .jx-tabs { flex: none; }
 .jx-head { flex: none; }
+
+/* Docked ✦ Studio button in the top toolbar */
+.jx-fab.jx-fab-docked { position: static; right: auto; bottom: auto; z-index: auto; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 32px; height: 34px; padding: 0 9px; margin: 0; box-shadow: none; white-space: nowrap; }
+.jx-fab.jx-fab-docked .jx-fab-ico { color: var(--accent, #7c6cff); }
+@media (max-width: 900px) { .jx-fab.jx-fab-docked { padding: 0 6px; min-width: 32px; } .jx-fab.jx-fab-docked .jx-fab-txt { display: none; } }
+@media (max-width: 420px) { .jx-fab.jx-fab-docked { padding: 0 5px; font-size: 12px; right: auto; } }
+@media (max-width: 480px) { .jx-fab.jx-fab-docked { min-width: 28px; padding: 0 4px; } }

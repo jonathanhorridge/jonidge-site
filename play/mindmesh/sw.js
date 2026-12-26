@@ -1,5 +1,5 @@
 /* MindMesh offline cache (relative paths, works under any subfolder) */
-const CACHE = "mindmesh-v4";
+const CACHE = "mindmesh-v5";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./markdown.js", "./layouts.js", "./templates.js", "./manifest.json", "./icon.svg", "./expand-content.js", "./expand.js", "./expand.css", './invite/invite.js', './invite/invite.css', './invite/qr.js'];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

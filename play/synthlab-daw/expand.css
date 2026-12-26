@@ -39,3 +39,22 @@
 
 .jx-tabs { flex: none; }
 .jx-head { flex: none; }
+
+/* Docked ✦ Studio button in the top toolbar */
+.jx-fab.jx-fab-docked { position: static; right: auto; bottom: auto; z-index: auto; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 32px; height: 34px; padding: 0 9px; margin: 0; box-shadow: none; white-space: nowrap; }
+.jx-fab.jx-fab-docked .jx-fab-ico { color: var(--accent, #7c6cff); }
+@media (max-width: 900px) { .jx-fab.jx-fab-docked { padding: 0 6px; min-width: 32px; } .jx-fab.jx-fab-docked .jx-fab-txt { display: none; } }
+@media (max-width: 420px) { .jx-fab.jx-fab-docked { padding: 0 5px; font-size: 12px; right: auto; } }
+/* P3: keep the beat counter clear of the PAT/Song button on narrow phones */
+/* Beat counter gets its own full-width row under the transport buttons so "1.1.1" is never clipped or overlapped */
+@media (max-width: 600px) {
+  .transport .t-buttons { grid-column: 1 / -1; }
+  .transport .t-pos { grid-column: 1 / -1; justify-content: flex-start; gap: 6px; }
+  .transport .t-pos .lcd { min-width: 0; flex: 0 0 auto; }
+  .transport #posDisplay { min-width: 72px; }
+  .transport #timeDisplay { min-width: 76px; }
+}
+@media (max-width: 359px) { header .brand .brand-name { display: none; } }
+
+/* Keep the header fitting with the docked Studio button when Pro shows "Pro ✓" */
+@media (max-width: 430px) { header .brand .brand-name { display: none; } }

@@ -175,7 +175,7 @@
     let s = String(input || "").trim();
     if (!s || s.length > 6000000) return null;
     const m = s.match(/[?&]challenge=([A-Za-z0-9_.%-]+)/); if (m) { try { s = decodeURIComponent(m[1]); } catch (e) { return null; } }
-    s = s.replace(/\s+/g, "");
+    s = s.trim(); if (!s.startsWith("{") && !s.startsWith("[")) s = s.replace(/\s+/g, ""); // keep spaces inside raw JSON projects
     try {
       const o = s.startsWith("MM1.") ? JSON.parse(b64urlDecode(s.slice(4))) : JSON.parse(s);
       const src = o && o.board ? o.board : o;
@@ -204,7 +204,13 @@
   overlay.innerHTML = '<div class="jx-panel" role="dialog" aria-modal="true" aria-labelledby="jxTitle"><div class="jx-head"><h2 id="jxTitle">Studio tools</h2><button type="button" class="jx-close" aria-label="Close studio tools">✕</button></div><div class="jx-tabs" role="tablist"></div><div class="jx-body" id="jxBody"></div></div>';
   document.body.appendChild(overlay);
   const fab = el("button", "jx-fab", "✦ Studio"); fab.type = "button"; fab.id = "jxFab"; fab.title = "Studio tools: layouts, icons, themes, backlinks, tags, share, lessons";
-  document.body.appendChild(fab);
+  // Dock ✦ Studio in the top toolbar (before Settings) instead of a floating bottom-right pill.
+  fab.classList.add("jx-fab-docked");
+  fab.setAttribute("aria-label", "Studio tools");
+  fab.innerHTML = '<span class="jx-fab-ico" aria-hidden="true">✦</span><span class="jx-fab-txt" aria-hidden="true"> Studio</span>';
+  const fabHost = document.querySelector("header .top-actions");
+  const fabBefore = document.getElementById("settingsBtn");
+  if (fabHost) fabHost.insertBefore(fab, fabBefore && fabBefore.parentNode === fabHost ? fabBefore : null); else document.body.appendChild(fab);
   const TABS = [["layouts", "Layouts"], ["icons", "Icons"], ["themes", "Themes"], ["links", "Backlinks"], ["tags", "Tags"], ["present", "Present"], ["library", "Templates"], ["share", "Share"], ["lessons", "Lessons"]];
   let tab = "layouts";
   const tabsEl = overlay.querySelector(".jx-tabs");
@@ -358,12 +364,81 @@
     body.appendChild(s);
   }
 
+/* LZSS: flag byte + 8 items; literal byte; match = 2 bytes [ (len-3)<<4 | (off-1)>>8 , (off-1)&255 ], len 3..18, off 1..4096 */
+function lzCompress(src) {
+  const out = []; const n = src.length;
+  const head = new Map();
+  const key = (i) => src[i] | (src[i+1] << 8) | (src[i+2] << 16);
+  let i = 0;
+  while (i < n) {
+    const flagPos = out.length; out.push(0); let flags = 0;
+    for (let bit = 0; bit < 8 && i < n; bit++) {
+      let bestLen = 0, bestOff = 0;
+      if (i + 2 < n) {
+        const k = key(i); const list = head.get(k);
+        if (list) {
+          for (let c = list.length - 1, tries = 0; c >= 0 && tries < 64; c--, tries++) {
+            const j = list[c]; const off = i - j; if (off > 4096) break;
+            let l = 0; while (l < 18 && i + l < n && src[j + l] === src[i + l]) l++;
+            if (l > bestLen) { bestLen = l; bestOff = off; if (l === 18) break; }
+          }
+        }
+      }
+      const adv = bestLen >= 3 ? bestLen : 1;
+      if (bestLen >= 3) {
+        flags |= 1 << bit;
+        const o = bestOff - 1;
+        out.push(((bestLen - 3) << 4) | (o >> 8), o & 255);
+      } else out.push(src[i]);
+      for (let a = 0; a < adv; a++) {
+        if (i + a + 2 < n) { const k = key(i + a); let list = head.get(k); if (!list) { list = []; head.set(k, list); } list.push(i + a); if (list.length > 256) list.shift(); }
+      }
+      i += adv;
+    }
+    out[flagPos] = flags;
+  }
+  return Uint8Array.from(out);
+}
+function lzDecompress(src, maxOut) {
+  const out = []; let i = 0;
+  while (i < src.length) {
+    const flags = src[i++];
+    for (let bit = 0; bit < 8 && i < src.length; bit++) {
+      if (flags & (1 << bit)) {
+        if (i + 1 >= src.length) throw new Error('trunc');
+        const b0 = src[i++], b1 = src[i++];
+        const len = (b0 >> 4) + 3, off = (((b0 & 15) << 8) | b1) + 1;
+        if (off > out.length) throw new Error('bad off');
+        for (let k = 0; k < len; k++) out.push(out[out.length - off]);
+      } else out.push(src[i++]);
+      if (out.length > maxOut) throw new Error('too big');
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+  function bytesToB64url(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function b64urlToBytes(s) { if (!/^[A-Za-z0-9_-]+$/.test(s)) throw new Error("bad"); let b = s.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
+  /* Invite links carry the project as compact LZ-compressed data (prefix MMZ1.) instead of a base64 share code, so the link stays short. */
+  function packInviteData() { return "MMZ1." + bytesToB64url(lzCompress(new TextEncoder().encode(JSON.stringify((() => { const b = board(); return { name: b.name, nodes: b.nodes, edges: b.edges }; })())))); }
+  function unpackInviteData(z) {
+    if (typeof z !== "string" || !z.startsWith("MMZ1.") || z.length > 200000) return null;
+    try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(lzDecompress(b64urlToBytes(z.slice(5)), 6000000))); } catch (e) { return null; }
+  }
   window.JonidgeAppShare = {
-    getSharePayload: () => ({ label: "Board: " + (board().name || "Untitled") + " (" + board().nodes.length + " nodes)", data: { code: makeShareCode() } }),
+    getSharePayload: () => ({ label: "Board: " + (board().name || "Untitled") + " (" + board().nodes.length + " nodes)", data: { z: packInviteData() } }),
     applyChallenge: (payload) => {
       try {
         let code = payload;
-        if (payload && typeof payload === "object") code = payload.code || (payload.data && payload.data.code) || payload.challenge || "";
+        if (payload && typeof payload === "object") {
+          const d = payload.data && typeof payload.data === "object" ? payload.data : payload;
+          if (typeof d.z === "string") { const o = unpackInviteData(d.z); if (!o) return false; code = JSON.stringify(o); }
+          else if (d.board && typeof d.board === "object") code = JSON.stringify(d.board);
+          else if (Array.isArray(d.nodes)) code = JSON.stringify(d);
+          else code = payload.code || (payload.data && payload.data.code) || payload.challenge || "";
+        }
+        if (typeof code === "string" && code.startsWith("MMZ1.")) { const o = unpackInviteData(code); if (!o) return false; code = JSON.stringify(o); }
         if (typeof code !== "string" || !parseShareCode(code)) return false;
         pendingImportText = code; openPanel("share"); return true;
       } catch (e) { return false; }

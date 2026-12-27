@@ -157,17 +157,22 @@
       var level = 0, G = garden(0), turns = 0, total = 0, parTotal = 0, hist = [], over = false, solvedNow = false, doneT = 0, t = 0, flash = {};
       var side = land ? Math.min(220, W * .28) : 0;
       function geo() {
-        var n = G.n;
-        var top = land ? api.safeTop + 10 : api.safeTop + 104, bottom = H - api.safeBottom - (land ? 74 : (H < 640 ? 104 : 72) + 56);   // landscape: room under the garden for the first-play hint
-        var left = land ? side + 8 : 8, wid = W - left - 8;
-        var sunPad = 0;
-        var cell = Math.min((wid - 6) / (n + .9), (bottom - top) / n, 96);
-        var bw = cell * (n + .9);
-        return { n: n, cell: cell, x0: left + (wid - bw) / 2 + cell * .9, y0: top + (bottom - top - cell * n) / 2, top: top, bottom: bottom, sunPad: cell * .9 };
+        var n = G.n, short = !land && H < 640;
+        // short phones: Undo sits lower (still above the first-play hint) and the garden uses the full width, so later gardens get bigger cells
+        var top = land ? api.safeTop : api.safeTop + (short ? 90 : 104);
+        var bottom = land ? H - api.safeBottom - 60 : H - api.safeBottom - (short ? 163 : 72 + 56);   // landscape: garden frame ends above the first-play hint; short phones: room under the garden for the solved banner
+        var left = land ? side + 8 : short ? 1 : 8, wid = W - left - (land ? 8 : short ? 1 : 8);
+        var fp = short ? 3 : 6;   // frame padding around the bed
+        var f = .9;              // sun strip, in cells
+        var avail = wid - 2 * fp;
+        if (short && avail / (n + f) < 44) f = Math.max(.52, avail / 44 - n);   // narrow the sun strip only when the cells would otherwise be under 44 px
+        var cell = Math.min(avail / (n + f), (bottom - top - (land ? 0 : 2 * fp)) / n, 96);
+        var bw = cell * (n + f);
+        return { n: n, cell: cell, x0: left + fp + (avail - bw) / 2 + cell * f, y0: top + (land ? 0 : fp) + (bottom - top - (land ? 0 : 2 * fp) - cell * n) / 2, top: top, bottom: bottom, sunPad: cell * f, fp: fp };
       }
       function undoBtn() {
         if (land) { var w = Math.min(side - 28, 160); return { x: side / 2 + 8 - w / 2, y: api.safeTop + 214, w: w, h: 46 }; }
-        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 104 : 72) - 46, w: w2, h: 46 };   // short phones: Undo stays above the first-play hint
+        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 96 : 72) - 46, w: w2, h: 46 };   // short phones: Undo sits slightly lower, still above the two-line first-play hint
       }
       function inRect(b, x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
       function checkSolved() { if (L.solved(G)) { solvedNow = true; doneT = 0; api.sfx('perfect'); api.haptic('success'); var D = geo(); api.celebrate(D.x0 + D.cell * D.n / 2, D.y0 + D.cell * D.n / 2, ['#FFE39A', '#FF8FB8', '#BFE6F5', '#fff']); } }
@@ -211,9 +216,9 @@
             U.text(g, T.snail ? 'A snail woke up!' : 'Flowers lit {0} / {1}'.replace('{0}', litN).replace('{1}', fl.length), W / 2, api.safeTop + 80, 15, T.snail ? '#FFB3A0' : th.soft, 'center', 800);
           }
           // garden bed
-          var bx = D.x0 - D.sunPad, by = D.y0;
-          g.fillStyle = 'rgba(0,0,0,.22)'; U.rr(g, bx - 4, by - 2, D.cell * (n + .9) + 12, D.cell * n + 12, 16); g.fill();
-          g.fillStyle = '#2F4A33'; U.rr(g, bx - 6, by - 6, D.cell * (n + .9) + 12, D.cell * n + 12, 16); g.fill();
+          var bx = D.x0 - D.sunPad, by = D.y0, fp = D.fp;
+          g.fillStyle = 'rgba(0,0,0,.22)'; U.rr(g, bx - fp + 2, by - fp + 4, D.cell * n + D.sunPad + 2 * fp, D.cell * n + 2 * fp, 16); g.fill();
+          g.fillStyle = '#2F4A33'; U.rr(g, bx - fp, by - fp, D.cell * n + D.sunPad + 2 * fp, D.cell * n + 2 * fp, 16); g.fill();
           for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
             g.fillStyle = (r + c) % 2 ? '#36563A' : '#325234'; U.rr(g, D.x0 + c * D.cell + 2, D.y0 + r * D.cell + 2, D.cell - 4, D.cell - 4, 7); g.fill();
           }
@@ -240,7 +245,12 @@
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, ub.x, ub.y + 3, ub.w, ub.h, 14); g.fill();
           g.fillStyle = can ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)'; U.rr(g, ub.x, ub.y, ub.w, ub.h, 14); g.fill();
           U.text(g, 'Undo', ub.x + ub.w / 2, ub.y + ub.h / 2, 18, can ? th.ink : th.soft, 'center', 900);
-          if (solvedNow) U.text(g, 'Every flower is lit!', land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, D.y0 + D.cell * n + 26) : ub.y - 18, 16, '#FFE39A', 'center', 800);
+          if (solvedNow) {
+            var frameBot = D.y0 + D.cell * n + D.fp, byy;
+            if (land) byy = Math.min(H - api.safeBottom - 20, frameBot + 24);
+            else { var room = ub.y - frameBot; byy = room >= 40 ? frameBot + 24 : frameBot + room * .5; }   // clear gap under the garden frame; centred in the gap above Undo when the garden is tall
+            U.text(g, 'Every flower is lit!', land ? side + (W - side) / 2 : W / 2, byy, 16, '#FFE39A', 'center', 800);
+          }
         }
       };
     }

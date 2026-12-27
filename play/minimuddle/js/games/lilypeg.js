@@ -65,17 +65,20 @@
       var land = H < 520 && W > H * 1.3;
       var b = L.start(), hist = [], moves = 0, sel = -1, over = false, stuck = false, doneT = 0, t = 0, anim = null, shake = 0, shakeCell = -1, msg = '', msgT = 0;
       var side = land ? Math.min(230, W * .3) : 0;
+      var short = !land && H < 640;
       function geo() {
-        var top = land ? api.safeTop + 10 : api.safeTop + 104, bottom = H - api.safeBottom - (land ? 50 : (H < 640 ? 104 : 72) + 56);
-        var left = land ? side + 10 : 10, wid = W - left - 10;
-        var cell = Math.min(wid / N, (bottom - top) / N, 110);
-        return { cell: cell, x0: left + (wid - cell * N) / 2, y0: top + (bottom - top - cell * N) / 2, top: top, bottom: bottom };
+        // short phones: full width (thin pond rim) and a taller pond, with Undo lower but still above the first-play hint, so pads are >= 44 px apart
+        var top = land ? api.safeTop + 10 : api.safeTop + (short ? 88 : 104), bottom = H - api.safeBottom - (land ? 50 : short ? 146 : 72 + 56);
+        var left = land ? side + 10 : short ? 2 : 10, wid = W - left - (land ? 10 : short ? 2 : 10);
+        var rim = short ? .05 : .18, span = short ? N + 2 * rim : N;   // only short phones count the pond rim against the fit
+        var cell = Math.min(wid / span, (bottom - top) / span, 110);
+        return { cell: cell, x0: left + (wid - cell * N) / 2, y0: top + (bottom - top - cell * N) / 2, top: top, bottom: bottom, rim: rim };
       }
       function cx(G, c) { return G.x0 + (c + .5) * G.cell; }
       function cy(G, r) { return G.y0 + (r + .5) * G.cell; }
       function undoBtn() {
         if (land) { var w = Math.min(side - 28, 170); return { x: side / 2 + 8 - w / 2, y: api.safeTop + 214, w: w, h: 46 }; }
-        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 104 : 72) - 46, w: w2, h: 46 };   // short phones: Undo stays above the first-play hint
+        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 96 : 72) - 46, w: w2, h: 46 };   // short phones: Undo sits slightly lower, still above the two-line first-play hint
       }
       function inRect(q, x, y) { return x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h; }
       function checkStuck() { if (!L.anyMove(b)) { stuck = true; doneT = 0; sel = -1; var left = L.frogs(b), G = geo(); if (L.perfect(b)) { api.sfx('perfect'); api.haptic('success'); api.celebrate(cx(G, 3), cy(G, 3), ['#8ED14F', '#FFE39A', '#FFB3D1', '#fff']); } else { api.sfx(left <= 3 ? 'score' : 'soft'); } } }
@@ -133,10 +136,10 @@
           } else {
             U.text(g, left === 1 ? '1 frog' : '{0} frogs'.replace('{0}', left), Math.max(W * .33, 118), api.safeTop + 44, 24, th.ink, 'center', 900);
             U.text(g, U.pl(moves, 'hop'), W * .74, api.safeTop + 44, 17, th.soft, 'center', 800);
-            U.text(g, 'Leave as few as you can', W / 2, api.safeTop + 80, 15, th.soft, 'center', 800);
+            if (!(short && (stuck || msgT > 0 || (sel >= 0 && targets().length)))) U.text(g, 'Leave as few as you can', W / 2, api.safeTop + 80, 15, th.soft, 'center', 800);
           }
           // pond
-          var m = G.cell * .18;
+          var m = G.cell * G.rim;
           g.fillStyle = 'rgba(0,0,0,.22)'; U.rr(g, G.x0 - m + 2, G.y0 - m + 6, G.cell * N + m * 2, G.cell * N + m * 2, G.cell * .5); g.fill();
           var wg = g.createLinearGradient(0, G.y0, 0, G.y0 + G.cell * N); wg.addColorStop(0, '#2C7C9A'); wg.addColorStop(1, '#1C5876');
           g.fillStyle = wg; U.rr(g, G.x0 - m, G.y0 - m, G.cell * N + m * 2, G.cell * N + m * 2, G.cell * .5); g.fill();
@@ -165,7 +168,7 @@
           g.fillStyle = can ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)'; U.rr(g, ub.x, ub.y, ub.w, ub.h, 14); g.fill();
           U.text(g, 'Undo', ub.x + ub.w / 2, ub.y + ub.h / 2, 18, can ? th.ink : th.soft, 'center', 900);
           var line = stuck ? (L.perfect(b) ? 'Perfect! One frog on the middle pad' : 'No more hops') : msgT > 0 ? msg : sel >= 0 && tg.length ? 'Now tap a glowing pad' : '';
-          if (line) U.text(g, line, land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * N + 26) : ub.y - 18, 16, stuck ? '#FFE39A' : msgT > 0 ? '#FFB3A0' : th.soft, 'center', 800);
+          if (line) U.text(g, line, land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * N + 26) : short ? api.safeTop + 80 : ub.y - 18, 16, stuck ? '#FFE39A' : msgT > 0 ? '#FFB3A0' : th.soft, 'center', 800);   // short phones: the pond uses the space above Undo, so status lines use the subtitle row
         }
       };
     }

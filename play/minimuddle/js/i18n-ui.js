@@ -282,6 +282,8 @@
     ["Extra large", "Sehr groß", "Très grand", "Molto grande", "Muy grande", "Muito grande"],
     ["Show games", "Spiele anzeigen", "Afficher les jeux", "Mostra i giochi", "Mostrar juegos", "Mostrar jogos"],
     ["Main", "Hauptmenü", "Principal", "Principale", "Principal", "Principal"],
-    ["Game area", "Spielfeld", "Zone de jeu", "Area di gioco", "Zona de juego", "Área de jogo"]
-  ]);
+    ["Game area", "Spielfeld", "Zone de jeu", "Area di gioco", "Zona de juego", "Área de jogo"],
+    ["Next {0}: {1} bows", "Nächster {0}: {1} Schleifen", "Prochain {0} : {1} nœuds", "Prossimo {0}: {1} fiocchi", "Siguiente {0}: {1} lazos", "Próximo {0}: {1} laços"],
+    ["Next {0}: {1} bow", "Nächster {0}: {1} Schleife", "Prochain {0} : {1} nœud", "Prossimo {0}: {1} fiocco", "Siguiente {0}: {1} lazo", "Próximo {0}: {1} laço"]
+]);
 })(window);

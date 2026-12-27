@@ -46,7 +46,9 @@
     lily: { t: [5, 3, 1], lower: true, unit: 'frog' },
     hoop: { t: [8, 16, 26], unit: 'point' },
     beam: { t: [40, 28, 19], lower: true, unit: 'turn' },
-    curl: { t: [6, 12, 19], unit: 'point' }
+    curl: { t: [6, 12, 19], unit: 'point' },
+    kite: { t: [10, 20, 30], unit: 'bow' },
+    step: { t: [12, 24, 34], unit: 'point' }
   };
   var DIFF_STARS = { easy: 1, medium: 2, hard: 3 };
   function qty(n, unit, raw) { return raw ? n + (unit === 'm' || unit === 's' || unit === 'ms' ? ' ' : ' ') + unit : n + ' ' + unit + (n === 1 ? '' : 's'); }
@@ -98,7 +100,7 @@
   function nextStickerHat(n) { for (var i = 0; i < REWARD_HATS.length; i++) { var h = REWARD_HATS[i]; if (h.stickers && n < h.stickers) return { hat: h, need: h.stickers - n }; } return null; }
 
   /* ---------- Muddle of the Day ---------- */
-  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar', 'lily', 'hoop', 'beam', 'curl'];
+  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar', 'lily', 'hoop', 'beam', 'curl', 'crate', 'kite', 'step'];
   var DAILY_BONUS = 25;
   /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
    * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
@@ -214,7 +216,11 @@
     lily: 'Tap a frog, then tap a glowing empty pad to hop.',
     hoop: 'Drag back and let go to flick a hoop. Watch the wind.',
     beam: 'Tap mirror shards to turn them and light every flower.',
-    curl: 'Drag back and let go to slide. Hold while it slides to sweep.'
+    curl: 'Drag back and let go to slide. Hold while it slides to sweep.',
+    pip: 'Tap a tile, then tap a glowing open end of the trail.',
+    crate: 'Swipe, or tap a neighbouring square, to push the crates.',
+    kite: 'Hold to climb, let go to sink. Stay inside the wind band.',
+    step: 'Tap when the next lantern swings close.'
   };
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,

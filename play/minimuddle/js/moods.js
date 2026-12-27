@@ -47,6 +47,10 @@
     hoop: { loop: 'sunny', rate: 1.02, key: .94, bright: .6, sfx: { whoosh: { clip: 'knot_slide', rate: 1.1, vol: .5 } } },
     beam: { loop: 'puzzle', rate: .94, key: 1.06, bright: .55, sfx: { flip: { clip: 'knot_slide', rate: 1.4, vol: .5 } } },
     curl: { loop: 'chill', rate: .9, key: 1.19, bright: .4, sfx: { whoosh: { clip: 'tower_thud', rate: .8, vol: .4 } } },
+    pip: { loop: 'calm', rate: .92, key: 1.0, bright: .48, sfx: { clack: { clip: 'tower_thud', rate: 1.15, vol: .55 } } },
+    crate: { loop: 'puzzle', rate: 1.04, key: .84, bright: .46, sfx: { clack: { clip: 'tower_thud', rate: .7, vol: .6 } } },
+    kite: { loop: 'sunny', rate: .96, key: 1.33, bright: .62, sfx: { whoosh: { clip: 'knot_slide', rate: .9, vol: .45 } } },
+    step: { loop: 'drive', rate: 1.08, key: 1.12, bright: .57, sfx: { hop: { clip: 'hop_splash', rate: 1.3, vol: .55 } } },
     paddle: { loop: 'drive', rate: 1.05, key: 1.06, bright: .6, sfx: { hit: { clip: 'rally_pock', rate: 1.1 }, pop: { clip: 'pop_balloon', rate: 1.2, vol: .7 }, bounce: { clip: 'rally_pock', rate: 1.4, vol: .35 } } },
   };
   var HUB = { id: 'hub', loop: 'calm', rate: 1, key: 1, bright: .5, sfx: {} };

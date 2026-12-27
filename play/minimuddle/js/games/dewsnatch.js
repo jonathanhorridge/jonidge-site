@@ -31,7 +31,7 @@
     g.fillStyle = '#8FD0F0'; g.beginPath(); g.ellipse(x, y, w / 2, h * .18, 0, 0, Math.PI * 2); g.fill();
   }
   MG.register({
-    id: 'dew', name: 'Dewsnatch', color: '#FF4FD8', duo: 'split', solo: 'score', soloNote: '45 seconds', batch: 6,
+    id: 'dew', hintY: .6, name: 'Dewsnatch', color: '#FF4FD8', duo: 'split', solo: 'score', soloNote: '45 seconds', batch: 6,
     tagline: 'Catch the dewdrops, dodge the burrs.',
     rules: ['Slide your finger to move the cup.', 'Catch falling dewdrops. Golden dewdrops are worth 3.', 'A burr in the cup spills 5 drops and breaks your streak.', 'Catch drops one after another to build a streak with bonus points.', '45 seconds. 2 players: split screen, most points wins.'],
     icon: function (g, s) {
@@ -50,6 +50,13 @@
         return f;
       }
       var F = duo ? [mk(1), mk(2)] : [mk(1)];
+      // P1 (Batch 6 QA): on narrow solo screens the left HUD label starts at x >= 62, clear of the pause button (left 12, 44 wide)
+      function hudLeft(g, s, cx, y, size, col) {
+        if (duo) { U.text(g, s, cx, y, size, col, 'center', 900); return; }
+        var out = (typeof MG_I18N !== 'undefined' && MG_I18N.tr) ? MG_I18N.tr(s) : s;
+        g.font = U.font(size, 900); var w = g.measureText(out).width;
+        if (cx - w / 2 < 62) U.text(g, s, 62, y, size, col, 'left', 900); else U.text(g, s, cx, y, size, col, 'center', 900);
+      }
       function spawn(f) {
         var t = TIME - time, burrIt = rnd() < L.burrChance(t), gold = !burrIt && rnd() < .12;
         f.items.push({ x: 24 + rnd() * (W - 48), y: f.top - 10, kind: burrIt ? 'burr' : gold ? 'gold' : 'drop', vy: L.speed(t, f.hh) * (.9 + rnd() * .25), sway: rnd() * 6 });
@@ -92,7 +99,7 @@
         cup(g, f.cx, f.cy, f.cw, f.ch, pc);
         g.restore();
         var hy = duo ? 22 : api.safeTop + 42;
-        U.text(g, duo ? f.score : 'Points ' + f.score, W * .26, hy, duo ? 20 : 24, duo ? pc : th.ink, 'center', 900);
+        hudLeft(g, duo ? String(f.score) : 'Points ' + f.score, W * .26, hy, duo ? 20 : 24, duo ? pc : th.ink);   // P1: at 320 the label starts right of the pause button
         U.text(g, Math.ceil(time) + ' s', W * .74, hy, duo ? 20 : 24, time < 6 ? '#FFB3A0' : th.soft, 'center', 900);
         if (f.streak >= 3) U.text(g, 'Streak ' + f.streak, W / 2, duo ? 22 : api.safeTop + 74, duo ? 14 : 16, '#FFE39A', 'center', 800);
         if (f.msgT > 0) U.text(g, f.msg, f.cx, f.cy - 30, 18, '#FFB3A0', 'center', 900);

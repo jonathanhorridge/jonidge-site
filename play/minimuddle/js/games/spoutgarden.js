@@ -163,13 +163,13 @@
           if (land) {
             var lx = side / 2 + 8;
             U.text(g, 'Turns ' + turns, lx, api.safeTop + 96, 24, t.ink, 'center', 900);
-            if (!duo) U.text(g, 'Garden ' + (level + 1) + ' / 6', lx, api.safeTop + 130, 18, t.soft, 'center', 800);
+            if (!duo) U.text(g, 'Garden ' + Math.min(level + 1, 6) + ' / 6', lx, api.safeTop + 130, 18, t.soft, 'center', 800);
             else U.text(g, 'Player ' + player, lx, api.safeTop + 130, 18, player === 1 ? U.P1 : U.P2, 'center', 800);
             U.text(g, '{0} / {1} flowers watered'.replace('{0}', st.flowers).replace('{1}', st.need), lx, api.safeTop + 162, 14, st.done ? t.gold : t.soft, 'center', 800);
           } else {
             // the score row starts right of the pause button (left 12, 42 wide)
             U.text(g, 'Turns ' + turns, Math.max(W * .32, 62 + 50), api.safeTop + 44, 24, t.ink, 'center', 900);
-            if (!duo) U.text(g, 'Garden ' + (level + 1) + ' / 6', W * .72, api.safeTop + 44, 18, t.soft, 'center', 800);
+            if (!duo) U.text(g, 'Garden ' + Math.min(level + 1, 6) + ' / 6', W * .72, api.safeTop + 44, 18, t.soft, 'center', 800);
             else U.text(g, 'Player ' + player, W * .72, api.safeTop + 44, 18, player === 1 ? U.P1 : U.P2, 'center', 800);
             U.text(g, '{0} / {1} flowers watered'.replace('{0}', st.flowers).replace('{1}', st.need), W / 2, api.safeTop + 84, 16, st.done ? t.gold : t.soft, 'center', 800);
           }

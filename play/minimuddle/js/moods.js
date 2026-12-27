@@ -39,6 +39,10 @@
     spout: { loop: 'chill', rate: 1.0, key: 1.19, bright: .5, sfx: { clack: { clip: 'knot_slide', rate: 1.2, vol: .7 } } },
     quilt: { loop: 'calm', rate: 1.02, key: 1.33, bright: .55, sfx: { chime: { clip: 'echo_bell', rate: 1.1, vol: .7 } } },
     dew: { loop: 'sunny', rate: 1.06, key: 1.12, bright: .62, sfx: { drop: { clip: 'hop_splash', rate: 1.25, vol: .6 }, bad: { clip: 'oops_boing', vol: .7 } } },
+    fog: { loop: 'chill', rate: .92, key: .94, bright: .35, sfx: { drop: { clip: 'hop_splash', rate: .9, vol: .6 }, blip: { clip: 'hop_splash', rate: 1.4, vol: .4 } } },
+    lantern: { loop: 'calm', rate: .96, key: 1.19, bright: .45, sfx: { clack: { clip: 'tower_thud', rate: 1.3, vol: .6 } } },
+    drum: { loop: 'drive', rate: 1.0, key: .89, bright: .58, sfx: { bop: { clip: 'bop_bonk', rate: .8, vol: .45 }, perfect: { clip: 'dial_lock', vol: .7 } } },
+    jar: { loop: 'puzzle', rate: .98, key: 1.26, bright: .5, sfx: { drop: { clip: 'plunk_plop', rate: 1.3, vol: .6 } } },
     paddle: { loop: 'drive', rate: 1.05, key: 1.06, bright: .6, sfx: { hit: { clip: 'rally_pock', rate: 1.1 }, pop: { clip: 'pop_balloon', rate: 1.2, vol: .7 }, bounce: { clip: 'rally_pock', rate: 1.4, vol: .35 } } },
   };
   var HUB = { id: 'hub', loop: 'calm', rate: 1, key: 1, bright: .5, sfx: {} };

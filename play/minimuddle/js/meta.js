@@ -48,7 +48,10 @@
     beam: { t: [40, 28, 19], lower: true, unit: 'turn' },
     curl: { t: [6, 12, 19], unit: 'point' },
     kite: { t: [10, 20, 30], unit: 'bow' },
-    step: { t: [12, 24, 34], unit: 'point' }
+    step: { t: [12, 24, 34], unit: 'point' },
+    wick: { t: [20, 45, 70], unit: 'point' },
+    dash: { t: [20, 45, 75], unit: 'point' },
+    quill: { t: [70, 50, 36], lower: true, unit: 'stroke' }
   };
   var DIFF_STARS = { easy: 1, medium: 2, hard: 3 };
   function qty(n, unit, raw) { return raw ? n + (unit === 'm' || unit === 's' || unit === 'ms' ? ' ' : ' ') + unit : n + ' ' + unit + (n === 1 ? '' : 's'); }
@@ -100,7 +103,7 @@
   function nextStickerHat(n) { for (var i = 0; i < REWARD_HATS.length; i++) { var h = REWARD_HATS[i]; if (h.stickers && n < h.stickers) return { hat: h, need: h.stickers - n }; } return null; }
 
   /* ---------- Muddle of the Day ---------- */
-  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar', 'lily', 'hoop', 'beam', 'curl', 'crate', 'kite', 'step'];
+  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar', 'lily', 'hoop', 'beam', 'curl', 'crate', 'kite', 'step', 'wick', 'dash', 'quill'];
   var DAILY_BONUS = 25;
   /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
    * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
@@ -220,7 +223,11 @@
     pip: 'Tap a tile, then tap a glowing open end of the trail.',
     crate: 'Swipe, or tap a neighbouring square, to push the crates.',
     kite: 'Hold to climb, let go to sink. Stay inside the wind band.',
-    step: 'Tap when the next lantern swings close.'
+    step: 'Tap when the next lantern swings close.',
+    wick: 'Tap just as the spark reaches the marked bead.',
+    dash: 'Swipe left or right to change lane, or tap a lane.',
+    moss: 'Tap a piece, then tap a glowing spot to move there.',
+    quill: 'Drag from an ink pot to the matching pot.'
   };
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,

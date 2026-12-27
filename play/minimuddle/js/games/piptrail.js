@@ -165,24 +165,27 @@
       /** hand geometry: tiles in up to two rows */
       function handGeo() {
         var n = Math.max(1, S.hands[viewP() - 1].length), per = n > 7 ? Math.ceil(n / 2) : Math.min(n, 7);
-        var availW = land ? W - side - 16 : W - 12;
-        var w = Math.min(46, (availW - (per - 1) * 6) / (per * 1.0) / 1 , 46);
-        w = Math.min(w, availW / per - 5);
+        var short = !land && H < 640;
+        var gap = short ? 3 : 6;   // short phones: narrower gaps so the hand tiles can be wider
+        var availW = land ? W - side - 16 : short ? W - 4 : W - 12;
+        var w = Math.min(46, (availW - (per - 1) * gap) / per);
         var rows = Math.ceil(n / per);
-        var bottom = H - api.safeBottom - (land ? 62 : 70);   // room under the hand for the first-play hint
+        var bottom = H - api.safeBottom - (land ? 62 : short ? 94 : 70);   // room under the hand for the first-play hint; short phones keep room for a 3-line hint (DE, IT)
         var th = w * 2;
-        return { n: n, per: per, w: w, rows: rows, bottom: bottom, top: bottom - rows * (th + 6) + 6, th: th };
+        return { n: n, per: per, w: w, rows: rows, bottom: bottom, top: bottom - rows * (th + gap) + gap, th: th, gap: gap };
       }
       function viewP() { return duo ? S.turn : 1; }
       function handRect(G, k) {
         var row = Math.floor(k / G.per), col = k % G.per, cnt = Math.min(G.per, G.n - row * G.per);
-        var total = cnt * G.w + (cnt - 1) * 6, left = (land ? side + (W - side) / 2 : W / 2) - total / 2;
-        return { x: left + col * (G.w + 6), y: G.top + row * (G.th + 6), w: G.w, h: G.th };
+        var total = cnt * G.w + (cnt - 1) * G.gap, left = (land ? side + (W - side) / 2 : W / 2) - total / 2;
+        return { x: left + col * (G.w + G.gap), y: G.top + row * (G.th + G.gap), w: G.w, h: G.th };
       }
+      /** portrait: centre of the "Computer thinking…" pill (44 px tall) in the open band between the table and the status line */
+      function pillY(A, G) { var top = A.y + A.h, bot = G.top - 24; return (top + bot) / 2; }   // status line (13 px) is centred at G.top - 14
       function boardArea() {
         var G = handGeo();
         var top = land ? api.safeTop + 8 : api.safeTop + 118;
-        var bottom = G.top - 30;
+        var bottom = G.top - (land ? 30 : 76);   // portrait: room under the table for the status line and the "Computer thinking…" pill
         var left = land ? side + 8 : 8;
         return { x: left, y: top, w: W - left - 8, h: bottom - top };
       }
@@ -303,7 +306,8 @@
           var p = S.turn, G = handGeo(), h = S.hands[p - 1];
           for (var k = 0; k < h.length; k++) {
             var r = handRect(G, k);
-            if (x >= r.x - 3 && x <= r.x + r.w + 3 && y >= r.y - 4 && y <= r.y + r.h + 4) {
+            var hp = Math.min(3, G.gap / 2);   // hit padding never crosses into the neighbouring tile
+            if (x >= r.x - hp && x <= r.x + r.w + hp && y >= r.y - 4 && y <= r.y + r.h + 4) {
               if (!L.endsFor(S, k, p).length) { api.sfx('bad'); say('That tile does not fit either end', 1.3); sel = -1; return; }
               sel = sel === k ? -1 : k; api.sfx('tap'); api.haptic('light'); return;
             }
@@ -340,7 +344,7 @@
           g.fillStyle = 'rgba(0,0,0,.22)'; U.rr(g, A.x + 2, A.y + 5, A.w, A.h, 18); g.fill();
           var tg = g.createLinearGradient(0, A.y, 0, A.y + A.h); tg.addColorStop(0, '#35684F'); tg.addColorStop(1, '#274E3B');
           g.fillStyle = tg; U.rr(g, A.x, A.y, A.w, A.h, 18); g.fill();
-          if (!land) U.text(g, info, W / 2, A.y + A.h + 16, 13, th.soft, 'center', 700);
+          if (!land) U.text(g, info, W / 2, handGeo().top - 14, 13, th.soft, 'center', 700);   // status line stays just above the hand, below the "Computer thinking…" pill
           var LY = layout();
           S.chain.forEach(function (c, k) {
             var it = LY.items[k]; if (!it) return;
@@ -369,7 +373,7 @@
           });
           if (msgT > 0 && land) { var ml = msg.split(' · '); ml.forEach(function (q, i) { U.text(g, q, side / 2 + 8, api.safeTop + 318 + i * 20, 13, '#FFD9A0', 'center', 800); }); }
           else if (msgT > 0) U.text(g, msg, W / 2, G.top - 14, 15, '#FFD9A0', 'center', 800);
-          if (cpuTurn() && !over) U.thinking(g, land ? side / 2 + 8 : W / 2, land ? api.safeTop + 320 : G.top - 16, U.P2);
+          if (cpuTurn() && !over) U.thinking(g, land ? side / 2 + 8 : W / 2, land ? api.safeTop + 320 : pillY(A, G), U.P2);   // portrait: pill sits between the table and the status line
           if (curtain && !over) {
             g.fillStyle = 'rgba(12,8,30,.94)'; g.fillRect(0, 0, W, H);
             U.text(g, 'Player ' + S.turn + "'s turn", W / 2, H / 2 - 20, 30, S.turn === 1 ? U.P1 : U.P2, 'center', 900);

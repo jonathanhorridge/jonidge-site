@@ -186,14 +186,19 @@
       function burrow(k) { if (!cache[k]) cache[k] = L.make(k, U.rng(seeds[k])); return cache[k]; }
       var level = 0, S = burrow(0), startS = L.clone(S), hist = [], pushes = 0, moves = 0, totalPush = 0, parTotal = 0, over = false, solvedNow = false, doneT = 0, face = 2, anim = null, bump = 0;
       function geo() {
-        var top = land ? api.safeTop + 10 : api.safeTop + 104, bottom = H - api.safeBottom - (land ? 74 : (H < 640 ? 104 : 72) + 56);
-        var left = land ? side + 8 : 8, wid = W - left - 8;
-        var cell = Math.min(wid / S.w, (bottom - top) / S.h, 92);
-        return { cell: cell, x0: left + (wid - cell * S.w) / 2, y0: top + (bottom - top - cell * S.h) / 2, top: top, bottom: bottom };
+        var short = !land && H < 640;
+        // short phones: full width and a thin rock frame; landscape: use more height above the first-play hint, so later burrows get bigger squares
+        var fp = short || land ? 3 : 6;
+        var top = land ? api.safeTop + 2 : api.safeTop + (short ? 92 : 104);
+        var bottom = land ? H - api.safeBottom - 56 : H - api.safeBottom - (short ? 144 : (H < 640 ? 104 : 72) + 56);
+        var left = land ? side + 8 : short ? fp : 8, wid = W - left - (land ? 8 : short ? fp : 8);
+        var tight = short || land;   // other sizes keep the earlier layout
+        var cell = Math.min(wid / S.w, (bottom - top - (tight ? 2 * fp : 0)) / S.h, 92);
+        return { cell: cell, x0: left + (wid - cell * S.w) / 2, y0: top + (tight ? fp : 0) + (bottom - top - (tight ? 2 * fp : 0) - cell * S.h) / 2, top: top, bottom: bottom, fp: fp };
       }
       function undoBtn() {
         if (land) { var w = Math.min(side - 28, 160); return { x: side / 2 + 8 - w / 2, y: api.safeTop + 214, w: w, h: 46 }; }
-        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 104 : 72) - 46, w: w2, h: 46 };
+        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 96 : 72) - 46, w: w2, h: 46 };   // short phones: Undo sits slightly lower, still above the 3-line first-play hint
       }
       function inRect(b, x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
       function step(d) {
@@ -259,8 +264,9 @@
             U.text(g, 'Nests {0} / {1}'.replace('{0}', L.onNests(S)).replace('{1}', S.crates.length), W / 2, api.safeTop + 80, 15, th.soft, 'center', 800);
           }
           // rock
-          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, G.x0 - 6 + 2, G.y0 - 6 + 5, c * S.w + 12, c * S.h + 12, 16); g.fill();
-          g.fillStyle = '#4A3326'; U.rr(g, G.x0 - 6, G.y0 - 6, c * S.w + 12, c * S.h + 12, 16); g.fill();
+          var fp = G.fp;
+          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, G.x0 - fp + 2, G.y0 - fp + 5, c * S.w + 2 * fp, c * S.h + 2 * fp, 16); g.fill();
+          g.fillStyle = '#4A3326'; U.rr(g, G.x0 - fp, G.y0 - fp, c * S.w + 2 * fp, c * S.h + 2 * fp, 16); g.fill();
           for (var y = 0; y < S.h; y++) for (var x = 0; x < S.w; x++) {
             var i = y * S.w + x, X = G.x0 + x * c, Y = G.y0 + y * c;
             if (S.wall[i]) {
@@ -281,7 +287,7 @@
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, ub.x, ub.y + 3, ub.w, ub.h, 14); g.fill();
           g.fillStyle = can ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)'; U.rr(g, ub.x, ub.y, ub.w, ub.h, 14); g.fill();
           U.text(g, 'Undo', ub.x + ub.w / 2, ub.y + ub.h / 2, 18, can ? th.ink : th.soft, 'center', 900);
-          if (solvedNow) U.text(g, 'Every crate is on a nest!', land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * S.h + 26) : ub.y - 18, 16, '#FFE39A', 'center', 800);
+          if (solvedNow) U.text(g, 'Every crate is on a nest!', land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * S.h + 26) : (!land && H < 640) ? ub.y + ub.h + 24 : ub.y - 18, 16, '#FFE39A', 'center', 800);
         }
       };
     }

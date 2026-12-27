@@ -23,8 +23,10 @@
     showTime: function (k) { return Math.max(1.1, 2.4 - k * .08) + (k >= 6 ? .5 : 0); },
     /** seconds to tap the pattern back: generous early, tighter later, so even a perfect memory ends a run */
     // rounds 1-8 (up to the 36-patch 3-star mark) keep the original generous window; from round 9 the window shrinks by
-    // 0.55 s per round on top of that, so even a perfect memory runs out of time in the mid-20s rounds
-    recallTime: function (k, count) { var base = Math.max(3.5, 4 + count * 1.1 - k * .25); return k <= 8 ? base : Math.max(2.2, base - (k - 8) * .55); }
+    // 0.55 s per round on top of that, down to a 2.2 s floor. A perfect memory can still beat that floor, so a hard cap ends
+    // every run after round 25 (MAX_ROUND): finishing round 25 ends the run cleanly, even for a perfect player
+    recallTime: function (k, count) { var base = Math.max(3.5, 4 + count * 1.1 - k * .25); return k <= 8 ? base : Math.max(2.2, base - (k - 8) * .55); },
+    MAX_ROUND: 25
   };
   var PATCH = ['#F3D9A4', '#E8C48A', '#F7E6C4', '#E2B77A'];
   function patchBg(g, x, y, s, k) {
@@ -87,7 +89,7 @@
         f.t += dt;
         if (f.phase === 'show' && f.t >= L.showTime(f.round)) { f.phase = 'input'; f.t = 0; }
         else if (f.phase === 'input' && f.t >= L.recallTime(f.round, pat(f.round).cells.length)) { f.msg = 'Too slow'; f.msgT = 1.2; fail(f, -1); }
-        else if (f.phase === 'good' && f.t >= .9) { f.round++; startRound(f); }
+        else if (f.phase === 'good' && f.t >= .9) { if (f.round >= L.MAX_ROUND) { f.over = true; f.msg = 'Round ' + L.MAX_ROUND + ' done'; f.msgT = 1.2; finish(); } else { f.round++; startRound(f); } }
         else if (f.phase === 'wrong' && f.t >= 1.1) { if (f.lives <= 0) { f.over = true; finish(); } else startRound(f); }
       }
       // P1 (Batch 6 QA): on narrow solo screens the left HUD label starts at x >= 62, clear of the pause button (left 12, 44 wide)
@@ -114,7 +116,7 @@
         hudLeft(g, 'Round ' + f.round, W * .27, hy, duo ? 18 : 22, duo ? pc : th.ink);   // P1: at 320 the label starts right of the pause button
         U.text(g, duo ? f.score : 'Patches ' + f.score, W * .7, hy, duo ? 18 : 22, duo ? pc : th.ink, 'center', 900);
         for (var k = 0; k < LIVES; k++) { var tx = W / 2 + (k - 1) * 20, ty = duo ? 22 : api.safeTop + 80; g.strokeStyle = k < f.lives ? '#FFD45A' : 'rgba(255,255,255,.2)'; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, 6, 0, Math.PI * 2); g.stroke(); }
-        var hint = f.over ? 'Out of threads' : f.phase === 'show' ? 'Watch the quilt' : f.phase === 'input' ? (P.two ? 'Rose patches first, then teal' : 'Tap the patches that glowed') : '';
+        var hint = f.over ? (f.lives > 0 ? 'Round ' + L.MAX_ROUND + ' done' : 'Out of threads') : f.phase === 'show' ? 'Watch the quilt' : f.phase === 'input' ? (P.two ? 'Rose patches first, then teal' : 'Tap the patches that glowed') : '';
         if (f.msgT > 0) hint = f.msg;
         U.text(g, hint, W / 2, Math.min(D.hh - (duo ? 4 : api.safeBottom + 22), D.by + D.size + (duo ? 18 : 30)), duo ? 13 : 16, f.msgT > 0 ? '#FFB3A0' : th.soft, 'center', 800);
       }

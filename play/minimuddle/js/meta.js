@@ -42,7 +42,11 @@
     fog: { t: [6, 3, 0], lower: true, unit: 'mistake' },
     lantern: { t: [95, 72, 58], lower: true, unit: 'move' },
     drum: { t: [20, 50, 90], unit: 'point' },
-    jar: { t: [120, 85, 64], lower: true, unit: 'move' }
+    jar: { t: [120, 85, 64], lower: true, unit: 'move' },
+    lily: { t: [5, 3, 1], lower: true, unit: 'frog' },
+    hoop: { t: [8, 16, 26], unit: 'point' },
+    beam: { t: [40, 28, 19], lower: true, unit: 'turn' },
+    curl: { t: [6, 12, 19], unit: 'point' }
   };
   var DIFF_STARS = { easy: 1, medium: 2, hard: 3 };
   function qty(n, unit, raw) { return raw ? n + (unit === 'm' || unit === 's' || unit === 'ms' ? ' ' : ' ') + unit : n + ' ' + unit + (n === 1 ? '' : 's'); }
@@ -94,7 +98,7 @@
   function nextStickerHat(n) { for (var i = 0; i < REWARD_HATS.length; i++) { var h = REWARD_HATS[i]; if (h.stickers && n < h.stickers) return { hat: h, need: h.stickers - n }; } return null; }
 
   /* ---------- Muddle of the Day ---------- */
-  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar'];
+  var DAILY_POOL = ['bop', 'dial', 'echo', 'pop', 'hop', 'putt', 'sums', 'patch', 'knot', 'slide', 'snap', 'tint', 'tower', 'twin', 'ripple', 'vault', 'paddle', 'spout', 'quilt', 'dew', 'fog', 'lantern', 'drum', 'jar', 'lily', 'hoop', 'beam', 'curl'];
   var DAILY_BONUS = 25;
   /* Twist modes in the daily: of today's three games exactly one plays its twist mode (picked from the date, so it is the same for
    * everyone on the same date). Twist rounds have their own point thresholds (a bit lower than Classic: the twists are harder). */
@@ -206,7 +210,11 @@
     fog: 'Pick the Boat or Wave brush, then mark the hidden paper boats.',
     lantern: 'Tap a peg to lift its top lantern, then tap another peg.',
     drum: 'Tap anywhere just as a ripple crosses the rim ring.',
-    jar: 'Tap a jar, then another, to pour petals. One colour per jar.'
+    jar: 'Tap a jar, then another, to pour petals. One colour per jar.',
+    lily: 'Tap a frog, then tap a glowing empty pad to hop.',
+    hoop: 'Drag back and let go to flick a hoop. Watch the wind.',
+    beam: 'Tap mirror shards to turn them and light every flower.',
+    curl: 'Drag back and let go to slide. Hold while it slides to sweep.'
   };
 
   return { DAY: DAY, dayKey: dayKey, dayNum: dayNum, dailyDayFor: dailyDayFor, validKey: validKey, hash: hash, rng: rng, STARS: STARS, scoreStars: scoreStars, roundStars: roundStars, nextGoal: nextGoal,

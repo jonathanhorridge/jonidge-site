@@ -131,24 +131,27 @@
       // layout
       var side = land ? Math.min(230, W * .3) : 0;
       function layout() {
-        var n = G.n, rim = 0;
+        var n = G.n; rim = 0;
         var top, bottom, availW;
         if (land) {
-          top = api.safeTop + 10; bottom = H - api.safeBottom - 50;   // room under the harbour for the first-play hint
+          top = api.safeTop + 10; bottom = H - api.safeBottom - 64;   // room under the harbour for the first-play hint (landscape hint sits below the board frame)
           availW = W - side - 24;
-          var unit = Math.min(availW / (n + 1), (bottom - top) / (n + 1));
-          cell = unit; rim = unit;
-          bx = side + 12 + (availW - unit * (n + 1)) / 2 + rim; by = top + (bottom - top - unit * (n + 1)) / 2 + rim;
+          var lrf = .72;   // landscape: a slightly narrower count rim keeps 6x6 cells >= 44 px while the board ends above the hint
+          var unit = Math.min(availW / (n + lrf), (bottom - top) / (n + lrf));
+          cell = unit; rim = unit * lrf;
+          bx = side + 12 + (availW - rim - cell * n) / 2 + rim; by = top + (bottom - top - rim - cell * n) / 2 + rim;
         } else {
-          top = api.safeTop + 104; bottom = H - api.safeBottom - (H < 640 ? 108 : 70) - 58;   // brushes, then room for the first-play hint
+          var short = H < 640;
+          top = api.safeTop + (short ? 96 : 104); bottom = H - api.safeBottom - (short ? 108 : 70) - 58;   // brushes, then room for the first-play hint
           availW = W - 20;
-          unit = Math.min(availW / (n + 1), (bottom - top) / (n + 1));
-          cell = unit; rim = unit;
-          bx = 10 + (availW - unit * (n + 1)) / 2 + rim; by = top + (bottom - top - unit * (n + 1)) / 2 + rim;
+          // short phones: the count rim is a bit narrower than a cell and the board starts higher, so 6x6 cells reach 44 px at 320x568
+          var rf = short ? .55 : 1;
+          cell = Math.min(availW / (n + rf), (bottom - top) / (n + rf)); rim = cell * rf;
+          bx = 10 + (availW - rim - cell * n) / 2 + rim; by = top + (bottom - top - rim - cell * n) / 2 + rim;
         }
         size = cell * n;
       }
-      var cell, bx, by, size;
+      var cell, rim, bx, by, size;
       layout();
       function brushes() {
         if (land) { var cx = side / 2 + 8, w = Math.min(side - 28, 170); return [{ x: cx - w / 2, y: api.safeTop + 196, w: w, h: 46, v: 1 }, { x: cx - w / 2, y: api.safeTop + 250, w: w, h: 46, v: 2 }]; }
@@ -199,23 +202,23 @@
           if (land) {
             var lx = side / 2 + 8, lw = side - 16;
             U.text(g, mist, lx, api.safeTop + 84, 22, t.ink, 'center', 900);
-            if (!duo) U.text(g, 'Harbour {0} / {1}'.replace('{0}', level + 1).replace('{1}', HARBOURS), lx, api.safeTop + 116, 17, t.soft, 'center', 800);
+            if (!duo) U.text(g, 'Harbour {0} / {1}'.replace('{0}', Math.min(level + 1, HARBOURS)).replace('{1}', HARBOURS), lx, api.safeTop + 116, 17, t.soft, 'center', 800);
             else U.text(g, 'Player ' + player, lx, api.safeTop + 116, 17, player === 1 ? U.P1 : U.P2, 'center', 800);
             U.text(g, 'Boats', lx, api.safeTop + 146, 14, t.soft, 'center', 800);
             var fl = G.fleet, fw = Math.min(lw / fl.length, 44);
             fl.forEach(function (len, q) { var x0 = lx - fw * fl.length / 2 + fw * q + 3; g.fillStyle = '#FFF4DC'; for (var s = 0; s < len; s++) { U.rr(g, x0 + s * ((fw - 6) / len), api.safeTop + 160, (fw - 6) / len - 1.5, 9, 2); g.fill(); } });
           } else {
             U.text(g, mist, Math.max(W * .33, 118), api.safeTop + 44, 22, t.ink, 'center', 900);
-            if (!duo) U.text(g, 'Harbour {0} / {1}'.replace('{0}', level + 1).replace('{1}', HARBOURS), W * .74, api.safeTop + 44, 17, t.soft, 'center', 800);
+            if (!duo) U.text(g, 'Harbour {0} / {1}'.replace('{0}', Math.min(level + 1, HARBOURS)).replace('{1}', HARBOURS), W * .74, api.safeTop + 44, 17, t.soft, 'center', 800);
             else U.text(g, 'Player ' + player, W * .74, api.safeTop + 44, 17, player === 1 ? U.P1 : U.P2, 'center', 800);
             var fl2 = G.fleet, fw2 = 40, sx = W / 2 - fw2 * fl2.length / 2;
             U.text(g, 'Boats', sx - 30, api.safeTop + 78, 14, t.soft, 'center', 800);
             fl2.forEach(function (len, q) { var x0 = sx + fw2 * q + 3; g.fillStyle = '#FFF4DC'; for (var s = 0; s < len; s++) { U.rr(g, x0 + s * ((fw2 - 8) / len), api.safeTop + 74, (fw2 - 8) / len - 1.5, 9, 2); g.fill(); } });
           }
           // harbour board
-          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - cell - 6, by - cell - 2, size + cell + 16, size + cell + 16, 16); g.fill();
-          g.fillStyle = '#1E3A52'; U.rr(g, bx - cell - 8, by - cell - 8, size + cell + 16, size + cell + 16, 16); g.fill();
-          g.fillStyle = '#2A4C68'; U.rr(g, bx - cell - 2, by - cell - 2, cell - 2, cell - 2, 8); g.fill();
+          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, bx - rim - 6, by - rim - 2, size + rim + 16, size + rim + 16, 16); g.fill();
+          g.fillStyle = '#1E3A52'; U.rr(g, bx - rim - 8, by - rim - 8, size + rim + 16, size + rim + 16, 16); g.fill();
+          g.fillStyle = '#2A4C68'; U.rr(g, bx - rim - 2, by - rim - 2, rim - 2, rim - 2, 8); g.fill();
           for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
             var j = r * n + c, x = bx + c * cell, y = by + r * cell, k = anim[j] || 0;
             var known = G.clues[j] >= 0;
@@ -231,11 +234,11 @@
           // rim counts: columns on top, rows on the left; glow gold when the marked boats already match the count
           for (c = 0; c < n; c++) {
             var mb = 0; for (r = 0; r < n; r++) { var jj = r * n + c; if (G.clues[jj] === 1 || marks[jj] === 1) mb++; }
-            U.text(g, G.cols[c], bx + c * cell + cell / 2, by - cell / 2, Math.min(22, cell * .46), mb === G.cols[c] && mb > 0 ? '#FFE39A' : mb > G.cols[c] ? '#FF9A8A' : '#E6EEF5', 'center', 900);
+            U.text(g, G.cols[c], bx + c * cell + cell / 2, by - rim / 2, Math.min(22, cell * .46), mb === G.cols[c] && mb > 0 ? '#FFE39A' : mb > G.cols[c] ? '#FF9A8A' : '#E6EEF5', 'center', 900);
           }
           for (r = 0; r < n; r++) {
             var mr = 0; for (c = 0; c < n; c++) { var j2 = r * n + c; if (G.clues[j2] === 1 || marks[j2] === 1) mr++; }
-            U.text(g, G.rows[r], bx - cell / 2, by + r * cell + cell / 2, Math.min(22, cell * .46), mr === G.rows[r] && mr > 0 ? '#FFE39A' : mr > G.rows[r] ? '#FF9A8A' : '#E6EEF5', 'center', 900);
+            U.text(g, G.rows[r], bx - rim / 2, by + r * cell + cell / 2, Math.min(22, cell * .46), mr === G.rows[r] && mr > 0 ? '#FFE39A' : mr > G.rows[r] ? '#FF9A8A' : '#E6EEF5', 'center', 900);
           }
           // brushes
           brushes().forEach(function (b) {

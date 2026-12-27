@@ -114,12 +114,12 @@
           if (land) {
             var lx = side / 2 + 8;
             U.text(g, 'Moves ' + moves, lx, api.safeTop + 84, 24, th.ink, 'center', 900);
-            if (!duo) U.text(g, 'Stack {0} / 3'.replace('{0}', level + 1), lx, api.safeTop + 118, 17, th.soft, 'center', 800);
+            if (!duo) U.text(g, 'Stack {0} / 3'.replace('{0}', Math.min(level + 1, 3)), lx, api.safeTop + 118, 17, th.soft, 'center', 800);
             else U.text(g, 'Player ' + player, lx, api.safeTop + 118, 17, player === 1 ? U.P1 : U.P2, 'center', 800);
             U.text(g, '{0} lanterns · best possible {1}'.replace('{0}', n).replace('{1}', L.optimal(n)), lx, api.safeTop + 150, 14, th.soft, 'center', 800);
           } else {
             U.text(g, 'Moves ' + moves, Math.max(W * .33, 118), api.safeTop + 44, 24, th.ink, 'center', 900);
-            if (!duo) U.text(g, 'Stack {0} / 3'.replace('{0}', level + 1), W * .74, api.safeTop + 44, 17, th.soft, 'center', 800);
+            if (!duo) U.text(g, 'Stack {0} / 3'.replace('{0}', Math.min(level + 1, 3)), W * .74, api.safeTop + 44, 17, th.soft, 'center', 800);
             else U.text(g, 'Player ' + player, W * .74, api.safeTop + 44, 17, player === 1 ? U.P1 : U.P2, 'center', 800);
             U.text(g, '{0} lanterns · best possible {1}'.replace('{0}', n).replace('{1}', L.optimal(n)), W / 2, api.safeTop + 80, 15, th.soft, 'center', 800);
           }

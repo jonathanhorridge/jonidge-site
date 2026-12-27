@@ -184,11 +184,11 @@
           if (land) {
             var lx = side / 2 + 8;
             U.text(g, 'Moves ' + moves, lx, api.safeTop + 84, 24, th.ink, 'center', 900);
-            U.text(g, 'Shelf {0} / {1}'.replace('{0}', level + 1).replace('{1}', SHELVES), lx, api.safeTop + 118, 17, th.soft, 'center', 800);
+            U.text(g, 'Shelf {0} / {1}'.replace('{0}', Math.min(level + 1, SHELVES)).replace('{1}', SHELVES), lx, api.safeTop + 118, 17, th.soft, 'center', 800);
             U.text(g, 'Best possible {0}'.replace('{0}', G.par), lx, api.safeTop + 148, 14, th.soft, 'center', 800);
           } else {
             U.text(g, 'Moves ' + moves, Math.max(W * .33, 118), api.safeTop + 44, 24, th.ink, 'center', 900);
-            U.text(g, 'Shelf {0} / {1}'.replace('{0}', level + 1).replace('{1}', SHELVES), W * .74, api.safeTop + 44, 17, th.soft, 'center', 800);
+            U.text(g, 'Shelf {0} / {1}'.replace('{0}', Math.min(level + 1, SHELVES)).replace('{1}', SHELVES), W * .74, api.safeTop + 44, 17, th.soft, 'center', 800);
             U.text(g, 'Best possible {0}'.replace('{0}', G.par), W / 2, api.safeTop + 80, 15, th.soft, 'center', 800);
           }
           for (var i = 0; i < J.length; i++) {

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   root.KC_CONFIG = {
-    version: '0.1.0',
+    version: '1.0.0',
     title: 'Kite Sprint',            // final name, chosen by the studio 2026-11-28 (see docs/NAME-CHECK.md). Internal seed namespace stays 'gustrally-' on purpose, see docs/DESIGN.md
     appId: 'com.jonidge.kitesprint',
     brand: 'Jonidge',

@@ -71,7 +71,8 @@
         var left = land ? side + 10 : 10, wid = W - left - 10;
         if (!land && wid > 620) { wid = 620; left = (W - wid) / 2; }
         var top = land ? api.safeTop + 6 : api.safeTop + 96;
-        var bot = H - api.safeBottom - (land ? 8 : 14);
+        // portrait: keep room under the lanes for a 3-line first-play hint (DE, IT), so it never covers the critter
+        var bot = H - api.safeBottom - (land ? 8 : H < 640 ? 64 : 40);
         var lw = wid / LANES;
         return { left: left, wid: wid, top: top, bot: bot, lw: lw, cy: bot - (bot - top) * .16, size: Math.min(lw * .78, (bot - top) * .2, 92) };
       }

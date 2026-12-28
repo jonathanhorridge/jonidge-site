@@ -168,13 +168,26 @@
       var round = 1, wins = [0, 0], S = L.start(1), sel = -1, over = false, roundOver = 0, roundT = 0, think = 0, msg = '', msgT = 0, anim = null, chain = null, matchT = 0;
       // round 1: player 1 (you) is the fox. round 2: sides swap.
       function geo() {
-        var top = land ? api.safeTop + 26 : api.safeTop + 184;
-        var bot = H - api.safeBottom - (land ? 26 : 78);
-        var left = land ? side + 8 : 10;
-        var cell = Math.min((W - left - 10) / 6.6, (bot - top) / 6.6, 84);
+        var short = !land && H < 640;
+        // short phones: board higher (under the HUD) and ending above a 3-line first-play hint (DE), full width so spots are >= 44 px apart
+        var top = land ? api.safeTop + 26 : api.safeTop + (short ? 160 : 184);
+        var bot = H - api.safeBottom - (land ? 26 : short ? 92 : 78);
+        var left = land ? side + 8 : short ? 4 : 10;
+        var cell = Math.min((W - left - (short ? 4 : 10)) / 6.6, (bot - top) / 6.6, 84);
         var bw = cell * 6, bh = cell * 6;
-        return { cell: cell, x0: left + (W - left - 10 - bw) / 2, y0: top + (bot - top - bh) / 2, top: top, bot: bot };
+        return { cell: cell, x0: left + (W - left - (short ? 4 : 10) - bw) / 2, y0: top + (bot - top - bh) / 2, top: top, bot: bot };
       }
+      // keep the floating "Goose caught" text inside the screen, even on the rightmost column (pop text scales up to 1.08x)
+      var mg = null;
+      function popX(x, text, size) {
+        try {
+          if (!mg) mg = document.createElement('canvas').getContext('2d');
+          mg.font = U.font(size, 900);
+          var half = mg.measureText(root_tr(text)).width * 1.08 / 2 + 8;
+          return Math.max(half, Math.min(x, W - half));
+        } catch (e) { return Math.max(70, Math.min(x, W - 70)); }
+      }
+      function root_tr(t) { return window.MG_I18N ? MG_I18N.tr(t) : t; }
       function P(i) { var G = geo(), p = PTS[i]; return { x: G.x0 + p.x * G.cell, y: G.y0 + p.y * G.cell }; }
       function cpuTurn() { return !duo && S.turn === 2 && !over && !roundOver; }
       function roleOf(player) { return player === S.foxPlayer ? 'fox' : 'geese'; }
@@ -202,7 +215,7 @@
         S = L.apply(S, m);
         anim = { from: from, to: to, t: 0, at: m.to, caps: m.caps.map(P) };
         sel = -1; chain = null;
-        if (m.caps.length) { api.sfx('score'); api.haptic('medium'); api.popText(m.caps.length > 1 ? '{0} geese caught'.replace('{0}', m.caps.length) : 'Goose caught', to.x, to.y - geo().cell * .6, { color: '#FFE39A', size: 18 }); }
+        if (m.caps.length) { api.sfx('score'); api.haptic('medium'); var pt = m.caps.length > 1 ? '{0} geese caught'.replace('{0}', m.caps.length) : 'Goose caught'; api.popText(pt, popX(to.x, pt, 18), to.y - geo().cell * .6, { color: '#FFE39A', size: 18 }); }
         else { api.sfx('tap'); api.haptic('light'); }
         if (S.over) { endRound(); return; }
         if (cpuTurn()) think = .7;
@@ -295,11 +308,11 @@
           if (!land) U.text(g, info, W / 2, api.safeTop + 154, 14, th.soft, 'center', 700);
           else U.text(g, info, tx, api.safeTop + 286, 14, th.soft, 'center', 700);
           // millstone
-          var pad = G.cell * .42;
-          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, G.x0 - pad + 3, G.y0 - pad + 7, G.cell * 6 + pad * 2, G.cell * 6 + pad * 2, 26); g.fill();
+          var pad = G.cell * .42, padT = (!land && H < 640) ? G.cell * .16 : pad;   // short phones: thinner top edge so the board clears the "Geese caught" line
+          g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, G.x0 - pad + 3, G.y0 - padT + 7, G.cell * 6 + pad * 2, G.cell * 6 + padT + pad, 26); g.fill();
           var bg = g.createRadialGradient(G.x0 + G.cell * 2, G.y0 + G.cell * 2, G.cell, G.x0 + G.cell * 3, G.y0 + G.cell * 3, G.cell * 4.6);
           bg.addColorStop(0, '#8E9A72'); bg.addColorStop(1, '#5C6848');
-          g.fillStyle = bg; U.rr(g, G.x0 - pad, G.y0 - pad, G.cell * 6 + pad * 2, G.cell * 6 + pad * 2, 26); g.fill();
+          g.fillStyle = bg; U.rr(g, G.x0 - pad, G.y0 - padT, G.cell * 6 + pad * 2, G.cell * 6 + padT + pad, 26); g.fill();
           // moss speckles
           g.fillStyle = 'rgba(60,90,40,.25)';
           for (var k = 0; k < 26; k++) { var sx = G.x0 - pad + ((k * 97) % (G.cell * 6 + pad * 2)), sy = G.y0 - pad + ((k * 53) % (G.cell * 6 + pad * 2)); U.circle(g, sx, sy, 3 + k % 4); g.fill(); }

@@ -123,14 +123,17 @@
       function page(k) { if (!cache[k]) cache[k] = L.make(k, U.rng(seeds[k])); return cache[k]; }
       var level = 0, P = page(0), S = L.fresh(P), hist = [], strokes = 0, total = 0, parTotal = 0, over = false, solvedNow = false, doneT = 0, drag = null;
       function geo() {
-        var top = land ? api.safeTop + 10 : api.safeTop + 104, bottom = H - api.safeBottom - (land ? 74 : (H < 640 ? 104 : 72) + 56);
-        var left = land ? side + 8 : 8, wid = W - left - 8;
+        var short = !land && H < 640;
+        // short phones: page starts right under the HUD, Undo sits lower (still above the first-play hint), thin paper edge, full width
+        // landscape: use more of the height above the first-play hint; so 7x7 pages get squares >= 44 px
+        var top = land ? api.safeTop + 2 : api.safeTop + (short ? 90 : 104), bottom = H - api.safeBottom - (land ? 58 : short ? 146 : (H < 640 ? 104 : 72) + 56);
+        var left = land ? side + 8 : short ? 6 : 8, wid = W - left - (short ? 6 : 8);   // short phones: 6 px keeps the 6 px paper edge on screen
         var cell = Math.min(wid / P.n, (bottom - top) / P.n, 92);
         return { cell: cell, x0: left + (wid - cell * P.n) / 2, y0: top + (bottom - top - cell * P.n) / 2, top: top, bottom: bottom };
       }
       function undoBtn() {
         if (land) { var w = Math.min(side - 28, 160); return { x: side / 2 + 8 - w / 2, y: api.safeTop + 214, w: w, h: 46 }; }
-        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 104 : 72) - 46, w: w2, h: 46 };
+        var w2 = Math.min(170, W * .44); return { x: W / 2 - w2 / 2, y: H - api.safeBottom - (H < 640 ? 96 : 72) - 46, w: w2, h: 46 };   // short phones: Undo sits slightly lower, still above the 3-line first-play hint
       }
       function inRect(b, x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
       function cellAt(x, y) {
@@ -278,7 +281,7 @@
           g.fillStyle = 'rgba(0,0,0,.25)'; U.rr(g, ub.x, ub.y + 3, ub.w, ub.h, 14); g.fill();
           g.fillStyle = can ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)'; U.rr(g, ub.x, ub.y, ub.w, ub.h, 14); g.fill();
           U.text(g, 'Undo', ub.x + ub.w / 2, ub.y + ub.h / 2, 18, can ? th.ink : th.soft, 'center', 900);
-          if (solvedNow) U.text(g, 'Every pot is linked!', land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * n + 26) : ub.y - 18, 16, '#FFE39A', 'center', 800);
+          if (solvedNow) U.text(g, 'Every pot is linked!', land ? side + (W - side) / 2 : W / 2, land ? Math.min(H - api.safeBottom - 20, G.y0 + G.cell * n + 26) : (!land && H < 640) ? ub.y + ub.h + 24 : ub.y - 18, 16, '#FFE39A', 'center', 800);
         }
       };
     }

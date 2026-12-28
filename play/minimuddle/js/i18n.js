@@ -38,10 +38,13 @@
     });
     CODES.forEach(function (c) { pats[c].sort(function (a, b) { return b.lit - a.lit; }); });
   }
-  function lookup(s, c) {
-    var m = maps[c][s]; if (m != null) return m;
+  function exact(s, c) { var m = maps[c][s]; return m != null ? m : null; }
+  /** pattern rows only; dotOnly = only patterns whose key contains " · " */
+  function lookup(s, c, dotOnly) {
+    var m = dotOnly ? null : maps[c][s]; if (m != null) return m;
     var P = pats[c];
     for (var i = 0; i < P.length; i++) {
+      if (dotOnly && P[i].key.indexOf('·') < 0) continue;
       var x = P[i].re.exec(s); if (!x) continue;
       var args = []; for (var k = 0; k < P[i].idx.length; k++) { quiet++; try { args[P[i].idx[k]] = tr(x[k + 1]); } finally { quiet--; } }
       return P[i].v.replace(/\{(\d)\}/g, function (_, n) { return args[+n] == null ? '' : args[+n]; });
@@ -59,8 +62,14 @@
    * ("▶ Watch a video"), then each part of an "a · b · c" line. Records what has no row. */
   function translate(t) {
     if (keepSet[t]) return t;
-    var r = lookup(t, lang); if (r != null) return r;
+    var r = exact(t, lang); if (r != null) return r;
     if (PASS.test(t)) return t;
+    // "a · b · c" lines: a generic pattern such as "{0} of {1}" must not swallow the " · " separators
+    // ("3 points · Out of dashes" used to become "3 Punkte · Out von dashes"). Patterns that contain " · " themselves still go first.
+    if (/\s·\s/.test(t)) {
+      var rp = lookup(t, lang, true); if (rp != null) return rp;
+      var sg = splitJoin(t, /(\s*·\s*)/); if (sg) return sg;
+    } else { var r0 = lookup(t, lang); if (r0 != null) return r0; }
     var dm = DATE.exec(t); if (dm && WD.en.indexOf(dm[1]) >= 0 && MON.en.indexOf(dm[3]) >= 0) return WD[lang][WD.en.indexOf(dm[1])] + ' ' + dm[2] + (lang === 'de' ? '.' : '') + ' ' + MON[lang][MON.en.indexOf(dm[3])];
     if (WD.en.indexOf(t) >= 0) return WD[lang][WD.en.indexOf(t)];
     var m = /^([^A-Za-zÀ-ÿ0-9(]+)(.+)$/.exec(t);

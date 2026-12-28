@@ -166,8 +166,8 @@
       function handGeo() {
         var n = Math.max(1, S.hands[viewP() - 1].length), per = n > 7 ? Math.ceil(n / 2) : Math.min(n, 7);
         var short = !land && H < 640;
-        var gap = short ? 3 : 6;   // short phones: narrower gaps so the hand tiles can be wider
-        var availW = land ? W - side - 16 : short ? W - 4 : W - 12;
+        var gap = short ? 2 : 6;   // short phones: narrower gaps and the full width so the hand tiles are >= 44 px wide
+        var availW = land ? W - side - 16 : short ? W : W - 12;
         var w = Math.min(46, (availW - (per - 1) * gap) / per);
         var rows = Math.ceil(n / per);
         var bottom = H - api.safeBottom - (land ? 62 : short ? 94 : 70);   // room under the hand for the first-play hint; short phones keep room for a 3-line hint (DE, IT)

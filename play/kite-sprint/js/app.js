@@ -82,7 +82,7 @@
       '<div class="row2"><button class="btn" id="b-practice">Practice</button><button class="btn" id="b-locker">🪁 Locker</button></div>' +
       '<div class="row2"><button class="btn mini howto" id="b-howto">▶ How to play (20 s)</button></div>' +
       root.KCReferralsUI.homeHtml() +
-      '<footer>' + C.brand + ' · prototype v' + C.version + '</footer>';
+      '<footer>' + C.brand + ' · v' + C.version + '</footer>';
     resetScroll();
     $('b-daily').onclick = function () { tap(); mode = 'daily'; play(seed); };
     $('b-practice').onclick = function () { tap(); mode = 'practice'; play('practice-' + Math.floor(Math.random() * 1e9)); };

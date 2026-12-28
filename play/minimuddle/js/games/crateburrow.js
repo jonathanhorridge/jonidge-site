@@ -191,7 +191,8 @@
         var fp = short || land ? 3 : 6;
         var top = land ? api.safeTop + 2 : api.safeTop + (short ? 92 : 104);
         var bottom = land ? H - api.safeBottom - 56 : H - api.safeBottom - (short ? 144 : (H < 640 ? 104 : 72) + 56);
-        var left = land ? side + 8 : short ? fp : 8, wid = W - left - (land ? 8 : short ? fp : 8);
+        var edge = short ? (S.w >= 8 ? 0 : fp) : fp;   // 8-wide burrows on short phones: edge to edge (320 / 8 = 40 px, the most a 320 px screen allows)
+        var left = land ? side + 8 : short ? edge : 8, wid = W - left - (land ? 8 : short ? edge : 8);
         var tight = short || land;   // other sizes keep the earlier layout
         var cell = Math.min(wid / S.w, (bottom - top - (tight ? 2 * fp : 0)) / S.h, 92);
         return { cell: cell, x0: left + (wid - cell * S.w) / 2, y0: top + (tight ? fp : 0) + (bottom - top - (tight ? 2 * fp : 0) - cell * S.h) / 2, top: top, bottom: bottom, fp: fp };

@@ -1,0 +1,1 @@
+kite-sprint web build v1.0.0 (M1) - static, no build step. Deploy: copy this folder (www/) to jonidge.com/play/kite-sprint/

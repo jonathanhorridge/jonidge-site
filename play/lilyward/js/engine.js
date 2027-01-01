@@ -92,7 +92,7 @@
   function sendWave(s, bonusSnap) {
     if (!canSendWave(s)) return false;
     var bonus = (typeof bonusSnap === 'number' && bonusSnap === bonusSnap) ? Math.max(0, Math.round(bonusSnap)) : waveSendBonus(s);
-    s.coins += bonus; s.breakT = 0;
+    s.coins += bonus; s.breakT = 0; s.waveCleared = false;
     var w = s.waves[s.wave], wm = 1 + s.wave * 0.06;
     w.forEach(function (sp) { s.spawns.push({ type: sp.type, at: s.time + sp.t, hpm: wm }); });
     s.wave++; s.status = 'play';
@@ -118,6 +118,7 @@
     var a = opts.pierce ? 0 : (e.E.armor || 0);
     var dmg = Math.max(1, (amt - a) * (opts.raw ? 1 : s.dmgMul));
     e.hp -= dmg; e.hitT = 0.12;
+    if (e.hp > 0) ev(s, { t: 'hit', x: e.x, y: e.y });
     if (e.hp <= 0) {
       s.coins += e.E.reward; s.earned += e.E.reward; s.kills++;
       s.chorus = Math.min(1, s.chorus + (e.E.boss ? 0.5 : 0.022) * s.chorusMul);
@@ -346,6 +347,7 @@
     s.enemies = s.enemies.filter(function (e) { return e.hp > 0; });
     s.fx = s.fx.filter(function (f) { f.life -= dt; return f.life > 0; });
     if (s.wave > 0 && s.wave < s.waves.length && !s.spawns.length && !s.enemies.length) {
+      if (!s.waveCleared) { s.waveCleared = true; ev(s, { t: 'clear', n: s.wave }); }
       if (!s.autoWave) { s.breakT = 0; }
       else if (s.holdWave) { if (!s.breakT) s.breakT = 8; }
       else {

@@ -301,7 +301,7 @@
       var costHtml = ic('coin') + bc + (copies ? '<i>copy ' + (copies + 1) + '</i>' : '');
       html += '<button class="card' + (locked ? ' locked' : '') + '" data-build="' + k + '" data-cost="' + bc + '"' + (locked ? ' disabled' : '') + '>' +
         (locked ? '<span class="lockic">' + ICON.lock + '</span><span class="cmeta"><span class="cname">Level ' + T.unlock + '</span></span>' :
-          '<canvas class="ficon sm" data-type="' + k + '"></canvas><span class="cmeta"><span class="cname">' + T.name + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + costHtml + '</span></span>') + '</button>';
+          '<canvas class="ficon sm" data-type="' + k + '"></canvas><span class="cmeta"><span class="cname">' + T.name + '</span><span class="cost' + (bc > T.cost ? ' up' : '') + '">' + costHtml + '<em class="need" hidden></em></span></span>') + '</button>';
     });
     html += '</div><div class="sheet-hint">Each extra copy of the same frog costs a bit more — mix your frogs!</div>';
     showSheet('build', html, pi);
@@ -442,6 +442,15 @@
       }
     }
     if (!picked) { hideSheetPointer(); return; }
+    // Pad centre under (or on) the sheet: the only legal tip may sit far along an edge and read as
+    // pointing at the wrong row. If it is more than ~20 px off the pad's row/axis, hide it; the ring marks the pad.
+    var padUnder = px >= sr.left - 2 && px <= sr.right + 2 && py >= sr.top - 2 && py <= sr.bottom + 2;
+    if (padUnder) {
+      var onSide = Math.abs(picked.x - sr.left) <= 3 || Math.abs(picked.x - sr.right) <= 3;
+      var onCap = Math.abs(picked.y - sr.top) <= 3 || Math.abs(picked.y - sr.bottom) <= 3;
+      var offAxis = onSide && !onCap ? Math.abs(picked.y - py) : (onCap && !onSide ? Math.abs(picked.x - px) : Math.hypot(picked.x - anchor.x, picked.y - anchor.y));
+      if (offAxis > 20) { hideSheetPointer(); return; }
+    }
     ptr.hidden = false;
     ptr.className = 'ptr-aim';
     ptr.style.left = Math.round(picked.x) + 'px';
@@ -452,7 +461,15 @@
     R.selPtr = { x: picked.x, y: picked.y, px: px, py: py, ang: picked.ang };
   }
   function refreshSheetAfford() {
-    $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) { if (!b.classList.contains('locked')) b.classList.toggle('poor', G.coins < +b.dataset.cost); });
+    $('#sheet').querySelectorAll('[data-cost]').forEach(function (b) {
+      if (b.classList.contains('locked')) return;
+      var cost = +b.dataset.cost, poor = G.coins < cost;
+      b.classList.toggle('poor', poor);
+      var need = b.querySelector('.need');
+      if (!need) return;
+      if (poor) { need.hidden = false; need.textContent = 'need ' + (cost - G.coins) + ' more'; }
+      else { need.hidden = true; need.textContent = ''; }
+    });
   }
   $('#sheet').addEventListener('click', function (ev) {
     if (adShowing() || bugCardOpen()) return;

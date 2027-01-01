@@ -97,7 +97,7 @@ h1,h2,h3{font-family:"Lilita One","Fredoka",sans-serif;font-weight:400;margin:0;
 .cards{display:flex;flex-direction:column;gap:5px}
 .card{background:rgba(255,255,255,.92);border-radius:12px;padding:5px 8px;display:flex;flex-direction:row;align-items:center;gap:8px;box-shadow:0 3px 0 #E0D2B0;color:var(--ink);min-height:52px;width:100%;justify-content:flex-start;text-align:left}
 .card:active{transform:translateY(2px)}
-.card.poor{opacity:.5}.card.locked{background:#EFE7D6;box-shadow:none;opacity:.7}
+.card.poor{opacity:1}.card.poor .cost{color:#C0392B}.card .need{font-style:normal;font-family:"Fredoka",system-ui,sans-serif;font-size:10px;font-weight:700;color:#C0392B;line-height:1;white-space:nowrap;margin-left:2px}.card .need[hidden]{display:none!important}.card.locked{background:#EFE7D6;box-shadow:none;opacity:.7}
 .card .cmeta{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1;gap:1px}
 .card .cname{font-weight:700;font-size:13px;line-height:1.15;white-space:nowrap}
 .card .cost{font-family:"Lilita One";font-size:18px;color:#A86A00;display:flex;align-items:center;gap:4px}

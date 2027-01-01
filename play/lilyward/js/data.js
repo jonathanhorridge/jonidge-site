@@ -52,7 +52,7 @@
     { world: 0, stage: 5, name: 'Firefly Ferry', hp: 0.95, start: 20, theme: 'dusk', path: [[9, 1], [2, 1], [2, 4], [7, 4], [7, 7], [2, 7], [2, 10], [7, 10], [7, 13], [4, 13], [4, 14]],
       waves: ['ant*12@0.6', 'beetle*7@1.1', 'fly*10@0.65', 'snail*5@1.8', 'gnat*30@0.2,ant*14@0.4', 'beetle*14@0.7,snail*4@1.5', 'fly*20@0.4,beetle*10@0.6', 'snail*8@1.2,gnat*30@0.2'] },
     { world: 0, stage: 6, name: 'Long Lily Run', hp: 0.95, start: 25, theme: 'dusk', path: [[1, -1], [1, 12], [4, 12], [4, 3], [7, 3], [7, 14]],
-      waves: ['ant*12@0.6', 'fly*8@0.7,gnat*10@0.4', 'beetle*10@0.85', 'snail*6@1.5,ant*16@0.4', 'fly*22@0.35', 'beetle*16@0.6,snail*5@1.4', 'gnat*40@0.18,fly*14@0.4', 'snail*10@1,beetle*12@0.5', 'fly*24@0.3,snail*8@1,beetle*14@0.5'] },
+      waves: ['ant*12@0.6', 'fly*8@0.7,gnat*10@0.4', 'beetle*10@0.85', 'snail*5@1.7,ant*14@0.45', 'fly*18@0.4', 'beetle*14@0.65,snail*4@1.6', 'gnat*34@0.2,fly*12@0.45', 'snail*8@1.1,beetle*10@0.55', 'fly*20@0.35,snail*7@1.1,beetle*12@0.55'] },
     { world: 0, stage: 7, name: 'Stiltbeak\u2019s Roost', hp: 0.9, start: 25, theme: 'dusk', boss: true, path: [[4, -1], [4, 2], [1, 2], [1, 6], [7, 6], [7, 9], [1, 9], [1, 12], [4, 12], [4, 14]],
       waves: ['ant*16@0.55', 'beetle*10@0.85', 'fly*14@0.55', 'snail*7@1.4,gnat*20@0.25', 'beetle*16@0.6,fly*12@0.5', 'snail*10@1.1', 'gnat*45@0.16,ant*20@0.35', 'fly*26@0.3,beetle*16@0.5', 'snail*12@0.9,fly*16@0.4', 'heron*1@1,ant*20@0.6,beetle*10@1,fly*12@0.8'] },
     { world: 1, stage: 0, name: 'Creek Mouth', hp: 0.875, path: [[3, -1], [3, 5], [6, 5], [6, 10], [2, 10], [2, 14]],

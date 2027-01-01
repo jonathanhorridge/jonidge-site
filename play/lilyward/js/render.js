@@ -407,6 +407,11 @@
       c.beginPath(); c.moveTo(r * 0.45, -r * 0.18); c.lineTo(r * 0.3, -r * 0.38); c.moveTo(r * 0.45, r * 0.18); c.lineTo(r * 0.3, r * 0.38); c.stroke();
     }
     c.restore();
+    if (flash) {
+      c.save(); c.globalAlpha = Math.min(0.55, (e.hitT / 0.12) * 0.55);
+      circle(c, x, y - (e.E.air ? ts * 0.18 : 0), r * 1.05, '#FFFFFF');
+      c.restore();
+    }
     if (e.stun > 0) { star(c, x, y - r - 6, ts * 0.06, '#FFE14D'); }
     if (e.slow > 0) { c.strokeStyle = 'rgba(166,232,255,0.8)'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r * 1.1, 0, TAU); c.stroke(); circle(c, x - r * 0.8, y + r * 0.5, ts * 0.05, 'rgba(200,245,255,0.9)'); }
     if (e.poisonT > 0) { circle(c, x + r * 0.5, y - r * 0.6, ts * 0.05, '#B66DFF'); }
@@ -460,7 +465,7 @@
       if (card && !card.hidden) { R.pendingBonus = bonus; return; }
     }
     var v = R.view;
-    R.texts.push({ x: (v.W || 0) / 2, y: R.earlyBonusY(), str: 'Early bonus +' + bonus, col: '#FFE14D', life: 1.7, big: true });
+    R.texts.push({ x: (v.W || 0) / 2, y: R.earlyBonusY(), str: 'Early bonus +' + bonus, col: '#FFE14D', life: 2.2, big: true });
   };
   R.flushEarlyBonus = function () {
     if (R.pendingBonus == null) return;
@@ -480,10 +485,23 @@
           var col = { ant: '#8A3B1E', gnat: '#4A4E5A', beetle: '#2E7D5B', fly: '#2B6CD6', snail: '#B5532E', skip: '#6B5A32', pinch: '#C45A32', moth: '#E8D5A0', heron: '#C9D3DD', snap: '#4A6A38', bittern: '#E8D9B0' }[e.type];
           R.spawnParticles(px, py, e.boss ? 60 : 9, col, ts * (e.boss ? 6 : 3), ts * 0.09);
           R.spawnParticles(px, py, 3, '#FFE14D', ts * 2, ts * 0.06, { up: ts * 2, g: ts * 6 });
+          R.ring(px, py, ts * 0.55, 'rgba(255,246,176,0.95)', 0.28);
           R.text(px, py - 8, '+' + e.reward, '#FFE14D'); S.play('kill');
+          if (e.reward) S.play('coin');
+          R.juice.kills++;
           if (e.boss) { R.shake = 18; R.flash = 0.6; S.play('win'); }
           break;
-        case 'coin': R.text(px, py - 10, '+' + e.n, '#FFE14D'); R.spawnParticles(px, py, 6, '#FFD23F', ts * 2, ts * 0.07, { up: ts * 2, g: ts * 5 }); S.play('coin'); break;
+        case 'hit':
+          R.juice.hits++;
+          if (R.particles.length < 420) R.spawnParticles(px, py, 3, '#FFF6C8', ts * 1.6, ts * 0.045);
+          S.play('hit');
+          break;
+        case 'clear':
+          R.juice.clears++;
+          R.banner = { str: 'Wave ' + e.n + ' clear!', life: 1.6, max: 1.6 };
+          S.play('clear');
+          break;
+        case 'coin': R.juice.coins++; R.text(px, py - 10, '+' + e.n, '#FFE14D'); R.spawnParticles(px, py, 6, '#FFD23F', ts * 2, ts * 0.07, { up: ts * 2, g: ts * 5 }); S.play('coin'); break;
         case 'build': R.spawnParticles(px, py, 14, '#BFFFA0', ts * 3, ts * 0.08); R.spawnParticles(px, py, 8, '#FFFFFF', ts * 2.5, ts * 0.06); R.ring(px, py, ts * 0.8, '#E9FFD0'); S.play('build'); break;
         case 'upgrade': R.spawnParticles(px, py, 18, '#FFE14D', ts * 3, ts * 0.08, { up: ts }); R.ring(px, py, ts, '#FFE680'); R.text(px, py - ts * 0.5, 'LEVEL ' + (e.lvl + 1) + '!', '#FFF6B0', true); S.play('upgrade'); break;
         case 'sell': R.text(px, py, '+' + e.value, '#FFE14D'); R.spawnParticles(px, py, 10, '#9C7444', ts * 2, ts * 0.08); S.play('sell'); break;
@@ -584,11 +602,32 @@
       c.lineWidth = 4; c.strokeStyle = 'rgba(20,40,40,0.8)'; c.strokeText(t.str, t.x, t.y); c.fillStyle = t.col; c.fillText(t.str, t.x, t.y);
       c.globalAlpha = 1; return t.life > 0;
     });
+    if (R.banner && R.banner.life > 0) {
+      var bn = R.banner, k = 1 - bn.life / bn.max;
+      var by = Math.max(78, (v.oy || 0) + ts * 1.15) - k * 10;
+      c.save();
+      c.globalAlpha = Math.min(1, bn.life * 2.2);
+      c.font = '26px "Lilita One", "Fredoka", sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      var bw = Math.min(v.W - 36, c.measureText(bn.str).width + 36);
+      c.fillStyle = 'rgba(255,248,226,0.94)';
+      c.strokeStyle = '#E0B84A'; c.lineWidth = 3;
+      var bx = v.W / 2 - bw / 2, bh = 40;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(bx, by - bh / 2, bw, bh, 14); else c.rect(bx, by - bh / 2, bw, bh);
+      c.fill(); c.stroke();
+      c.lineWidth = 4; c.strokeStyle = 'rgba(90,50,10,0.35)'; c.strokeText(bn.str, v.W / 2, by + 1);
+      c.fillStyle = '#8A5200'; c.fillText(bn.str, v.W / 2, by);
+      c.restore();
+      bn.life -= dt;
+      if (bn.life <= 0) R.banner = null;
+    }
     c.restore();
     if (s.chorusStun > 0) { c.fillStyle = 'rgba(170,255,140,' + (s.chorusStun / 2.5 * 0.15) + ')'; c.fillRect(0, 0, v.W, v.H); }
     if (R.flash > 0) { c.fillStyle = 'rgba(' + (R.flashRgb || '255,70,70') + ',' + Math.min(0.7, R.flash * 0.72) + ')'; c.fillRect(0, 0, v.W, v.H); if (R.flashHold > 0) R.flashHold -= dt; else R.flash = Math.max(0, R.flash - dt * 1.2); if (R.flash <= 0) { R.flashRgb = '255,70,70'; R.flashHold = 0; } }
   };
-  R.reset = function () { R.particles = []; R.texts = []; R.rings = []; R.shake = 0; R.flash = 0; R.flashHold = 0; R.flashRgb = '255,70,70'; R.bgKey = ''; };
+  R.juice = { hits: 0, kills: 0, clears: 0, coins: 0 };
+  R.reset = function () { R.particles = []; R.texts = []; R.rings = []; R.banner = null; R.juice = { hits: 0, kills: 0, clears: 0, coins: 0 }; R.shake = 0; R.flash = 0; R.flashHold = 0; R.flashRgb = '255,70,70'; R.bgKey = ''; };
   R.drawFrogIcon = function (cv, type, hat) {
     var c = cv.getContext('2d'), dpr = cv.width / cv.clientWidth || 2, ts = cv.width / dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, ts, ts);

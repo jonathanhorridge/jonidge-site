@@ -36,7 +36,7 @@
   var VOL = { tongue: 0.5, bubble: 0.45, toad: 0.55, boom: 0.5, newt: 0.42, dart: 0.45, pop: 0.4, kill: 0.42, coin: 0.5, build: 0.8, upgrade: 0.75,
     sell: 0.85, leak: 0.8, croak: 1, stomp: 0.95, boss: 1, wave: 0.7, win: 0.9, lose: 0.9, tap: 0.6, swat: 0.6 };
   var SPREAD = { tongue: 0.08, bubble: 0.1, toad: 0.08, boom: 0.1, newt: 0.08, dart: 0.08, pop: 0.12, kill: 0.12, coin: 0.04, swat: 0.08, tap: 0.04 };
-  var GAP = { tongue: 70, bubble: 70, toad: 80, newt: 80, dart: 80, pop: 60, kill: 55, boom: 70, coin: 60 }; // ms between repeats of one sound
+  var GAP = { tongue: 70, bubble: 70, toad: 80, newt: 80, dart: 80, pop: 60, kill: 55, boom: 70, coin: 140, hit: 90, clear: 400 }; // ms between repeats of one sound
   var MAX_VOICES = 14;
 
   var ctx = null, master = null, sfxBus = null, musicBus = null, muted = false, musicOn = true, ducked = false, unlocked = false;
@@ -150,7 +150,9 @@
     win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone({ f: f, d: 0.25, type: 'triangle', v: 0.25, delay: i * 0.12 }); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone({ f: f, d: 0.3, type: 'triangle', v: 0.2, delay: i * 0.15 }); }); },
     tap: function () { tone({ f: 660, d: 0.04, type: 'triangle', v: 0.1 }); },
-    swat: function () { noise(0.06, 0.25, 2500); }
+    swat: function () { noise(0.06, 0.25, 2500); },
+    hit: function () { tone({ f: 880, f2: 520, d: 0.045, type: 'triangle', v: 0.045 }); },
+    clear: function () { tone({ f: 659, d: 0.12, type: 'triangle', v: 0.16 }); tone({ f: 880, d: 0.16, type: 'triangle', v: 0.16, delay: 0.09 }); tone({ f: 1175, d: 0.22, type: 'triangle', v: 0.14, delay: 0.18 }); }
   };
 
   function playSprite(name) {

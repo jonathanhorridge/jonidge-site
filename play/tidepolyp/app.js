@@ -722,9 +722,9 @@
     { id: "lagoon", name: "Lagoon", pro: false },
     { id: "sunset", name: "Sunset Lagoon (Pro)", pro: true },
     { id: "moon", name: "Moonlit Abyss (Pro)", pro: true },
-    { id: "friend", name: "Kelp Garden (Friend Pack)", friend: true },
-    { id: "friend-anemone", name: "Anemone Bloom (Friend Pack)", friend: true },
-    { id: "friend-lantern", name: "Lantern Current (Friend Pack)", friend: true }
+    { id: "friend", name: "Kelp Garden", friend: true },
+    { id: "friend-anemone", name: "Anemone Bloom", friend: true },
+    { id: "friend-lantern", name: "Lantern Current", friend: true }
   ];
   function applyTheme() {
     let th = S.settings.theme || "lagoon";

@@ -131,7 +131,6 @@
   }
   function packItems() {
     var it = (A && Array.isArray(A.friendPackItems)) ? A.friendPackItems.slice(0, 3).map(String) : [];
-    while (it.length < 3) it.push("Bonus cosmetic " + (it.length + 1));
     return it;
   }
 

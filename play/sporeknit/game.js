@@ -405,7 +405,7 @@ function renderPro() {
   const row = $("#themeRow");
   row.hidden = !S.pro;
   row.innerHTML = THEMES.map(([c, n]) => '<button type="button" data-theme="' + c + '">' + n + "</button>").join("");
-  $("#proCta").textContent = S.pro ? "Pro preview is on" : "Unlock Pro · example price CHF 3.00";
+  $("#proCta").textContent = S.pro ? "Pro preview is on" : "Unlock Pro (preview)";
 }
 $("#proBtn").addEventListener("click", () => { closeDialog("settingsDialog"); renderPro(); openDialog("proDialog"); });
 $("#adUpgrade").addEventListener("click", () => { renderPro(); openDialog("proDialog"); });
@@ -452,7 +452,7 @@ $("#tutSkip").addEventListener("click", () => { S.tutorial = 0; showTut(); save(
 function friendUnlocked() {
   try { return localStorage.getItem("jonidge.invite.friendPack.sporeknit") === "1" || (window.JonidgeInvite && JonidgeInvite.isFriendPackUnlocked("sporeknit")); } catch (e) { return false; }
 }
-function syncFriend() { if (friendUnlocked() && !S.friend) { S.friend = true; toast("Friend Pack: +5% spores and the Fern Friend look."); } }
+function syncFriend() { if (friendUnlocked() && !S.friend) { S.friend = true; toast("Friend Pack: +5% spores and the Fern Friend look."); }  document.body.classList.toggle("friend-cosmetics", !!S.friend); }
 let lastInvitePrompt = 0;
 function maybeInvite(reason) {
   if (!window.JonidgeInvite || !JonidgeInvite.maybePrompt) return;
@@ -484,7 +484,9 @@ function checkOffline() {
   const away = (Date.now() - last) / 1000;
   if (away < 60) return;
   const res = E.applyOffline(S, away);
-  if (!res) return;
+  S.lastSeen = Date.now();
+  save();
+  if (!res || (!(res.spores > 0) && !(res.dew > 0))) return;
   $("#offlineBody").innerHTML = "<p>You were away for <b>" + E.fmtTime(res.seconds) + "</b>.</p>" +
     "<p>The grove gathered <b>" + fmt(res.spores) + "</b> spores" + (res.dew > 0 ? " and <b>" + fmt(res.dew) + "</b> dew" : "") + ".</p>" +
     "<p class='muted small'>Counted " + E.fmtTime(res.used) + " at " + Math.round(res.eff * 100) + "% efficiency." + (res.capped ? " Offline time is capped at " + E.fmtTime(E.offlineCap(S)) + "." : "") + "</p>";

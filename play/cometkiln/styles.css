@@ -199,3 +199,48 @@ body.has-ad .toast, body.has-ad .ach-pop{bottom:auto}
   .orbit-box .note{font-size:12px}
 }
 @media (max-width:359px) and (orientation:portrait){ .sky-wrap{flex-basis:32%;min-height:140px} }
+
+/* QA fixes: accessible ad control and compact orbit view */
+.ad-slot{height:calc(48px + var(--safe-b));padding:2px 10px calc(2px + var(--safe-b));box-sizing:border-box}
+body.has-ad #app{padding-bottom:calc(48px + var(--safe-b))}
+body.has-ad .tabbody{padding-bottom:calc(16px + var(--safe-b))}
+#adUpgrade{min-height:44px;min-width:56px;flex:0 0 auto}
+.orbit-grid{flex:0 0 auto}
+
+@media (max-width:360px){
+  .top{padding:3px 4px;padding-top:calc(3px + env(safe-area-inset-top,0px));gap:3px}
+  .brand img{width:20px;height:20px}
+  .resbar{gap:3px}
+  .res{padding:3px 3px}
+  .res .k{letter-spacing:-.01em}
+  .ad-slot{padding-left:6px;padding-right:6px;gap:6px}
+}
+@media (max-width:360px) and (orientation:portrait), (orientation:portrait) and (max-height:640px){
+  body[data-tab="orbit"] .sky-wrap{flex:0 0 72px;min-height:72px}
+  body[data-tab="orbit"] .sky-hud{top:3px;left:4px;right:4px}
+  body[data-tab="orbit"] .hud-chip{padding:1px 6px;font-size:10px;line-height:1.2}
+  body[data-tab="orbit"] .sky-actions{bottom:3px}
+  body[data-tab="orbit"] .rate-line{display:none}
+  body[data-tab="orbit"] .tabs{padding:2px}
+  body[data-tab="orbit"] .tabbody{padding:4px 6px 16px}
+  body[data-tab="orbit"] .orbit-box{gap:6px}
+  body[data-tab="orbit"] .orbit-grid{order:-1;width:min(100%,46vh,270px);height:auto;aspect-ratio:1/1}
+  .orbit-box .note{margin:2px;font-size:12px;line-height:1.3}
+}
+@media (orientation:landscape) and (max-height:520px){
+  body[data-tab="orbit"] .top{padding-top:1px;padding-bottom:1px}
+  body[data-tab="orbit"] .tabs{padding:2px 4px}
+  body[data-tab="orbit"] .tabbody{padding:4px 8px 16px}
+  body[data-tab="orbit"] .orbit-box{gap:4px}
+  body[data-tab="orbit"] .orbit-grid{order:-1;width:min(100%,440px);height:min(220px,44vh);aspect-ratio:auto}
+}
+
+.slot{left:calc(24px + (100% - 48px) * var(--x));top:calc(24px + (100% - 48px) * var(--y))}
+@media (orientation:landscape) and (max-height:520px){
+  /* Three rows preserve the three rings without overlapping slots. */
+  body[data-tab="orbit"] .orbit-grid{width:min(100%,440px);height:min(220px,44vh)}
+  body[data-tab="orbit"] .slot{
+    left:calc(32px + (100% - 64px) * var(--gx));
+    top:calc(24px + (100% - 48px) * var(--gy));
+  }
+}

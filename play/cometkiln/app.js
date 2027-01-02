@@ -105,6 +105,7 @@
   /* ---------- tabs ---------- */
   function setTab(t) {
     tab = t;
+    document.body.dataset.tab = t;
     $$("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false"); });
     $("#buybar").hidden = t !== "build";
     $("#tabbody").scrollTop = 0;
@@ -189,7 +190,7 @@
     for (var i = 0; i < 12; i++) {
       var p = slotPos(i), m = S.orbit[i], locked = i >= n;
       var icon = m ? E.FIT[m].icon : locked ? "🔒" : "";
-      h += '<button type="button" class="slot' + (m ? " filled" : "") + (locked ? " lockedslot" : "") + (orbitSel === i || moveFrom === i ? " sel" : "") + '" style="left:' + p.x + "%;top:" + p.y + '%" data-slot="' + i + '" aria-label="Orbit slot ' + (i + 1) + (m ? ", " + E.FIT[m].name : locked ? ", locked" : ", empty") + '">' + icon + "<small>" + ["in", "mid", "out"][E.ringOf(i)] + "</small></button>";
+      h += '<button type="button" class="slot' + (m ? " filled" : "") + (locked ? " lockedslot" : "") + (orbitSel === i || moveFrom === i ? " sel" : "") + '" style="--x:' + ((p.x - 3) / 94).toFixed(4) + ';--y:' + ((p.y - 3) / 94).toFixed(4) + ';--gx:' + ((i % 4) / 3).toFixed(4) + ';--gy:' + (Math.floor(i / 4) / 2).toFixed(4) + '" data-slot="' + i + '" aria-label="Orbit slot ' + (i + 1) + (m ? ", " + E.FIT[m].name : locked ? ", locked" : ", empty") + '">' + icon + "<small>" + ["in", "mid", "out"][E.ringOf(i)] + "</small></button>";
     }
     h += "</div>";
     var fc = E.fitCost(S);
@@ -481,7 +482,10 @@
     for (var mi = 0; mi < moons; mi++) {
       var ma = (reduced ? 0 : time / 14000) + mi * (Math.PI * 2 / Math.max(1, moons));
       var mx = cx + Math.cos(ma) * base * 0.46, my = cy + Math.sin(ma) * base * 0.2;
-      ctx.fillStyle = "#cfd8f5"; ctx.beginPath(); ctx.arc(mx, my, 6, 0, 7); ctx.fill();
+      if (S.friend) {
+        ctx.fillStyle = "rgba(201,166,255,.28)"; ctx.beginPath(); ctx.arc(mx, my, 12, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = S.friend ? "#f0e6ff" : "#cfd8f5"; ctx.beginPath(); ctx.arc(mx, my, 6, 0, 7); ctx.fill();
       ctx.fillStyle = "#9aa8d6"; ctx.beginPath(); ctx.arc(mx + 2, my - 1, 1.6, 0, 7); ctx.fill();
     }
     // foundry core
@@ -513,7 +517,7 @@
       var kind = S.cometKind;
       var col = kind === "golden" ? "#ffd36b" : kind === "dust" ? "#d9c7ff" : kind === "gleam" ? "#ff8fd6" : "#bff1ff";
       var tail = ctx.createLinearGradient(x - 70, y - 24, x, y);
-      tail.addColorStop(0, "rgba(255,255,255,0)"); tail.addColorStop(1, col);
+      tail.addColorStop(0, "rgba(255,255,255,0)"); tail.addColorStop(1, S.friend ? "#d8a8ff" : col);
       ctx.strokeStyle = tail; ctx.lineWidth = kind === "golden" ? 7 : 5; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(x - 70, y - 26); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, kind === "golden" ? 13 : 10, 0, 7); ctx.fill();

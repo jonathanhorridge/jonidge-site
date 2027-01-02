@@ -185,15 +185,15 @@
         <li><span>✓</span><div><strong>No ad slot</strong><small>A clean workshop with no banner.</small></div></li>
       </ul>
       <div class="plans" role="radiogroup" aria-label="Plan">
-        <button type="button" class="plan" role="radio" aria-checked="true"><span class="p-name">Pro</span><span class="p-price">$3.99</span><span class="p-per">one-time</span></button>
+        <button type="button" class="plan" role="radio" aria-checked="true"><span class="p-name">Pro</span><span class="p-price">Preview</span><span class="p-per">one-time</span></button>
       </div>
-      <button type="button" class="btn primary pw-cta" id="planCta">Preview Pro (web demo)</button>
-      <div class="pw-links"><button type="button" id="restoreBtn">Restore Purchases</button><a href="../../coghollow/privacy/">Privacy Policy</a><a href="../../coghollow/terms/">Terms</a></div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Unlock Pro (preview)</button>
+      <div class="pw-links"><button type="button" id="restoreBtn" hidden>Restore Purchases</button><a href="../../coghollow/privacy/">Privacy Policy</a><a href="../../coghollow/terms/">Terms</a></div>
       <div class="demo-box">
         <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
         <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
       </div>
-      <p class="pw-legal">Price is an example for a possible store version. Purchases are not available in this web preview. Contact: jonidge@yahoo.com</p>
+      <p class="pw-legal">Purchases are not available in this web preview. Contact: jonidge@yahoo.com</p>
     </div>
   </dialog>
 
@@ -231,7 +231,7 @@
         appName: CFG.appName,
         tagline: CFG.tagline,
         kind: CFG.kind,
-        friendPackItems: ["Friend's Verdigris look"],
+        friendPackItems: ["Friend's Verdigris look", "Indigo Clockhouse look", "Honey Amber Workshop look"],
         getSharePayload: function () {
           var s = window.JonidgeAppShare;
           return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;

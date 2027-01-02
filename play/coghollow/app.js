@@ -472,6 +472,10 @@ function bind() {
   $("#proClose").addEventListener("click", () => $("#proDialog").close());
   $("#planCta").addEventListener("click", () => { $("#proPreviewToggle").checked = true; setPro(true); });
   $("#proPreviewToggle").addEventListener("change", (e) => setPro(e.target.checked));
+  {
+    const native = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) || !!window.cordova;
+    $("#restoreBtn").hidden = !native;
+  }
   $("#restoreBtn").addEventListener("click", () => toast(E.isPro(S) ? "Pro preview is active in this web demo." : "No previous purchases found in this web demo."));
   $("#btnInvite").addEventListener("click", () => { $("#settingsDialog").close(); if (window.JonidgeInvite) window.JonidgeInvite.openModal(); });
 
@@ -527,6 +531,8 @@ function startSimAd() {
 const THEMES = [
   { id: "walnut", name: "Walnut & Brass" },
   { id: "verdigris", name: "Friend's Verdigris", friend: true },
+  { id: "indigo", name: "Indigo Clockhouse", friend: true },
+  { id: "amber", name: "Honey Amber Workshop", friend: true },
   { id: "midnight", name: "Midnight Enamel", pro: true },
   { id: "rosecopper", name: "Rose Copper", pro: true }
 ];
@@ -549,8 +555,9 @@ function renderThemes() {
 function applySettings() {
   document.body.classList.toggle("reduced", !!S.settings.reducedMotion || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches && !S._motionChosen));
   if (S.settings.reducedMotion) document.body.classList.add("reduced");
-  document.body.classList.remove("theme-verdigris", "theme-midnight", "theme-rosecopper");
+  document.body.classList.remove("theme-verdigris", "theme-indigo", "theme-amber", "theme-midnight", "theme-rosecopper");
   let th = S.cosmetics.theme;
+  if ((th === "verdigris" || th === "indigo" || th === "amber") && !friendUnlocked() && !S.cosmetics.friend) th = "walnut";
   if ((th === "midnight" || th === "rosecopper") && !E.isPro(S)) th = "walnut";
   if (th && th !== "walnut") document.body.classList.add("theme-" + th);
 }
@@ -596,7 +603,7 @@ function maybeInvite(reason) {
   try { if (window.JonidgeInvite && window.JonidgeInvite.maybePrompt) window.JonidgeInvite.maybePrompt(reason); } catch (e) {}
 }
 window.JonidgeAppShare = {
-  friendPackItems: ["Friend's Verdigris look"],
+  friendPackItems: ["Friend's Verdigris look", "Indigo Clockhouse look", "Honey Amber Workshop look"],
   getSharePayload() {
     return { label: "Lifetime cogs: " + fmt(S.lifeCogs), data: { t: "cogs", v: Math.floor(S.lifeCogs) } };
   },
@@ -608,7 +615,7 @@ window.JonidgeAppShare = {
     updateChallenge();
     return true;
   },
-  onFriendPackUnlocked() { S.cosmetics.friend = true; renderThemes(); toast("Friend Pack unlocked: Friend's Verdigris look"); }
+  onFriendPackUnlocked() { S.cosmetics.friend = true; renderThemes(); toast("Friend Pack unlocked: 3 clockwork workshop looks"); }
 };
 function updateChallenge() {
   if (!challenge) return;

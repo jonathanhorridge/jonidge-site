@@ -16,7 +16,7 @@
     exported: "Save copied",
     imported: "Save imported",
     importBad: "That doesn't look like a Tidepolyp save.",
-    friendPack: "🎁 Friend Pack unlocked: Kelp Garden theme",
+    friendPack: "🎁 Friend Pack unlocked: 3 reef themes",
     boostDone: "Reef Boost active: 2× plankton for 4 minutes!",
     challengeIntro: "A friend shared their reef with you."
   };
@@ -153,7 +153,7 @@
       if (g.zone !== zone) { zone = g.zone; const h = document.createElement("div"); h.className = "zone-head"; h.dataset.zone = zone; h.textContent = TP.ZONES[zone].name; list.appendChild(h); }
       const b = document.createElement("button");
       b.type = "button"; b.className = "item gen"; b.dataset.i = i;
-      b.innerHTML = '<span class="ico">' + iconSVG(g.icon) + '</span><span class="body"><span class="name">' + esc(g.name) + ' <span class="cnt"></span></span><span class="desc">' + esc(g.desc) + '</span><span class="meta"></span></span><span class="cost"><span class="c"></span><small class="n"></small></span>';
+      b.innerHTML = '<span class="ico">' + iconSVG(g.icon) + '</span><span class="body"><span class="name">' + esc(g.name) + ' <span class="cnt"></span></span><span class="desc">' + esc(g.desc) + '</span> <span class="meta"></span></span><span class="cost"><span class="c"></span><small class="n"></small></span>';
       b.addEventListener("click", () => {
         const n = TP.buyGen(S, i, buyMode === "max" ? "max" : buyMode);
         if (n > 0) { sfx.buy(); refreshAll(); tutorialEvent("buy"); } else toast(TP.zoneUnlocked(S, g.zone) ? "Not enough plankton yet." : "This depth is still locked.");
@@ -467,6 +467,8 @@
     if (th === "sunset") return ["#ff9f7a", "#7a3b6e", "#2a1a3a"];
     if (th === "moon") return ["#1b2a6b", "#0d1640", "#05081c"];
     if (th === "friend") return ["#3fc7b0", "#0d6b6a", "#042a2a"];
+    if (th === "friend-anemone") return ["#e58bb8", "#813b78", "#2b1035"];
+    if (th === "friend-lantern") return ["#75b8ed", "#315e9e", "#101d45"];
     return ["#2aa7c9", "#0b5d86", "#04263a"];
   }
   let lastDraw = 0;
@@ -720,13 +722,16 @@
     { id: "lagoon", name: "Lagoon", pro: false },
     { id: "sunset", name: "Sunset Lagoon (Pro)", pro: true },
     { id: "moon", name: "Moonlit Abyss (Pro)", pro: true },
-    { id: "friend", name: "Kelp Garden (Friend Pack)", friend: true }
+    { id: "friend", name: "Kelp Garden (Friend Pack)", friend: true },
+    { id: "friend-anemone", name: "Anemone Bloom (Friend Pack)", friend: true },
+    { id: "friend-lantern", name: "Lantern Current (Friend Pack)", friend: true }
   ];
   function applyTheme() {
     let th = S.settings.theme || "lagoon";
     const t = THEMES.find(x => x.id === th) || THEMES[0];
     if ((t.pro && !isPro()) || (t.friend && !friendPack)) th = "lagoon";
     document.body.dataset.theme = th;
+    THEMES.forEach(x => document.body.classList.toggle("theme-" + x.id, x.id === th && th !== "lagoon"));
     document.body.classList.toggle("reduced", reduced());
     const sel = $("#optTheme");
     sel.innerHTML = THEMES.map(x => '<option value="' + x.id + '"' + ((x.pro && !isPro()) || (x.friend && !friendPack) ? " disabled" : "") + '>' + x.name + ((x.pro && !isPro()) || (x.friend && !friendPack) ? " 🔒" : "") + '</option>').join("");
@@ -779,7 +784,7 @@
 
   // ------------------------------------------------------------- invite integration
   window.JonidgeAppShare = {
-    friendPackItems: ["Kelp Garden theme"],
+    friendPackItems: ["Kelp Garden theme", "Anemone Bloom theme", "Lantern Current theme"],
     getSharePayload: () => ({ label: "Reef challenge · " + fmt(S.stats.lifePlankton) + " plankton · " + S.stats.drifts + " drifts", data: { life: Math.round(S.stats.lifePlankton), drifts: S.stats.drifts, pearls: Math.round(S.stats.pearlsEver) } }),
     applyChallenge: (p) => {
       try {
@@ -864,7 +869,7 @@
   // ------------------------------------------------------------- boot
   function boot() {
     try { proPreview = localStorage.getItem(PRO_KEY) === "1"; } catch (e) {}
-    try { friendPack = !!(window.JonidgeInvite && window.JonidgeInvite.isFriendPackUnlocked && window.JonidgeInvite.isFriendPackUnlocked("tidepolyp")); } catch (e) {}
+    try { friendPack = localStorage.getItem("jonidge.invite.friendPack.tidepolyp") === "1" || !!(window.JonidgeInvite && window.JonidgeInvite.isFriendPackUnlocked && window.JonidgeInvite.isFriendPackUnlocked("tidepolyp")); } catch (e) {}
     const loaded = load();
     S = loaded || TP.newState(Date.now());
     bind();

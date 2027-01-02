@@ -1,5 +1,5 @@
 /* cometkiln offline cache (relative paths, works under any subfolder) */
-const CACHE = "cometkiln-v1";
+const CACHE = "cometkiln-v2";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./engine.js", "./manifest.json", "./icon.svg", "./invite/qr.js", "./invite/invite.css", "./invite/invite.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("cometkiln-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

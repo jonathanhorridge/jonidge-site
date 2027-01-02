@@ -214,3 +214,10 @@ input[type=checkbox]{accent-color:#3fc7b0}
 .auto-lbl input,.toggle-row input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:7px;border:2px solid #9fc6d8;background:#052c42;display:inline-grid;place-items:center;margin:0}
 .auto-lbl input:checked,.toggle-row input[type=checkbox]:checked{background:#5fe0c8;border-color:#5fe0c8}
 .auto-lbl input:checked::after,.toggle-row input[type=checkbox]:checked::after{content:"";width:7px;height:13px;border:solid #03303a;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+
+.item .desc,.item .meta{display:block}
+body[data-theme="sunset"]{--bg:#2a1a3a;--bg2:#3a2248;--panel:#3d2650;--card:#4d2f62;--card2:#5b3872;--accent:#ffd166;--accent2:#ff9f7a}
+body[data-theme="moon"]{--bg:#070b22;--bg2:#0b1130;--panel:#0e1538;--card:#141d4a;--card2:#1a2558;--accent:#b9a6ff;--accent2:#7ff5e6}
+body[data-theme="friend"]{--bg:#052e2b;--panel:#07403b;--card:#0a4f48;--card2:#0c5d55;--accent:#ffd6a5;--accent2:#a0f0d0}
+body[data-theme="friend-anemone"]{--bg:#2b1035;--bg2:#391647;--panel:#431b52;--card:#522263;--card2:#602a73;--accent:#ffc0df;--accent2:#f5a8e8}
+body[data-theme="friend-lantern"]{--bg:#101d45;--bg2:#152657;--panel:#1a2d64;--card:#223879;--card2:#2b448c;--accent:#b8e1ff;--accent2:#ffe69a}

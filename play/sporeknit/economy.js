@@ -357,7 +357,7 @@ function tapAmount(s, m) {
 function colonySps(s, m) { let t = 0; for (let i = 0; i < NG; i++) t += s.gens[i] * GENS[i].rate * m.gen[i]; return t; }
 
 /* ---------------- prestige ---------------- */
-const FRUIT_BASE = 4e10;
+const FRUIT_BASE = 1.2e11;
 function pendingRings(s) {
   if (s.runSpores < FRUIT_BASE) return 0;
   let r = Math.floor(Math.pow(s.runSpores / FRUIT_BASE, 0.5) * 3);
@@ -537,7 +537,6 @@ function offlineEff(s) {
   return Math.min(1, e);
 }
 function applyOffline(s, seconds) {
-  if (!s.ms.offline && s.playTime < 300 && s.fruitings === 0) { s.lastSeen = Date.now(); return null; }
   const cap = offlineCap(s);
   const used = Math.min(seconds, cap);
   if (used < 60) return null;
@@ -549,9 +548,11 @@ function applyOffline(s, seconds) {
   const rainAuto = s.settings.autoRain;
   while (left > 0) { const d = Math.min(step, left); tick(s, d); left -= d; }
   s.settings.autoRain = rainAuto;
-  s.offlineReturns++;
+  s.lastSeen = Date.now();
+  const gainedSpores = s.spores - before, gainedDew = s.dew - dewBefore;
+  if (gainedSpores > 0 || gainedDew > 0) s.offlineReturns++;
   checkAch(s);
-  return { seconds, used, capped: seconds > cap, spores: s.spores - before, dew: s.dew - dewBefore, eff };
+  return { seconds, used, capped: seconds > cap, spores: gainedSpores, dew: gainedDew, eff };
 }
 
 /* ---------------- save ---------------- */
@@ -577,6 +578,7 @@ function sanitize(s) {
 /* ---------------- number formatting ---------------- */
 const SHORT = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
 function fmt(n, mode) {
+  if (Number.isNaN(n)) return "0";
   if (!isFinite(n)) return "∞";
   if (n < 0) return "-" + fmt(-n, mode);
   if (n < 1000) return n < 10 && n !== Math.floor(n) ? n.toFixed(1) : String(Math.floor(n));

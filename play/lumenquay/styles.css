@@ -170,3 +170,30 @@ body.theme-seaglass{--bg:#0d2630;--panel:#123340;--card:#17404f;--line:#3b7d8c;-
 
 .lamp-label,.lamp-val{background:rgba(8,16,32,.62);border-radius:6px;padding:0 5px}
 .lamp-val{margin-top:2px}
+
+.map{overflow-x:auto;overflow-y:hidden;max-width:100%;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.node,.node .nl,.node small{white-space:nowrap}
+.node .nl{max-width:none;padding:0}
+@media (max-width:430px){
+  .map{gap:2px}
+  .node{flex:1 0 auto;padding:3px 2px}
+  .map .conn{flex-shrink:0}
+}
+.ad-slot{flex:0 0 auto}
+.ad-copy{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ad-copy small{font-size:11px}
+.ad-slot button{flex:0 0 auto;min-height:44px;min-width:44px;white-space:nowrap}
+#mainBoostBtn{font-weight:700;border-color:var(--amber,#f0c674);color:var(--ink,#fff)}
+@media (max-width:360px){
+  .ad-slot{gap:4px;padding-left:4px;padding-right:4px}
+  .ad-slot button{padding:0 7px;font-size:12px;letter-spacing:-.01em}
+  .ad-copy .ad-label{font-size:9px;letter-spacing:0;padding:1px 3px;white-space:normal;max-width:100%}
+}
+
+@media (max-width:430px){.map .conn{flex-basis:3px}}
+
+@media (max-width:430px){
+  .node{flex:1 0 44px;padding:3px 3px}
+  .map .conn{flex-basis:5px}
+  #adSlot{position:sticky;bottom:0;z-index:5}
+}

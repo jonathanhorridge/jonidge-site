@@ -161,3 +161,12 @@ body.reduced .hollow-art{transition:none}
 .modal-body{overflow:auto;min-height:0;}
 
 .modal-body{padding-bottom:18px}
+
+/* Friend Pack cosmetics */
+body.friend-cosmetics #hollowArt{filter:hue-rotate(55deg) saturate(1.25) drop-shadow(0 0 8px rgba(140,240,170,.55))}
+body.friend-cosmetics #stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(circle at 12% 22%,#e6fff4 0 2px,transparent 4px),
+ radial-gradient(circle at 85% 30%,#d9f5ff 0 3px,transparent 5px),
+ radial-gradient(circle at 78% 76%,#effff8 0 2px,transparent 4px),
+ radial-gradient(circle at 20% 70%,#d9f5ff 0 2px,transparent 4px)}
+body.friend-cosmetics .brand span::after{content:"🌰";margin-left:4px;font-size:15px}

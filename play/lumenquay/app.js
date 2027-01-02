@@ -198,7 +198,7 @@
     LQ.SECTORS.forEach((sec, i) => {
       const isOpen = i < open;
       const linkedL = i > 0 && S.links[i - 1], linkedR = i < S.links.length && S.links[i];
-      html += '<div class="node' + (isOpen ? " open" : "") + (linkedL || linkedR ? " linked" : "") + '" title="' + sec.name + '"><span class="ni">' + NODE_ICONS[i] + '</span><span class="nl">' + (isOpen ? NODE_SHORT[i] : STR.lockedSector) + "</span>" + (!isOpen ? "<small>" + F(sec.need) + " oil</small>" : "") + "</div>";
+      html += '<div class="node' + (isOpen ? " open" : "") + (linkedL || linkedR ? " linked" : "") + '" title="' + sec.name + (!isOpen ? " · " + F(sec.need) + " oil" : "") + '"><span class="ni">' + NODE_ICONS[i] + '</span><span class="nl">' + (isOpen ? NODE_SHORT[i] : STR.lockedSector) + "</span>" + (!isOpen ? "<small>" + F(sec.need) + "</small>" : "") + "</div>";
       if (i < LQ.SECTORS.length - 1) html += '<div class="conn' + (S.links[i] ? ' on' : '') + '" aria-hidden="true"></div>';
     });
     const map = $("#map");
@@ -351,6 +351,8 @@
     const bt = $("#boostTag");
     bt.hidden = !(S.boostT > 0);
     bt.textContent = "×2 " + LQ.fmtTime(S.boostT);
+    const mb = $("#mainBoostBtn");
+    if (mb) mb.textContent = S.boostT > 0 ? "▶ 2× " + LQ.fmtTime(S.boostT) : "▶ 2× boost";
     // goal line
     const open = LQ.sectorsOpen(S);
     let goal = "";
@@ -482,6 +484,7 @@
     if (S.pro) S.settings.autobuy = true; else S.settings.autobuy = (S.chartUp.ck_auto || 0) > 0;
     applyTheme();
   }
+  $("#mainBoostBtn").addEventListener("click", () => { if (!$("#boostDlg").open) $("#boostDlg").showModal(); });
   $("#boostBtn").addEventListener("click", () => { $("#settingsDlg").close(); $("#boostDlg").showModal(); });
   let adTimer = null;
   $("#boostWatch").addEventListener("click", () => {

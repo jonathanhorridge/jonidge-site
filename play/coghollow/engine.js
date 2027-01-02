@@ -767,6 +767,7 @@ function letterSuffix(tier) {
   return a + b;
 }
 function format(n, notation) {
+  if (Number.isNaN(n)) return "0";
   if (!isFinite(n)) return "∞";
   if (n < 0) return "-" + format(-n, notation);
   if (n < 1000) return n < 10 && n % 1 !== 0 ? n.toFixed(1) : Math.floor(n).toString();

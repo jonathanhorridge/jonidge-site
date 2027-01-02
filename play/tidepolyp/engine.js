@@ -346,6 +346,11 @@
     }
     m *= symBonus(s);
     m *= bioBonus(s);
+    // A gentle first-run current helps slower players reach the first Larval Drift.
+    // It starts after 35 minutes, leaving the usual active first-run pacing unchanged.
+    if (!s.stats.drifts && s.stats.playTime > 2100) {
+      m *= 1 + Math.min(2, (s.stats.playTime - 2100) / 1800);
+    }
     if (s.boostLeft > 0) m *= 2;
     return m;
   }

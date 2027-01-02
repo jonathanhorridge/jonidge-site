@@ -227,3 +227,7 @@ body.reduced #tensionFill{transition:none}
 @media (max-width: 420px) and (max-height: 620px){
   #scene{width:56%;margin:0 auto}
 }
+
+body.theme-indigo{ --bg:#12152b; --panel:#1a1e3b; --card:#24294d; --card2:#2e3460; --line:#454d80; --brass:#a9b8ff; --brass2:#d0d8ff; --accent:#a9b8ff; }
+body.theme-amber{ --bg:#29200d; --panel:#362a12; --card:#453617; --card2:#53421e; --line:#705a2a; --brass:#ffd166; --brass2:#ffe7a3; --accent:#ffd166; }
+#restoreBtn[hidden]{display:none!important}

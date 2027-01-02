@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a33"/><stop offset="1" stop-color="#1d3a5f"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffc857" stop-opacity="0"/></radialGradient></defs>
+<rect width="128" height="128" rx="28" fill="url(#sky)"/>
+<circle cx="64" cy="40" r="40" fill="url(#glow)"/>
+<path d="M64 40 L128 18 L128 62 Z" fill="#ffd978" opacity=".35"/>
+<path d="M64 40 L0 22 L0 60 Z" fill="#ffd978" opacity=".25"/>
+<path d="M50 50 h28 l-4 10 h-20 z" fill="#2b2f3a"/>
+<path d="M54 44 h20 v8 h-20 z" fill="#ffe08a" stroke="#2b2f3a" stroke-width="2"/>
+<path d="M52 60 h24 l6 52 h-36 z" fill="#f4efe6"/>
+<path d="M52.8 70 h22.4 l1 8 h-24.4 z M54.6 88 h24.8 l1 8 h-26.8 z" fill="#d9483b"/>
+<rect x="60" y="100" width="8" height="12" rx="1" fill="#3a2a22"/>
+<path d="M0 108 q16 -8 32 0 t32 0 t32 0 t32 0 v20 h-128 z" fill="#0a2742"/>
+<path d="M0 116 q16 -6 32 0 t32 0 t32 0 t32 0 v12 h-128 z" fill="#071b30"/>
+<circle cx="104" cy="92" r="3" fill="#ffd978"/><circle cx="22" cy="90" r="2.2" fill="#ffd978"/>
+</svg>

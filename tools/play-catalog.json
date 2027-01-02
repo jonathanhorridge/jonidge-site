@@ -181,6 +181,46 @@
       "notes": []
     },
     {
+      "name": "Tidepolyp",
+      "slug": "tidepolyp",
+      "kind": "game",
+      "blurb": "Grow a coral reef from a single polyp through tides, symbiosis and glowing depths.",
+      "icon": "/play/tidepolyp/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "Lumenquay",
+      "slug": "lumenquay",
+      "kind": "game",
+      "blurb": "Tend the lamp, link lighthouses along the coast and guide cargo ships home through fog and storms.",
+      "icon": "/play/lumenquay/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "Coghollow",
+      "slug": "coghollow",
+      "kind": "game",
+      "blurb": "Wind a mainspring, arrange gears and grow a clockwork workshop into a town of automatons.",
+      "icon": "/play/coghollow/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "Sporeknit",
+      "slug": "sporeknit",
+      "kind": "game",
+      "blurb": "Grow mushroom colonies in a glowing grove, weave mycelium networks and follow the seasons.",
+      "icon": "/play/sporeknit/icon.svg",
+      "notes": []
+    },
+    {
+      "name": "Cometkiln",
+      "slug": "cometkiln",
+      "kind": "game",
+      "blurb": "Catch passing comets, mine their ice and dust, and forge new moons and star systems.",
+      "icon": "/play/cometkiln/icon.svg",
+      "notes": []
+    },
+    {
       "name": "FlipGlow",
       "slug": "flip-glow",
       "kind": "app",

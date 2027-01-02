@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Cometkiln — Orbital Comet Foundry · Jonidge</title>
+  <meta name="description" content="Catch passing comets, mine their ice, dust and rare elements, and grow one tethered drone into an orbital forge that builds new moons.">
+  <meta name="theme-color" content="#070b1c">
+  <meta name="application-name" content="Cometkiln">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="theme-night">
+  <div id="app">
+    <header class="top">
+      <div class="brand"><img src="./icon.svg" alt="" width="30" height="30"><span>Comet<b>kiln</b></span></div>
+      <div class="resbar" id="resbar" aria-live="off"></div>
+      <button type="button" class="icon-btn" id="boostBtn" aria-label="Solar boost">☀<small id="boostLbl">2×</small></button>
+    </header>
+
+    <main class="layout">
+      <section class="sky-wrap" aria-label="The foundry sky">
+        <canvas id="sky" aria-label="Sky with passing comets. Tap a comet to catch it."></canvas>
+        <div class="sky-hud">
+          <div class="hud-chip" id="moonChip" hidden></div>
+          <div class="hud-chip shower" id="showerChip" hidden></div>
+        </div>
+        <div class="sky-actions">
+          <button type="button" class="catch-btn" id="catchBtn">Catch comet</button>
+          <button type="button" class="flare-btn" id="flareBtn" hidden>Sail flare <small id="chargeLbl">0%</small></button>
+        </div>
+        <div class="rate-line" id="rateLine"></div>
+      </section>
+
+      <section class="panel">
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Foundry panels">
+          <button type="button" role="tab" data-tab="build" aria-selected="true">Build</button>
+          <button type="button" role="tab" data-tab="upgrades" aria-selected="false">Upgrades</button>
+          <button type="button" role="tab" data-tab="orbit" aria-selected="false" id="tabOrbit">Orbit</button>
+          <button type="button" role="tab" data-tab="moons" aria-selected="false" id="tabMoons">Moons</button>
+          <button type="button" role="tab" data-tab="awards" aria-selected="false">Awards</button>
+          <button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+        </nav>
+        <div class="buybar" id="buybar" role="group" aria-label="Buy amount">
+          <span>Buy</span>
+          <button type="button" data-buy="1" class="sel">×1</button>
+          <button type="button" data-buy="10">×10</button>
+          <button type="button" data-buy="100">×100</button>
+          <button type="button" data-buy="max">Max</button>
+        </div>
+        <div class="tabbody" id="tabbody"></div>
+      </section>
+    </main>
+  </div>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+
+  <dialog class="modal" id="offlineDialog" aria-labelledby="offTitle">
+    <div class="m-body center">
+      <h2 id="offTitle">While you were away</h2>
+      <p id="offText" class="muted"></p>
+      <ul id="offList" class="gain-list"></ul>
+      <button type="button" class="btn primary" id="offClose">Collect</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="tutDialog" aria-labelledby="tutTitle">
+    <div class="m-body">
+      <p class="eyebrow" id="tutStep">Step 1 of 3</p>
+      <h2 id="tutTitle">Welcome to Cometkiln</h2>
+      <p id="tutText"></p>
+      <div class="row end"><button type="button" class="btn ghost" id="tutSkip">Skip</button><button type="button" class="btn primary" id="tutNext">Next</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="confirmDialog" aria-labelledby="cfTitle">
+    <div class="m-body">
+      <h2 id="cfTitle">Are you sure?</h2>
+      <p id="cfText" class="muted"></p>
+      <div class="row end"><button type="button" class="btn ghost" id="cfNo">Cancel</button><button type="button" class="btn primary" id="cfYes">Confirm</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="adDialog" aria-labelledby="adTitle">
+    <div class="m-body center">
+      <h2 id="adTitle">Solar boost</h2>
+      <div class="sim-ad" id="simAd">
+        <span class="ad-label">Simulated ad slot</span>
+        <p>In a store version, an optional rewarded ad would play here. This web preview only simulates it.</p>
+        <div class="ad-count" id="adCount">3</div>
+      </div>
+      <p class="muted" id="adText">Watch a short simulated ad to double all production for 3 minutes. Optional — everything is playable without it.</p>
+      <div class="row end"><button type="button" class="btn ghost" id="adCancel">Close</button><button type="button" class="btn primary" id="adWatch">Watch simulated ad</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">Cometkiln Pro</h2>
+      <p>A one-time unlock with comfort extras. The whole game stays free.</p>
+    </div>
+    <div class="m-body">
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>+8 hours offline progress</strong><small>Free stores 4 hours (plus moon traits). Pro stores 12.</small></div></li>
+        <li><span>✓</span><div><strong>Stronger orbit modules</strong><small>Orbit slot bonuses are 10% stronger.</small></div></li>
+        <li><span>✓</span><div><strong>2 cosmetic skies</strong><small>Aurora sky and Ember sky.</small></div></li>
+        <li><span>✓</span><div><strong>No ad space</strong><small>Hides the banner placeholder. Rewarded boosts stay optional.</small></div></li>
+      </ul>
+      <button type="button" class="btn primary pw-cta" id="proBuy">Unlock Pro (simulated)</button>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Placeholder for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="ach-pop" id="achPop" hidden></div>
+
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:44px;padding:8px 14px;font-size:14px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+#jiEntry.ji-entry-menu{display:flex;width:100%;justify-content:center;margin-top:8px}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "cometkiln", "appName": "Cometkiln", "tagline": "Catch comets, forge moons", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

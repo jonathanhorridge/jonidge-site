@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Coghollow — Clockwork Workshop Idle · Jonidge</title>
+  <meta name="description" content="Wind a mainspring, build a gear train and hire wind-up helpers to grow a tinkerer's workshop into a town of clockwork automatons.">
+  <meta name="theme-color" content="#2a1d14">
+  <meta name="application-name" content="Coghollow">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><img src="./icon.svg" alt="" width="32" height="32"><span>Coghollow</span></div>
+      <div class="res" aria-live="off">
+        <div class="res-main"><span class="cog-ico" aria-hidden="true">⚙</span><b id="cogsVal">0</b><small>cogs</small></div>
+        <div class="res-sub"><span id="rateVal">0/s</span><span id="boostPill" class="pill boost" hidden></span></div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btnBoost" aria-label="Workshop boost" title="Workshop boost">▶▶</button>
+        <button type="button" class="icon-btn" id="btnSettings" aria-label="Settings" title="Settings">☰</button>
+      </div>
+    </header>
+
+    <section class="stage" id="stage" aria-label="Workshop">
+      <svg id="scene" viewBox="0 0 360 170" role="img" aria-label="Clockwork workshop with a mainspring, gears and a clock tower">
+        <defs>
+          <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3322"/><stop offset="1" stop-color="#2c1e14"/></linearGradient>
+          <radialGradient id="brass" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffe29a"/><stop offset="0.55" stop-color="#d9a441"/><stop offset="1" stop-color="#8a5e1c"/></radialGradient>
+          <radialGradient id="copper" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffc39a"/><stop offset="0.6" stop-color="#c8743c"/><stop offset="1" stop-color="#7a3d1c"/></radialGradient>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2a44"/><stop offset="1" stop-color="#3b4a6b"/></linearGradient>
+        </defs>
+        <rect width="360" height="170" fill="url(#wall)"/>
+        <rect x="236" y="10" width="112" height="100" rx="6" fill="url(#sky)" stroke="#8a5e1c" stroke-width="3"/>
+        <g id="tower" opacity="0.95">
+          <rect x="276" y="40" width="34" height="70" fill="#6b4a2c"/>
+          <polygon points="272,40 314,40 293,18" fill="#8a3b2a"/>
+          <circle cx="293" cy="58" r="12" fill="#f4e6c4" stroke="#d9a441" stroke-width="2"/>
+          <line id="towerHand" x1="293" y1="58" x2="293" y2="50" stroke="#2c1e14" stroke-width="2"/>
+          <rect x="262" y="104" width="62" height="6" fill="#5a3d24"/>
+        </g>
+        <g id="town" opacity="0"></g>
+        <rect x="0" y="140" width="360" height="30" fill="#3a2718"/>
+        <rect x="0" y="138" width="360" height="3" fill="#6b4a2c"/>
+        <!-- mainspring -->
+        <g id="springGroup" transform="translate(78 84)">
+          <circle r="50" fill="#1f150e" stroke="#6b4a2c" stroke-width="4"/>
+          <path id="springPath" d="" fill="none" stroke="url(#brass)" stroke-width="4" stroke-linecap="round"/>
+          <circle r="6" fill="#d9a441"/>
+        </g>
+        <!-- gears -->
+        <g id="gearA" class="gear" transform="translate(170 70)"></g>
+        <g id="gearB" class="gear" transform="translate(206 104)"></g>
+        <g id="helper" transform="translate(150 122)" opacity="0"></g>
+      </svg>
+      <div class="stage-ui">
+        <button type="button" class="wind-btn" id="windBtn" aria-label="Wind the mainspring">
+          <span class="wind-key" aria-hidden="true">⚷</span>
+          <span class="wind-label">Wind</span>
+          <span class="wind-gain" id="windGain">+1</span>
+        </button>
+        <div class="tension">
+          <div class="tension-head"><span>Mainspring tension</span><b id="tensionVal">0%</b></div>
+          <div class="meter" role="meter" aria-label="Mainspring tension" id="tensionMeter" aria-valuemin="0" aria-valuemax="100"><div id="tensionFill"></div></div>
+          <div class="tension-note" id="tensionNote">Output <b id="tensionEff">20%</b> · unwinds <b id="decayVal">0</b>/s</div>
+        </div>
+      </div>
+      <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
+    </section>
+
+    <div class="goalbar" id="goalBar" hidden></div>
+
+    <nav class="tabs" id="tabs" aria-label="Workshop sections">
+      <button type="button" class="tab active" data-tab="stations"><span aria-hidden="true">🪚</span><span>Stations</span></button>
+      <button type="button" class="tab" data-tab="upgrades"><span aria-hidden="true">🔧</span><span>Upgrades</span><i class="badge" id="badgeUp" hidden></i></button>
+      <button type="button" class="tab" data-tab="train" id="tabTrain" hidden><span aria-hidden="true">⚙️</span><span>Train</span></button>
+      <button type="button" class="tab" data-tab="helpers" id="tabHelpers" hidden><span aria-hidden="true">🤖</span><span>Helpers</span></button>
+      <button type="button" class="tab" data-tab="town" id="tabTown" hidden><span aria-hidden="true">🔔</span><span>Tower</span><i class="badge" id="badgeTown" hidden></i></button>
+      <button type="button" class="tab" data-tab="prestige" id="tabPrestige" hidden><span aria-hidden="true">🕛</span><span>Prestige</span><i class="badge" id="badgePrestige" hidden></i></button>
+      <button type="button" class="tab" data-tab="awards"><span aria-hidden="true">🏅</span><span>Awards</span></button>
+    </nav>
+
+    <main class="panel" id="panel"></main>
+
+    <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad slot</span><span>Simulated ad space · test only · removed with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Settings -->
+  <dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="modal-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="icon-btn" data-close="settingsDialog" aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <label class="toggle-row"><span>Sound</span><input type="checkbox" id="setSound"></label>
+      <label class="toggle-row"><span>Reduced motion</span><input type="checkbox" id="setMotion"></label>
+      <label class="field-row"><span>Number notation</span>
+        <select id="setNotation"><option value="standard">Standard (K, M, B, T, aa…)</option><option value="scientific">Scientific (1.23e6)</option></select>
+      </label>
+      <h3>Looks</h3>
+      <div class="theme-row" id="themeRow"></div>
+      <h3>Save</h3>
+      <div class="row wrap">
+        <button type="button" class="btn small" id="btnExport">Export save</button>
+        <button type="button" class="btn small" id="btnImport">Import save</button>
+        <button type="button" class="btn small" id="btnSaveNow">Save now</button>
+      </div>
+      <textarea id="saveText" rows="3" aria-label="Save string" placeholder="Your save string appears here"></textarea>
+      <div class="row wrap">
+        <button type="button" class="btn small" id="btnCopySave">Copy</button>
+        <button type="button" class="btn small danger" id="btnReset">Reset progress</button>
+      </div>
+      <h3>Coghollow Pro</h3>
+      <div class="row wrap">
+        <button type="button" class="btn small pro-cta" id="btnPro">✦ Coghollow Pro</button>
+        <button type="button" class="btn small" id="btnInvite">↗ Invite a Friend</button>
+      </div>
+      <p class="muted small-txt">Coghollow by Jonidge · v<span id="verLabel"></span>. Progress is stored only on this device. <a href="../../coghollow/privacy/">Privacy</a> · <a href="../../coghollow/terms/">Terms</a></p>
+    </div>
+  </dialog>
+
+  <!-- Offline -->
+  <dialog class="modal" id="offlineDialog" aria-labelledby="offlineTitle">
+    <div class="modal-head"><h2 id="offlineTitle">While you were away</h2></div>
+    <div class="modal-body" id="offlineBody"></div>
+    <div class="modal-foot"><button type="button" class="btn primary" data-close="offlineDialog">Back to the bench</button></div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="modal-head"><h2 id="confirmTitle">Are you sure?</h2></div>
+    <div class="modal-body"><p id="confirmText"></p></div>
+    <div class="modal-foot"><button type="button" class="btn" id="confirmNo">Cancel</button><button type="button" class="btn danger" id="confirmYes">Confirm</button></div>
+  </dialog>
+
+  <!-- Boost / simulated rewarded ad -->
+  <dialog class="modal" id="boostDialog" aria-labelledby="boostTitle">
+    <div class="modal-head"><h2 id="boostTitle">Workshop boost</h2><button type="button" class="icon-btn" data-close="boostDialog" aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <p>Double all cog production for <b>4 minutes</b>. Optional — the whole game is playable without it.</p>
+      <div class="sim-ad" id="simAd">
+        <span class="ad-label">Simulated ad slot · test only</span>
+        <div class="sim-ad-screen" id="simAdScreen">No real ad is loaded in this web preview.</div>
+      </div>
+      <p class="muted small-txt" id="boostStatus"></p>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn primary" id="btnWatchAd">Watch simulated ad for 2× boost</button></div>
+  </dialog>
+
+  <!-- Pro paywall placeholder -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">Coghollow Pro</h2>
+      <p>One-time unlock for comfort and looks. Never required to finish the game.</p>
+    </div>
+    <div class="pw-body">
+      <p class="pw-reason" id="proReason" hidden></p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>12 hours of offline progress</strong><small>Free includes 4 hours (Blueprint plans add more).</small></div></li>
+        <li><span>✓</span><div><strong>Room for 2 more automatons</strong><small>Extra helper slots for your crew.</small></div></li>
+        <li><span>✓</span><div><strong>Pro looks: Midnight Enamel &amp; Rose Copper</strong><small>Cosmetic workshop themes.</small></div></li>
+        <li><span>✓</span><div><strong>No ad slot</strong><small>A clean workshop with no banner.</small></div></li>
+      </ul>
+      <div class="plans" role="radiogroup" aria-label="Plan">
+        <button type="button" class="plan" role="radio" aria-checked="true"><span class="p-name">Pro</span><span class="p-price">$3.99</span><span class="p-per">one-time</span></button>
+      </div>
+      <button type="button" class="btn primary pw-cta" id="planCta">Preview Pro (web demo)</button>
+      <div class="pw-links"><button type="button" id="restoreBtn">Restore Purchases</button><a href="../../coghollow/privacy/">Privacy Policy</a><a href="../../coghollow/terms/">Terms</a></div>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Price is an example for a possible store version. Purchases are not available in this web preview. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <!-- Tutorial -->
+  <div class="tutorial" id="tutorial" hidden>
+    <div class="tut-card" role="dialog" aria-labelledby="tutTitle">
+      <h2 id="tutTitle">Welcome to Coghollow</h2>
+      <p id="tutText"></p>
+      <div class="tut-dots" id="tutDots"></div>
+      <div class="row"><button type="button" class="btn small" id="tutSkip">Skip</button><button type="button" class="btn primary" id="tutNext">Next</button></div>
+    </div>
+  </div>
+
+  <!-- Challenge banner -->
+  <div class="challenge" id="challengeBanner" hidden></div>
+
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:44px;padding:6px 12px;font-size:13px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "coghollow", "appName": "Coghollow", "tagline": "Wind, mesh, and grow a clockwork town.", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: ["Friend's Verdigris look"],
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

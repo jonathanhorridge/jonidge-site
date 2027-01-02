@@ -1,0 +1,14 @@
+{
+  "name": "Lumenquay — Lighthouse Keeper Idle",
+  "short_name": "Lumenquay",
+  "description": "Tend the lamp, light a growing coast and guide cargo ships home through fog and storms.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1a33",
+  "theme_color": "#0b1a33",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

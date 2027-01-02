@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sporeknit — Grow a Glowing Mushroom Grove · Jonidge</title>
+  <meta name="description" content="Tap a mossy hollow, grow mushroom colonies, weave a mycelium network and follow the seasons in this cozy incremental game.">
+  <meta name="theme-color" content="#14261c">
+  <meta name="application-name" content="Sporeknit">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand"><img src="./icon.svg" alt="" width="36" height="36"><span>Sporeknit</span></div>
+      <div class="res">
+        <div class="res-main"><b id="sporeCount">0</b> <span>spores</span></div>
+        <div class="res-sub"><span id="spsCount">0/s</span><span id="dewCount" hidden></span><span id="ringCount" hidden></span><span id="heartCount" hidden></span></div>
+      </div>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </header>
+
+    <div class="status-row" id="statusRow">
+      <span class="chip" id="seasonChip" hidden>🌱 Spring</span>
+      <button type="button" class="chip rain" id="rainBtn" hidden>☁ Clouds <span id="cloudPct">0%</span></button>
+      <span class="chip boost" id="boostChip" hidden></span>
+      <span class="chip" id="multChip" hidden></span>
+    </div>
+
+    <main class="layout">
+      <section class="stage-col">
+        <div class="stage" id="stage">
+          <canvas id="fx" aria-hidden="true"></canvas>
+          <button type="button" class="hollow" id="hollow" aria-label="Tap the mossy hollow to release spores">
+            <span class="hollow-art" id="hollowArt"></span>
+            <span class="hollow-label">Tap the hollow</span>
+            <span class="hollow-gain" id="tapGain">+1</span>
+          </button>
+        </div>
+        <div class="network card" id="networkCard" hidden>
+          <div class="card-head"><h2>Mycelium Network</h2><span class="muted" id="netSize"></span></div>
+          <p class="muted small" id="netHint">Pick a colony, then tap a plot. Matching neighbours, moss and friends boost output.</p>
+          <div class="palette" id="palette" role="listbox" aria-label="Colony to place"></div>
+          <div class="grid" id="grid" aria-label="Mycelium plots"></div>
+          <div class="row-btns">
+            <button type="button" class="btn small" id="weaveBtn">🧶 Auto-weave</button>
+            <button type="button" class="btn small ghost" id="clearNetBtn">Clear plots</button>
+          </div>
+          <p class="small" id="netBonus"></p>
+        </div>
+      </section>
+
+      <section class="panel-col">
+        <nav class="tabs" id="tabs" aria-label="Game sections">
+          <button type="button" class="tab active" data-tab="grow">Grow</button>
+          <button type="button" class="tab" data-tab="upgrades">Upgrades</button>
+          <button type="button" class="tab" data-tab="grove" id="tabGroveBtn" hidden>Grove</button>
+          <button type="button" class="tab" data-tab="journal">Journal</button>
+        </nav>
+
+        <div class="buy-row" id="buyRow">
+          <span class="muted small">Buy</span>
+          <div class="seg" role="radiogroup" aria-label="Buy amount">
+            <button type="button" data-buy="1" class="active">×1</button>
+            <button type="button" data-buy="10">×10</button>
+            <button type="button" data-buy="100">×100</button>
+            <button type="button" data-buy="max">Max</button>
+          </div>
+        </div>
+
+        <div class="tab-body" id="tabGrow"><div class="list" id="genList"></div></div>
+        <div class="tab-body" id="tabUpgrades" hidden><div class="list" id="upList"></div></div>
+        <div class="tab-body" id="grovePanel" hidden>
+          <div class="card" id="fruitCard"></div>
+          <div class="card" id="rootCard" hidden></div>
+          <h3 class="sub" id="ringShopTitle" hidden>Amber Ring upgrades</h3>
+          <div class="list" id="ringList"></div>
+          <h3 class="sub" id="rootShopTitle" hidden>Heartseed perks</h3>
+          <div class="list" id="rootList"></div>
+        </div>
+        <div class="tab-body" id="tabJournal" hidden>
+          <div class="card" id="milestoneCard"></div>
+          <div class="card" id="achCard"></div>
+          <div class="card" id="statsCard"></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="ad-slot" id="adSlot" aria-label="Simulated advertisement space">
+      <span class="ad-label">Simulated ad</span>
+      <span class="ad-text">Ad slot · test only</span>
+      <button type="button" id="rewardBtn">▶ 2× boost</button>
+      <button type="button" id="adUpgrade">Pro</button>
+    </aside>
+  </div>
+
+  <dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="modal-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="icon-btn" data-close="settingsDialog" aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <label class="toggle-row"><span>Sound</span><input type="checkbox" id="setSound"></label>
+      <label class="toggle-row"><span>Animations</span><input type="checkbox" id="setMotion"></label>
+      <label class="toggle-row"><span>Number format</span>
+        <select id="setNotation"><option value="short">Short (K, M, B)</option><option value="sci">Scientific (1e6)</option></select>
+      </label>
+      <label class="toggle-row" id="autoBuyRow" hidden><span>Auto-buy colonies</span><input type="checkbox" id="setAutoBuy"></label>
+      <label class="toggle-row" id="autoRainRow" hidden><span>Auto-call showers</span><input type="checkbox" id="setAutoRain"></label>
+      <div class="menu-col" id="settingsMenu">
+        <button type="button" class="btn" id="exportBtn">Export save</button>
+        <button type="button" class="btn" id="importBtn">Import save</button>
+        <button type="button" class="btn" id="proBtn">✦ Sporeknit Pro</button>
+        <button type="button" class="btn" id="tutorialBtn">Replay tutorial</button>
+        <button type="button" class="btn danger" id="resetBtn">Reset all progress</button>
+      </div>
+      <textarea id="saveBox" rows="3" readonly hidden aria-label="Save string"></textarea>
+      <p class="muted small">Sporeknit 1.0.0 · Jonidge · Progress is saved on this device. <a href="../../sporeknit/privacy/">Privacy</a> · <a href="../../sporeknit/terms/">Terms</a></p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="offlineDialog" aria-labelledby="offlineTitle">
+    <div class="modal-head"><h2 id="offlineTitle">While you were away</h2></div>
+    <div class="modal-body" id="offlineBody"></div>
+    <div class="modal-foot"><button type="button" class="btn primary" data-close="offlineDialog">Lovely</button></div>
+  </dialog>
+
+  <dialog class="modal" id="infoDialog" aria-labelledby="infoTitle">
+    <div class="modal-head"><h2 id="infoTitle"></h2><button type="button" class="icon-btn" data-close="infoDialog" aria-label="Close">✕</button></div>
+    <div class="modal-body" id="infoBody"></div>
+    <div class="modal-foot" id="infoFoot"></div>
+  </dialog>
+
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">Sporeknit Pro</h2>
+      <p>A one-time unlock for cozy extras. The whole grove stays playable for free.</p>
+    </div>
+    <div class="pw-body">
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Longer night rest</strong><small>Offline progress cap grows by 16 hours.</small></div></li>
+        <li><span>✓</span><div><strong>Extra helper slot</strong><small>Auto-weave the network every minute.</small></div></li>
+        <li><span>✓</span><div><strong>3 grove looks</strong><small>Dawn, Moonlit and Amber themes.</small></div></li>
+        <li><span>✓</span><div><strong>No ad slot</strong><small>Hides the simulated ad space.</small></div></li>
+      </ul>
+      <div class="theme-row" id="themeRow" hidden></div>
+      <button type="button" class="btn primary" id="proCta">Unlock Pro · example price CHF 3.00</button>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Web preview:</strong> Pro preview</span><input type="checkbox" id="proPreview"></label>
+        <small>Simulated unlock for testing. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Price is an example for a possible store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="adDialog" aria-labelledby="adTitle">
+    <div class="modal-head"><h2 id="adTitle">Simulated ad slot</h2><button type="button" class="icon-btn" data-close="adDialog" aria-label="Close">✕</button></div>
+    <div class="modal-body center">
+      <div class="fake-ad" id="fakeAd">Test ad placeholder<br><small>No real ad is loaded.</small></div>
+      <p id="adTimer" class="muted"></p>
+      <button type="button" class="btn primary" id="adClaim" disabled>Claim 2× spores for 3 min</button>
+    </div>
+  </dialog>
+
+  <div class="tutorial" id="tutorial" hidden>
+    <div class="tut-card">
+      <p id="tutText"></p>
+      <div class="row-btns"><button type="button" class="btn small ghost" id="tutSkip">Skip</button><button type="button" class="btn small primary" id="tutNext">Next</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./economy.js"></script>
+  <script src="./game.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:44px;padding:8px 12px;font-size:14px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+#jiEntry.ji-entry-menu{display:flex;width:100%;justify-content:center;margin-top:8px;grid-column:1/-1;flex:1 0 100%}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "sporeknit", "appName": "Sporeknit", "tagline": "Grow a glowing mushroom grove", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); return; }
+    mountEntry();
+  }
+  function mountEntry() {
+    if (document.getElementById("jiEntry")) return true;
+    var host = document.getElementById("settingsMenu");
+    if (!host) return false;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "jiEntry";
+    b.className = "ji-entry ji-entry-docked ji-entry-menu";
+    b.textContent = "\u2197 Invite a Friend";
+    b.addEventListener("click", function () { window.JonidgeInvite.openModal(); });
+    host.appendChild(b);
+    return true;
+  }
+  if (!mountEntry()) {
+    var tries = 0;
+    var timer = setInterval(function () { tries++; if (mountEntry() || tries > 40) clearInterval(timer); }, 150);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

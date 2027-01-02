@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#2a1d14"/>
+<circle cx="256" cy="256" r="200" fill="#3a2718" stroke="#8a5e1c" stroke-width="10"/>
+<g fill="#e0b04e" stroke="#8a5e1c" stroke-width="6">
+<path d="M256 70l22 0 6 34a150 150 0 0 1 40 17l28-20 16 16-20 28a150 150 0 0 1 17 40l34 6 0 22-34 6a150 150 0 0 1-17 40l20 28-16 16-28-20a150 150 0 0 1-40 17l-6 34-22 0-6-34a150 150 0 0 1-40-17l-28 20-16-16 20-28a150 150 0 0 1-17-40l-34-6 0-22 34-6a150 150 0 0 1 17-40l-20-28 16-16 28 20a150 150 0 0 1 40-17z"/>
+</g>
+<circle cx="256" cy="222" r="92" fill="#f4e6c4" stroke="#8a5e1c" stroke-width="8"/>
+<path d="M256 222 m0 0 c 20 -30 50 10 10 30 c -40 20 -60 -40 -10 -60 c 60 -20 80 60 10 80" fill="none" stroke="#b5652c" stroke-width="9" stroke-linecap="round"/>
+<line x1="256" y1="222" x2="256" y2="160" stroke="#2c1e14" stroke-width="8" stroke-linecap="round"/>
+<line x1="256" y1="222" x2="300" y2="240" stroke="#2c1e14" stroke-width="8" stroke-linecap="round"/>
+<circle cx="256" cy="222" r="9" fill="#2c1e14"/>
+<rect x="236" y="330" width="40" height="70" rx="6" fill="#c8743c" stroke="#5a3d12" stroke-width="6"/>
+<circle cx="256" cy="414" r="18" fill="#e0b04e" stroke="#5a3d12" stroke-width="6"/>
+</svg>

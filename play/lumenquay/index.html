@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lumenquay — Lighthouse Keeper Idle · Jonidge</title>
+  <meta name="description" content="Tend the lamp, light the coast and guide cargo ships home through fog and storms in this lighthouse keeper idle game.">
+  <meta name="theme-color" content="#0b1a33">
+  <meta name="application-name" content="Lumenquay">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top" id="top">
+      <div class="brand"><img src="./icon.svg" alt="" width="32" height="32"><span>Lumenquay</span></div>
+      <div class="res" id="resOil"><small>Lamp oil</small><b id="oilVal">0</b><span id="oilRate">0/s</span></div>
+      <div class="res" id="resCargo" hidden><small>Cargo</small><b id="cargoVal">0</b></div>
+      <div class="res" id="resCharts" hidden><small>Charts</small><b id="chartsVal">0</b></div>
+      <div class="res" id="resStars" hidden><small>Starlogs</small><b id="starsVal">0</b></div>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </header>
+
+    <div class="weather" id="weatherBar" hidden>
+      <span id="weatherIcon">☀</span><span id="weatherName">Clear</span><span class="wbar"><i id="weatherFill"></i></span><span id="weatherLeft"></span>
+      <span class="boost" id="boostTag" hidden></span>
+    </div>
+
+    <main class="layout">
+      <section class="coast" aria-label="Coast">
+        <div class="scene" id="scene">
+          <canvas id="sea" aria-hidden="true"></canvas>
+          <button type="button" class="lamp" id="lampBtn" aria-label="Tend the lamp">
+            <span class="lamp-glow"></span>
+            <span class="lamp-label">Tend the lamp</span>
+            <span class="lamp-val" id="tapVal">+1</span>
+          </button>
+          <button type="button" class="flare" id="flareBtn" hidden aria-label="Catch the signal flare">✦</button>
+          <div class="floaters" id="floaters" aria-hidden="true"></div>
+        </div>
+        <div class="map" id="map" aria-label="Coast map"></div>
+        <p class="goal" id="goalLine"></p>
+      </section>
+
+      <section class="panel">
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+          <button type="button" role="tab" data-tab="lights" aria-selected="true">Lights</button>
+          <button type="button" role="tab" data-tab="upgrades" aria-selected="false">Upgrades</button>
+          <button type="button" role="tab" data-tab="harbor" aria-selected="false">Harbor</button>
+          <button type="button" role="tab" data-tab="watch" aria-selected="false">Watch</button>
+          <button type="button" role="tab" data-tab="log" aria-selected="false">Log</button>
+        </nav>
+        <div class="buybar" id="buybar">
+          <span>Buy</span>
+          <button type="button" data-buy="1">×1</button>
+          <button type="button" data-buy="10">×10</button>
+          <button type="button" data-buy="100">×100</button>
+          <button type="button" data-buy="max">Max</button>
+        </div>
+        <div class="tutorial" id="tutorial" hidden></div>
+        <div class="tabbody" id="tabbody"></div>
+      </section>
+    </main>
+
+    <aside class="ad-slot" id="adSlot" aria-label="Simulated advertisement space"><span class="ad-label">Simulated ad slot</span><span>Ad space for the free tier · removed with Pro</span><button type="button" id="adUpgrade">Pro</button></aside>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <dialog class="modal" id="settingsDlg" aria-labelledby="setTitle">
+    <div class="mhead"><h2 id="setTitle">Settings</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <label class="toggle-row"><span>Sound</span><input type="checkbox" id="setSound"></label>
+      <label class="toggle-row"><span>Reduced motion</span><input type="checkbox" id="setMotion"></label>
+      <label class="toggle-row"><span>Number notation</span>
+        <select id="setNotation"><option value="short">Short (K, M, B, T, aa…)</option><option value="sci">Scientific (1.23e6)</option><option value="eng">Engineering (1.23e6)</option></select>
+      </label>
+      <div class="row"><button type="button" class="btn" id="exportBtn">Export save</button><button type="button" class="btn" id="importBtn">Import save</button><button type="button" class="btn" id="saveBtn">Save now</button></div>
+      <textarea id="saveText" rows="3" aria-label="Save string" placeholder="Your save string appears here"></textarea>
+      <div class="row"><button type="button" class="btn" id="inviteBtn">↗ Invite a Friend</button><button type="button" class="btn pro-cta" id="proBtn">✦ Lumenquay Pro</button><button type="button" class="btn" id="boostBtn">▶ Bonus lantern (simulated ad)</button></div>
+      <div class="row"><button type="button" class="btn danger" id="resetBtn">Reset all progress</button></div>
+      <p class="muted" id="themeNote"></p>
+      <div class="themes" id="themes"></div>
+      <p class="muted">Lumenquay 1.0.0 · Jonidge · <a href="../../lumenquay/privacy/">Privacy</a> · <a href="../../lumenquay/terms/">Terms</a> · Progress is saved on this device only.</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="offlineDlg" aria-labelledby="offTitle">
+    <div class="mhead"><h2 id="offTitle">While you were away</h2></div>
+    <div class="mbody" id="offlineBody"></div>
+    <div class="mfoot"><button type="button" class="btn primary" data-close>Back to the lamp</button></div>
+  </dialog>
+
+  <dialog class="modal" id="prestigeDlg" aria-labelledby="prTitle">
+    <div class="mhead"><h2 id="prTitle">Chart a new watch?</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody" id="prestigeBody"></div>
+    <div class="mfoot"><button type="button" class="btn" data-close>Not yet</button><button type="button" class="btn primary" id="prestigeConfirm">Chart a new watch</button></div>
+  </dialog>
+
+  <dialog class="modal paywall" id="proDlg" aria-labelledby="proTitle">
+    <div class="mhead"><h2 id="proTitle">✦ Lumenquay Pro</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <p>A one-time unlock placeholder for the upcoming store version.</p>
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>+8 hours offline progress</strong><small>The lamp keeps burning longer while you are away.</small></div></li>
+        <li><span>✓</span><div><strong>Auto-buy stations from the start</strong><small>Free players unlock auto-buy with the Head Keeper chart upgrade.</small></div></li>
+        <li><span>✓</span><div><strong>3 keeper themes</strong><small>Dawn Watch, Aurora Shore and Brass Lamp Room.</small></div></li>
+        <li><span>✓</span><div><strong>No ad slot</strong><small>Hides the simulated banner.</small></div></li>
+      </ul>
+      <p class="muted">Pro never skips progress or locks content: everything in the coast can be reached for free.</p>
+      <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreview"></label>
+      <small class="muted">Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="boostDlg" aria-labelledby="boostTitle">
+    <div class="mhead"><h2 id="boostTitle">Bonus lantern</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <div class="fake-ad" id="fakeAd"><span class="ad-label">Simulated ad</span><p>This is a placeholder for an optional rewarded ad in the store version. No real ad is loaded.</p><div class="adbar"><i id="adProgress"></i></div></div>
+      <p>Watch it to light a bonus lantern: <strong>×2 oil and cargo for 3 minutes</strong>. Always optional.</p>
+    </div>
+    <div class="mfoot"><button type="button" class="btn" data-close>No thanks</button><button type="button" class="btn primary" id="boostWatch">Watch (simulated)</button></div>
+  </dialog>
+
+  <dialog class="modal" id="confirmDlg" aria-labelledby="cfTitle">
+    <div class="mhead"><h2 id="cfTitle">Reset all progress?</h2></div>
+    <div class="mbody"><p>This deletes your save on this device, including Charts, Starlogs and achievements. Export your save first if you want to keep it.</p></div>
+    <div class="mfoot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn danger" id="resetConfirm">Reset everything</button></div>
+  </dialog>
+
+  <script src="./economy.js"></script>
+  <script src="./app.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "lumenquay", "appName": "Lumenquay", "tagline": "Light the coast, guide them home.", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug, appName: CFG.appName, tagline: CFG.tagline, kind: CFG.kind,
+        friendPackItems: ["Sea-glass lamp", "Copper beam", "Starlight wake"],
+        getSharePayload: function () { var s = window.JonidgeAppShare; return s && s.getSharePayload ? s.getSharePayload() : null; },
+        applyChallenge: function (p) { var s = window.JonidgeAppShare; return s && s.applyChallenge ? s.applyChallenge(p) : false; },
+        onFriendPackUnlocked: function () { var s = window.JonidgeAppShare; if (s && s.onFriendPackUnlocked) s.onFriendPackUnlocked(); }
+      });
+    } catch (e) { console.error(e); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
+</body>
+</html>

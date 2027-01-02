@@ -1,0 +1,19 @@
+{
+  "name": "Tidepolyp — Grow a Coral Reef",
+  "short_name": "Tidepolyp",
+  "description": "An incremental reef game: start as a single polyp and grow a living coral reef through tides, symbiosis and glowing depths.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04263a",
+  "theme_color": "#06324a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

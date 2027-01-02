@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- jonidge-play-gate -->
+<meta name="robots" content="noindex,nofollow">
+<style id="jonidge-gate-css">html{visibility:hidden!important}</style>
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("jonidge-play-v1") || "";
+    if (!/^v1\.[0-9a-f]{128}$/i.test(t)) {
+      location.replace("/play/");
+      return;
+    }
+    var s = document.getElementById("jonidge-gate-css");
+    if (s) s.remove();
+  } catch (e) {
+    location.replace("/play/");
+  }
+})();
+</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Tidepolyp — Grow a Coral Reef · Jonidge</title>
+  <meta name="description" content="Start as a single polyp and grow a living coral reef through tides, symbiosis and glowing depths.">
+  <meta name="theme-color" content="#06324a">
+  <meta name="application-name" content="Tidepolyp">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top" id="top">
+      <div class="brand"><img src="./icon.svg" alt="" width="34" height="34"><span>Tidepolyp</span></div>
+      <div class="res">
+        <div class="res-main"><span id="plankton" class="big-num">0</span> <span class="res-name">plankton</span></div>
+        <div class="res-sub"><span id="pps">0</span>/s · tap <span id="tapv">1</span></div>
+      </div>
+      <div class="top-btns">
+        <button type="button" class="icon-btn" id="btnBoost" aria-label="Reef boost">▶▶</button>
+        <button type="button" class="icon-btn" id="btnMenu" aria-label="Menu and settings">☰</button>
+      </div>
+    </header>
+
+    <section class="reef" id="reefPane" aria-label="Your reef">
+      <canvas id="reef" aria-hidden="true"></canvas>
+      <button type="button" class="polyp-btn" id="polypBtn" aria-label="Tap the polyp to gather plankton"></button>
+      <div class="tide" id="tideBox" hidden>
+        <div class="tide-row"><span id="tideIcon">▲</span> <b id="tideName">Flood Tide</b> <span class="tide-time" id="tideTime"></span></div>
+        <div class="tide-bar"><div id="tideFill"></div></div>
+        <div class="tide-desc" id="tideDesc"></div>
+      </div>
+      <button type="button" class="surge" id="surgeBtn" hidden>🌊 Ride the surge!</button>
+      <div class="zone-chip" id="zoneChip">Sunlit Shallows</div>
+      <div class="boost-chip" id="boostChip" hidden></div>
+      <div class="floats" id="floats" aria-hidden="true"></div>
+    </section>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Reef panels">
+      <button type="button" class="tab active" role="tab" data-tab="colonies" aria-selected="true"><span class="tab-ico">🪸</span><span>Colonies</span></button>
+      <button type="button" class="tab" role="tab" data-tab="upgrades" aria-selected="false"><span class="tab-ico">✦</span><span>Upgrades</span><i class="badge" id="upBadge" hidden></i></button>
+      <button type="button" class="tab" role="tab" data-tab="bonds" aria-selected="false"><span class="tab-ico">🤝</span><span>Bonds</span></button>
+      <button type="button" class="tab" role="tab" data-tab="legacy" aria-selected="false"><span class="tab-ico">◌</span><span>Legacy</span><i class="badge" id="legBadge" hidden></i></button>
+      <button type="button" class="tab" role="tab" data-tab="journal" aria-selected="false"><span class="tab-ico">📖</span><span>Journal</span></button>
+    </nav>
+
+    <main class="panel" id="panel">
+      <section class="tabpane" id="pane-colonies" role="tabpanel">
+        <div class="buy-row" id="buyRow" role="group" aria-label="Buy amount">
+          <span class="buy-lbl">Buy</span>
+          <button type="button" class="seg" data-buy="1">x1</button>
+          <button type="button" class="seg" data-buy="10">x10</button>
+          <button type="button" class="seg" data-buy="100">x100</button>
+          <button type="button" class="seg" data-buy="max">Max</button>
+          <label class="auto-lbl" id="autoGenLbl" hidden><input type="checkbox" id="autoGen"> Auto</label>
+        </div>
+        <div class="list" id="genList"></div>
+      </section>
+      <section class="tabpane" id="pane-upgrades" role="tabpanel" hidden>
+        <div class="buy-row"><span class="buy-lbl" id="upCount"></span><label class="auto-lbl" id="autoUpLbl" hidden><input type="checkbox" id="autoUp"> Auto-buy</label></div>
+        <div class="list grid" id="upList"></div>
+      </section>
+      <section class="tabpane" id="pane-bonds" role="tabpanel" hidden>
+        <div id="bondsBody"></div>
+      </section>
+      <section class="tabpane" id="pane-legacy" role="tabpanel" hidden>
+        <div id="legacyBody"></div>
+      </section>
+      <section class="tabpane" id="pane-journal" role="tabpanel" hidden>
+        <div class="subtabs" role="tablist">
+          <button type="button" class="seg active" data-j="milestones">Milestones</button>
+          <button type="button" class="seg" data-j="ach">Achievements</button>
+          <button type="button" class="seg" data-j="stats">Stats</button>
+        </div>
+        <div id="journalBody"></div>
+      </section>
+    </main>
+  </div>
+
+  <aside class="ad-slot" id="adSlot" aria-label="Advertisement space"><span class="ad-label">Ad</span><span>Ad Space — Free Tier · Remove with Pro</span><button type="button" id="adUpgrade">Go Pro</button></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="ach-pop" id="achPop" hidden></div>
+
+  <!-- Tutorial -->
+  <div class="tutor" id="tutor" hidden>
+    <div class="tutor-card">
+      <div class="tutor-step" id="tutorStep"></div>
+      <h2 id="tutorTitle"></h2>
+      <p id="tutorText"></p>
+      <div class="row end"><button type="button" class="btn ghost" id="tutorSkip">Skip</button><button type="button" class="btn primary" id="tutorNext">Next</button></div>
+    </div>
+  </div>
+
+  <!-- Offline -->
+  <dialog class="modal" id="offlineDialog" aria-labelledby="offTitle">
+    <div class="pw-body center">
+      <h2 id="offTitle">While you were away…</h2>
+      <p id="offText"></p>
+      <p class="muted small-txt" id="offNote"></p>
+      <button type="button" class="btn primary" id="offClose">Collect</button>
+    </div>
+  </dialog>
+
+  <!-- Menu / settings -->
+  <dialog class="modal" id="menuDialog" aria-labelledby="menuTitle">
+    <div class="pw-body">
+      <h2 id="menuTitle">Menu</h2>
+      <div class="panel-box settings">
+        <label class="toggle-row"><span>Sound effects</span><input type="checkbox" id="optSound"></label>
+        <label class="toggle-row"><span>Reduced motion</span><input type="checkbox" id="optMotion"></label>
+        <label class="toggle-row"><span>Number notation</span>
+          <select id="optNotation"><option value="short">Short (K, M, B, T, aa…)</option><option value="sci">Scientific (1.23e6)</option></select></label>
+        <label class="toggle-row"><span>Reef theme</span><select id="optTheme"></select></label>
+      </div>
+      <div class="menu-col">
+        <button type="button" class="btn" id="btnSave">💾 Save now</button>
+        <button type="button" class="btn" id="btnExport">⬆ Export save</button>
+        <button type="button" class="btn" id="btnImport">⬇ Import save</button>
+        <button type="button" class="btn" id="btnInvite">↗ Invite a Friend</button>
+        <button type="button" class="btn pro-cta" id="btnPro">✦ Tidepolyp Pro</button>
+        <button type="button" class="btn" id="btnBoostMenu">▶▶ Reef Boost (simulated ad)</button>
+        <button type="button" class="btn" id="btnHelp">❔ How to play</button>
+        <button type="button" class="btn danger" id="btnReset">Reset progress</button>
+      </div>
+      <div id="exportBox" hidden><label class="small-txt" for="exportText">Your save string (copy it somewhere safe):</label><textarea id="exportText" readonly rows="3"></textarea><button type="button" class="btn small" id="copyExport">Copy</button></div>
+      <div id="importBox" hidden><label class="small-txt" for="importText">Paste a Tidepolyp save string:</label><textarea id="importText" rows="3"></textarea><button type="button" class="btn small" id="doImport">Import</button></div>
+      <p class="muted small-txt">Tidepolyp by Jonidge. Progress is stored only on this device and saved automatically.</p>
+      <div class="link-row"><a href="../../tidepolyp/privacy/">Privacy Policy</a><a href="../../tidepolyp/terms/">Terms</a><a href="mailto:jonidge@yahoo.com">jonidge@yahoo.com</a></div>
+      <button type="button" class="btn ghost" id="menuClose">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="pw-body center">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p id="confirmText"></p>
+      <div class="row center-row"><button type="button" class="btn ghost" id="confirmNo">Cancel</button><button type="button" class="btn primary" id="confirmYes">Confirm</button></div>
+    </div>
+  </dialog>
+
+  <!-- Milestone -->
+  <dialog class="modal" id="mileDialog" aria-labelledby="mileTitle">
+    <div class="pw-body center">
+      <div class="mile-ico" id="mileIco">🌊</div>
+      <h2 id="mileTitle">New milestone</h2>
+      <p id="mileText"></p>
+      <button type="button" class="btn primary" id="mileClose">Wonderful</button>
+    </div>
+  </dialog>
+
+  <!-- Rewarded ad placeholder -->
+  <dialog class="modal" id="adDialog" aria-labelledby="adTitle">
+    <div class="pw-body center">
+      <h2 id="adTitle">Reef Boost</h2>
+      <div class="sim-ad" id="simAd"><span class="ad-label">Simulated ad</span><div class="sim-ad-art">🌊🪸✨</div><p id="simAdText">Simulated rewarded ad — no real ads are shown in this preview.</p><div class="sim-count" id="simCount">5</div></div>
+      <p>Watch a short simulated ad to double all plankton production and taps for <b>4 minutes</b>.</p>
+      <div class="row center-row"><button type="button" class="btn ghost" id="adCancel">Cancel</button><button type="button" class="btn primary" id="adWatch">▶ Watch</button></div>
+    </div>
+  </dialog>
+
+  <!-- Pro paywall placeholder -->
+  <dialog class="modal paywall" id="proDialog" aria-labelledby="proTitle">
+    <div class="pw-hero">
+      <button type="button" class="pw-close" id="proClose" aria-label="Close">✕</button>
+      <h2 id="proTitle">Tidepolyp Pro</h2>
+      <p>A one-time unlock for patient reef keepers.</p>
+    </div>
+    <div class="pw-body">
+      <ul class="pro-list">
+        <li><span>✓</span><div><strong>Longer offline growth</strong><small>Offline progress cap +8 hours.</small></div></li>
+        <li><span>✓</span><div><strong>Extra symbiosis slot</strong><small>One more bond between reef partners.</small></div></li>
+        <li><span>✓</span><div><strong>Pro reef themes</strong><small>Sunset Lagoon and Moonlit Abyss looks.</small></div></li>
+        <li><span>✓</span><div><strong>No ad banner</strong><small>A clean reef with no banner space.</small></div></li>
+      </ul>
+      <p class="muted small-txt">Everything in Tidepolyp can be played for free. Pro never skips progress.</p>
+      <button type="button" class="btn primary pw-cta" id="proBuy">Unlock Pro (preview)</button>
+      <div class="demo-box">
+        <label class="toggle-row"><span><strong>Demo Mode on Web:</strong> Toggle Pro Preview</span><input type="checkbox" id="proPreviewToggle"></label>
+        <small>Try every Pro feature here. Nothing is billed and no payment details are asked.</small>
+      </div>
+      <p class="pw-legal">Placeholder for the upcoming store version. Contact: jonidge@yahoo.com</p>
+    </div>
+  </dialog>
+
+  <!-- Challenge -->
+  <dialog class="modal" id="chalDialog" aria-labelledby="chalTitle">
+    <div class="pw-body center">
+      <h2 id="chalTitle">Friend challenge</h2>
+      <p id="chalText"></p>
+      <button type="button" class="btn primary" id="chalClose">Close</button>
+    </div>
+  </dialog>
+
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+<!-- jonidge-invite -->
+<link rel="stylesheet" href="./invite/invite.css">
+<style id="jonidge-invite-entry-css">
+#jiEntry.ji-entry-docked{position:static;float:none;z-index:auto;min-height:44px;padding:6px 12px;font-size:13px;box-shadow:none;opacity:1;max-width:100%;white-space:nowrap}
+</style>
+<script src="./invite/qr.js"></script>
+<script src="./invite/invite.js"></script>
+<script>
+(function () {
+  var CFG = {"slug": "tidepolyp", "appName": "Tidepolyp", "tagline": "Grow a coral reef from a single polyp", "kind": "game"};
+  function boot() {
+    if (!window.JonidgeInvite || window.__jonidgeInviteBooted) return;
+    window.__jonidgeInviteBooted = true;
+    var share = window.JonidgeAppShare || {};
+    try {
+      window.JonidgeInvite.init({
+        slug: CFG.slug,
+        appName: CFG.appName,
+        tagline: CFG.tagline,
+        kind: CFG.kind,
+        friendPackItems: Array.isArray(share.friendPackItems) ? share.friendPackItems : undefined,
+        getSharePayload: function () {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.getSharePayload === "function" ? s.getSharePayload() : null;
+        },
+        applyChallenge: function (p) {
+          var s = window.JonidgeAppShare;
+          return s && typeof s.applyChallenge === "function" ? s.applyChallenge(p) : false;
+        },
+        onFriendPackUnlocked: function () {
+          var s = window.JonidgeAppShare;
+          if (s && typeof s.onFriendPackUnlocked === "function") s.onFriendPackUnlocked();
+        }
+      });
+    } catch (e) { console.error(e); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

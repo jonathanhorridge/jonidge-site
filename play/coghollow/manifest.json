@@ -1,0 +1,19 @@
+{
+  "name": "Coghollow — Clockwork Workshop Idle",
+  "short_name": "Coghollow",
+  "description": "Wind a mainspring, build a gear train and grow a clockwork town.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d140e",
+  "theme_color": "#2a1d14",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
